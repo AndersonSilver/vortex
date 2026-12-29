@@ -132,7 +132,10 @@ function Personalizer({ product }: { product: PersonalizedProductDetailDTO }) {
     }
     setGenerating(true);
     try {
-      const { buildPrintFile } = await import("../components/personalizer/print-file");
+      const [{ buildPrintFile }, { downloadBlob }] = await Promise.all([
+        import("../components/personalizer/print-file"),
+        import("../lib/three-mf"),
+      ]);
       const file = await buildPrintFile(
         {
           template: product.previewTemplate,
@@ -143,13 +146,7 @@ function Personalizer({ product }: { product: PersonalizedProductDetailDTO }) {
         },
         { widthMm, title: `${product.name} ${previewLines.join(" ")}` },
       );
-      const url = URL.createObjectURL(file.blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.fileName;
-      link.click();
-      // O navegador precisa de um instante para começar o download antes de a URL sumir.
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      downloadBlob(file.blob, file.fileName);
       const mm = (value: number) => value.toFixed(1).replace(".", ",");
       showToast(
         `Arquivo gerado: ${mm(file.size.x)} × ${mm(file.size.y)} × ${mm(file.size.z)} mm, ${

@@ -90,7 +90,7 @@ const SAME_POINT_SQ = 1e-3 ** 2;
  * caminho). Fonte desenhada à mão tem dessas sobras; na tela não aparecem, mas no arquivo de
  * impressão viram paredes de espessura zero que o fatiador acusa como malha com defeito.
  */
-function cleanRing(points: Vector2[]): Vector2[] {
+export function cleanRing(points: Vector2[]): Vector2[] {
   const ring = points.slice();
   let changed = true;
   while (changed && ring.length > 3) {
@@ -515,24 +515,35 @@ export class PreviewEngine {
     });
 
     const built = buildPiece(state, font, lines, makeMaterials(state));
+    this.show(built?.group ?? null, state.template, built?.elevation);
+    return { missing: [...missing] };
+  }
+
+  /**
+   * Troca a peça em cena. `viewKey` diz de que "tipo" de peça se trata: quando muda, a câmera
+   * volta para o ângulo de apresentação; quando é o mesmo, o ângulo que a pessoa escolheu fica.
+   * O motor passa a ser dono do grupo e o descarta na próxima troca.
+   */
+  show(group: Group | null, viewKey: string, elevation = 0.12): void {
+    if (this.disposed) {
+      if (group) disposeGroup(group);
+      return;
+    }
     if (this.piece) {
       this.pivot.remove(this.piece);
       disposeGroup(this.piece);
       this.piece = null;
     }
-    if (built) {
-      this.piece = built.group;
-      this.pivot.add(built.group);
-      // Trocar de molde volta a câmera para o ângulo bom daquele molde; digitar não mexe no
-      // ângulo que o cliente escolheu.
-      const resetAngle = this.framedFor !== state.template;
-      this.framedFor = state.template;
+    if (group) {
+      this.piece = group;
+      this.pivot.add(group);
+      const resetAngle = this.framedFor !== viewKey;
+      this.framedFor = viewKey;
       this.pivot.rotation.y = 0;
-      this.frameCamera(resetAngle, built.elevation);
+      this.frameCamera(resetAngle, elevation);
     }
-    this.shadow.visible = !!built;
+    this.shadow.visible = !!group;
     this.dirty = true;
-    return { missing: [...missing] };
   }
 
   private tick = (now: number) => {

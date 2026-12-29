@@ -52,6 +52,29 @@ produto novo usa um dos que existem, e só um formato de peça novo pede código
 Fonte nova: envie o TTF ou OTF na aba Fontes. O arquivo vai para o MinIO e serve tanto a prévia
 3D quanto a lista de fontes.
 
+## Estúdio 3D
+
+Ferramenta do admin para gerar arquivo de impressão (`.3mf`), em `/estudio` (menu Estúdio 3D).
+São duas telas:
+
+- **Bancada**: a peça em 3D e os ajustes de impressão em milímetros (moldura, desenho, fios,
+  base, cores). O botão Baixar .3mf entrega a peça deitada de frente para cima, com uma parte
+  por cor, e a base ao lado.
+- **Editor de desenho** (botão "Criar seu design"): mesa 2D de 180 × 180 mm com texto, formas,
+  ícones, SVG importado, camadas, borda do desenho, aviso de linha fina e modelos prontos.
+  "Usar no modelo" devolve o desenho para a bancada.
+
+Hoje há um modelo de peça, a moldura com fios e base. O código fica em `apps/web/src/studio`:
+`geometry.ts` (polígonos), `design.ts` (o desenho), `string-art.ts` (o modelo, em fatias com
+altura), `mesh.ts` (malha da prévia e do arquivo). O projeto em andamento e os modelos salvos
+ficam no navegador (localStorage), não no banco.
+
+Para conferir um arquivo sem abrir a tela do fatiador:
+
+```bash
+flatpak run --filesystem="$PWD" com.bambulab.BambuStudio --info "$PWD/arquivo.3mf"
+```
+
 ## Deploy
 
 Push na `main` dispara o workflow `Deploy`: copia o projeto para o servidor, constrói as imagens,

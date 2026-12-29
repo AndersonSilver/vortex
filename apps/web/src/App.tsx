@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Outlet, Route, Routes } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { HomePage } from "./pages/HomePage";
@@ -42,6 +43,9 @@ import { ConsignadoRequestsPage } from "./pages/consignado/ConsignadoRequestsPag
 import { ConsignadoFinancialPage } from "./pages/consignado/ConsignadoFinancialPage";
 import { ConsignadoHistoryPage } from "./pages/consignado/ConsignadoHistoryPage";
 
+// O estúdio traz o three.js e a biblioteca de polígonos; só baixa para quem abre a tela.
+const StudioPage = lazy(() => import("./studio/StudioPage"));
+
 function StorefrontLayout() {
   return (
     <div className="app-shell">
@@ -83,6 +87,16 @@ export function App() {
               <RequireAuth>
                 <SuccessPage />
               </RequireAuth>
+            }
+          />
+          <Route
+            path="/estudio"
+            element={
+              <RequireAdmin>
+                <Suspense fallback={<p className="pz-empty">Abrindo o estúdio...</p>}>
+                  <StudioPage />
+                </Suspense>
+              </RequireAdmin>
             }
           />
           <Route path="/entrar" element={<LoginPage />} />
