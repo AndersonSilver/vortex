@@ -109,8 +109,8 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   useEffect(() => {
     if (!engineReady || !engineRef.current) return;
     const hasPiece = built && deferred && built.objects.length > 0;
-    engineRef.current.show(hasPiece ? buildPreviewGroup(built, deferred.params) : null, product.slug, 0.16);
-  }, [engineReady, built, deferred, product.slug]);
+    engineRef.current.show(hasPiece ? buildPreviewGroup(built, deferred.params) : null, product.slug, model.elevation ?? 0.16);
+  }, [engineReady, built, deferred, product.slug, model]);
 
   function setParam(key: string, value: Params[string]) {
     setProject((prev) => (prev ? { ...prev, params: { ...prev.params, [key]: value } } : prev));

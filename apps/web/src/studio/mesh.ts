@@ -70,6 +70,7 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
         geometry.rotateX(-Math.PI / 2);
         geometry.translate(0, object.lay.y, object.lay.z);
       }
+      if (object.shiftZ) geometry.translate(0, 0, object.shiftZ);
       group.add(new Mesh(geometry, materialOf(hexOf(slab.color, params))));
     }
   }

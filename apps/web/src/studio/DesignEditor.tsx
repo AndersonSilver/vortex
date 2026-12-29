@@ -852,7 +852,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
                 </g>
               ))}
 
-              <g pointerEvents="none">
+              <g pointerEvents="none" transform={model.mirrored ? "scale(-1,1)" : undefined}>
                 {piece.map((slab, index) => (
                   <path key={index} d={slab.path} fill={hexOf(slab.color, params)} />
                 ))}

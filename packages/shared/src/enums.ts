@@ -286,6 +286,14 @@ export const PREVIEW_TEMPLATES = [
   "plaque",
   "box",
   "string_art",
+  "cookie_cutter",
+  "stamp",
+  "ejector",
+  "coloring",
+  "bookmark",
+  "big_letter",
+  "qr_plaque",
+  "pet_tag",
 ] as const;
 export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
 
@@ -297,6 +305,14 @@ export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
   keychain: "Chaveiro com relevo",
   plaque: "Placa com relevo",
   box: "Tampa com relevo",
+  cookie_cutter: "Cortador com marcador",
+  stamp: "Carimbo com cabo",
+  ejector: "Ejetor de doce",
+  coloring: "Desenho para colorir",
+  bookmark: "Marcador de página",
+  big_letter: "Letra grande com nome",
+  qr_plaque: "Placa de QR code",
+  pet_tag: "Plaquinha de pet",
 };
 
 export const PERSONALIZED_ORDER_STATUSES = [

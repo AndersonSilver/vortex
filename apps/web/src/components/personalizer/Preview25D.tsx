@@ -9,7 +9,18 @@ function shade(hex: string, amount: number): string {
   return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
 }
 
-const PLATE_TEMPLATES = new Set(["keychain", "plaque", "box"]);
+const PLATE_TEMPLATES = new Set([
+  "keychain",
+  "plaque",
+  "box",
+  "cookie_cutter",
+  "stamp",
+  "ejector",
+  "coloring",
+  "bookmark",
+  "qr_plaque",
+  "pet_tag",
+]);
 
 /**
  * Prévia em CSS, sem WebGL: o texto na fonte e na cor escolhidas, com sombra em camadas para dar
@@ -20,6 +31,8 @@ export function Preview25D({ state }: { state: PreviewState }) {
   const lines = state.lines.filter((line) => line.trim() !== "");
   const longest = Math.max(3, ...lines.map((line) => [...line].length));
   const onPlate = PLATE_TEMPLATES.has(state.template);
+  // Os estilos de placa existem para três moldes; os demais usam o da placa comum.
+  const look = onPlate && !["keychain", "box"].includes(state.template) ? "plaque" : state.template;
   const side = shade(state.colorHex, 0.45);
 
   const style = {
@@ -33,7 +46,7 @@ export function Preview25D({ state }: { state: PreviewState }) {
 
   return (
     <div className="pz-flat" aria-hidden="true">
-      <div className={`pz-flat-piece pz-flat-${state.template} pz-flat-${state.finish}`} style={style}>
+      <div className={`pz-flat-piece pz-flat-${look} pz-flat-${state.finish}`} style={style}>
         {lines.map((line, index) => (
           <span key={index}>{line}</span>
         ))}

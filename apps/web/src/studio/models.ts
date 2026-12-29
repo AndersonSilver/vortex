@@ -1,212 +1,30 @@
 /**
- * Modelos de peça do estúdio. Cada modelo pega o desenho feito no editor e os ajustes da bancada
- * e devolve a peça em fatias: uma região vista de cima e o intervalo de altura que ela ocupa.
- * Quem transforma fatia em malha é o mesh.ts.
- *
- * Toda peça é pensada para imprimir deitada, de frente para cima: z é a altura a partir da mesa
- * de impressão. Na prévia ela aparece em pé, como vai ficar na estante.
+ * Modelos de peça do estúdio: molduras, letreiros, placas, chaveiros e topos. Os que marcam,
+ * cortam ou vão para colorir ficam em models-tools.ts.
  */
 import type { PreviewTemplate } from "@vortex/shared";
-import { currentFontVersion, designColors, designRegion, formatOutline, newId, type Design } from "./design";
+import { currentFontVersion, designRegion, formatOutline, newId, qrToPolys, type Design } from "./design";
+import { area, boundsOf, intersect, offset, rect, shape, subtract, transform, union, unite, type Poly } from "./geometry";
 import {
-  area,
-  boundsOf,
-  intersect,
-  offset,
-  rect,
-  shape,
-  subtract,
-  transform,
-  union,
-  unite,
-  type Bounds,
-  type Poly,
-  type ShapeKind,
-} from "./geometry";
+  baseFields,
+  clean,
+  colorFields,
+  COLORS,
+  num,
+  on,
+  paint,
+  plural,
+  stand,
+  textDesign,
+  type Built,
+  type BuiltObject,
+  type Params,
+  type Slab,
+  type StudioModel,
+} from "./model-kit";
+import { bigLetter, bookmark, coloring, cookieCutter, ejector, stamp } from "./models-tools";
 
-/**
- * De que cor é uma fatia: uma das duas cores da bancada ("a" e "b"), ou uma cor fixa em
- * hexadecimal, que vem das imagens importadas com cores próprias.
- */
-export type SlabColor = "a" | "b" | `#${string}`;
-
-/** A cor de verdade de uma fatia, dados os ajustes da bancada. */
-export const hexOf = (color: SlabColor, params: Params): string =>
-  color === "a" ? String(params.colorA) : color === "b" ? String(params.colorB) : color;
-export type Params = Record<string, number | boolean | string>;
-
-/** Uma fatia da peça: a região vista de cima e de que altura a que altura ela vai. */
-export interface Slab {
-  /** Nome da parte no fatiador. Fatias de mesmo nome formam uma parte só. */
-  part: string;
-  color: SlabColor;
-  region: Poly[];
-  z0: number;
-  z1: number;
-}
-
-export interface BuiltObject {
-  name: string;
-  slabs: Slab[];
-  /**
-   * Só para a prévia: objeto impresso à parte que, montado, fica deitado sob a peça (a base).
-   * `y` é a altura do fundo dele e `z` o centro, no sistema da peça em pé.
-   */
-  lay?: { y: number; z: number };
-}
-
-export interface Built {
-  /** O primeiro objeto é a peça principal. */
-  objects: BuiltObject[];
-  /** Avisos para a bancada: pedaço solto, desenho vazio. */
-  warnings: string[];
-  /** Altura do ponto mais baixo da peça montada, no sistema da peça em pé. */
-  ground: number;
-}
-
-export type Field =
-  | { kind: "mm"; key: string; label: string; hint?: string; range: [number, number, number]; when?: (params: Params) => boolean }
-  | { kind: "toggle"; key: string; label: string; hint?: string }
-  | { kind: "color"; key: "colorA" | "colorB"; label: string; hint: string };
-
-export interface StudioModel {
-  label: string;
-  summary: string;
-  /** O contorno escolhido em "Formato" faz parte da peça? */
-  formats: ShapeKind[] | null;
-  /** A "Borda do desenho" tem efeito neste modelo? */
-  usesBorder: boolean;
-  defaults: Params;
-  groups: { label: string; open?: boolean; fields: Field[] }[];
-  defaultDesign: (font: { url: string; name: string }, text: string) => Design;
-  build: (design: Design, params: Params) => Built | null;
-  /** O que saber antes de fatiar. Só o que decorre da geometria da peça. */
-  printNotes: string[];
-}
-
-const num = (params: Params, key: string) => Number(params[key]);
-const on = (params: Params, key: string) => params[key] === true;
-const plural = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`);
-
-const COLORS = { colorA: "#7B3FE4", colorB: "#F4F4F2" };
-
-const colorFields = (a: [string, string], b: [string, string]): Field[] => [
-  { kind: "color", key: "colorA", label: a[0], hint: a[1] },
-  { kind: "color", key: "colorB", label: b[0], hint: b[1] },
-];
-
-const textDesign =
-  (format: ShapeKind, formatSize: number, textSize: number, y = 0, border = 1.6): StudioModel["defaultDesign"] =>
-  (font, text) => ({
-    format: { kind: format, size: formatSize },
-    objects: [
-      { id: newId(), kind: "text", text, fontUrl: font.url, fontName: font.name, x: 0, y, rotation: 0, size: textSize },
-    ],
-    // Borda 0 = desligada, mas já com uma largura razoável para quando for ligada.
-    border: { enabled: border > 0, width: border || 1.6 },
-  });
-
-// ---- Pé e base de encaixe, comuns a vários modelos ----
-
-/** Quanto do pé entra na base. */
-const TENON = 5;
-const BASE_HEIGHT = 10;
-const SLOT_CLEARANCE = 0.3;
-
-interface Stand {
-  /** Acrescentar à região da peça: é o pé, no mesmo plano dela. */
-  foot: Poly[];
-  base: BuiltObject;
-  ground: number;
-}
-
-/**
- * Pé no plano da peça e base separada com rasgo. O pé termina num trecho reto, o espigão, que
- * entra no rasgo da base. `taper` faz o pé afunilar para cima e abraçar formatos pontudos, como
- * o coração; sem ele o pé é uma barra reta, boa para texto.
- */
-function stand(bounds: Bounds, pieceDepth: number, baseDepth: number, taper: boolean): Stand {
-  const width = bounds.maxX - bounds.minX;
-  const height = bounds.maxY - bounds.minY;
-  const centerX = (bounds.minX + bounds.maxX) / 2;
-  const half = width * (taper ? 0.3 : 0.42);
-  const bottom = bounds.minY - TENON - 1;
-  const top = taper ? bounds.minY + height * 0.2 : bounds.minY + Math.min(3, height * 0.15);
-  const topHalf = taper ? half * 0.62 : half;
-  const foot: Poly = {
-    outer: [
-      [centerX - half, bottom],
-      [centerX + half, bottom],
-      [centerX + half, bottom + TENON],
-      [centerX + topHalf, top],
-      [centerX - topHalf, top],
-      [centerX - half, bottom + TENON],
-    ],
-    holes: [],
-  };
-
-  const baseHalf = half + 15;
-  const plate = [rect(centerX - baseHalf, -baseDepth / 2, centerX + baseHalf, baseDepth / 2)];
-  const slotHalf = (pieceDepth + SLOT_CLEARANCE) / 2;
-  const slot = [rect(centerX - half - SLOT_CLEARANCE, -slotHalf, centerX + half + SLOT_CLEARANCE, slotHalf)];
-  return {
-    foot: [foot],
-    base: {
-      name: "Base",
-      slabs: [
-        { part: "Base", color: "a", region: plate, z0: 0, z1: BASE_HEIGHT - TENON },
-        { part: "Base", color: "a", region: subtract(plate, slot), z0: BASE_HEIGHT - TENON, z1: BASE_HEIGHT },
-      ],
-      lay: { y: bottom + TENON - BASE_HEIGHT, z: pieceDepth / 2 },
-    },
-    ground: bottom + TENON - BASE_HEIGHT,
-  };
-}
-
-const baseFields: Field[] = [
-  {
-    kind: "toggle",
-    key: "withBase",
-    label: "Com base de apoio",
-    hint: "A peça ganha um pé e o arquivo leva uma base separada, com um rasgo onde o pé encaixa.",
-  },
-  {
-    kind: "mm",
-    key: "baseDepth",
-    label: "Profundidade da base",
-    hint: "Da frente para trás.",
-    range: [25, 70, 1],
-    when: (params) => on(params, "withBase"),
-  },
-];
-
-/**
- * Prepara as fatias para virar malha: afina e engorda cada região em um centésimo de milímetro.
- * Na peça não muda nada que se veja, mas desfaz os lugares em que uma região encosta nela mesma
- * por um ponto só (comum depois de recortar uma cor de outra). Esse toque de ponta viraria uma
- * aresta dividida por quatro faces, que o fatiador acusa como malha com defeito.
- */
-const clean = (slabs: Slab[]) =>
-  slabs
-    .filter((slab) => slab.z1 - slab.z0 > 0.01)
-    .map((slab) => ({ ...slab, region: offset(offset(slab.region, -0.01), 0.01) }))
-    .filter((slab) => slab.region.length > 0);
-
-/**
- * A fatia de cima do desenho, a que aparece. O que tem cor própria (imagem importada em várias
- * cores) sai numa fatia por cor; o resto sai na cor "b" da bancada. Todas na mesma altura.
- */
-function paint(part: string, drawn: Poly[], z0: number, z1: number, design: Design): Slab[] {
-  const colored = designColors(design)
-    .map((entry) => ({ hex: entry.hex, region: intersect(entry.region, drawn) }))
-    .filter((entry) => entry.region.length > 0);
-  // O que sobra pode trazer lascas de milésimo de milímetro nas emendas; `clean` some com elas.
-  const plain = colored.length ? subtract(drawn, colored.flatMap((entry) => entry.region)) : drawn;
-  return [
-    { part, color: "b", region: plain, z0, z1 },
-    ...colored.map((entry) => ({ part: `${part} ${entry.hex}`, color: entry.hex as SlabColor, region: entry.region, z0, z1 })),
-  ];
-}
+export { hexOf, type Built, type Field, type Params, type Slab, type StudioModel } from "./model-kit";
 
 // ---- Moldura com fios ----
 
@@ -544,7 +362,7 @@ const plaque: StudioModel = {
 const keychain: StudioModel = {
   label: "Chaveiro com relevo",
   summary: "Plaquinha com furo para a argola e o desenho em relevo.",
-  formats: ["rectangle", "circle", "heart", "square", "hexagon", "diamond"],
+  formats: ["rectangle", "circle", "heart", "square", "hexagon", "diamond", "bone"],
   usesBorder: false,
   defaults: { plateDepth: 2.4, reliefHeight: 1, holeDiameter: 4, holeLeft: true, ...COLORS },
   groups: [
@@ -579,9 +397,14 @@ const keychain: StudioModel = {
     const hole = num(params, "holeDiameter");
     const tabRadius = hole / 2 + 2.6;
     // A aba do furo encosta na borda e sai um pouco para fora, para o furo não comer o desenho.
-    const [cx, cy] = on(params, "holeLeft")
-      ? [bounds.minX - hole * 0.15, (bounds.minY + bounds.maxY) / 2]
-      : [(bounds.minX + bounds.maxX) / 2, bounds.maxY + hole * 0.15];
+    // A borda é medida no ponto da aba, não no extremo do formato: no meio de um osso ou de um
+    // coração ela fica bem abaixo do topo.
+    const midX = (bounds.minX + bounds.maxX) / 2;
+    const midY = (bounds.minY + bounds.maxY) / 2;
+    const left = on(params, "holeLeft");
+    const strip = left ? rect(bounds.minX, midY - 1, midX, midY + 1) : rect(midX - 1, midY, midX + 1, bounds.maxY);
+    const edge = boundsOf(intersect(outline, [strip])) ?? bounds;
+    const [cx, cy] = left ? [edge.minX - hole * 0.15, midY] : [midX, edge.maxY + hole * 0.15];
     const circle = (radius: number) => transform(shape("circle"), radius * 2, 0, cx, cy);
     const plate = subtract(unite(outline, circle(tabRadius)), circle(hole / 2));
     const plateDepth = num(params, "plateDepth");
@@ -591,6 +414,7 @@ const keychain: StudioModel = {
       ...paint("Relevo", relief, plateDepth, plateDepth + num(params, "reliefHeight"), design),
     ];
     const warnings = relief.length === 0 ? ["Não há desenho sobre a plaquinha. Abra o editor e coloque um texto ou uma forma."] : [];
+    if (plate.length > 1) warnings.push("A aba da argola ficou solta da plaquinha. Mude o lado do furo ou o formato.");
     return { objects: [{ name: "Chaveiro", slabs: clean(slabs) }], warnings, ground: boundsOf(plate)!.minY };
   },
 };
@@ -663,6 +487,34 @@ const topper: StudioModel = {
   },
 };
 
+/** Placa que já abre com um QR code. Escuro sobre claro: invertido, muito celular não lê. */
+const qrPlaque: StudioModel = {
+  ...plaque,
+  label: "Placa de QR code",
+  summary: "Placa com QR code em relevo e um texto de chamada. Troque o link no editor.",
+  defaults: { ...plaque.defaults, colorA: "#F4F4F2", colorB: "#1D1D21" },
+  defaultDesign: (font, text) => ({
+    format: { kind: "square", size: 110 },
+    objects: [
+      { id: newId(), kind: "qr", text: "https://vortex3d.com.br", polys: qrToPolys("https://vortex3d.com.br"), x: 0, y: 9, rotation: 0, size: 72 },
+      { id: newId(), kind: "text", text, fontUrl: font.url, fontName: font.name, x: 0, y: -42, rotation: 0, size: 8 },
+    ],
+    border: { enabled: false, width: 1.6 },
+  }),
+  printNotes: [
+    "Mantenha o QR code escuro sobre fundo claro e teste a leitura com o celular antes de entregar.",
+    ...plaque.printNotes,
+  ],
+};
+
+const petTag: StudioModel = {
+  ...keychain,
+  label: "Plaquinha de pet",
+  summary: "Plaquinha de coleira em osso ou outro formato, com furo para a argola.",
+  defaults: { ...keychain.defaults, holeLeft: false },
+  defaultDesign: textDesign("bone", 48, 8, 0, 0),
+};
+
 /** Qual modelo de peça cada produto usa. A caixinha vira placa: é a tampa com o desenho em relevo. */
 export const MODELS: Record<PreviewTemplate, StudioModel> = {
   string_art: stringArt,
@@ -672,6 +524,14 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   box: plaque,
   keychain,
   cake_topper: topper,
+  cookie_cutter: cookieCutter,
+  stamp,
+  ejector,
+  coloring,
+  bookmark,
+  big_letter: bigLetter,
+  qr_plaque: qrPlaque,
+  pet_tag: petTag,
 };
 
 /** Tamanho da peça principal deitada na mesa, em mm. */

@@ -212,6 +212,13 @@ export const SHAPES = {
   diamond: () => fitWidth(rounded([[0, 0.62], [0.5, 0], [0, -0.62], [-0.5, 0]], 0.04), 1),
   square: () => fitWidth(rounded([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]], 0.08), 1),
   rectangle: () => fitWidth(rounded([[-0.5, -0.3], [0.5, -0.3], [0.5, 0.3], [-0.5, 0.3]], 0.06), 1),
+  /** Tira em pé, três vezes e meia mais alta que larga. */
+  strip: () => fitWidth(rounded([[-0.5, -1.75], [0.5, -1.75], [0.5, 1.75], [-0.5, 1.75]], 0.15), 1),
+  bone: () => {
+    const knob = (x: number, y: number) => mapPoints([normalize(regular(48))], ([px, py]) => [(px * 0.32 + x) * 100, (py * 0.32 + y) * 100]);
+    const big = [rect(-34, -15, 34, 15), ...knob(-0.34, 0.12), ...knob(-0.34, -0.12), ...knob(0.34, 0.12), ...knob(0.34, -0.12)];
+    return fitWidth(union(big), 1);
+  },
   hexagon: () => fitWidth(rounded(regular(6, Math.PI / 6), 0.03), 1),
   triangle: () => fitWidth(rounded(regular(3, Math.PI / 2), 0.03), 1),
   star: () => {
@@ -232,6 +239,8 @@ export const SHAPE_LABELS: Record<ShapeKind, string> = {
   diamond: "Losango",
   square: "Quadrado",
   rectangle: "Retângulo",
+  strip: "Tira",
+  bone: "Osso",
   hexagon: "Hexágono",
   triangle: "Triângulo",
   star: "Estrela",
