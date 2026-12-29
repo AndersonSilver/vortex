@@ -4,22 +4,33 @@ Loja de impressão 3D: site (`apps/web`), API (`apps/api`) e tipos em comum (`pa
 
 ## Rodar no computador
 
+Na raiz do projeto, uma vez:
+
 ```bash
 pnpm install
-docker compose up -d postgres minio        # Postgres na 5433, MinIO na 9010
+docker compose up -d postgres minio
 pnpm --filter @vortex/shared build
+```
 
-# API (porta 3333). Ela aplica as migrations sozinha ao subir.
+Postgres sobe na 5433 e o MinIO na 9010. Depois, a API (porta 3333) num terminal:
+
+```bash
+set -a && source .env && set +a
 cd apps/api
-DATABASE_URL=postgres://vortex:<POSTGRES_PASSWORD do .env>@localhost:5433/vortex TZ=UTC pnpm dev
+DATABASE_URL="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5433/$POSTGRES_DB" TZ=UTC pnpm dev
+```
 
-# Site (porta 5173), em outro terminal
+E o site (porta 5173) em outro:
+
+```bash
 cd apps/web
 pnpm dev
 ```
 
-A API lê as variáveis do ambiente, não do `.env` da raiz. Passe o `DATABASE_URL` na linha de
-comando (como acima) ou exporte o `.env` antes. Para criar o usuário admin: `pnpm seed`.
+A API lê as variáveis do ambiente, não do `.env` da raiz; por isso o `source .env` antes. O
+`DATABASE_URL` vai montado na linha de comando para apontar sempre para o Postgres local, seja
+qual for o valor gravado no `.env`. A API aplica as migrations sozinha ao subir. Para criar o
+usuário admin: `pnpm seed`, com as mesmas variáveis.
 
 ## Personalizados
 
