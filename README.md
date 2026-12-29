@@ -45,22 +45,24 @@ Ferramenta do admin para gerar arquivo de impressão (`.3mf`). Só quem entra co
   fina e modelos prontos. "Usar no modelo" devolve o desenho para a bancada.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-Tipos de peça: moldura com fios e base, letreiro recortado, recorte em pé sobre base, placa com
-relevo, placa de QR code, chaveiro, plaquinha de pet, topo de bolo, letra grande com nome,
-marcador de página, desenho para colorir, cortador com marcador, carimbo com cabo e ejetor de doce. O código fica em `apps/web/src/studio`:
+São 28 tipos de peça, em cinco seções: letreiros e placas (com Pix, Wi-Fi e QR code), chaveiros e
+etiquetas (com NFC), festa e confeitaria, casa e escritório, criança e escola. Em quase todos,
+"Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
 
 - `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
 - `design.ts`: o desenho que o editor produz. `trace.ts`: separa PNG/JPG em cores chapadas e
   contorna cada uma; `ImportImageDialog.tsx` é a tela onde isso é ajustado.
-- `models.ts` e `models-tools.ts`: os tipos de peça; `model-kit.ts`, o que eles têm em comum. Cada um devolve fatias (uma região e o intervalo de altura).
+- `models.ts`, `models-tools.ts` e `models-goods.ts`: os tipos de peça; `model-kit.ts`, o que eles têm em comum. Cada um devolve fatias (uma região e o intervalo de altura).
   Fatia tem cor "a" ou "b" (as duas da bancada) ou uma cor fixa, vinda de imagem importada.
+- `packages/shared/src/qr-content.ts`: o conteúdo do QR code de Pix, Wi-Fi e WhatsApp, com testes.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
 
 Tipo de peça novo é uma entrada em `models.ts` e um valor em `PREVIEW_TEMPLATES`. O projeto em
 andamento de cada modelo e os desenhos salvos ficam no navegador (localStorage), não no banco.
 
 A migration `Personalization` cria 12 fontes, 10 cores e 6 modelos; a `StringArtProduct`, o da
-moldura com fios; a `StudioCatalog`, mais 8. Fonte nova: envie o TTF ou OTF na aba Fontes do cadastro.
+moldura com fios; a `StudioCatalog` e a
+`StudioCatalogTwo`, os outros 21. Fonte nova: envie o TTF ou OTF na aba Fontes do cadastro.
 
 As tabelas ainda têm colunas de quando os produtos eram encomendados pelo site (tamanhos,
 preços, `personalized_orders`, `store_settings.whatsapp_number`). O estúdio não usa nenhuma.

@@ -1,60 +1,38 @@
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  PREVIEW_TEMPLATE_LABELS as MODEL_LABELS,
-  type PersonalizationColorDTO,
+  MODEL_CATEGORIES,
+  MODEL_CATEGORY_LABELS,
+  PREVIEW_TEMPLATE_LABELS,
+  TEMPLATE_CATEGORY,
+  type ModelCategory,
   type PersonalizationFontDTO,
   type PersonalizedProductDTO,
 } from "@vortex/shared";
-import {
-  usePersonalizationColors,
-  usePersonalizationFonts,
-  usePersonalizedProducts,
-} from "../hooks/usePersonalization";
-import { Preview25D } from "../components/personalizer/Preview25D";
-import { luminance } from "../lib/personalization";
+import { usePersonalizationFonts, usePersonalizedProducts } from "../hooks/usePersonalization";
+import { MODELS } from "../studio/models";
+import { ModelThumb } from "../studio/parts";
+import "../studio/studio.css";
 
-/** Card do modelo. Sem foto cadastrada, mostra o texto de exemplo do produto. */
-function ShowcaseCard({
-  product,
-  fonts,
-  colors,
-  index,
-}: {
-  product: PersonalizedProductDTO;
-  fonts: PersonalizationFontDTO[];
-  colors: PersonalizationColorDTO[];
-  index: number;
-}) {
+const searchable = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/-/g, " ").toLowerCase();
+
+/** Card do modelo. Sem foto cadastrada, mostra a própria peça, com o desenho com que ela abre. */
+function ModelCard({ product, fonts }: { product: PersonalizedProductDTO; fonts: PersonalizationFontDTO[] }) {
+  const model = MODELS[product.previewTemplate];
   const font = fonts.find((item) => product.fontIds.includes(item.id));
-  const allowed = colors.filter((item) => product.colorIds.includes(item.id));
-  // Cor escura some no fundo escuro do card; a vitrine só usa as que aparecem bem.
-  const showy = allowed.filter((item) => luminance(item.hex) > 60);
-  const palette = showy.length ? showy : allowed;
-  // Cada card pega uma cor diferente da paleta do produto, para a vitrine não sair toda igual.
-  const color = palette.length ? palette[(index * 3 + 1) % palette.length] : undefined;
+  const example = product.textFields[0]?.placeholder || "Maria";
+  const design = useMemo(
+    () => (font ? model.defaultDesign({ url: font.fileUrl, name: font.name }, example) : null),
+    [model, font, example],
+  );
 
   return (
     <Link to={`/personalizados/${product.slug}`} className="product-card pz-card">
-      <div className="product-img">
-        {product.imageUrl ? (
-          <img src={product.imageUrl} alt="" />
-        ) : (
-          font &&
-          color && (
-            <Preview25D
-              state={{
-                template: product.previewTemplate,
-                lines: product.textFields.map((field) => field.placeholder || field.label),
-                fontUrl: font.fileUrl,
-                colorHex: color.hex,
-                finish: color.finish,
-              }}
-            />
-          )
-        )}
+      <div className="product-img pz-card-thumb">
+        {product.imageUrl ? <img src={product.imageUrl} alt="" /> : design && <ModelThumb model={model} design={design} params={model.defaults} />}
       </div>
       <div className="product-info">
-        <div className="product-cat">{MODEL_LABELS[product.previewTemplate]}</div>
+        <div className="product-cat">{PREVIEW_TEMPLATE_LABELS[product.previewTemplate]}</div>
         <div className="product-name">{product.name}</div>
         <div className="product-desc">{product.description}</div>
         <div className="product-footer">
@@ -66,10 +44,23 @@ function ShowcaseCard({
   );
 }
 
-export function PersonalizedShowcasePage() {
+/** Lista de modelos do estúdio, por seção, com busca. */
+export default function PersonalizedShowcasePage() {
   const { data: products = [], isLoading, isError } = usePersonalizedProducts();
   const { data: fonts = [] } = usePersonalizationFonts();
-  const { data: colors = [] } = usePersonalizationColors();
+  const [category, setCategory] = useState<ModelCategory | "all">("all");
+  const [search, setSearch] = useState("");
+
+  const term = searchable(search.trim());
+  const visible = products.filter(
+    (product) =>
+      (category === "all" || TEMPLATE_CATEGORY[product.previewTemplate] === category) &&
+      searchable(`${product.name} ${product.description} ${PREVIEW_TEMPLATE_LABELS[product.previewTemplate]}`).includes(term),
+  );
+  const sections = MODEL_CATEGORIES.map((key) => ({
+    key,
+    items: visible.filter((product) => TEMPLATE_CATEGORY[product.previewTemplate] === key),
+  })).filter((section) => section.items.length > 0);
 
   return (
     <div className="section pz-showcase">
@@ -88,11 +79,41 @@ export function PersonalizedShowcasePage() {
         ) : products.length === 0 ? (
           <p className="pz-empty">Nenhum modelo ativo. Ative ou cadastre um em Modelos do estúdio, no painel.</p>
         ) : (
-          <div className="product-grid">
-            {products.map((product, index) => (
-              <ShowcaseCard key={product.id} product={product} fonts={fonts} colors={colors} index={index} />
+          <>
+            <div className="pz-filters">
+              <input
+                type="search"
+                value={search}
+                placeholder="Buscar modelo"
+                aria-label="Buscar modelo"
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <div className="pz-chips">
+                {(["all", ...MODEL_CATEGORIES] as const).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`pz-chip${category === key ? " active" : ""}`}
+                    aria-pressed={category === key}
+                    onClick={() => setCategory(key)}
+                  >
+                    {key === "all" ? "Todos" : MODEL_CATEGORY_LABELS[key]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {sections.length === 0 && <p className="pz-empty">Nenhum modelo com esse filtro.</p>}
+            {sections.map((section) => (
+              <section key={section.key} className="pz-section">
+                <h2>{MODEL_CATEGORY_LABELS[section.key]}</h2>
+                <div className="product-grid">
+                  {section.items.map((product) => (
+                    <ModelCard key={product.id} product={product} fonts={fonts} />
+                  ))}
+                </div>
+              </section>
             ))}
-          </div>
+          </>
         )}
       </div>
     </div>

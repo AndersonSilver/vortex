@@ -33,7 +33,6 @@ export const cookieCutter: StudioModel = {
   summary: "Corta a massa pelo contorno e marca o desenho com uma segunda peça.",
   formats: ["heart", "circle", "square", "rectangle", "hexagon", "star", "bone"],
   usesBorder: true,
-  mirrored: true,
   elevation: 0.7,
   defaults: { byFormat: true, height: 14, wall: 1.2, blade: 0.6, flange: 4, withMarker: true, markDepth: 2, ...COLORS },
   groups: [
@@ -88,12 +87,14 @@ export const cookieCutter: StudioModel = {
       warnings.push(`O contorno sai em ${outline.length} pedaços. Ligue ou aumente a borda do desenho até virar um só.`);
     }
     const objects = [{ name: "Cortador", slabs: clean(cutter) }];
+    const flat: Slab[] = [{ part: "Cortador", color: "a", region: mirror(offset(outline, wall)), z0: 0, z1: 1 }];
     if (on(params, "withMarker")) {
       const plate = offset(outline, -0.6);
       // Imagem em várias cores marca só as linhas; cheia, viraria uma placa lisa.
       const marks = designColors(design).length > 1 ? lineArt(design, drawn, 1) : drawn;
       const relief = intersect(mirror(marks), plate);
       if (relief.length === 0) warnings.push("Não há desenho para marcar dentro do contorno.");
+      flat.push({ part: "Marca", color: "b", region: mirror(relief), z0: 1, z1: 2 });
       objects.push({
         name: "Marcador",
         slabs: clean([
@@ -102,7 +103,7 @@ export const cookieCutter: StudioModel = {
         ]),
       });
     }
-    return { objects, warnings, ground: bounds.minY - wall - num(params, "flange") };
+    return { objects, warnings, flat, ground: bounds.minY - wall - num(params, "flange") };
   },
 };
 
@@ -113,7 +114,6 @@ export const stamp: StudioModel = {
   summary: "Placa com o desenho em relevo espelhado e um cabo que encaixa atrás.",
   formats: ["circle", "square", "rectangle", "heart", "hexagon"],
   usesBorder: false,
-  mirrored: true,
   elevation: 0.7,
   defaults: { plateDepth: 6, reliefHeight: 2.5, rim: false, handleLength: 35, handleDiameter: 16, ...COLORS },
   groups: [
@@ -154,6 +154,10 @@ export const stamp: StudioModel = {
     return {
       objects: [{ name: "Carimbo", slabs: clean(slabs) }, handle(num(params, "handleDiameter") / 2, num(params, "handleLength"))],
       warnings,
+      flat: [
+        { part: "Placa", color: "a", region: mirror(outline), z0: 0, z1: 1 },
+        { part: "Relevo", color: "b", region: mirror(relief), z0: 1, z1: 2 },
+      ],
       ground: bounds.minY,
     };
   },
@@ -166,7 +170,6 @@ export const ejector: StudioModel = {
   summary: "Tubo no formato do doce e um êmbolo que marca o desenho e empurra para fora.",
   formats: ["circle", "heart", "square", "hexagon"],
   usesBorder: false,
-  mirrored: true,
   elevation: 0.7,
   defaults: { tubeHeight: 35, wall: 1.6, clearance: 0.4, reliefHeight: 1.6, ...COLORS },
   groups: [
@@ -221,6 +224,10 @@ export const ejector: StudioModel = {
         handle(radius, tubeHeight + 15, at),
       ],
       warnings: relief.length === 0 ? ["Não há desenho no êmbolo: o doce sai liso."] : [],
+      flat: [
+        { part: "Êmbolo", color: "a", region: mirror(cavity), z0: 0, z1: 1 },
+        { part: "Marca", color: "b", region: mirror(relief), z0: 1, z1: 2 },
+      ],
       ground: bounds.minY - wall,
     };
   },
@@ -355,6 +362,15 @@ export const bigLetter: StudioModel = {
       { id: newId(), kind: "text", text, fontUrl: font.url, fontName: font.name, x: 0, y: -8, rotation: 0, size: 30 },
     ],
     border: { enabled: true, width: 3 },
+  }),
+  rename: (design, name) => ({
+    ...design,
+    // A primeira camada é a inicial; o primeiro texto depois dela, o nome.
+    objects: design.objects.map((object, index) => {
+      if (object.kind !== "text") return object;
+      if (index === 0) return { ...object, text: [...name][0].toUpperCase() };
+      return design.objects.findIndex((other, i) => i > 0 && other.kind === "text") === index ? { ...object, text: name } : object;
+    }),
   }),
   printNotes: ["O contorno do nome vai até a mesa, então o que passa da letra não precisa de suporte.", "Peça grossa: com 10% a 15% de preenchimento já fica firme."],
   build(design, params) {

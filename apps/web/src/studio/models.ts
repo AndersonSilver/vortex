@@ -2,9 +2,8 @@
  * Modelos de peça do estúdio: molduras, letreiros, placas, chaveiros e topos. Os que marcam,
  * cortam ou vão para colorir ficam em models-tools.ts.
  */
-import type { PreviewTemplate } from "@vortex/shared";
 import { currentFontVersion, designRegion, formatOutline, newId, qrToPolys, type Design } from "./design";
-import { area, boundsOf, intersect, offset, rect, shape, subtract, transform, union, unite, type Poly } from "./geometry";
+import { area, boundsOf, intersect, offset, rect, subtract, union, unite, type Poly } from "./geometry";
 import {
   baseFields,
   clean,
@@ -14,6 +13,7 @@ import {
   on,
   paint,
   plural,
+  ringTab,
   stand,
   textDesign,
   type Built,
@@ -22,6 +22,21 @@ import {
   type Slab,
   type StudioModel,
 } from "./model-kit";
+import { isPixContent, isWifiContent, type PreviewTemplate } from "@vortex/shared";
+import {
+  canOpener,
+  foldingBox,
+  lamp,
+  layeredSign,
+  nameKeychain,
+  nfcKeychain,
+  penHolder,
+  pot,
+  puzzle,
+  qrMissing,
+  roller,
+  tray,
+} from "./models-goods";
 import { bigLetter, bookmark, coloring, cookieCutter, ejector, stamp } from "./models-tools";
 
 export { hexOf, type Built, type Field, type Params, type Slab, type StudioModel } from "./model-kit";
@@ -394,21 +409,10 @@ const keychain: StudioModel = {
     const outline = formatOutline(design);
     const bounds = boundsOf(outline);
     if (!bounds) return null;
-    const hole = num(params, "holeDiameter");
-    const tabRadius = hole / 2 + 2.6;
-    // A aba do furo encosta na borda e sai um pouco para fora, para o furo não comer o desenho.
-    // A borda é medida no ponto da aba, não no extremo do formato: no meio de um osso ou de um
-    // coração ela fica bem abaixo do topo.
-    const midX = (bounds.minX + bounds.maxX) / 2;
-    const midY = (bounds.minY + bounds.maxY) / 2;
-    const left = on(params, "holeLeft");
-    const strip = left ? rect(bounds.minX, midY - 1, midX, midY + 1) : rect(midX - 1, midY, midX + 1, bounds.maxY);
-    const edge = boundsOf(intersect(outline, [strip])) ?? bounds;
-    const [cx, cy] = left ? [edge.minX - hole * 0.15, midY] : [midX, edge.maxY + hole * 0.15];
-    const circle = (radius: number) => transform(shape("circle"), radius * 2, 0, cx, cy);
-    const plate = subtract(unite(outline, circle(tabRadius)), circle(hole / 2));
+    const { tab, hole } = ringTab(outline, num(params, "holeDiameter"), on(params, "holeLeft"));
+    const plate = subtract(unite(outline, tab), hole);
     const plateDepth = num(params, "plateDepth");
-    const relief = subtract(intersect(designRegion(design), outline), circle(tabRadius));
+    const relief = subtract(intersect(designRegion(design), outline), tab);
     const slabs: Slab[] = [
       { part: "Plaquinha", color: "a", region: plate, z0: 0, z1: plateDepth },
       ...paint("Relevo", relief, plateDepth, plateDepth + num(params, "reliefHeight"), design),
@@ -507,6 +511,30 @@ const qrPlaque: StudioModel = {
   ],
 };
 
+/** Placa de QR code para um uso certo: abre com o texto da placa e avisa enquanto falta o conteúdo. */
+const qrPurpose = (qr: "pix" | "wifi", label: string, matches: (text: string) => boolean, message: string): StudioModel => ({
+  ...qrPlaque,
+  label,
+  qr,
+  build(design, params) {
+    const built = qrPlaque.build(design, params);
+    return built && { ...built, warnings: [...qrMissing(design, matches, message), ...built.warnings] };
+  },
+});
+
+const pixPlaque = qrPurpose(
+  "pix",
+  "Placa Pix",
+  isPixContent,
+  "O QR code ainda é de exemplo. No editor, clique nele, depois em “Trocar conteúdo do QR code”, e informe a chave Pix.",
+);
+const wifiPlaque = qrPurpose(
+  "wifi",
+  "Placa de Wi-Fi",
+  isWifiContent,
+  "O QR code ainda é de exemplo. No editor, clique nele, depois em “Trocar conteúdo do QR code”, e informe a rede e a senha.",
+);
+
 const petTag: StudioModel = {
   ...keychain,
   label: "Plaquinha de pet",
@@ -532,12 +560,31 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   big_letter: bigLetter,
   qr_plaque: qrPlaque,
   pet_tag: petTag,
+  layered_sign: layeredSign,
+  name_keychain: nameKeychain,
+  nfc_keychain: nfcKeychain,
+  pix_plaque: pixPlaque,
+  wifi_plaque: wifiPlaque,
+  pot,
+  tray,
+  pen_holder: penHolder,
+  roller,
+  lamp,
+  puzzle,
+  can_opener: canOpener,
+  folding_box: foldingBox,
 };
 
 /** Tamanho da peça principal deitada na mesa, em mm. */
 export function pieceSize(built: Built): { width: number; height: number; depth: number } | null {
   const main = built.objects[0];
   if (!main) return null;
+  const wrapped = main.slabs.find((slab) => slab.wrap);
+  if (wrapped) {
+    // Relevo num cilindro: o tamanho é o do cilindro com o relevo.
+    const width = Math.max(...main.slabs.map((slab) => (slab.wrap ? (slab.wrap.radius + slab.z1) * 2 : 0)));
+    return { width, height: width, depth: Math.max(...main.slabs.map((slab) => (slab.wrap ? 0 : slab.z1))) };
+  }
   const bounds = boundsOf(union(main.slabs.flatMap((slab) => slab.region)));
   if (!bounds) return null;
   return {
@@ -546,6 +593,10 @@ export function pieceSize(built: Built): { width: number; height: number; depth:
     depth: Math.max(...main.slabs.map((slab) => slab.z1)),
   };
 }
+
+/** As fatias que representam a peça num desenho plano, da mais baixa para a mais alta. */
+export const flatSlabs = (built: Built | null): Slab[] =>
+  [...(built?.flat ?? built?.objects[0]?.slabs ?? [])].sort((a, b) => a.z1 - b.z1);
 
 const builtCache = new WeakMap<Design, WeakMap<Params, { model: StudioModel; fonts: number; built: Built | null }>>();
 

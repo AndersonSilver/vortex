@@ -11,6 +11,7 @@
  */
 import { designColors, newId, objectOutline, type Design } from "./design";
 import {
+  boundsOf,
   intersect,
   mapPoints,
   normalize,
@@ -25,14 +26,14 @@ import {
 } from "./geometry";
 
 /**
- * De que cor é uma fatia: uma das duas cores da bancada ("a" e "b"), ou uma cor fixa em
+ * De que cor é uma fatia: uma das cores da bancada ("a", "b" e, em alguns modelos, "c"), ou uma cor fixa em
  * hexadecimal, que vem das imagens importadas com cores próprias.
  */
-export type SlabColor = "a" | "b" | `#${string}`;
+export type SlabColor = "a" | "b" | "c" | `#${string}`;
 
 /** A cor de verdade de uma fatia, dados os ajustes da bancada. */
 export const hexOf = (color: SlabColor, params: Params): string =>
-  color === "a" ? String(params.colorA) : color === "b" ? String(params.colorB) : color;
+  color === "a" ? String(params.colorA) : color === "b" ? String(params.colorB) : color === "c" ? String(params.colorC) : color;
 export type Params = Record<string, number | boolean | string>;
 
 /** Uma fatia da peça: a região vista de cima e de que altura a que altura ela vai. */
@@ -43,6 +44,11 @@ export interface Slab {
   region: Poly[];
   z0: number;
   z1: number;
+  /**
+   * Fatia enrolada num cilindro em pé: o x da região corre em volta dele, o y é a altura, e
+   * z0 a z1 é a distância até o raio dado (para fora). x = 0 fica de frente.
+   */
+  wrap?: { radius: number };
 }
 
 export interface BuiltObject {
@@ -55,6 +61,10 @@ export interface BuiltObject {
   lay?: { y: number; z: number };
   /** Só para a prévia: quanto o objeto anda na profundidade quando a peça está montada. */
   shiftZ?: number;
+  /** Só para a prévia: impresso com a frente na mesa; montado, a frente vira para quem olha. */
+  faceDown?: boolean;
+  /** Só para a prévia: impresso de cabeça para baixo e usado como tampa. `y` é a altura do topo. */
+  lid?: { y: number };
 }
 
 export interface Built {
@@ -64,12 +74,19 @@ export interface Built {
   warnings: string[];
   /** Altura do ponto mais baixo da peça montada, no sistema da peça em pé. */
   ground: number;
+  /** Dicas de impressão que dependem dos ajustes, como a altura de uma pausa. */
+  notes?: string[];
+  /**
+   * O que a miniatura e a mesa do editor mostram, quando a peça vista de cima não serve: relevo
+   * enrolado num cilindro, desenho impresso virado para baixo ou peça espelhada. Sem isto, vale o 1º objeto.
+   */
+  flat?: Slab[];
 }
 
 export type Field =
-  | { kind: "mm"; key: string; label: string; hint?: string; range: [number, number, number]; when?: (params: Params) => boolean }
+  | { kind: "mm"; key: string; label: string; hint?: string; range: [number, number, number]; /** Padrão: mm. Vazio para contagem. */ unit?: string; when?: (params: Params) => boolean }
   | { kind: "toggle"; key: string; label: string; hint?: string }
-  | { kind: "color"; key: "colorA" | "colorB"; label: string; hint: string };
+  | { kind: "color"; key: "colorA" | "colorB" | "colorC"; label: string; hint: string };
 
 export interface StudioModel {
   label: string;
@@ -78,8 +95,6 @@ export interface StudioModel {
   formats: ShapeKind[] | null;
   /** A "Borda do desenho" tem efeito neste modelo? */
   usesBorder: boolean;
-  /** A peça sai espelhada, porque marca ou corta outra coisa. O editor a mostra do lado legível. */
-  mirrored?: boolean;
   /** Ângulo inicial da câmera acima da peça, em radianos. Maior nas peças em que o fundo importa. */
   elevation?: number;
   defaults: Params;
@@ -88,6 +103,10 @@ export interface StudioModel {
   build: (design: Design, params: Params) => Built | null;
   /** O que saber antes de fatiar. Só o que decorre da geometria da peça. */
   printNotes: string[];
+  /** Troca o nome da peça, para gerar várias de uma vez. Sem isto, troca o primeiro texto. */
+  rename?: (design: Design, name: string) => Design;
+  /** O que o QR code deste modelo costuma levar: é com ele que a tela de QR code abre. */
+  qr?: "pix" | "wifi";
 }
 
 export const num = (params: Params, key: string) => Number(params[key]);
@@ -249,6 +268,40 @@ export const socketPlate = (part: string, region: Poly[], depth: number): Slab[]
   { part, color: "a", region: subtract(region, disc(PEG_RADIUS + PEG_CLEARANCE)), z0: 0, z1: SOCKET },
   { part, color: "a", region, z0: SOCKET, z1: depth },
 ];
+
+// ---- Aba da argola, comum a chaveiros ----
+
+/**
+ * Aba e furo da argola. A aba encosta na borda e sai um pouco para fora, para o furo não comer
+ * o desenho. A borda é medida no ponto da aba, não no extremo do formato: no meio de um osso ou
+ * de um coração ela fica bem abaixo do topo. `out` é quanto o centro do furo passa dela.
+ */
+export function ringTab(outline: Poly[], diameter: number, left: boolean, out = diameter * 0.15): { tab: Poly[]; hole: Poly[] } {
+  const bounds = boundsOf(outline)!;
+  const midX = (bounds.minX + bounds.maxX) / 2;
+  const midY = (bounds.minY + bounds.maxY) / 2;
+  const strip = left ? rect(bounds.minX, midY - 1, midX, midY + 1) : rect(midX - 1, midY, midX + 1, bounds.maxY);
+  const edge = boundsOf(intersect(outline, [strip])) ?? bounds;
+  const [cx, cy] = left ? [edge.minX - out, midY] : [midX, edge.maxY + out];
+  const circle = (radius: number) => transform(shape("circle"), radius * 2, 0, cx, cy);
+  return { tab: circle(diameter / 2 + 2.6), hole: circle(diameter / 2) };
+}
+
+/** Altura do desenho embutido numa face impressa contra a mesa. */
+export const INLAY = 0.6;
+
+/**
+ * Placa impressa com a frente contra a mesa, com o desenho embutido na própria face: sai lisa,
+ * em duas cores, sem relevo. As regiões entram do lado legível e saem espelhadas.
+ */
+export const inlaidFace = (part: string, outline: Poly[], drawn: Poly[], depth: number, design: Design): Slab[] => {
+  const face = mirror(outline);
+  return [
+    { part, color: "a", region: subtract(face, mirror(drawn)), z0: 0, z1: INLAY },
+    ...paint("Desenho", drawn, 0, INLAY, design).map((slab) => ({ ...slab, region: mirror(slab.region) })),
+    { part, color: "a", region: face, z0: INLAY, z1: depth },
+  ];
+};
 
 /** Cabo cilíndrico impresso em pé, com o pino para cima. `at` é a altura da placa na prévia. */
 export const handle = (radius: number, length: number, at = 0): BuiltObject => ({

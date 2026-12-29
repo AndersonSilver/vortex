@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ensureFont, fontReady, type Design } from "./design";
 import { boundsOf, toSvgPath } from "./geometry";
-import { buildPiece, hexOf, type Params, type StudioModel } from "./models";
+import { buildPiece, flatSlabs, hexOf, type Params, type StudioModel } from "./models";
 
 /**
  * Garante que as fontes dos textos do desenho estejam na memória. Devolve um contador que muda
@@ -34,12 +34,12 @@ export function useDesignFonts(design: Design | null): number {
 export function ModelThumb({ model, design, params }: { model: StudioModel; design: Design; params: Params }) {
   const fontTick = useDesignFonts(design);
   const drawing = useMemo(() => {
-    const main = buildPiece(model, design, params)?.objects[0];
-    const bounds = main ? boundsOf(main.slabs.flatMap((slab) => slab.region)) : null;
-    if (!main || !bounds) return null;
+    const slabs = flatSlabs(buildPiece(model, design, params));
+    const bounds = boundsOf(slabs.flatMap((slab) => slab.region));
+    if (!bounds) return null;
     return {
       bounds,
-      slabs: [...main.slabs].sort((a, b) => a.z1 - b.z1).map((slab) => ({ path: toSvgPath(slab.region), color: slab.color })),
+      slabs: slabs.map((slab) => ({ path: toSvgPath(slab.region), color: slab.color })),
     };
     // fontTick: os contornos de texto só existem depois que a fonte chega.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -69,12 +69,14 @@ export function MmSlider({
   hint,
   value,
   range: [min, max, step],
+  unit = "mm",
   onChange,
 }: {
   label: string;
   hint?: string;
   value: number;
   range: readonly [number, number, number];
+  unit?: string;
   onChange: (value: number) => void;
 }) {
   const clamp = (raw: number) => Math.min(max, Math.max(min, Number.isFinite(raw) ? raw : min));
@@ -89,7 +91,7 @@ export function MmSlider({
           step={step}
           value={value}
           onChange={(event) => onChange(clamp(parseFloat(event.target.value)))}
-          aria-label={`${label}, em milímetros`}
+          aria-label={unit === "mm" ? `${label}, em milímetros` : label}
         />
       </label>
       {hint && <p>{hint}</p>}
@@ -103,8 +105,8 @@ export function MmSlider({
         aria-label={label}
       />
       <div className="st-slider-scale">
-        <span>{min} mm</span>
-        <span>{max} mm</span>
+        <span>{min} {unit}</span>
+        <span>{max} {unit}</span>
       </div>
     </div>
   );

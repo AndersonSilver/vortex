@@ -34,9 +34,10 @@ import {
   type ShapeKind,
 } from "./geometry";
 import { ICONS } from "./icons";
-import { buildPiece, hexOf, type Params, type StudioModel } from "./models";
+import { buildPiece, flatSlabs, hexOf, type Params, type StudioModel } from "./models";
 import { ModelThumb, StudioDialog, useDesignFonts, type DialogRequest } from "./parts";
 import { ImportImageDialog } from "./ImportImageDialog";
+import { QrDialog } from "./QrDialog";
 
 /** Mais fino que isto não sai direito com bico 0,4 (dois filetes). */
 const MIN_LINE = 0.8;
@@ -103,6 +104,8 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   const [saved, setSaved] = useState<SavedDesign[]>(loadSavedDesigns);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
+  /** Tela de QR code aberta: para criar um novo ou trocar o conteúdo de um que já existe. */
+  const [qrFor, setQrFor] = useState<"new" | { id: string; text: string } | null>(null);
   /** Foto ou desenho escolhido, esperando na tela de importação. */
   const [importing, setImporting] = useState<File | null>(null);
 
@@ -202,19 +205,8 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   }
 
   function addQr() {
-    setDialog({
-      title: "QR code",
-      label: "O que ele deve abrir? Cole o link ou o texto.",
-      initial: "https://vortex3d.com.br",
-      confirmLabel: "Criar QR code",
-      onConfirm: (text) => {
-        try {
-          addObject({ id: newId(), kind: "qr", text, polys: qrToPolys(text), x: 0, y: 0, rotation: 0, size: 40 });
-        } catch {
-          showToast("Esse conteúdo é longo demais para um QR code.", "error");
-        }
-      },
-    });
+    setPopover(null);
+    setQrFor("new");
   }
 
   /** SVG já é vetor e entra direto. PNG e JPG passam pela tela de importação, que separa as cores. */
@@ -385,7 +377,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   // Atalhos de teclado. Não valem enquanto se digita num campo.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (dialog || importing) return;
+      if (dialog || importing || qrFor) return;
       const target = event.target as HTMLElement;
       const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
@@ -429,16 +421,13 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [committed, selectedId, undo, redo, removeObject, patchObject, dialog, importing]);
+  }, [committed, selectedId, undo, redo, removeObject, patchObject, dialog, importing, qrFor]);
 
   // ---- O que a mesa desenha ----
 
   // A peça vista de cima, feita das mesmas fatias que viram o arquivo: a mesa mostra o que sai.
   const piece = useMemo(() => {
-    const main = buildPiece(model, design, params)?.objects[0];
-    return main
-      ? [...main.slabs].sort((a, b) => a.z1 - b.z1).map((slab) => ({ path: toSvgPath(slab.region), color: slab.color }))
-      : [];
+    return flatSlabs(buildPiece(model, design, params)).map((slab) => ({ path: toSvgPath(slab.region), color: slab.color }));
     // fontTick: os contornos de texto só existem depois que a fonte chega.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, design, params, fontTick]);
@@ -669,21 +658,9 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
               </>
             )}
             {selected.kind === "qr" && (
-              <label className="st-prop st-prop-text">
-                Conteúdo do QR code
-                <input
-                  value={selected.text}
-                  maxLength={300}
-                  onChange={(event) => {
-                    const text = event.target.value;
-                    try {
-                      patchObject(selected.id, { text, polys: text.trim() ? qrToPolys(text) : selected.polys }, "qr");
-                    } catch {
-                      showToast("Esse conteúdo é longo demais para um QR code.", "error");
-                    }
-                  }}
-                />
-              </label>
+              <button type="button" className="st-mini" onClick={() => setQrFor({ id: selected.id, text: selected.text })}>
+                Trocar conteúdo do QR code
+              </button>
             )}
             <label className="st-prop st-prop-num">
               {selected.kind === "text" ? "Altura (mm)" : "Largura (mm)"}
@@ -852,7 +829,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
                 </g>
               ))}
 
-              <g pointerEvents="none" transform={model.mirrored ? "scale(-1,1)" : undefined}>
+              <g pointerEvents="none">
                 {piece.map((slab, index) => (
                   <path key={index} d={slab.path} fill={hexOf(slab.color, params)} />
                 ))}
@@ -1147,6 +1124,19 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
       </div>
 
       {dialog && <StudioDialog request={dialog} onClose={() => setDialog(null)} />}
+      {qrFor && (
+        <QrDialog
+          initial={qrFor === "new" ? undefined : qrFor.text}
+          suggested={model.qr}
+          onCancel={() => setQrFor(null)}
+          onConfirm={(text) => {
+            const polys = qrToPolys(text);
+            if (qrFor === "new") addObject({ id: newId(), kind: "qr", text, polys, x: 0, y: 0, rotation: 0, size: 40 });
+            else patchObject(qrFor.id, { text, polys }, "qr");
+            setQrFor(null);
+          }}
+        />
+      )}
       {importing && (
         <ImportImageDialog
           file={importing}

@@ -294,6 +294,19 @@ export const PREVIEW_TEMPLATES = [
   "big_letter",
   "qr_plaque",
   "pet_tag",
+  "layered_sign",
+  "name_keychain",
+  "nfc_keychain",
+  "pix_plaque",
+  "wifi_plaque",
+  "pot",
+  "tray",
+  "pen_holder",
+  "roller",
+  "lamp",
+  "puzzle",
+  "can_opener",
+  "folding_box",
 ] as const;
 export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
 
@@ -313,6 +326,60 @@ export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
   big_letter: "Letra grande com nome",
   qr_plaque: "Placa de QR code",
   pet_tag: "Plaquinha de pet",
+  layered_sign: "Letreiro de três camadas",
+  name_keychain: "Chaveiro de nome",
+  nfc_keychain: "Chaveiro com NFC",
+  pix_plaque: "Placa Pix",
+  wifi_plaque: "Placa de Wi-Fi",
+  pot: "Pote com tampa",
+  tray: "Bandeja",
+  pen_holder: "Porta-canetas",
+  roller: "Rolo de textura",
+  lamp: "Luminária de LED",
+  puzzle: "Quebra-cabeça",
+  can_opener: "Abridor de latinha",
+  folding_box: "Caixa que dobra",
+};
+
+/** Seções da lista de modelos do estúdio. */
+export const MODEL_CATEGORIES = ["signs", "keychains", "party", "home", "kids"] as const;
+export type ModelCategory = (typeof MODEL_CATEGORIES)[number];
+export const MODEL_CATEGORY_LABELS: Record<ModelCategory, string> = {
+  signs: "Letreiros e placas",
+  keychains: "Chaveiros e etiquetas",
+  party: "Festa e confeitaria",
+  home: "Casa e escritório",
+  kids: "Criança e escola",
+};
+export const TEMPLATE_CATEGORY: Record<PreviewTemplate, ModelCategory> = {
+  text: "signs",
+  text_base: "party",
+  cake_topper: "party",
+  keychain: "keychains",
+  plaque: "signs",
+  box: "party",
+  string_art: "home",
+  cookie_cutter: "party",
+  stamp: "party",
+  ejector: "party",
+  coloring: "kids",
+  bookmark: "kids",
+  big_letter: "signs",
+  qr_plaque: "signs",
+  pet_tag: "keychains",
+  layered_sign: "signs",
+  name_keychain: "keychains",
+  nfc_keychain: "keychains",
+  pix_plaque: "signs",
+  wifi_plaque: "signs",
+  pot: "home",
+  tray: "home",
+  pen_holder: "home",
+  roller: "party",
+  lamp: "home",
+  puzzle: "kids",
+  can_opener: "keychains",
+  folding_box: "party",
 };
 
 export const PERSONALIZED_ORDER_STATUSES = [

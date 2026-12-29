@@ -3,7 +3,6 @@ import { Outlet, Route, Routes } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { HomePage } from "./pages/HomePage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
-import { PersonalizedShowcasePage } from "./pages/PersonalizedShowcasePage";
 import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { PaymentPage } from "./pages/PaymentPage";
@@ -42,6 +41,7 @@ import { ConsignadoFinancialPage } from "./pages/consignado/ConsignadoFinancialP
 import { ConsignadoHistoryPage } from "./pages/consignado/ConsignadoHistoryPage";
 
 // O estúdio traz o three.js e a biblioteca de polígonos; só baixa para quem abre a tela.
+const PersonalizedShowcasePage = lazy(() => import("./pages/PersonalizedShowcasePage"));
 const StudioPage = lazy(() => import("./studio/StudioPage"));
 
 function StorefrontLayout() {
@@ -65,7 +65,9 @@ export function App() {
             path="/personalizados"
             element={
               <RequireAdmin>
-                <PersonalizedShowcasePage />
+                <Suspense fallback={<p className="pz-empty">Carregando modelos...</p>}>
+                  <PersonalizedShowcasePage />
+                </Suspense>
               </RequireAdmin>
             }
           />

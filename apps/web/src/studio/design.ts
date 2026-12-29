@@ -327,6 +327,13 @@ export function designColors(design: Design): { hex: string; region: Poly[] }[] 
   return result;
 }
 
+/** O mesmo desenho com outro nome: troca o conteúdo do primeiro texto. */
+export function renameFirstText(design: Design, name: string): Design {
+  const index = design.objects.findIndex((object) => object.kind === "text");
+  if (index < 0) return design;
+  return { ...design, objects: design.objects.map((object, i) => (i === index && object.kind === "text" ? { ...object, text: name } : object)) };
+}
+
 export function describeObject(object: DesignObject): string {
   switch (object.kind) {
     case "text":

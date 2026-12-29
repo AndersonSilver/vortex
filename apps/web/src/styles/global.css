@@ -3245,85 +3245,39 @@ footer {
   letter-spacing: 0.5px;
 }
 
-/* Prévia em CSS: texto com sombra em camadas no lugar da extrusão. */
-.pz-flat {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  container-type: inline-size;
+/* Lista de modelos: busca, seções e miniatura da peça. */
+.pz-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2.5rem;
+}
+.pz-filters input {
+  width: min(100%, 280px);
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 0.6rem 1.1rem;
+  font-size: 0.9rem;
+  font-family: "Inter", sans-serif;
+}
+.pz-section {
+  margin-bottom: 3rem;
+}
+.pz-section h2 {
+  font-family: "Orbitron", monospace;
+  font-size: 1.1rem;
+  margin-bottom: 1rem;
+}
+.pz-card-thumb {
+  background: #e3e7f1;
   padding: 1rem;
 }
-.pz-flat-piece {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  line-height: 1.12;
-  white-space: nowrap;
-  color: var(--pz-ink);
-  text-shadow:
-    1px 1px 0 var(--pz-side),
-    2px 2px 0 var(--pz-side),
-    3px 3px 0 var(--pz-side),
-    4px 4px 0 var(--pz-side),
-    5px 5px 0 var(--pz-side),
-    8px 11px 14px rgba(0, 0, 0, 0.5);
-}
-.pz-flat-translucent {
-  opacity: 0.72;
-}
-.pz-flat-text_base {
-  padding: 0 0.35em;
-  border-bottom: 0.17em solid var(--pz-color);
-  box-shadow: 0 5px 0 var(--pz-side);
-}
-.pz-flat-cake_topper {
-  padding-bottom: 1.05em;
-}
-.pz-flat-cake_topper::before,
-.pz-flat-cake_topper::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  width: 0.08em;
-  height: 1.25em;
-  background: var(--pz-color);
-  box-shadow: 2px 2px 0 var(--pz-side);
-}
-.pz-flat-cake_topper::before {
-  left: 30%;
-}
-.pz-flat-cake_topper::after {
-  right: 30%;
-}
-.pz-flat-keychain,
-.pz-flat-plaque,
-.pz-flat-box {
-  background: var(--pz-color);
-  padding: 0.35em 0.75em;
-  border-radius: 0.35em;
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.22);
-  box-shadow:
-    0 0.13em 0 var(--pz-side),
-    0 0.32em 0.5em rgba(0, 0, 0, 0.45);
-}
-.pz-flat-keychain {
-  border-radius: 999px;
-  padding-left: 1.35em;
-}
-.pz-flat-keychain::before {
-  content: "";
-  position: absolute;
-  left: 0.45em;
-  top: 50%;
-  width: 0.42em;
-  height: 0.42em;
-  margin-top: -0.21em;
-  border-radius: 50%;
-  background: #13131d;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+.pz-card-thumb::after {
+  display: none;
 }
 
 /* Bolinha de cor e amostra de fonte, usadas no cadastro de modelos do estúdio. */

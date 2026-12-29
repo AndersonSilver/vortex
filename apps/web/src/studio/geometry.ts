@@ -167,6 +167,15 @@ export function offset(polys: Poly[], delta: number, sharp = false): Poly[] {
   return fromTree(tree);
 }
 
+/** Traços abertos com espessura: cada linha vira uma faixa de `width` mm com pontas redondas. */
+export function strokeLines(lines: Point[][], width: number): Poly[] {
+  const offsetter = new ClipperLib.ClipperOffset(2, 0.02 * SCALE);
+  offsetter.AddPaths(lines.map(toPath), ClipperLib.JoinType.jtRound, ClipperLib.EndType.etOpenRound);
+  const tree = new ClipperLib.PolyTree();
+  offsetter.Execute(tree, (width / 2) * SCALE);
+  return fromTree(tree);
+}
+
 /**
  * Partes do desenho mais finas que `minWidth`. Afinar e engordar de volta apaga o que era
  * estreito demais; o que sumiu é a linha fina. Todo canto vivo também perde uma lasquinha nesse

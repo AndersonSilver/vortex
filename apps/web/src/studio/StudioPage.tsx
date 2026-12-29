@@ -5,9 +5,9 @@ import { usePersonalizedProduct } from "../hooks/usePersonalization";
 import { PreviewEngine } from "../components/personalizer/engine";
 import { useToast } from "../components/Toast";
 import { downloadBlob, fileNameFor } from "../lib/three-mf";
-import type { Design } from "./design";
+import { DEFAULT_BED, renameFirstText, type Design } from "./design";
 import { DesignEditor } from "./DesignEditor";
-import { buildPreviewGroup, buildStudioFile } from "./mesh";
+import { buildPreviewGroup, buildStudioFile, type PrintItem } from "./mesh";
 import { buildPiece, MODELS, pieceSize, type Field, type Params } from "./models";
 import { MmSlider, ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
@@ -15,6 +15,8 @@ import "./studio.css";
 interface Project {
   design: Design;
   params: Params;
+  /** Nomes para gerar várias peças num arquivo só, separados por vírgula ou linha. */
+  names?: string;
 }
 
 /** O projeto em andamento de cada produto fica guardado no navegador: fechar a aba não perde o trabalho. */
@@ -25,11 +27,14 @@ function loadProject(slug: string, defaults: Params): Project | null {
     const parsed = JSON.parse(localStorage.getItem(projectKey(slug)) ?? "null") as Project | null;
     if (!parsed?.design?.format || !Array.isArray(parsed.design.objects)) return null;
     // Ajuste criado depois que o projeto foi salvo entra com o valor padrão.
-    return { design: parsed.design, params: { ...defaults, ...parsed.params } };
+    return { design: parsed.design, params: { ...defaults, ...parsed.params }, names: parsed.names };
   } catch {
     return null;
   }
 }
+
+/** Quantas peças com nomes diferentes cabem num arquivo sem pesar no navegador. */
+const MAX_NAMES = 20;
 
 const mm = (value: number) => (Math.round(value * 10) / 10).toString().replace(".", ",");
 
@@ -82,6 +87,10 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
     [deferred, model, fontTick],
   );
   const size = built ? pieceSize(built) : null;
+  const bed = design?.bed ?? DEFAULT_BED;
+  const tooBig = size !== null && (size.width > bed || size.height > bed);
+  const names = [...new Set((project?.names ?? "").split(/[,;\n]/).map((name) => name.trim()).filter(Boolean))].slice(0, MAX_NAMES);
+  const hasText = design?.objects.some((object) => object.kind === "text") ?? false;
 
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -119,14 +128,21 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   function handleDownload() {
     if (!project || !built || built.objects.length === 0) return;
     try {
-      const title = titleOf(product.name, project.design);
-      const file = buildStudioFile(title, built, project.params);
+      const batch = hasText && names.length > 0;
+      const title = batch ? `${product.name} ${names.length} nomes` : titleOf(product.name, project.design);
+      const items: PrintItem[] = batch
+        ? names.map((name) => {
+            const named = (model.rename ?? renameFirstText)(project.design, name);
+            return { title: name, built: model.build(named, project.params)! };
+          })
+        : [{ title, built }];
+      const file = buildStudioFile(title, items, project.params, bed);
       downloadBlob(file.blob, fileNameFor(title));
       showToast(
         `Arquivo gerado: ${file.objects === 1 ? "1 objeto" : `${file.objects} objetos lado a lado`}, ${
           file.colors === 1 ? "1 cor" : `${file.colors} cores`
-        }.`,
-        "success",
+        }.${file.fits ? "" : ` Não cabe tudo numa mesa de ${bed} mm: separe em placas no fatiador.`}`,
+        file.fits ? "success" : "info",
       );
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Não foi possível gerar o arquivo.", "error");
@@ -147,6 +163,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
           hint={field.hint}
           value={Number(params[field.key])}
           range={field.range}
+          unit={field.unit}
           onChange={(value) => setParam(field.key, value)}
         />
       );
@@ -228,6 +245,11 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
                 <p className="st-muted">{model.summary}</p>
               </section>
 
+              {tooBig && (
+                <p className="st-warning" role="status">
+                  A peça passa da mesa de {bed} mm. Diminua o desenho ou troque a mesa no topo do editor.
+                </p>
+              )}
               {built?.warnings.map((warning) => (
                 <p className="st-warning" role="status" key={warning}>
                   {warning}
@@ -241,13 +263,36 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
                 </details>
               ))}
 
+              {hasText && (
+                <details className="st-group" open={names.length > 0}>
+                  <summary>Vários nomes de uma vez</summary>
+                  <label className="st-names">
+                    Um nome por linha, ou separados por vírgula
+                    <textarea
+                      rows={4}
+                      value={project?.names ?? ""}
+                      placeholder={"Ana\nJoão\nMaria"}
+                      onChange={(event) => setProject((prev) => (prev ? { ...prev, names: event.target.value } : prev))}
+                    />
+                  </label>
+                  <p className="st-muted">
+                    {names.length > 0
+                      ? `O arquivo sai com ${names.length} ${names.length === 1 ? "peça" : "peças"}, cada uma com seu nome no lugar do texto do desenho.`
+                      : `Até ${MAX_NAMES} nomes. Em branco, sai só a peça da prévia.`}
+                  </p>
+                </details>
+              )}
+
               <details className="st-group">
                 <summary>Como imprimir</summary>
                 <ul className="st-notes">
+                  {built?.notes?.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
                   {model.printNotes.map((note) => (
                     <li key={note}>{note}</li>
                   ))}
-                  <li>Peça deitada, de frente para cima, como sai no arquivo.</li>
+                  <li>O arquivo já sai com cada peça na posição de imprimir.</li>
                 </ul>
               </details>
 
@@ -260,7 +305,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
 
         <footer className="st-panel-foot">
           <button type="button" className="st-download" disabled={!built || built.objects.length === 0} onClick={handleDownload}>
-            ⬇ Baixar .3mf
+            {hasText && names.length > 1 ? `⬇ Baixar .3mf com ${names.length} nomes` : "⬇ Baixar .3mf"}
           </button>
         </footer>
       </aside>

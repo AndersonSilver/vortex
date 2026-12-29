@@ -1,10 +1,10 @@
 /**
  * Transforma as fatias do modelo em malha: para a prévia (peça montada, em pé) e para o arquivo
- * de impressão (cada objeto deitado na mesa, um ao lado do outro).
+ * de impressão (cada objeto na posição de imprimir, em fileiras).
  */
-import { BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Path, Shape, Vector2 } from "three";
+import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Path, Shape, Vector2 } from "three";
 import { appendGeometry, build3mf, weld, type MfObject, type MfPart } from "../lib/three-mf";
-import { boundsOf, type Poly, type Ring } from "./geometry";
+import { type Poly, type Ring } from "./geometry";
 import { hexOf, type Built, type Params, type Slab } from "./models";
 
 /** A cena da prévia foi dimensionada para peças de poucas unidades; a peça em mm entra reduzida. */
@@ -45,10 +45,87 @@ function extrude(shapes: Shape | Shape[], slab: Slab): BufferGeometry {
   return geometry;
 }
 
-/** A fatia inteira num sólido só. Basta para a prévia. */
-const slabGeometry = (slab: Slab): BufferGeometry => extrude(slab.region.map(toShape), slab);
+/**
+ * Enrola uma malha soldada num cilindro em pé. Antes de curvar, divide toda aresta comprida no
+ * sentido da volta, sempre no meio: os dois triângulos vizinhos dividem no mesmo ponto, então a
+ * malha continua fechada. Sem dividir, um triângulo largo viraria uma corda por dentro da parede.
+ */
+function wrapAround(source: BufferGeometry, radius: number): BufferGeometry {
+  const position = source.getAttribute("position");
+  const points: [number, number, number][] = [];
+  for (let i = 0; i < position.count; i++) points.push([position.getX(i), position.getY(i), position.getZ(i)]);
+  let triangles = Array.from(source.index!.array);
+  const longest = Math.min(2, radius * 0.08);
+  for (let divided = true; divided; ) {
+    divided = false;
+    const middles = new Map<string, number>();
+    const middle = (a: number, b: number): number => {
+      if (Math.abs(points[a][0] - points[b][0]) <= longest) return -1;
+      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+      let index = middles.get(key);
+      if (index === undefined) {
+        index = points.length;
+        points.push([0, 1, 2].map((axis) => (points[a][axis] + points[b][axis]) / 2) as [number, number, number]);
+        middles.set(key, index);
+      }
+      return index;
+    };
+    const next: number[] = [];
+    for (let i = 0; i < triangles.length; i += 3) {
+      let [a, b, c] = [triangles[i], triangles[i + 1], triangles[i + 2]];
+      let [ab, bc, ca] = [middle(a, b), middle(b, c), middle(c, a)];
+      const count = [ab, bc, ca].filter((index) => index >= 0).length;
+      if (count === 0) {
+        next.push(a, b, c);
+        continue;
+      }
+      divided = true;
+      if (count === 3) {
+        next.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+        continue;
+      }
+      // Gira o triângulo até a aresta dividida (ou, com duas, a inteira) ficar na posição ca.
+      while (count === 1 ? ca < 0 : ca >= 0) [a, b, c, ab, bc, ca] = [b, c, a, bc, ca, ab];
+      if (count === 1) next.push(a, b, ca, b, c, ca);
+      else next.push(ab, b, bc, a, ab, bc, a, bc, c);
+    }
+    triangles = next;
+  }
+  const out = new Float32Array(points.length * 3);
+  points.forEach(([x, y, z], i) => {
+    const angle = x / radius;
+    out.set([(radius + z) * Math.sin(angle), -(radius + z) * Math.cos(angle), y], i * 3);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(out, 3));
+  geometry.setIndex(triangles);
+  return geometry;
+}
 
-/** A peça montada e em pé, do jeito que vai ficar na estante. */
+/** Uma ilha da fatia como sólido fechado e soldado, pronta para o arquivo. */
+function solid(poly: Poly, slab: Slab): BufferGeometry {
+  const raw = extrude(toShape(poly), slab);
+  const welded = weld(raw);
+  raw.dispose();
+  if (!slab.wrap) return welded;
+  const wrapped = wrapAround(welded, slab.wrap.radius);
+  welded.dispose();
+  return wrapped;
+}
+
+/** As geometrias da fatia para a prévia. A plana sai num sólido só; a enrolada, um por ilha. */
+function previewGeometries(slab: Slab): BufferGeometry[] {
+  if (!slab.wrap) return [extrude(slab.region.map(toShape), slab)];
+  return slab.region.map((poly) => {
+    const wrapped = solid(poly, slab);
+    const flat = wrapped.toNonIndexed();
+    flat.computeVertexNormals();
+    wrapped.dispose();
+    return flat;
+  });
+}
+
+/** A peça montada, do jeito que vai ser usada. */
 export function buildPreviewGroup(built: Built, params: Params): Group {
   // Um material por cor usada; fatias da mesma cor dividem o mesmo.
   const materials = new Map<string, MeshStandardMaterial>();
@@ -63,20 +140,32 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
   const group = new Group();
   for (const object of built.objects) {
     for (const slab of object.slabs) {
-      const geometry = slabGeometry(slab);
-      if (object.lay) {
-        // Objeto desenhado deitado (z é a altura dele). Montado, fica sob a peça: a altura dele
-        // vira o y, e a profundidade passa para o eixo que vem na direção de quem olha.
-        geometry.rotateX(-Math.PI / 2);
-        geometry.translate(0, object.lay.y, object.lay.z);
+      for (const geometry of previewGeometries(slab)) {
+        if (object.faceDown) geometry.rotateY(Math.PI);
+        if (object.lay) {
+          // Objeto impresso na posição de uso (z é a altura dele). A altura vira o y, e a
+          // profundidade passa para o eixo que vem na direção de quem olha.
+          geometry.rotateX(-Math.PI / 2);
+          geometry.translate(0, object.lay.y, object.lay.z);
+        }
+        if (object.lid) {
+          geometry.rotateX(Math.PI / 2);
+          geometry.rotateY(Math.PI);
+          geometry.translate(0, object.lid.y, 0);
+        }
+        if (object.shiftZ) geometry.translate(0, 0, object.shiftZ);
+        group.add(new Mesh(geometry, materialOf(hexOf(slab.color, params))));
       }
-      if (object.shiftZ) geometry.translate(0, 0, object.shiftZ);
-      group.add(new Mesh(geometry, materialOf(hexOf(slab.color, params))));
     }
   }
   group.position.y = -built.ground * PREVIEW_SCALE;
   group.scale.setScalar(PREVIEW_SCALE);
   return group;
+}
+
+export interface PrintItem {
+  title: string;
+  built: Built;
 }
 
 export interface StudioPrintFile {
@@ -85,40 +174,66 @@ export interface StudioPrintFile {
   objects: number;
   /** Quantas cores a peça usa. */
   colors: number;
+  /** Os objetos, lado a lado, cabem na mesa escolhida? */
+  fits: boolean;
 }
 
 /**
- * Arquivo de impressão: cada objeto deitado, de frente para cima, um ao lado do outro. Dentro
- * de cada objeto há uma parte por nome de fatia, para o fatiador deixar escolher o filamento.
+ * Arquivo de impressão: cada objeto na posição de imprimir, em fileiras que respeitam a largura
+ * da mesa. Dentro de cada objeto há uma parte por nome de fatia, para o fatiador deixar escolher
+ * o filamento.
  */
-export function buildStudioFile(title: string, built: Built, params: Params): StudioPrintFile {
+export function buildStudioFile(title: string, items: PrintItem[], params: Params, bed: number): StudioPrintFile {
   const used = new Set<string>();
   const objects: MfObject[] = [];
-  let cursor = 0;
-  built.objects.forEach((object, index) => {
-    const bounds = boundsOf(object.slabs.flatMap((slab) => slab.region));
-    if (!bounds) return;
-    const parts = new Map<string, MfPart>();
-    for (const slab of object.slabs) {
-      let part = parts.get(slab.part);
-      if (!part) {
-        part = { name: slab.part, colorHex: hexOf(slab.color, params), vertices: [], triangles: [] };
-        parts.set(slab.part, part);
-        used.add(part.colorHex.toUpperCase());
+  let [cursorX, cursorY, rowDepth] = [0, 0, 0];
+  let fits = true;
+  for (const item of items) {
+    item.built.objects.forEach((object, index) => {
+      const parts = new Map<string, MfPart>();
+      for (const slab of object.slabs) {
+        let part = parts.get(slab.part);
+        if (!part) {
+          part = { name: slab.part, colorHex: hexOf(slab.color, params), vertices: [], triangles: [] };
+          parts.set(slab.part, part);
+          used.add(part.colorHex.toUpperCase());
+        }
+        // Um sólido por ilha da fatia, soldado em separado. Duas ilhas que se tocam num ponto
+        // ficam sendo dois sólidos fechados encostados; soldadas juntas, dividiriam uma aresta
+        // entre quatro faces e o fatiador acusaria a malha.
+        for (const poly of slab.region) {
+          const geometry = solid(poly, slab);
+          appendGeometry(part, geometry, (x, y, z) => [x, y, z]);
+          geometry.dispose();
+        }
       }
-      // Um sólido por ilha da fatia, soldado em separado. Duas ilhas que se tocam num ponto
-      // ficam sendo dois sólidos fechados encostados; soldadas juntas, dividiriam uma aresta
-      // entre quatro faces e o fatiador acusaria a malha.
-      for (const poly of slab.region) {
-        const raw = extrude(toShape(poly), slab);
-        const welded = weld(raw);
-        appendGeometry(part, welded, (x, y, z) => [x - bounds.minX + cursor, y - bounds.minY, z]);
-        raw.dispose();
-        welded.dispose();
+      let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const { vertices } of parts.values()) {
+        for (let i = 0; i < vertices.length; i += 3) {
+          minX = Math.min(minX, vertices[i]);
+          maxX = Math.max(maxX, vertices[i]);
+          minY = Math.min(minY, vertices[i + 1]);
+          maxY = Math.max(maxY, vertices[i + 1]);
+        }
       }
-    }
-    objects.push({ name: index === 0 ? title : object.name, parts: [...parts.values()] });
-    cursor += bounds.maxX - bounds.minX + BED_GAP;
-  });
-  return { blob: build3mf(title, objects), objects: objects.length, colors: used.size };
+      if (minX > maxX) return;
+      const [width, depth] = [maxX - minX, maxY - minY];
+      if (cursorX > 0 && cursorX + width > bed) {
+        cursorY += rowDepth + BED_GAP;
+        cursorX = 0;
+        rowDepth = 0;
+      }
+      if (cursorX + width > bed || cursorY + depth > bed) fits = false;
+      for (const { vertices } of parts.values()) {
+        for (let i = 0; i < vertices.length; i += 3) {
+          vertices[i] += cursorX - minX;
+          vertices[i + 1] += cursorY - minY;
+        }
+      }
+      objects.push({ name: index === 0 ? item.title : `${object.name} - ${item.title}`, parts: [...parts.values()] });
+      cursorX += width + BED_GAP;
+      rowDepth = Math.max(rowDepth, depth);
+    });
+  }
+  return { blob: build3mf(title, objects), objects: objects.length, colors: used.size, fits };
 }

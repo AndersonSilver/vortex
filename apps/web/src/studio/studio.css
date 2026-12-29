@@ -1189,3 +1189,53 @@ span.st-import-swatch {
   color: var(--text-muted);
   font-weight: 500;
 }
+
+.st-names {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.st-names textarea {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 0.6rem 0.7rem;
+  font: inherit;
+  resize: vertical;
+}
+.st-dialog-qr {
+  width: min(100%, 460px);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.st-dialog-qr h2,
+.st-dialog-qr p {
+  margin: 0;
+}
+.st-dialog-qr .st-segment button {
+  flex: 1;
+  padding: 0.45rem 0.4rem;
+  font-size: 0.78rem;
+}
+.st-dialog-qr .st-dialog-actions {
+  margin-top: 0.2rem;
+}
+.st-dialog select {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  font: inherit;
+}
+
+.st-dialog[tabindex="-1"]:focus,
+.st-import[tabindex="-1"]:focus {
+  outline: none;
+}

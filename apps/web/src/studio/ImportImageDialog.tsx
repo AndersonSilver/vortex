@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ImageLayer } from "./design";
 import { boundsOf, toSvgPath, type Poly } from "./geometry";
 import { analyze, prepareImage, toHex, vectorize, type Analysis, type TraceSource, type TracedLayer } from "./trace";
@@ -42,6 +42,9 @@ export function ImportImageDialog({
   onCancel: () => void;
   onAdd: (image: ImportedImage) => void;
 }) {
+  // Sem o foco aqui dentro, o Esc não chega nesta tela.
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => panel.current?.focus(), []);
   const [source, setSource] = useState<TraceSource | null>(null);
   const [count, setCount] = useState(4);
   const [smooth, setSmooth] = useState(1);
@@ -155,7 +158,7 @@ export function ImportImageDialog({
         if (event.key === "Escape") onCancel();
       }}
     >
-      <div className="st-import" role="dialog" aria-modal="true" aria-label="Importar imagem">
+      <div ref={panel} tabIndex={-1} className="st-import" role="dialog" aria-modal="true" aria-label="Importar imagem">
         <header>
           <h2>Importar imagem</h2>
           <button type="button" className="st-import-close" onClick={onCancel} aria-label="Fechar">
