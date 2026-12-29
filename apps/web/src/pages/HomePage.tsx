@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useProducts } from "../hooks/useProducts";
 import { useProductCategories } from "../hooks/useProductCategories";
 import { ProductCard } from "../components/ProductCard";
@@ -174,6 +175,22 @@ export function HomePage() {
         </div>
       </div>
 
+      <div className="section" id="personalizados" style={{ paddingBottom: 0 }}>
+        <div className="container">
+          <div className="custom-banner">
+            <div style={{ fontSize: "3rem", marginBottom: "1rem" }}>✨</div>
+            <h2>Feito com o seu nome</h2>
+            <p>
+              Letreiro, topo de bolo, chaveiro e lembrancinha com o texto que você quiser. Escolha a letra e a
+              cor, veja a peça em 3D e encomende pelo WhatsApp.
+            </p>
+            <Link to="/personalizados" className="btn-primary" style={{ textDecoration: "none", display: "inline-block" }}>
+              Personalizar agora
+            </Link>
+          </div>
+        </div>
+      </div>
+
       <div className="section" id="custom">
         <div className="container">
           <div className="custom-banner">
@@ -222,7 +239,8 @@ export function HomePage() {
                 {cat.name}
               </a>
             ))}
-            <a href="#custom">Personalizado</a>
+            <Link to="/personalizados">Personalizados</Link>
+            <a href="#custom">Orçamento do seu arquivo</a>
           </div>
         </div>
         <div className="footer-bottom">© 2026 Vórtex 3D · Todos os direitos reservados</div>

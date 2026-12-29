@@ -2,6 +2,7 @@ import { Outlet, Route, Routes } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { HomePage } from "./pages/HomePage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
+import { PersonalizedShowcasePage } from "./pages/PersonalizedShowcasePage";
 import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { PaymentPage } from "./pages/PaymentPage";
@@ -55,6 +56,7 @@ export function App() {
         <Route element={<StorefrontLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/produtos/:slug" element={<ProductDetailPage />} />
+          <Route path="/personalizados" element={<PersonalizedShowcasePage />} />
           <Route path="/carrinho" element={<CartPage />} />
           <Route
             path="/checkout"
