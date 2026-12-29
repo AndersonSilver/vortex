@@ -3,6 +3,7 @@ import { Navbar } from "./components/Navbar";
 import { HomePage } from "./pages/HomePage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { PersonalizedShowcasePage } from "./pages/PersonalizedShowcasePage";
+import { PersonalizerPage } from "./pages/PersonalizerPage";
 import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { PaymentPage } from "./pages/PaymentPage";
@@ -57,6 +58,7 @@ export function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/produtos/:slug" element={<ProductDetailPage />} />
           <Route path="/personalizados" element={<PersonalizedShowcasePage />} />
+          <Route path="/personalizados/:slug" element={<PersonalizerPage />} />
           <Route path="/carrinho" element={<CartPage />} />
           <Route
             path="/checkout"
