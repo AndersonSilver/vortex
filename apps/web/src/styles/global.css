@@ -3205,3 +3205,712 @@ footer {
     font-size: 1rem;
   }
 }
+
+/* PERSONALIZADOS (vitrine, personalizador com prévia e telas do admin) */
+.pz-showcase {
+  padding-top: 3rem;
+}
+.pz-empty {
+  color: var(--text-muted);
+  text-align: center;
+  padding: 3rem 1rem;
+  line-height: 1.7;
+}
+.pz-empty a {
+  color: var(--purple-light);
+}
+.pz-card {
+  text-decoration: none;
+}
+.pz-card .product-img {
+  /* .product-img traz fonte de emoji (5rem); aqui dentro vai foto ou a prévia em texto. */
+  font-size: 1rem;
+}
+.pz-card .product-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pz-card .product-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pz-from {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Página do personalizador: no celular a prévia fica presa no topo e os controles rolam embaixo. */
+.pz-page {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 1rem 1rem 0;
+}
+.pz-page .back-link {
+  margin-bottom: 0.75rem;
+  text-decoration: none;
+}
+.pz-preview-col {
+  position: sticky;
+  top: 64px;
+  z-index: 5;
+  margin: 0 -1rem;
+  padding: 0 1rem 0.5rem;
+  background: var(--bg);
+}
+.pz-stage {
+  position: relative;
+  height: min(38vh, 300px);
+  min-height: 210px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: radial-gradient(ellipse at 50% 35%, #2c2c48 0%, #13131d 72%);
+}
+.pz-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.3s;
+  cursor: grab;
+}
+.pz-canvas.ready {
+  opacity: 1;
+}
+.pz-canvas:active {
+  cursor: grabbing;
+}
+.pz-stage-chip {
+  position: absolute;
+  font-size: 0.72rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(10, 10, 15, 0.72);
+  color: var(--text-muted);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+.pz-stage-size {
+  left: 0.6rem;
+  bottom: 0.6rem;
+  color: var(--text);
+}
+.pz-stage-hint {
+  right: 0.6rem;
+  bottom: 0.6rem;
+}
+.pz-stage-example {
+  left: 0.6rem;
+  top: 0.6rem;
+  color: var(--warning);
+}
+
+/* Prévia em CSS: texto com sombra em camadas no lugar da extrusão. */
+.pz-flat {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  padding: 1rem;
+}
+.pz-flat-piece {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  line-height: 1.12;
+  white-space: nowrap;
+  color: var(--pz-ink);
+  text-shadow:
+    1px 1px 0 var(--pz-side),
+    2px 2px 0 var(--pz-side),
+    3px 3px 0 var(--pz-side),
+    4px 4px 0 var(--pz-side),
+    5px 5px 0 var(--pz-side),
+    8px 11px 14px rgba(0, 0, 0, 0.5);
+}
+.pz-flat-translucent {
+  opacity: 0.72;
+}
+.pz-flat-text_base {
+  padding: 0 0.35em;
+  border-bottom: 0.17em solid var(--pz-color);
+  box-shadow: 0 5px 0 var(--pz-side);
+}
+.pz-flat-cake_topper {
+  padding-bottom: 1.05em;
+}
+.pz-flat-cake_topper::before,
+.pz-flat-cake_topper::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 0.08em;
+  height: 1.25em;
+  background: var(--pz-color);
+  box-shadow: 2px 2px 0 var(--pz-side);
+}
+.pz-flat-cake_topper::before {
+  left: 30%;
+}
+.pz-flat-cake_topper::after {
+  right: 30%;
+}
+.pz-flat-keychain,
+.pz-flat-plaque,
+.pz-flat-box {
+  background: var(--pz-color);
+  padding: 0.35em 0.75em;
+  border-radius: 0.35em;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.22);
+  box-shadow:
+    0 0.13em 0 var(--pz-side),
+    0 0.32em 0.5em rgba(0, 0, 0, 0.45);
+}
+.pz-flat-keychain {
+  border-radius: 999px;
+  padding-left: 1.35em;
+}
+.pz-flat-keychain::before {
+  content: "";
+  position: absolute;
+  left: 0.45em;
+  top: 50%;
+  width: 0.42em;
+  height: 0.42em;
+  margin-top: -0.21em;
+  border-radius: 50%;
+  background: #13131d;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.pz-controls {
+  padding-top: 0.75rem;
+}
+.pz-title {
+  font-family: "Orbitron", monospace;
+  font-size: 1.25rem;
+  margin-bottom: 0.4rem;
+}
+.pz-desc {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  margin-bottom: 1.25rem;
+}
+.pz-field {
+  margin-bottom: 1.25rem;
+}
+.pz-field > label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.pz-chosen {
+  color: var(--purple-light);
+  font-weight: 500;
+}
+.pz-counter {
+  color: var(--text-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.pz-counter.full {
+  color: var(--warning);
+}
+.pz-input {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.9rem 1rem;
+  border-radius: 10px;
+  /* 16px ou mais: abaixo disso o iPhone dá zoom na página ao focar o campo. */
+  font-size: 1rem;
+  font-family: "Inter", sans-serif;
+  /* Ao focar, o navegador rola o campo para baixo da prévia presa no topo, não para trás dela. */
+  scroll-margin-top: calc(64px + min(38vh, 300px) + 3rem);
+}
+.pz-input:focus-visible,
+.pz-font-btn:focus-visible,
+.pz-color-btn:focus-visible,
+.pz-size-btn:focus-visible,
+.pz-whatsapp:focus-visible,
+.pz-chip:focus-visible {
+  outline: 2px solid var(--purple-light);
+  outline-offset: 2px;
+}
+.pz-warning {
+  color: var(--warning);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  margin: -0.5rem 0 1.25rem;
+}
+.pz-fonts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.pz-font-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.6rem 0.5rem 0.45rem;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 66px;
+  overflow: hidden;
+  transition: 0.2s;
+}
+.pz-font-btn.active,
+.pz-size-btn.active {
+  border-color: var(--purple);
+  background: rgba(108, 59, 255, 0.16);
+  box-shadow: inset 0 0 0 1px var(--purple);
+}
+.pz-font-sample {
+  font-size: 1.35rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pz-font-name {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  font-family: "Inter", sans-serif;
+}
+.pz-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.pz-color-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: none;
+  padding: 3px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.pz-color-btn.active {
+  border-color: var(--purple-light);
+}
+.pz-color-btn .pz-swatch {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pz-swatch {
+  position: relative;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.pz-swatch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.pz-swatch-metallic::after {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.65), transparent 45%, rgba(0, 0, 0, 0.28));
+}
+.pz-swatch-translucent::after {
+  background: repeating-conic-gradient(rgba(0, 0, 0, 0.14) 0 25%, transparent 0 50%) 0 0 / 10px 10px;
+}
+.pz-sizes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 0.5rem;
+}
+.pz-size-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 0.6rem 0.5rem;
+  min-height: 58px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  font-family: "Inter", sans-serif;
+  font-size: 0.9rem;
+  transition: 0.2s;
+}
+.pz-size-btn span {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pz-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg3);
+  cursor: pointer;
+  font-size: 0.9rem;
+  margin-bottom: 0.4rem;
+}
+.pz-option input,
+.pz-check input {
+  accent-color: var(--purple);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.pz-option-price {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Barra de compra: presa embaixo no celular, vira um cartão na coluna no computador. */
+.pz-buy {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  margin: 1.5rem -1rem 0;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  background: rgba(10, 10, 15, 0.95);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid var(--border);
+}
+.pz-buy-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.pz-price span {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.pz-price strong {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pz-whatsapp {
+  flex: 1;
+  background: #25d366;
+  color: #06240f;
+  font-weight: 700;
+  font-size: 1rem;
+  font-family: "Inter", sans-serif;
+  border: none;
+  border-radius: 12px;
+  padding: 0.95rem 1rem;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.pz-whatsapp:hover {
+  filter: brightness(1.08);
+}
+.pz-whatsapp:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: none;
+}
+.pz-buy-note {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 0.45rem;
+  text-align: center;
+}
+.pz-sent {
+  font-size: 0.82rem;
+  color: var(--success);
+  margin-bottom: 0.5rem;
+  line-height: 1.5;
+}
+.pz-sent a {
+  color: inherit;
+  font-weight: 700;
+}
+
+@media (min-width: 900px) {
+  .pz-page {
+    padding: 2rem 2rem 4rem;
+  }
+  .pz-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 3rem;
+    align-items: start;
+  }
+  .pz-preview-col {
+    top: 88px;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  .pz-stage {
+    height: min(64vh, 540px);
+  }
+  .pz-controls {
+    padding-top: 0;
+  }
+  .pz-title {
+    font-size: 1.6rem;
+  }
+  .pz-input {
+    scroll-margin-top: 100px;
+  }
+  .pz-fonts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pz-buy {
+    position: static;
+    margin: 1.5rem 0 0;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--bg2);
+    backdrop-filter: none;
+  }
+}
+
+/* Admin dos personalizados */
+.pz-tab-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.pz-tab-head p {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  max-width: 62ch;
+}
+.pz-color-name,
+.pz-product-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.pz-product-cell img,
+.pz-thumb-empty {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--bg3);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.pz-color-input {
+  display: flex;
+  gap: 0.5rem;
+}
+.pz-color-input input[type="color"] {
+  width: 52px;
+  padding: 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.pz-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  cursor: pointer;
+  padding: 0.6rem 0;
+}
+.pz-upload-preview {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 0.5rem;
+}
+.pz-form-block {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+  margin: 1rem 0;
+}
+.pz-form-block h3 {
+  font-size: 0.95rem;
+  margin-bottom: 0.25rem;
+}
+.pz-form-block > p {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  margin-bottom: 0.75rem;
+}
+.pz-block-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+.pz-block-title h3 {
+  margin-bottom: 0;
+}
+.pz-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px auto;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  align-items: center;
+}
+.pz-row-text {
+  grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr) auto;
+}
+.pz-row .action-btn {
+  margin-right: 0;
+  padding: 0.6rem 0.75rem;
+}
+.pz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.pz-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: 0.2s;
+}
+.pz-chip.active {
+  border-color: var(--purple);
+  background: rgba(108, 59, 255, 0.18);
+  color: var(--text);
+}
+
+/* Painel de encomendas personalizadas */
+.pz-orders-hint {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin: -1rem 0 1.25rem;
+}
+.pz-orders-hint strong {
+  color: var(--purple-light);
+}
+.pz-new-badge {
+  margin-left: 0.4rem;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--purple);
+}
+.pz-order-text {
+  font-size: 1.15rem;
+  white-space: nowrap;
+}
+.pz-order-preview {
+  position: relative;
+  height: 190px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: radial-gradient(ellipse at 50% 35%, #2c2c48 0%, #13131d 72%);
+  margin-bottom: 1.25rem;
+  overflow: hidden;
+}
+.pz-order-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.9rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.pz-order-details dt {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 0.2rem;
+}
+.pz-order-details dd {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+.pz-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.pz-order-actions .btn-primary,
+.pz-order-actions .btn-outline {
+  padding: 0.7rem 1.2rem;
+  font-size: 0.9rem;
+}
+.pz-order-actions .action-btn {
+  margin-left: auto;
+  margin-right: 0;
+  padding: 0.6rem 0.9rem;
+}
+
+/* Atalho dos personalizados na barra do topo: só no celular, onde os links do meio somem. */
+.nav-personalize {
+  display: none;
+  text-decoration: none;
+}
+@media (max-width: 768px) {
+  .nav-personalize {
+    display: inline-flex;
+    align-items: center;
+    border-color: var(--purple);
+  }
+  .pz-row,
+  .pz-row-text {
+    grid-template-columns: minmax(0, 1fr) 84px auto;
+  }
+  .pz-row-text input:nth-child(3) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+.pz-order-sub {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-family: "Inter", sans-serif;
+}

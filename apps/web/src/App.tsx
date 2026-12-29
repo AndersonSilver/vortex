@@ -31,6 +31,7 @@ import { AdminExpensesPage } from "./pages/admin/AdminExpensesPage";
 import { AdminConsignmentStoresPage } from "./pages/admin/AdminConsignmentStoresPage";
 import { AdminConsignmentStorePage } from "./pages/admin/AdminConsignmentStorePage";
 import { AdminConsignmentRequestsPage } from "./pages/admin/AdminConsignmentRequestsPage";
+import { AdminPersonalizedPage } from "./pages/admin/AdminPersonalizedPage";
 import { ConsignadoLayout } from "./pages/consignado/ConsignadoLayout";
 import { ConsignadoDashboardPage } from "./pages/consignado/ConsignadoDashboardPage";
 import { ConsignadoProductsPage } from "./pages/consignado/ConsignadoProductsPage";
@@ -105,6 +106,7 @@ export function App() {
           <Route path="produtos" element={<AdminProductsPage />} />
           <Route path="cupons" element={<AdminCouponsPage />} />
           <Route path="clientes" element={<AdminCustomersPage />} />
+          <Route path="personalizados" element={<AdminPersonalizedPage />} />
           <Route path="orcamentos" element={<AdminQuotesPage />} />
           <Route path="estoque" element={<AdminFilamentsPage />} />
           <Route path="fornecedores" element={<AdminSuppliersPage />} />

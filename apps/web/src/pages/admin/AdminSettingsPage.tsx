@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { StoreSettingsDTO } from "@vortex/shared";
 import { useStoreSettings, useUpdateSettings } from "../../hooks/useSettings";
 import { useToast } from "../../components/Toast";
+import { extractErrorMessage } from "../../lib/api-client";
 
 export function AdminSettingsPage() {
   const { data: settings } = useStoreSettings();
@@ -21,7 +22,7 @@ export function AdminSettingsPage() {
     if (!form) return;
     updateSettings.mutate(form, {
       onSuccess: () => showToast("Configurações salvas!", "success"),
-      onError: () => showToast("Não foi possível salvar as configurações.", "error"),
+      onError: (error) => showToast(extractErrorMessage(error, "Não foi possível salvar as configurações."), "error"),
     });
   }
 
@@ -48,6 +49,16 @@ export function AdminSettingsPage() {
           <div className="form-group">
             <label>Telefone</label>
             <input className="admin-input" value={form.storePhone} onChange={(e) => set("storePhone", e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>WhatsApp das encomendas (só dígitos, com 55 e DDD)</label>
+            <input
+              className="admin-input"
+              inputMode="numeric"
+              value={form.whatsappNumber}
+              onChange={(e) => set("whatsappNumber", e.target.value.replace(/\D/g, ""))}
+              placeholder="5535999523630"
+            />
           </div>
           <div className="form-group">
             <label>CNPJ</label>
