@@ -7,6 +7,7 @@ import { packPlates, type MaterialKey, type Size } from "../lib/bambu-project";
 import { appendGeometry, build3mf, weld, type MfObject, type MfPart } from "../lib/three-mf";
 import { intersect, offset, rect, union, type Point, type Poly, type Ring } from "./geometry";
 import { footprint as areaOf } from "./model-kit";
+import type { Thread } from "./model-kit";
 import { hexOf, type Built, type Params, type Slab } from "./models";
 
 /** A cena da prévia foi dimensionada para peças de poucas unidades; a peça em mm entra reduzida. */
@@ -41,11 +42,17 @@ function toShape(poly: Poly): Shape {
 /** Região extrudada de z0 a z1. */
 function extrude(shapes: Shape | Shape[], slab: Slab): BufferGeometry {
   const geometry = new ExtrudeGeometry(shapes, { depth: slab.z1 - slab.z0, bevelEnabled: false, curveSegments: 1 });
-  if (slab.taper && slab.taper !== 1) {
+  const [outside, inside] = [slab.taper ?? 1, slab.taperHoles ?? slab.taper ?? 1];
+  if (outside !== 1 || inside !== 1) {
     const position = geometry.getAttribute("position");
     const half = (slab.z1 - slab.z0) / 2;
+    const key = (x: number, y: number) => `${Math.fround(x)}|${Math.fround(y)}`;
+    const holes = new Set([shapes].flat().flatMap((shape) => shape.holes.flatMap((hole) => hole.getPoints().map(({ x, y }) => key(x, y)))));
     for (let i = 0; i < position.count; i++) {
-      if (position.getZ(i) > half) position.setXY(i, position.getX(i) * slab.taper, position.getY(i) * slab.taper);
+      if (position.getZ(i) <= half) continue;
+      const [x, y] = [position.getX(i), position.getY(i)];
+      const scale = holes.has(key(x, y)) ? inside : outside;
+      position.setXY(i, x * scale, y * scale);
     }
     geometry.computeVertexNormals();
   }
@@ -110,6 +117,73 @@ function wrapAround(source: BufferGeometry, radius: number): BufferGeometry {
   return geometry;
 }
 
+/**
+ * Cilindro com rosca, de z0 a z1. É uma grade de ângulo por altura: em cada ponto o raio vem do
+ * perfil do filete, que sobe em hélice. Nas pontas o filete some aos poucos, para a rosca
+ * encontrar o começo sem travar.
+ */
+function threaded(thread: Thread, z0: number, z1: number): BufferGeometry {
+  const { side, wall, low, high, pitch, starts } = thread;
+  const around = 144;
+  const rows = Math.max(8, Math.ceil((z1 - z0) / 0.25));
+  const depth = high - low;
+  const crest = Math.max(0.2, (pitch - depth * 2) / 2);
+  const radiusAt = (angle: number, z: number) => {
+    const turn = (starts * angle) / (Math.PI * 2) - z / pitch;
+    const along = (turn - Math.floor(turn)) * pitch;
+    // Subida, crista, descida e fundo, nessa ordem.
+    const height = Math.min(depth, along, Math.max(0, depth * 2 + crest - along));
+    const near = Math.min(z - z0, z1 - z);
+    return side === "outer" ? low + Math.min(height, near) : Math.max(low + height, high - near);
+  };
+  const vertices: number[] = [];
+  const triangles: number[] = [];
+  const ring = (radius: (angle: number) => number, z: number): number => {
+    const first = vertices.length / 3;
+    for (let i = 0; i < around; i++) {
+      const angle = (i / around) * Math.PI * 2;
+      const r = radius(angle);
+      vertices.push(Math.cos(angle) * r, Math.sin(angle) * r, z);
+    }
+    return first;
+  };
+  // Junta dois anéis; `flip` troca o lado para onde a face olha.
+  const join = (a: number, b: number, flip: boolean) => {
+    for (let i = 0; i < around; i++) {
+      const j = (i + 1) % around;
+      if (flip) triangles.push(a + i, b + i, a + j, a + j, b + i, b + j);
+      else triangles.push(a + i, a + j, b + i, a + j, b + j, b + i);
+    }
+  };
+  const rings: number[] = [];
+  for (let k = 0; k <= rows; k++) {
+    const z = z0 + ((z1 - z0) * k) / rows;
+    rings.push(ring((angle) => radiusAt(angle, z), z));
+    if (k > 0) join(rings[k - 1], rings[k], side === "inner");
+  }
+  if (wall > 0) {
+    const bottom = ring(() => wall, z0);
+    const top = ring(() => wall, z1);
+    join(bottom, top, side === "outer");
+    join(rings[0], bottom, side === "outer");
+    join(rings[rows], top, side === "inner");
+  } else {
+    for (const [first, up] of [[rings[0], false], [rings[rows], true]] as const) {
+      const center = vertices.length / 3;
+      vertices.push(0, 0, up ? z1 : z0);
+      for (let i = 0; i < around; i++) {
+        const j = (i + 1) % around;
+        if (up) triangles.push(center, first + i, first + j);
+        else triangles.push(center, first + j, first + i);
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(vertices), 3));
+  geometry.setIndex(triangles);
+  return geometry;
+}
+
 /** Toda aresta dividida por exatamente dois triângulos? É o que o fatiador chama de malha fechada. */
 function isClosed(geometry: BufferGeometry): boolean {
   const index = geometry.index!;
@@ -133,6 +207,7 @@ function isClosed(geometry: BufferGeometry): boolean {
  * mesma num ponto: afinar uns centésimos de milímetro desfaz o toque.
  */
 function solids(slab: Slab): BufferGeometry[] {
+  if (slab.thread) return [threaded(slab.thread, slab.z0, slab.z1)];
   return slab.region.flatMap((poly) => {
     const whole = solid(poly, slab);
     if (slab.wrap || isClosed(whole)) return [whole];
@@ -165,7 +240,7 @@ function solid(poly: Poly, slab: Slab): BufferGeometry {
 
 /** As geometrias da fatia para a prévia. A plana sai num sólido só; a enrolada, um por ilha. */
 function previewGeometries(slab: Slab): BufferGeometry[] {
-  if (!slab.wrap) return [extrude(slab.region.map(toShape), slab)];
+  if (!slab.wrap && !slab.thread) return [extrude(slab.region.map(toShape), slab)];
   return solids(slab).map((wrapped) => {
     const flat = wrapped.toNonIndexed();
     flat.computeVertexNormals();
@@ -188,6 +263,7 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
   };
   const group = new Group();
   for (const object of [...built.objects, ...(built.ghosts ?? [])]) {
+    if (object.hidden) continue;
     for (const slab of object.slabs) {
       for (const geometry of previewGeometries(slab)) {
         if (object.faceDown) geometry.rotateY(Math.PI);

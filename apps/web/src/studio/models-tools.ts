@@ -32,7 +32,7 @@ import {
 } from "./model-kit";
 
 const EMPTY = "O desenho está vazio. Abra o editor e coloque um texto, uma forma ou uma imagem.";
-const FOOD_NOTE =
+export const FOOD_NOTE =
   "Para usar com alimento, confira se o filamento é próprio para isso. As linhas de camada guardam resíduo: lave bem e troque a peça com o tempo.";
 
 // ---- Cortador com marcador ----

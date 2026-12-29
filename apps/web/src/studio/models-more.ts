@@ -419,7 +419,7 @@ export const deskSign: StudioModel = {
 
 // ---- Quadro com moldura ----
 
-const railWidth = (region: Poly[], bottom: number) => {
+export const railWidth = (region: Poly[], bottom: number) => {
   const touch = boundsOf(intersect(region, [rect(-500, bottom, 500, bottom + 5)]));
   return touch ? touch.maxX - touch.minX : 40;
 };
@@ -546,7 +546,7 @@ export const slatSign: StudioModel = {
 // ---- Letra de palhinha ----
 
 /** Trama de palhinha: fios em pares nas duas direções e diagonais cruzando nos vãos. */
-function cane(region: Poly[], cell: number, width: number): Poly[] {
+export function cane(region: Poly[], cell: number, width: number): Poly[] {
   const bounds = boundsOf(region)!;
   const span = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) + cell * 2;
   const lines: Point[][] = [];

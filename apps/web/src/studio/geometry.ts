@@ -200,6 +200,41 @@ export function strokeLines(lines: Point[][], width: number): Poly[] {
 }
 
 /**
+ * Liga com pontes de `width` mm os pedaços soltos de uma região, sempre pelo caminho mais curto
+ * até o que já está preso. Devolve só as pontes.
+ */
+export function bridges(polys: Poly[], width: number): Poly[] {
+  // Pedaço grande tem milhares de pontos; umas centenas bastam para achar o trecho mais próximo.
+  const thin = (ring: Ring) => ring.filter((_, i) => i % Math.max(1, Math.floor(ring.length / 160)) === 0);
+  const rest = [...polys].sort((a, b) => area([b]) - area([a])).map((poly) => thin(poly.outer));
+  const held = [...(rest.shift() ?? [])];
+  const nearest = rest.map(() => ({ gap: Infinity, from: [0, 0] as Point, to: [0, 0] as Point }));
+  const compare = (points: Point[]) =>
+    rest.forEach((ring, i) => {
+      for (const to of ring) {
+        for (const from of points) {
+          const gap = Math.hypot(from[0] - to[0], from[1] - to[1]);
+          if (gap < nearest[i].gap) nearest[i] = { gap, from, to };
+        }
+      }
+    });
+  compare(held);
+  const lines: Point[][] = [];
+  while (rest.length) {
+    const next = nearest.reduce((best, item, i) => (item.gap < nearest[best].gap ? i : best), 0);
+    const { gap, from, to } = nearest[next];
+    // Entra um pouco nos dois lados, para a emenda ter a largura inteira.
+    const [ux, uy] = gap > 0.001 ? [(to[0] - from[0]) / gap, (to[1] - from[1]) / gap] : [0, 0];
+    const sink = width * 0.6;
+    lines.push([[from[0] - ux * sink, from[1] - uy * sink], [to[0] + ux * sink, to[1] + uy * sink + (gap > 0.001 ? 0 : 0.01)]]);
+    const [added] = rest.splice(next, 1);
+    nearest.splice(next, 1);
+    compare(added);
+  }
+  return lines.length ? strokeLines(lines, width) : [];
+}
+
+/**
  * Partes do desenho mais finas que `minWidth`. Afinar e engordar de volta apaga o que era
  * estreito demais; o que sumiu é a linha fina. Todo canto vivo também perde uma lasquinha nesse
  * vaivém, sem ser linha fina de verdade; por isso só conta o que tem área que se enxerga.

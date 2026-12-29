@@ -72,8 +72,12 @@ export function ModelThumb({ model, design, params }: { model: StudioModel; desi
   const fontTick = useDesignFonts(design);
   const drawing = useMemo(() => {
     const built = buildPiece(model, design, params);
-    // O que não é impresso (foto, espelho) entra por cima, só para mostrar o uso.
-    const slabs = built?.thumb ?? [...flatSlabs(built), ...(built?.ghosts ?? []).flatMap((object) => object.slabs)];
+    // O que não é impresso (foto, espelho) entra por cima, só para mostrar o uso. Quando o desenho
+    // plano já traz essa parte (tule, purpurina), ela fica na altura em que ele a pôs.
+    const flat = flatSlabs(built);
+    const placed = new Set(flat.map((slab) => slab.part));
+    const extras = (built?.ghosts ?? []).flatMap((object) => object.slabs).filter((slab) => !placed.has(slab.part));
+    const slabs = built?.thumb ?? [...flat, ...extras];
     const bounds = boundsOf(slabs.flatMap((slab) => slab.region));
     if (!bounds) return null;
     return {

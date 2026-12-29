@@ -11,6 +11,7 @@ import { ICONS } from "./icons";
 import {
   boundsOf,
   fitWidth,
+  mapPoints,
   normalize,
   offset,
   rect,
@@ -149,6 +150,59 @@ export const fontReady = (url: string) => fonts.has(url);
 
 const textCache = new Map<string, Poly[]>();
 
+/** Os contornos de cada caractere, na posição que têm na linha e com a maiúscula medindo 1. */
+function glyphPolys(font: Font, text: string): Poly[][] {
+  const data = font.data as unknown as { resolution: number; ascender: number; glyphs: Record<string, { ha: number }> };
+  const size = data.resolution / data.ascender;
+  const scale = size / data.resolution;
+  let x = 0;
+  return [...text].map((char) => {
+    // Caractere que a fonte não tem sairia como "?"; melhor não sair.
+    const glyph = data.glyphs[char];
+    if (!glyph) return [];
+    const at = x;
+    x += glyph.ha * scale;
+    const polys: Poly[] = [];
+    if (char === " ") return polys;
+    for (const drawn of font.generateShapes(char, size)) {
+      const { shape: outer, holes } = drawn.extractPoints(8);
+      const ring = cleanRing(outer);
+      if (ring.length < 3) continue;
+      const place = (points: { x: number; y: number }[]) => points.map((point) => [point.x + at, point.y] as [number, number]);
+      polys.push(
+        normalize(
+          place(ring),
+          holes
+            .map((hole) => cleanRing(hole))
+            .filter((hole) => hole.length >= 3)
+            .map(place),
+        ),
+      );
+    }
+    return polys;
+  });
+}
+
+/**
+ * Cada letra de um texto reto em separado, na mesa, em mm: letra e contorno. `spacing` afasta
+ * uma da outra. Espaços não entram.
+ */
+export function letterOutlines(object: TextObject, spacing = 0): { char: string; polys: Poly[] }[] {
+  const font = fonts.get(object.fontUrl);
+  if (!font) return [];
+  const glyphs = glyphPolys(font, object.text).map((polys, i) => mapPoints(polys, ([x, y]) => [x + (i * spacing) / object.size, y]));
+  const bounds = boundsOf(glyphs.flat());
+  if (!bounds) return [];
+  const [cx, cy] = [(bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2];
+  const chars = [...object.text];
+  return glyphs
+    .map((polys, i) => ({
+      char: chars[i],
+      polys: transform(union(mapPoints(polys, ([x, y]) => [x - cx, y - cy])), object.size, object.rotation, object.x, object.y),
+    }))
+    .filter((letter) => letter.polys.length > 0);
+}
+
 /** Contornos do texto com a letra maiúscula medindo 1 e o bloco centrado em (0, 0). */
 function textOutline(text: string, fontUrl: string): Poly[] {
   const font = fonts.get(fontUrl);
@@ -157,24 +211,7 @@ function textOutline(text: string, fontUrl: string): Poly[] {
   const cached = textCache.get(key);
   if (cached) return cached;
 
-  const data = font.data as unknown as { resolution: number; ascender: number; glyphs: Record<string, unknown> };
-  // Caractere que a fonte não tem sairia como "?"; melhor não sair.
-  const drawable = [...text].filter((char) => char === " " || char in data.glyphs).join("");
-  const polys: Poly[] = [];
-  for (const glyph of font.generateShapes(drawable, data.resolution / data.ascender)) {
-    const { shape: outer, holes } = glyph.extractPoints(8);
-    const ring = cleanRing(outer);
-    if (ring.length < 3) continue;
-    polys.push(
-      normalize(
-        ring.map((point) => [point.x, point.y]),
-        holes
-          .map((hole) => cleanRing(hole))
-          .filter((hole) => hole.length >= 3)
-          .map((hole) => hole.map((point) => [point.x, point.y] as [number, number])),
-      ),
-    );
-  }
+  const polys = glyphPolys(font, text).flat();
   const bounds = boundsOf(polys);
   if (!bounds) return [];
   const cx = (bounds.minX + bounds.maxX) / 2;

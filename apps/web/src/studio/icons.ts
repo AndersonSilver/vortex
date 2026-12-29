@@ -268,4 +268,29 @@ export const ICONS: StudioIcon[] = [
     label: "Celular",
     svg: '<path fill-rule="evenodd" d="M7.4 1 L16.6 1 C17.8 1 18.6 1.8 18.6 3 L18.6 21 C18.6 22.2 17.8 23 16.6 23 L7.4 23 C6.2 23 5.4 22.2 5.4 21 L5.4 3 C5.4 1.8 6.2 1 7.4 1 Z M7.4 4 L7.4 18 L16.6 18 L16.6 4 Z M12 19.2 A1.3 1.3 0 1 0 12 21.8 A1.3 1.3 0 1 0 12 19.2 Z"/>',
   },
+  {
+    key: "calendar",
+    label: "Calendário",
+    svg: '<path fill-rule="evenodd" d="M4 4 L20 4 C21.4 4 22 4.6 22 6 L22 20 C22 21.4 21.4 22 20 22 L4 22 C2.6 22 2 21.4 2 20 L2 6 C2 4.6 2.6 4 4 4 Z M4.6 10 L4.6 19.4 L19.4 19.4 L19.4 10 Z"/><rect x="5.6" y="1.4" width="3" height="5"/><rect x="15.4" y="1.4" width="3" height="5"/><rect x="7" y="12" width="4" height="4.6"/><rect x="13" y="12" width="4" height="4.6"/>',
+  },
+  {
+    key: "clock",
+    label: "Relógio",
+    svg: '<path fill-rule="evenodd" d="M12 1 A11 11 0 1 0 12 23 A11 11 0 1 0 12 1 Z M12 4 A8 8 0 1 1 12 20 A8 8 0 1 1 12 4 Z"/><path d="M10.6 6 L13.4 6 L13.4 11.2 L17.4 13.8 L15.9 16.1 L10.6 12.7 Z"/>',
+  },
+  {
+    key: "babyscale",
+    label: "Balança de bebê",
+    svg: '<path d="M1.4 4 L22.6 4 C22.2 8.4 19.4 10.4 15.6 10.6 L8.4 10.6 C4.6 10.4 1.8 8.4 1.4 4 Z"/><path fill-rule="evenodd" d="M6.4 12 L17.6 12 L21 22 L3 22 Z M12 13.6 A3.3 3.3 0 1 0 12 20.2 A3.3 3.3 0 1 0 12 13.6 Z"/>',
+  },
+  {
+    key: "ruler",
+    label: "Régua",
+    svg: '<path d="M7 1 L17 1 L17 23 L7 23 L7 20.6 L12.6 20.6 L12.6 18.4 L7 18.4 L7 16 L10.6 16 L10.6 13.8 L7 13.8 L7 11.4 L12.6 11.4 L12.6 9.2 L7 9.2 L7 6.8 L10.6 6.8 L10.6 4.6 L7 4.6 Z"/>',
+  },
+  {
+    key: "sun",
+    label: "Sol",
+    svg: `<circle cx="12" cy="12" r="5.6"/>${around(8, '<path d="M10.5 4.6 L12 0.6 L13.5 4.6 Z"/>')}`,
+  },
 ];

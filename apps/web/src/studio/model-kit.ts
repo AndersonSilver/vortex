@@ -57,6 +57,25 @@ export interface Slab {
    * É o que faz parede inclinada lisa (cumbuca, pé de suporte) sem degraus.
    */
   taper?: number;
+  /** O mesmo, só para os furos da região: parede de fora reta com miolo em cúpula, por exemplo. */
+  taperHoles?: number;
+  /** A fatia é um cilindro com rosca. A região é o anel que ele ocupa, vista de cima. */
+  thread?: Thread;
+}
+
+/** Rosca de perfil trapezoidal com flancos de 45 graus, que imprime em pé sem suporte. */
+export interface Thread {
+  /** Rosca por fora (macho) ou por dentro do furo (fêmea). */
+  side: "outer" | "inner";
+  /** Raio da parede lisa, do lado oposto ao da rosca. 0 = maciço. */
+  wall: number;
+  /** Raio no fundo e na crista do filete. */
+  low: number;
+  high: number;
+  /** Distância entre dois filetes vizinhos. */
+  pitch: number;
+  /** Quantos filetes correm juntos. Mais entradas, menos voltas para fechar. */
+  starts: number;
 }
 
 export interface BuiltObject {
@@ -77,6 +96,8 @@ export interface BuiltObject {
   shiftX?: number;
   /** Só para a prévia: impresso de cabeça para baixo e usado como tampa. `y` é a altura do topo. */
   lid?: { y: number };
+  /** Só para a prévia: vai para o arquivo, mas não aparece montado. */
+  hidden?: boolean;
 }
 
 export interface Built {
@@ -341,6 +362,24 @@ export const stroke = (polys: Poly[], width: number): Poly[] =>
 export function lineArt(design: Design, drawn: Poly[], width: number): Poly[] {
   const lines = design.objects.flatMap((object) => stroke(intersect(objectOutline(object), drawn), width));
   for (const { region } of designColors(design)) lines.push(...stroke(intersect(region, drawn), width));
+  return offset(lines, 0);
+}
+
+/**
+ * O desenho em linhas, só com o que se vê: o objeto de cima esconde as linhas do que está atrás.
+ * Texto entra cheio, porque o contorno de uma letra pequena vira um borrão.
+ */
+export function visibleLines(design: Design, within: Poly[], width: number): Poly[] {
+  let covered: Poly[] = [];
+  const lines: Poly[] = [];
+  for (const object of [...design.objects].reverse()) {
+    const own = intersect(objectOutline(object), within);
+    if (!own.length) continue;
+    const inner = object.kind === "image" ? designColors({ ...design, objects: [object] }).flatMap(({ region }) => stroke(intersect(region, within), width)) : [];
+    const drawn = object.kind === "text" ? own : [...stroke(own, width), ...inner];
+    lines.push(...subtract(offset(drawn, 0), covered));
+    covered = unite(covered, object.kind === "text" ? offset(own, width) : offset(own, -width / 2));
+  }
   return offset(lines, 0);
 }
 
