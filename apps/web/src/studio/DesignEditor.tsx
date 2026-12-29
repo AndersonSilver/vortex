@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PersonalizationFontDTO } from "@vortex/shared";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import type { PersonalizationColorDTO, PersonalizationFontDTO } from "@vortex/shared";
 import { useToast } from "../components/Toast";
 import {
   BED_SIZES,
@@ -35,7 +35,9 @@ import {
 } from "./geometry";
 import { ICONS } from "./icons";
 import { buildPiece, flatSlabs, hexOf, type Params, type StudioModel } from "./models";
-import { ModelThumb, StudioDialog, useDesignFonts, type DialogRequest } from "./parts";
+import { LOOKS, lookParams, restyle } from "./looks";
+import { isDesignField, ParamField, STYLE_KEYS } from "./ParamField";
+import { ModelThumb, QueuedThumb, StudioDialog, useDesignFonts, type DialogRequest } from "./parts";
 import { ImportImageDialog } from "./ImportImageDialog";
 import { QrDialog } from "./QrDialog";
 
@@ -46,18 +48,26 @@ const THIN_CHECK_LIMIT = 12000;
 const OBJECT_SHAPES: ShapeKind[] = ["circle", "heart", "star", "square", "rectangle", "triangle", "hexagon", "diamond"];
 const BED_COLORS = ["#E3E7F1", "#FFFFFF", "#C9CEDB", "#2A2A40", "#F3E9DC"];
 
+const TAB_LABELS = { looks: "Estilos", pattern: "Estampa", colors: "Cores", presets: "Modelos", mine: "Meus" };
+type Tab = keyof typeof TAB_LABELS;
+
 interface EditorProps {
   /** Nome do produto, no topo da tela. */
   title: string;
   model: StudioModel;
   initial: Design;
   fonts: PersonalizationFontDTO[];
-  /** Texto dos modelos prontos, vindo do cadastro do produto. */
-  exampleText: string;
+  palette: PersonalizationColorDTO[];
   /** Ajustes da bancada: a mesa desenha a peça como ela vai sair com eles. */
   params: Params;
   onCancel: () => void;
-  onUse: (design: Design) => void;
+  onUse: (design: Design, params: Params) => void;
+}
+
+/** Um passo do desfazer: o desenho com a aparência que tinha. */
+interface Snapshot {
+  design: Design;
+  params: Params;
 }
 
 type DragMode = "move" | "scale" | "rotate";
@@ -80,13 +90,16 @@ const mmText = (value: number) => round1(value).toString().replace(".", ",");
  * Editor do desenho: a tela em que se monta, em 2D, o que vai na peça. O que sai daqui é um
  * Design; a bancada é que transforma em peça.
  */
-export function DesignEditor({ title, model, initial, fonts, exampleText, params, onCancel, onUse }: EditorProps) {
+export function DesignEditor({ title, model, initial, fonts, palette, params: initialParams, onCancel, onUse }: EditorProps) {
   const { showToast } = useToast();
 
   // Histórico para desfazer e refazer. `draft` é o estado no meio de um arrasto, antes de valer.
-  const [history, setHistory] = useState<{ stack: Design[]; index: number }>({ stack: [initial], index: 0 });
+  const [history, setHistory] = useState<{ stack: Snapshot[]; index: number }>({
+    stack: [{ design: initial, params: initialParams }],
+    index: 0,
+  });
   const [draft, setDraft] = useState<Design | null>(null);
-  const committed = history.stack[history.index];
+  const { design: committed, params } = history.stack[history.index];
   const design = draft ?? committed;
   /** Última edição de campo: digitar no mesmo campo emenda a mesma entrada do histórico. */
   const lastEdit = useRef("");
@@ -100,7 +113,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   const [bedColor, setBedColor] = useState(BED_COLORS[0]);
   const [showThin, setShowThin] = useState(true);
   const [popover, setPopover] = useState<"shapes" | "icons" | "bed" | null>(null);
-  const [tab, setTab] = useState<"presets" | "mine">("presets");
+  const [tab, setTab] = useState<Tab>(model.styled ? "looks" : "presets");
   const [saved, setSaved] = useState<SavedDesign[]>(loadSavedDesigns);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
@@ -119,15 +132,16 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   const defaultFont = fonts[0];
   const bed = design.bed ?? DEFAULT_BED;
 
-  const commit = useCallback((next: Design, editKey = "") => {
+  const commit = useCallback((next: Design, editKey = "", nextParams?: Params) => {
     setHistory((prev) => {
+      const snapshot = { design: next, params: nextParams ?? prev.stack[prev.index].params };
       // Mesmo campo do mesmo objeto, em sequência: substitui em vez de empilhar cada tecla.
       if (editKey && editKey === lastEdit.current && prev.index > 0) {
         const stack = prev.stack.slice(0, prev.index + 1);
-        stack[prev.index] = next;
+        stack[prev.index] = snapshot;
         return { stack, index: prev.index };
       }
-      const stack = [...prev.stack.slice(0, prev.index + 1), next].slice(-80);
+      const stack = [...prev.stack.slice(0, prev.index + 1), snapshot].slice(-80);
       return { stack, index: stack.length - 1 };
     });
     lastEdit.current = editKey;
@@ -426,11 +440,13 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   // ---- O que a mesa desenha ----
 
   // A peça vista de cima, feita das mesmas fatias que viram o arquivo: a mesa mostra o que sai.
+  // Arrastar a régua da estampa não pode esperar a peça ser recalculada.
+  const pieceParams = useDeferredValue(params);
   const piece = useMemo(() => {
-    return flatSlabs(buildPiece(model, design, params)).map((slab) => ({ path: toSvgPath(slab.region), color: slab.color }));
+    return flatSlabs(buildPiece(model, design, pieceParams)).map((slab) => ({ path: toSvgPath(slab.region), color: slab.color }));
     // fontTick: os contornos de texto só existem depois que a fonte chega.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, design, params, fontTick]);
+  }, [model, design, pieceParams, fontTick]);
 
   // Linha fina é conta pesada: só roda com o arrasto parado, e não roda em desenho com contorno
   // demais (foto importada em muitas cores), onde levaria dezenas de segundos.
@@ -498,7 +514,8 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
       initial: first ? describeObject(first) : title,
       confirmLabel: "Salvar",
       onConfirm: (name) => {
-        const next = [{ id: newId(), name, design: committed }, ...saved];
+        const style = Object.fromEntries(Object.entries(params).filter(([key]) => STYLE_KEYS.includes(key)));
+        const next = [{ id: newId(), name, design: committed, style }, ...saved];
         try {
           storeSavedDesigns(next);
         } catch {
@@ -519,42 +536,61 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   }
 
   /** Troca os objetos pelos de um modelo, com ids novos e sem mexer no formato nem na mesa. */
-  function applyObjects(objects: DesignObject[]) {
-    commit({ ...committed, objects: objects.map((object) => ({ ...object, id: newId() })) });
+  function applyObjects(objects: DesignObject[], style?: Params) {
+    const known = Object.entries(style ?? {}).filter(([key]) => key in model.defaults);
+    commit({ ...committed, objects: objects.map((object) => ({ ...object, id: newId() })) }, "", { ...params, ...Object.fromEntries(known) });
     setSelectedId(null);
   }
 
-  // Tamanho de referência dos modelos prontos: a peça em uso, ou dois terços da mesa.
-  const reference = model.formats ? committed.format.size : Math.round(bed * 0.66);
-  const presetSamples = useMemo(
+  // As listas da direita mostram o desenho em andamento, depois que ele para de mudar.
+  const [settled, setSettled] = useState({ design: committed, version: 0 });
+  useEffect(() => {
+    if (settled.design === committed) return;
+    const handle = window.setTimeout(() => setSettled((prev) => ({ design: committed, version: prev.version + 1 })), 700);
+    return () => window.clearTimeout(handle);
+  }, [committed, settled.design]);
+
+  const lookSamples = useMemo(
     () =>
-      defaultFont
-        ? PRESETS.map((preset) => ({
-            preset,
-            objects: preset.objects({ font: { url: defaultFont.fileUrl, name: defaultFont.name }, text: exampleText, s: reference }),
+      model.styled
+        ? LOOKS.map((look) => ({
+            look,
+            design: restyle(model, settled.design, look),
+            params: { ...model.defaults, ...lookParams(model, look) } as Params,
           }))
         : [],
-    [defaultFont, exampleText, reference],
+    [settled.design, model],
   );
-  // As miniaturas usam o formato e a borda do desenho atual, e só refazem quando eles mudam.
-  const { format: currentFormat, border: currentBorder } = committed;
-  const presetDesigns = useMemo(
-    () =>
-      presetSamples.map(({ preset, objects }) => ({
-        preset,
-        objects,
-        design: { format: currentFormat, border: currentBorder, objects } as Design,
-      })),
-    [presetSamples, currentFormat, currentBorder],
-  );
+
+  // Os modelos prontos usam o nome e a letra que já estão no desenho. Na letra grande a inicial
+  // é a primeira camada e não faz parte do modelo: ela fica, e só o resto é trocado.
+  const presetDesigns = useMemo(() => {
+    const { design: base } = settled;
+    const kept = model.keepsFirstFont ? base.objects.slice(0, 1) : [];
+    const name = base.objects.slice(kept.length).find((object) => object.kind === "text");
+    const font =
+      name?.kind === "text" ? { url: name.fontUrl, name: name.fontName } : defaultFont && { url: defaultFont.fileUrl, name: defaultFont.name };
+    if (!font) return [];
+    const bedSize = base.bed ?? DEFAULT_BED;
+    // Sobre a letra grande o nome é o destaque e pode passar dela; os arranjos vão maiores.
+    const s = model.formats ? base.format.size : Math.round(bedSize * (kept.length ? 1.25 : 0.66));
+    return PRESETS.map((preset) => {
+      const objects = [...kept, ...preset.objects({ font, text: name?.kind === "text" ? name.text : "Maria", s })];
+      return { preset, objects, design: { ...base, objects } as Design };
+    });
+  }, [settled, model, defaultFont]);
   const savedDesigns = useMemo(
-    () =>
-      saved.map((item) => ({
+    () => saved.map((item) => ({
         item,
-        design: { format: currentFormat, border: currentBorder, objects: item.design.objects } as Design,
+        design: { ...settled.design, objects: item.design.objects } as Design,
+        params: { ...pieceParams, ...item.style } as Params,
       })),
-    [saved, currentFormat, currentBorder],
+    [saved, settled.design, pieceParams],
   );
+
+  const tabs = (Object.keys(TAB_LABELS) as Tab[]).filter((key) => model.styled || (key !== "looks" && key !== "pattern"));
+  const fields = model.groups.flatMap((group) => group.fields);
+  const tabFields = tab === "pattern" ? fields.filter(isDesignField) : tab === "colors" ? fields.filter((field) => field.kind === "color") : [];
 
   const gridLines = [];
   if (showGrid) {
@@ -874,7 +910,8 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
                       transform={`scale(${object.size})`}
                       d={pathOf(object)}
                       fill={designColor}
-                      fillOpacity={0.28}
+                      // Quase transparente: mais que isto lava as cores da peça embaixo.
+                      fillOpacity={0.08}
                       stroke="rgba(0,0,0,.45)"
                       strokeWidth={0.7}
                       vectorEffect="non-scaling-stroke"
@@ -1000,6 +1037,19 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
             </ul>
           </div>
 
+          {model.layouts && (
+            <div className="st-layer">
+              <h3>Posição do nome</h3>
+              <div className="st-layouts">
+                {model.layouts.map((layout) => (
+                  <button key={layout.label} type="button" className="st-mini" onClick={() => commit(layout.apply(committed))}>
+                    {layout.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {model.usesBorder && (
             <div className="st-layer">
               <h3>Borda do desenho</h3>
@@ -1081,7 +1131,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
 
         <aside className="st-models">
           <div className="st-models-actions">
-            <button type="button" className="st-primary" onClick={() => onUse(committed)}>
+            <button type="button" className="st-primary" onClick={() => onUse(committed, params)}>
               Usar no modelo
             </button>
             <button type="button" className="st-secondary" onClick={onCancel}>
@@ -1089,18 +1139,46 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
             </button>
           </div>
           <div className="st-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === "presets"} className={tab === "presets" ? "active" : ""} onClick={() => setTab("presets")}>
-              Modelos
-            </button>
-            <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "active" : ""} onClick={() => setTab("mine")}>
-              Meus
-            </button>
+            {tabs.map((key) => (
+              <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>
+                {TAB_LABELS[key]}
+              </button>
+            ))}
           </div>
           <div className="st-models-list">
+            {tab === "looks" && (
+              <div className="st-looks">
+                {lookSamples.map((sample) => (
+                  <button
+                    key={sample.look.key}
+                    type="button"
+                    title={sample.look.label}
+                    onClick={() => commit(restyle(model, committed, sample.look), "", { ...params, ...lookParams(model, sample.look) })}
+                  >
+                    {/* A chave refaz a fila quando o desenho muda, em vez de recalcular tudo junto. */}
+                    <QueuedThumb key={settled.version} model={model} design={sample.design} params={sample.params} />
+                    <span>{sample.look.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {tabFields.map((field) => (
+              <ParamField
+                key={field.key}
+                field={field}
+                params={params}
+                model={model}
+                palette={palette}
+                onChange={(changes) => commit(committed, `param:${field.key}`, { ...params, ...changes })}
+              />
+            ))}
+            {tab === "pattern" && !("pattern" in model.defaults) && (
+              <p className="st-muted">Este modelo não tem uma face livre para estampa. As cores mudam em Cores.</p>
+            )}
             {tab === "presets" &&
               presetDesigns.map(({ preset, objects, design: sample }) => (
                 <button key={preset.key} type="button" className="st-model" onClick={() => applyObjects(objects)}>
-                  <ModelThumb model={model} design={sample} params={params} />
+                  <QueuedThumb key={settled.version} model={model} design={sample} params={pieceParams} />
                   <span>{preset.label}</span>
                 </button>
               ))}
@@ -1108,10 +1186,10 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
               <p className="st-muted">Nenhum modelo salvo. Use “Salvar modelo” para guardar o desenho atual neste navegador.</p>
             )}
             {tab === "mine" &&
-              savedDesigns.map(({ item, design: sample }) => (
+              savedDesigns.map(({ item, design: sample, params: sampleParams }) => (
                 <div key={item.id} className="st-model">
-                  <button type="button" className="st-model-open" onClick={() => applyObjects(item.design.objects)}>
-                    <ModelThumb model={model} design={sample} params={params} />
+                  <button type="button" className="st-model-open" onClick={() => applyObjects(item.design.objects, item.style)}>
+                    <ModelThumb model={model} design={sample} params={sampleParams} />
                     <span>{item.name}</span>
                   </button>
                   <button type="button" className="st-model-delete" onClick={() => deleteSaved(item.id)} aria-label={`Excluir ${item.name}`}>

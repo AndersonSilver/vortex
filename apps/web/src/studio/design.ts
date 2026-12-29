@@ -409,6 +409,8 @@ export const PRESETS: DesignPreset[] = [
 ];
 
 export interface SavedDesign {
+  /** Cores e estampa com que foi salvo. Ausente em desenho antigo. */
+  style?: Record<string, string | number | boolean>;
   id: string;
   name: string;
   design: Design;

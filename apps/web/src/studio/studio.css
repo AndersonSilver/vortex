@@ -437,7 +437,7 @@
 }
 .st-editor-main {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) 230px 230px;
+  grid-template-columns: 76px minmax(0, 1fr) 215px 320px;
   min-height: 0;
 }
 .st-tools {
@@ -663,8 +663,8 @@
 }
 .st-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  grid-auto-flow: column;
+  gap: 2px;
   padding: 4px;
   background: var(--bg3);
   border-radius: 10px;
@@ -1295,4 +1295,24 @@ span.st-import-swatch {
   flex-wrap: wrap;
   gap: 0.4rem;
   margin-bottom: 0.9rem;
+}
+
+.st-tabs button {
+  padding: 0.4rem 0.25rem;
+  font-size: 0.76rem;
+}
+.st-models .st-looks {
+  grid-template-columns: repeat(2, 1fr);
+}
+.st-models .st-looks .st-thumb {
+  height: 84px;
+}
+.st-models .st-patterns {
+  grid-template-columns: repeat(3, 1fr);
+}
+.st-models-list {
+  gap: 1rem;
+}
+.st-layer .st-layouts {
+  margin-bottom: 0;
 }

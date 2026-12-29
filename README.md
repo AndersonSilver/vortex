@@ -55,6 +55,8 @@ etiquetas (com NFC), festa e confeitaria, casa e escritório, criança e escola.
 - `models.ts`, `models-tools.ts` e `models-goods.ts`: os tipos de peça; `model-kit.ts`, o que eles têm em comum. Cada um devolve fatias (uma região e o intervalo de altura).
   Fatia tem cor "a" ou "b" (as duas da bancada) ou uma cor fixa, vinda de imagem importada.
 - `packages/shared/src/qr-content.ts`: o conteúdo do QR code de Pix, Wi-Fi e WhatsApp, com testes.
+- `DesignEditor.tsx`: o editor, dono da aparência (estilos, estampa, cores, posição do nome).
+  `StudioPage.tsx`: a bancada, só com as medidas de impressão e as cores.
 - `patterns.ts`: as estampas. `looks.ts`: os estilos prontos (cores, estampa e fonte) e o estilo com
   que cada modelo abre.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.

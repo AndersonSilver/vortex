@@ -6,12 +6,12 @@ import { PreviewEngine } from "../components/personalizer/engine";
 import { useToast } from "../components/Toast";
 import { downloadBlob, fileNameFor } from "../lib/three-mf";
 import { DEFAULT_BED, renameFirstText, type Design } from "./design";
-import { initialProject, LOOKS, lookParams, restyle } from "./looks";
-import { PatternPicker } from "./PatternPicker";
+import { initialProject } from "./looks";
+import { isDesignField, ParamField } from "./ParamField";
 import { DesignEditor } from "./DesignEditor";
 import { buildPreviewGroup, buildStudioFile, type PrintItem } from "./mesh";
-import { buildPiece, MODELS, pieceSize, type Field, type Params } from "./models";
-import { MmSlider, ModelThumb, QueuedThumb, StudioDialog, useDesignFonts } from "./parts";
+import { buildPiece, MODELS, pieceSize, type Params } from "./models";
+import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
 
 interface Project {
@@ -92,22 +92,6 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const names = [...new Set((project?.names ?? "").split(/[,;\n]/).map((name) => name.trim()).filter(Boolean))].slice(0, MAX_NAMES);
   const hasText = design?.objects.some((object) => object.kind === "text") ?? false;
 
-  // Os estilos aparecem já aplicados ao desenho em andamento, depois que ele para de mudar.
-  const [settled, setSettled] = useState({ design, version: 0 });
-  useEffect(() => {
-    if (settled.design === design) return;
-    const handle = window.setTimeout(() => setSettled((prev) => ({ design, version: prev.version + 1 })), 700);
-    return () => window.clearTimeout(handle);
-  }, [design, settled.design]);
-  const lookVersion = settled.version;
-  const lookSamples = useMemo(
-    () =>
-      settled.design && model.styled
-        ? LOOKS.map((look) => ({ look, sample: restyle(model, settled.design!, look), sampleParams: { ...model.defaults, ...lookParams(model, look) } }))
-        : [],
-    [settled.design, model],
-  );
-
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PreviewEngine | null>(null);
@@ -137,9 +121,16 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
     engineRef.current.show(hasPiece ? buildPreviewGroup(built, deferred.params) : null, product.slug, model.elevation ?? 0.16);
   }, [engineReady, built, deferred, product.slug, model]);
 
-  function setParam(key: string, value: Params[string]) {
-    setProject((prev) => (prev ? { ...prev, params: { ...prev.params, [key]: value } } : prev));
-  }
+  const setParams = (changes: Params) =>
+    setProject((prev) => (prev ? { ...prev, params: { ...prev.params, ...changes } } : prev));
+
+  // Estampa e filete são escolhidos no editor; aqui ficam só as medidas de impressão.
+  const benchGroups = model.groups
+    .map((group) => ({
+      ...group,
+      fields: group.fields.filter((field) => !isDesignField(field) && !("when" in field && field.when && !field.when(params))),
+    }))
+    .filter((group) => group.fields.length > 0);
 
   function handleDownload() {
     if (!project || !built || built.objects.length === 0) return;
@@ -167,75 +158,6 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
 
   const [confirmingReset, setConfirmingReset] = useState(false);
 
-  const palette = product.colors;
-
-  function renderField(field: Field) {
-    if ("when" in field && field.when && !field.when(params)) return null;
-    if (field.kind === "pattern") {
-      return (
-        <PatternPicker
-          key={field.key}
-          value={String(params.pattern)}
-          tile={String(params.patternTile ?? "")}
-          color={String(params.colorP)}
-          background={String(params[model.patternOn === "b" ? "colorB" : "colorA"])}
-          onChange={(pattern, tile) =>
-            setProject((prev) => (prev ? { ...prev, params: { ...prev.params, pattern, ...(tile === undefined ? {} : { patternTile: tile }) } } : prev))
-          }
-        />
-      );
-    }
-    if (field.kind === "mm") {
-      return (
-        <MmSlider
-          key={field.key}
-          label={field.label}
-          hint={field.hint}
-          value={Number(params[field.key])}
-          range={field.range}
-          unit={field.unit}
-          onChange={(value) => setParam(field.key, value)}
-        />
-      );
-    }
-    if (field.kind === "toggle") {
-      return (
-        <div key={field.key}>
-          <label className="st-toggle">
-            <input type="checkbox" checked={params[field.key] === true} onChange={(event) => setParam(field.key, event.target.checked)} />
-            {field.label}
-          </label>
-          {field.hint && <p className="st-muted st-field-hint">{field.hint}</p>}
-        </div>
-      );
-    }
-    const current = String(params[field.key]).toUpperCase();
-    return (
-      <div className="st-color" key={field.key}>
-        <span className="st-color-label">{field.label}</span>
-        <p>{field.hint}</p>
-        <div className="st-swatches">
-          {palette.map((color) => (
-            <button
-              key={color.id}
-              type="button"
-              className={`st-swatch${current === color.hex.toUpperCase() ? " active" : ""}`}
-              style={{ background: color.hex }}
-              aria-label={color.name}
-              title={color.name}
-              aria-pressed={current === color.hex.toUpperCase()}
-              onClick={() => setParam(field.key, color.hex.toUpperCase())}
-            />
-          ))}
-          <label className="st-swatch st-swatch-custom" title="Outra cor">
-            <input type="color" value={String(params[field.key])} onChange={(event) => setParam(field.key, event.target.value)} />
-            <span aria-hidden="true">+</span>
-          </label>
-        </div>
-        <code>{current}</code>
-      </div>
-    );
-  }
 
   return (
     <div className="st-page">
@@ -275,45 +197,6 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
                 <p className="st-muted">{model.summary}</p>
               </section>
 
-              {model.styled && (
-                <details className="st-group" open>
-                  <summary>Estilos prontos</summary>
-                  <div className="st-looks">
-                    {lookSamples.map(({ look, sample, sampleParams }) => (
-                      <button
-                        key={look.key}
-                        type="button"
-                        title={look.label}
-                        onClick={() =>
-                          setProject((prev) =>
-                            prev ? { ...prev, design: restyle(model, prev.design, look), params: { ...prev.params, ...lookParams(model, look) } } : prev,
-                          )
-                        }
-                      >
-                        {/* A chave refaz a fila quando o desenho muda, em vez de recalcular tudo junto. */}
-                        <QueuedThumb key={lookVersion} model={model} design={sample} params={sampleParams} />
-                        <span>{look.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </details>
-              )}
-
-              {model.layouts && (
-                <div className="st-layouts" role="group" aria-label="Posição do nome">
-                  {model.layouts.map((layout) => (
-                    <button
-                      key={layout.label}
-                      type="button"
-                      className="st-mini"
-                      onClick={() => setProject((prev) => (prev ? { ...prev, design: layout.apply(prev.design) } : prev))}
-                    >
-                      {layout.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
               {tooBig && (
                 <p className="st-warning" role="status">
                   A peça passa da mesa de {bed} mm. Diminua o desenho ou troque a mesa no topo do editor.
@@ -325,10 +208,12 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
                 </p>
               ))}
 
-              {model.groups.map((group) => (
+              {benchGroups.map((group) => (
                 <details className="st-group" key={group.label} open={group.open}>
                   <summary>{group.label}</summary>
-                  {group.fields.map(renderField)}
+                  {group.fields.map((field) => (
+                    <ParamField key={field.key} field={field} params={params} model={model} palette={product.colors} onChange={setParams} />
+                  ))}
                 </details>
               ))}
 
@@ -398,11 +283,11 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
           model={model}
           initial={design}
           fonts={fonts}
-          exampleText={exampleText}
+          palette={product.colors}
           params={params}
           onCancel={() => setEditing(false)}
-          onUse={(next) => {
-            setProject((prev) => (prev ? { ...prev, design: next } : prev));
+          onUse={(next, nextParams) => {
+            setProject((prev) => (prev ? { ...prev, design: next, params: nextParams } : prev));
             setEditing(false);
           }}
         />
