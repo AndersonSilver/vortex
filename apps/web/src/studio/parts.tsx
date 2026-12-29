@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ensureFont, fontReady, type Design } from "./design";
 import { boundsOf, toSvgPath } from "./geometry";
-import { hexOf, type Params, type StudioModel } from "./models";
+import { buildPiece, hexOf, type Params, type StudioModel } from "./models";
 
 /**
  * Garante que as fontes dos textos do desenho estejam na memória. Devolve um contador que muda
@@ -34,7 +34,7 @@ export function useDesignFonts(design: Design | null): number {
 export function ModelThumb({ model, design, params }: { model: StudioModel; design: Design; params: Params }) {
   const fontTick = useDesignFonts(design);
   const drawing = useMemo(() => {
-    const main = model.build(design, params)?.objects[0];
+    const main = buildPiece(model, design, params)?.objects[0];
     const bounds = main ? boundsOf(main.slabs.flatMap((slab) => slab.region)) : null;
     if (!main || !bounds) return null;
     return {

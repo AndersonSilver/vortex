@@ -34,12 +34,14 @@ import {
   type ShapeKind,
 } from "./geometry";
 import { ICONS } from "./icons";
-import { hexOf, type Params, type StudioModel } from "./models";
+import { buildPiece, hexOf, type Params, type StudioModel } from "./models";
 import { ModelThumb, StudioDialog, useDesignFonts, type DialogRequest } from "./parts";
 import { ImportImageDialog } from "./ImportImageDialog";
 
 /** Mais fino que isto não sai direito com bico 0,4 (dois filetes). */
 const MIN_LINE = 0.8;
+/** Acima deste tanto de pontos de contorno, a checagem de linha fina não roda. */
+const THIN_CHECK_LIMIT = 12000;
 const OBJECT_SHAPES: ShapeKind[] = ["circle", "heart", "star", "square", "rectangle", "triangle", "hexagon", "diamond"];
 const BED_COLORS = ["#E3E7F1", "#FFFFFF", "#C9CEDB", "#2A2A40", "#F3E9DC"];
 
@@ -433,7 +435,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
 
   // A peça vista de cima, feita das mesmas fatias que viram o arquivo: a mesa mostra o que sai.
   const piece = useMemo(() => {
-    const main = model.build(design, params)?.objects[0];
+    const main = buildPiece(model, design, params)?.objects[0];
     return main
       ? [...main.slabs].sort((a, b) => a.z1 - b.z1).map((slab) => ({ path: toSvgPath(slab.region), color: slab.color }))
       : [];
@@ -441,11 +443,20 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, design, params, fontTick]);
 
-  // Linha fina é conta pesada; só roda com o arrasto parado.
-  const thin = useMemo(
-    () => (showThin && !draft ? thinParts(designRegion(design), MIN_LINE) : []),
+  // Linha fina é conta pesada: só roda com o arrasto parado, e não roda em desenho com contorno
+  // demais (foto importada em muitas cores), onde levaria dezenas de segundos.
+  const tooDetailed = useMemo(() => {
+    let points = 0;
+    for (const object of design.objects) {
+      for (const poly of localOutline(object)) points += poly.outer.length + poly.holes.reduce((sum, hole) => sum + hole.length, 0);
+    }
+    return points > THIN_CHECK_LIMIT;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [showThin, draft, design, fontTick],
+  }, [design.objects, fontTick]);
+  const thin = useMemo(
+    () => (showThin && !draft && !tooDetailed ? thinParts(designRegion(design), MIN_LINE) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [showThin, draft, design, fontTick, tooDetailed],
   );
 
   const localPaths = useRef(new Map<string, string>());
@@ -583,6 +594,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
           <input type="checkbox" checked={showThin} onChange={(event) => setShowThin(event.target.checked)} />
           Detectar linhas finas
           {showThin && thin.length > 0 && <em>{thin.length === 1 ? "1 trecho fino" : `${thin.length} trechos finos`}</em>}
+          {showThin && tooDetailed && <em className="st-thin-off">desenho detalhado demais para checar</em>}
         </label>
         <div className="st-editor-actions">
           <button type="button" onClick={undo} disabled={history.index === 0} aria-label="Desfazer" title="Desfazer (Ctrl+Z)">

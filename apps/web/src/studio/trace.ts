@@ -3,14 +3,22 @@
  * e contorna cada uma. Funciona bem com logo, personagem e desenho de cor sólida; foto e degradê
  * saem manchados, e a tela de importação avisa.
  */
-import { boundsOf, normalize, offset, rect, signedArea, subtract, type Poly, type Ring } from "./geometry";
+import { boundsOf, offset, signedArea, subtract, union, type Poly, type Ring } from "./geometry";
 
-/** Lado máximo da imagem de trabalho. Mais que isso não melhora a peça e só pesa na conta. */
-const MAX_SIDE = 260;
+/**
+ * Lado da imagem de trabalho, em pontos. Imagem maior é reduzida até aqui; imagem pequena é
+ * ampliada, porque ampliar com interpolação espalha a borda por mais pontos e o contorno sai
+ * mais liso do que traçando os degraus da imagem pequena.
+ */
+const WORK_SIDE = 720;
 /** Distância entre duas cores (em RGB) abaixo da qual elas contam como a mesma. */
 const SAME_COLOR = 26;
 /** Tolerância para o fundo: o que estiver ligado à borda e for parecido com ela sai. */
-const BACKGROUND_TOLERANCE = 46;
+const BACKGROUND_TOLERANCE = 32;
+/** Ponto a mais que esta distância da cor a que pertence é cor misturada de borda, não a cor. */
+const BLEND_DISTANCE = 30;
+/** Ilha menor que isto, em pontos quadrados, é sujeira da imagem, não desenho. */
+const MIN_ISLAND = 24;
 
 type Rgb = [number, number, number];
 
@@ -53,16 +61,18 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Lê o arquivo e reduz para o tamanho de trabalho. */
+/** Lê o arquivo e leva a imagem para o tamanho de trabalho. */
 export async function prepareImage(file: File): Promise<TraceSource> {
   const url = URL.createObjectURL(file);
   try {
     const image = await loadImage(url);
-    const scale = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = WORK_SIDE / Math.max(image.naturalWidth, image.naturalHeight);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext("2d", { willReadFrequently: true })!;
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return {
       dataUrl: canvas.toDataURL("image/png"),
@@ -247,19 +257,71 @@ export function analyze(source: TraceSource, count: number, removeBackground: bo
     }
   }
 
-  const counts = centers.map(() => 0);
+  // Mesmo sem virar uma cor a mais, a fileira de pontos misturados na borda de cada área cai na
+  // cor errada: a beirada da pele sobre fundo branco é um creme claro, que a separação joga no
+  // branco. Ponto longe demais da cor a que foi atribuído é tratado como indeciso e recebe a
+  // cor da maioria dos vizinhos que têm certeza, fundo incluído. Em poucas passadas a faixa
+  // indecisa é dividida entre as duas áreas que ela separa.
   let error = 0;
+  const unsure = new Uint8Array(labels.length);
+  let pending: number[] = [];
   for (const i of foreground) {
-    const label = labels[i];
-    counts[label]++;
-    error += distance(centers[label], pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]);
+    const d = distance(centers[labels[i]], pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]);
+    error += d;
+    if (d > BLEND_DISTANCE) {
+      unsure[i] = 1;
+      pending.push(i);
+    }
   }
+  const votes = new Int32Array(centers.length + 1);
+  for (let pass = 0; pass < 6 && pending.length; pass++) {
+    const decided: [number, number][] = [];
+    const still: number[] = [];
+    for (const i of pending) {
+      const x = i % width;
+      votes.fill(0);
+      let voters = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          const next = i + dy * width + dx;
+          if ((dx === 0 && dy === 0) || nx < 0 || nx >= width || next < 0 || next >= labels.length) continue;
+          if (unsure[next]) continue;
+          votes[labels[next] + 1]++;
+          voters++;
+        }
+      }
+      if (voters < 2) {
+        still.push(i);
+        continue;
+      }
+      let best = 0;
+      for (let v = 1; v < votes.length; v++) if (votes[v] > votes[best]) best = v;
+      decided.push([i, best - 1]);
+    }
+    // Aplica só no fim da passada, para a decisão de um ponto não contaminar a do vizinho.
+    for (const [i, label] of decided) {
+      labels[i] = label;
+      unsure[i] = 0;
+    }
+    pending = still;
+  }
+
+  const counts = centers.map(() => 0);
+  let kept = 0;
+  for (const i of foreground) {
+    if (labels[i] >= 0) {
+      counts[labels[i]]++;
+      kept++;
+    }
+  }
+  if (kept === 0) throw new Error("Não sobrou nada da imagem depois de tirar o fundo. Desligue “Remover fundo”.");
 
   // Da cor mais presente para a menos presente.
   const order = centers.map((_, index) => index).sort((a, b) => counts[b] - counts[a]);
   const rank = new Int16Array(centers.length);
   order.forEach((old, position) => (rank[old] = position));
-  for (const i of foreground) labels[i] = rank[labels[i]];
+  for (const i of foreground) if (labels[i] >= 0) labels[i] = rank[labels[i]];
 
   return {
     width,
@@ -311,45 +373,125 @@ function simplify(ring: Ring, tolerance: number): Ring {
   return ring.filter((_, index) => keep[index]);
 }
 
-/** Corta os cantos uma vez (Chaikin): arredonda o que sobrou de serrilhado. */
-function chaikin(ring: Ring): Ring {
-  const out: Ring = [];
-  for (let i = 0; i < ring.length; i++) {
-    const [x1, y1] = ring[i];
-    const [x2, y2] = ring[(i + 1) % ring.length];
-    out.push([x1 * 0.75 + x2 * 0.25, y1 * 0.75 + y2 * 0.25], [x1 * 0.25 + x2 * 0.75, y1 * 0.25 + y2 * 0.75]);
+/**
+ * Alisa o contorno pela média de cada ponto com os vizinhos ao longo dele. O contorno bruto anda
+ * de ponto em ponto, em degraus; a média transforma os degraus numa linha lisa sem tirar os
+ * detalhes maiores que a janela.
+ */
+function relax(ring: Ring, radius: number): Ring {
+  const reach = Math.min(radius, Math.floor((ring.length - 1) / 4));
+  if (reach < 1) return ring;
+  const n = ring.length;
+  const out: Ring = new Array(n);
+  let sumX = 0;
+  let sumY = 0;
+  for (let k = -reach; k <= reach; k++) {
+    const [x, y] = ring[(k + n) % n];
+    sumX += x;
+    sumY += y;
+  }
+  const window = reach * 2 + 1;
+  for (let i = 0; i < n; i++) {
+    out[i] = [sumX / window, sumY / window];
+    const [leaveX, leaveY] = ring[(i - reach + n) % n];
+    const [enterX, enterY] = ring[(i + reach + 1) % n];
+    sumX += enterX - leaveX;
+    sumY += enterY - leaveY;
   }
   return out;
 }
 
-/** Contorno dos pontos marcados na máscara, em coordenadas de ponto com y para cima. */
-function outline(mask: Uint8Array, width: number, height: number, smooth: number): Poly[] {
-  const runs: Poly[] = [];
+/**
+ * Segue a borda da área marcada, de ponto em ponto, e devolve os contornos fechados. A área
+ * fica sempre à esquerda de quem anda, então contorno de fora gira no sentido anti-horário e
+ * contorno de furo, no horário. As coordenadas saem com y para cima.
+ */
+function borders(mask: Uint8Array, width: number, height: number): Ring[] {
+  const stride = width + 1;
+  const filled = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && mask[y * width + x] === 1;
+  // Cada vértice da grade pode ser o início de até duas arestas de borda (quando duas áreas se
+  // tocam só pela ponta). Guarda-se o destino de cada uma; -1 = vaga livre.
+  const first = new Int32Array(stride * (height + 1)).fill(-1);
+  const second = new Int32Array(stride * (height + 1)).fill(-1);
+  const add = (x1: number, y1: number, x2: number, y2: number) => {
+    const from = y1 * stride + x1;
+    const to = y2 * stride + x2;
+    if (first[from] < 0) first[from] = to;
+    else second[from] = to;
+  };
   for (let y = 0; y < height; y++) {
-    let start = -1;
-    for (let x = 0; x <= width; x++) {
-      const filled = x < width && mask[y * width + x] === 1;
-      if (filled && start < 0) start = x;
-      if (!filled && start >= 0) {
-        runs.push(rect(start, height - y - 1, x, height - y));
-        start = -1;
-      }
+    const bottom = height - y - 1;
+    const top = height - y;
+    for (let x = 0; x < width; x++) {
+      if (mask[y * width + x] !== 1) continue;
+      if (!filled(x, y + 1)) add(x, bottom, x + 1, bottom);
+      if (!filled(x + 1, y)) add(x + 1, bottom, x + 1, top);
+      if (!filled(x, y - 1)) add(x + 1, top, x, top);
+      if (!filled(x - 1, y)) add(x, top, x, bottom);
     }
   }
-  const tolerance = 0.45 + smooth * 0.55;
-  const rounds = smooth >= 1.6 ? 2 : smooth >= 0.6 ? 1 : 0;
-  const tidy = (ring: Ring) => {
-    let out = simplify(ring, tolerance);
-    for (let i = 0; i < rounds; i++) out = chaikin(out);
-    return out;
-  };
-  // Pontos em diagonal se tocam só pela ponta, o que deixa a malha com defeito. Engordar um
-  // terço de ponto funde esses toques e já tira parte do serrilhado.
-  return offset(runs, 0.3)
-    // Ilhas de poucos pontos são sujeira da imagem, não desenho.
-    .filter((poly) => signedArea(poly.outer) > 5)
-    .map((poly) => normalize(tidy(poly.outer), poly.holes.filter((hole) => Math.abs(signedArea(hole)) > 5).map(tidy)))
-    .filter((poly) => poly.outer.length >= 3);
+
+  const rings: Ring[] = [];
+  for (let start = 0; start < first.length; start++) {
+    while (first[start] >= 0 || second[start] >= 0) {
+      const ring: Ring = [];
+      let at = start;
+      let cameFrom = -1;
+      for (;;) {
+        ring.push([at % stride, Math.floor(at / stride)]);
+        let next: number;
+        if (first[at] >= 0 && second[at] >= 0) {
+          // Duas saídas: fica com a que vira à esquerda, que contorna a mesma área em vez de
+          // pular para a que só encosta pela ponta.
+          const dx = at % stride - (cameFrom % stride);
+          const dy = Math.floor(at / stride) - Math.floor(cameFrom / stride);
+          const left = at + -dy + dx * stride;
+          if (cameFrom >= 0 && second[at] === left) {
+            next = second[at];
+            second[at] = -1;
+          } else if (cameFrom >= 0 && first[at] === left) {
+            next = first[at];
+            first[at] = second[at];
+            second[at] = -1;
+          } else {
+            next = first[at];
+            first[at] = second[at];
+            second[at] = -1;
+          }
+        } else if (first[at] >= 0) {
+          next = first[at];
+          first[at] = -1;
+        } else {
+          next = second[at];
+          second[at] = -1;
+        }
+        cameFrom = at;
+        at = next;
+        if (at === start || at < 0) break;
+      }
+      if (ring.length >= 4) rings.push(ring);
+    }
+  }
+  return rings;
+}
+
+/** Contorno dos pontos marcados na máscara, em coordenadas de ponto com y para cima. */
+function outline(mask: Uint8Array, width: number, height: number, smooth: number): Poly[] {
+  // Alisa primeiro, com o contorno ainda denso, e só depois descarta pontos. Na ordem inversa
+  // (descartar e depois arredondar) as curvas saem deformadas.
+  const radius = smooth <= 0 ? 0 : 1 + Math.round(smooth * 2.5);
+  // Meio ponto de tolerância, numa imagem de 720 pontos, dá menos de um décimo de milímetro
+  // numa peça de 100 mm: abaixo do que o bico imprime. Guardar mais pontos que isso só deixa
+  // o desenho pesado.
+  const tolerance = 0.5 + smooth * 0.2;
+  const rings = borders(mask, width, height).map((ring) => simplify(relax(ring, radius), tolerance));
+  // Unir resolve o que o alisamento tiver cruzado e monta quem é contorno e quem é furo.
+  const merged = union(rings.filter((ring) => ring.length >= 3).map((ring) => ({ outer: ring, holes: [] })));
+  // Sem alisamento, pontos em diagonal continuam se tocando só pela ponta, o que deixa a malha
+  // com defeito. Engordar um fio funde esses toques.
+  return (radius === 0 ? offset(merged, 0.15, true) : merged)
+    .filter((poly) => signedArea(poly.outer) > MIN_ISLAND)
+    .map((poly) => ({ outer: poly.outer, holes: poly.holes.filter((hole) => Math.abs(signedArea(hole)) > MIN_ISLAND) }));
 }
 
 /** Troca cada ponto pela cor que mais aparece em volta dele: some o chuvisco de pontos isolados. */
@@ -395,7 +537,7 @@ export function vectorize(
 
   let labels: Int16Array = new Int16Array(analysis.labels.length);
   for (let i = 0; i < labels.length; i++) labels[i] = analysis.labels[i] < 0 ? -1 : groupOf[analysis.labels[i]];
-  for (let pass = 0; pass < Math.round(smooth); pass++) labels = majority(labels, width, height, groups.length);
+  for (let pass = 0; pass < Math.round(smooth * 2); pass++) labels = majority(labels, width, height, groups.length);
 
   const counts = groups.map(() => 0);
   let total = 0;
@@ -424,11 +566,14 @@ export function vectorize(
   const scale = 1 / (bounds.maxX - bounds.minX || 1);
   const cx = (bounds.minX + bounds.maxX) / 2;
   const cy = (bounds.minY + bounds.maxY) / 2;
+  // Cinco casas bastam (um centésimo de milímetro numa peça de 1 metro) e encurtam bastante o
+  // que fica guardado no navegador.
+  const place = ([x, y]: [number, number]): [number, number] => [
+    Math.round((x - cx) * scale * 1e5) / 1e5,
+    Math.round((y - cy) * scale * 1e5) / 1e5,
+  ];
   const fit = (polys: Poly[]): Poly[] =>
-    polys.map((poly) => ({
-      outer: poly.outer.map(([x, y]) => [(x - cx) * scale, (y - cy) * scale] as [number, number]),
-      holes: poly.holes.map((hole) => hole.map(([x, y]) => [(x - cx) * scale, (y - cy) * scale] as [number, number])),
-    }));
+    polys.map((poly) => ({ outer: poly.outer.map(place), holes: poly.holes.map((hole) => hole.map(place)) }));
 
   const layers = groups.map((_, group) => {
     const level = position[group];

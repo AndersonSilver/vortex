@@ -132,9 +132,11 @@ function fromTree(tree: ClipperNamespace.PolyTree): Poly[] {
 
 function run(type: ClipperNamespace.ClipType, subject: Poly[], clip: Poly[]): Poly[] {
   const clipper = new ClipperLib.Clipper();
-  // Contorno que encosta nele mesmo num ponto (dois quadradinhos de QR code em diagonal) sai
-  // como dois contornos separados. Sem isso a malha da peça nasce com defeito nesse ponto.
-  clipper.StrictlySimple = true;
+  // A opção StrictlySimple da biblioteca fica desligada de propósito. Ela separaria contornos
+  // que se tocam num ponto, mas custa tempo quadrático: recortar as cores de uma imagem de 12
+  // cores levava quase meio minuto com ela e leva milésimos sem. O toque de ponta é evitado na
+  // origem (QR code e imagem traçada são engordados um fio) e tolerado na malha (cada ilha é
+  // soldada em separado).
   clipper.AddPaths(toPaths(subject), ClipperLib.PolyType.ptSubject, true);
   if (clip.length) clipper.AddPaths(toPaths(clip), ClipperLib.PolyType.ptClip, true);
   const tree = new ClipperLib.PolyTree();

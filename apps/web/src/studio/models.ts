@@ -7,7 +7,7 @@
  * de impressão. Na prévia ela aparece em pé, como vai ficar na estante.
  */
 import type { PreviewTemplate } from "@vortex/shared";
-import { designColors, designRegion, formatOutline, newId, type Design } from "./design";
+import { currentFontVersion, designColors, designRegion, formatOutline, newId, type Design } from "./design";
 import {
   area,
   boundsOf,
@@ -180,7 +180,17 @@ const baseFields: Field[] = [
   },
 ];
 
-const clean = (slabs: Slab[]) => slabs.filter((slab) => slab.region.length > 0 && slab.z1 - slab.z0 > 0.01);
+/**
+ * Prepara as fatias para virar malha: afina e engorda cada região em um centésimo de milímetro.
+ * Na peça não muda nada que se veja, mas desfaz os lugares em que uma região encosta nela mesma
+ * por um ponto só (comum depois de recortar uma cor de outra). Esse toque de ponta viraria uma
+ * aresta dividida por quatro faces, que o fatiador acusa como malha com defeito.
+ */
+const clean = (slabs: Slab[]) =>
+  slabs
+    .filter((slab) => slab.z1 - slab.z0 > 0.01)
+    .map((slab) => ({ ...slab, region: offset(offset(slab.region, -0.01), 0.01) }))
+    .filter((slab) => slab.region.length > 0);
 
 /**
  * A fatia de cima do desenho, a que aparece. O que tem cor própria (imagem importada em várias
@@ -190,11 +200,8 @@ function paint(part: string, drawn: Poly[], z0: number, z1: number, design: Desi
   const colored = designColors(design)
     .map((entry) => ({ hex: entry.hex, region: intersect(entry.region, drawn) }))
     .filter((entry) => entry.region.length > 0);
-  // Tirar as áreas coloridas deixa lascas de milésimo de milímetro nas emendas, por
-  // arredondamento. Afinar e engordar um fio some com elas sem mexer no resto.
-  const plain = colored.length
-    ? offset(offset(subtract(drawn, colored.flatMap((entry) => entry.region)), -0.02), 0.02)
-    : drawn;
+  // O que sobra pode trazer lascas de milésimo de milímetro nas emendas; `clean` some com elas.
+  const plain = colored.length ? subtract(drawn, colored.flatMap((entry) => entry.region)) : drawn;
   return [
     { part, color: "b", region: plain, z0, z1 },
     ...colored.map((entry) => ({ part: `${part} ${entry.hex}`, color: entry.hex as SlabColor, region: entry.region, z0, z1 })),
@@ -678,4 +685,24 @@ export function pieceSize(built: Built): { width: number; height: number; depth:
     height: bounds.maxY - bounds.minY,
     depth: Math.max(...main.slabs.map((slab) => slab.z1)),
   };
+}
+
+const builtCache = new WeakMap<Design, WeakMap<Params, { model: StudioModel; fonts: number; built: Built | null }>>();
+
+/**
+ * O mesmo que `model.build`, sem refazer a conta para o mesmo desenho e os mesmos ajustes. A
+ * bancada, a miniatura e a mesa do editor pedem a mesma peça; com imagem de muitas cores, cada
+ * conta dessas custa caro.
+ */
+export function buildPiece(model: StudioModel, design: Design, params: Params): Built | null {
+  let byParams = builtCache.get(design);
+  if (!byParams) {
+    byParams = new WeakMap();
+    builtCache.set(design, byParams);
+  }
+  const cached = byParams.get(params);
+  if (cached && cached.model === model && cached.fonts === currentFontVersion()) return cached.built;
+  const built = model.build(design, params);
+  byParams.set(params, { model, fonts: currentFontVersion(), built });
+  return built;
 }

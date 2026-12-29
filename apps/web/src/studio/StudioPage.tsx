@@ -8,7 +8,7 @@ import { downloadBlob, fileNameFor } from "../lib/three-mf";
 import type { Design } from "./design";
 import { DesignEditor } from "./DesignEditor";
 import { buildPreviewGroup, buildStudioFile } from "./mesh";
-import { MODELS, pieceSize, type Field, type Params } from "./models";
+import { buildPiece, MODELS, pieceSize, type Field, type Params } from "./models";
 import { MmSlider, ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
 
@@ -54,9 +54,20 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const [editing, setEditing] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
 
+  const storageFull = useRef(false);
   useEffect(() => {
-    if (project) localStorage.setItem(projectKey(product.slug), JSON.stringify(project));
-  }, [project, product.slug]);
+    if (!project) return;
+    try {
+      localStorage.setItem(projectKey(product.slug), JSON.stringify(project));
+      storageFull.current = false;
+    } catch {
+      // O navegador dá uns 5 MB por site; desenho com muitas imagens detalhadas pode passar disso.
+      if (!storageFull.current) {
+        showToast("O projeto ficou grande demais para o navegador guardar. Baixe o arquivo antes de fechar a aba.", "error");
+      }
+      storageFull.current = true;
+    }
+  }, [project, product.slug, showToast]);
 
   const design = project?.design ?? null;
   const params = project?.params ?? model.defaults;
@@ -65,7 +76,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   // Arrastar uma régua dispara dezenas de mudanças; a conta da peça acompanha no ritmo que der.
   const deferred = useDeferredValue(project);
   const built = useMemo(
-    () => (deferred ? model.build(deferred.design, deferred.params) : null),
+    () => (deferred ? buildPiece(model, deferred.design, deferred.params) : null),
     // fontTick: os contornos de texto só existem depois que a fonte chega.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [deferred, model, fontTick],

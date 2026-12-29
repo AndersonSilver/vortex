@@ -112,6 +112,13 @@ export const newId = () => Math.random().toString(36).slice(2, 10);
 // ---- Contornos de cada objeto ----
 
 const fonts = new Map<string, Font>();
+/** Sobe a cada fonte que termina de chegar. Quem guarda resultado calculado usa para saber se envelheceu. */
+let fontVersion = 0;
+export const currentFontVersion = () => fontVersion;
+// O desenho nunca é alterado no lugar (cada mudança cria outro objeto), então o próprio objeto
+// serve de chave para não refazer a mesma conta nas várias telas que a pedem.
+let regionCache = new WeakMap<Design, Poly[]>();
+let colorCache = new WeakMap<Design, { hex: string; region: Poly[] }[]>();
 const pendingFonts = new Map<string, Promise<void>>();
 
 /** Baixa a fonte se ainda não estiver na memória. Os contornos de texto dependem dela. */
@@ -122,6 +129,10 @@ export function ensureFont(url: string): Promise<void> {
     pending = loadFont(url)
       .then((font) => {
         fonts.set(url, font);
+        // Texto que antes não tinha contorno passa a ter: o que foi calculado sem ele não vale mais.
+        regionCache = new WeakMap();
+        colorCache = new WeakMap();
+        fontVersion++;
       })
       .finally(() => pendingFonts.delete(url));
     pendingFonts.set(url, pending);
@@ -283,7 +294,12 @@ export function formatOutline(design: Design): Poly[] {
 
 /** Todos os objetos fundidos numa região só. */
 export function designRegion(design: Design): Poly[] {
-  return union(design.objects.flatMap(objectOutline));
+  let region = regionCache.get(design);
+  if (!region) {
+    region = union(design.objects.flatMap(objectOutline));
+    regionCache.set(design, region);
+  }
+  return region;
 }
 
 /**
@@ -291,6 +307,8 @@ export function designRegion(design: Design): Poly[] {
  * por cor. Objeto de cima esconde o que está embaixo, então nenhuma área se sobrepõe a outra.
  */
 export function designColors(design: Design): { hex: string; region: Poly[] }[] {
+  const cached = colorCache.get(design);
+  if (cached) return cached;
   const byColor = new Map<string, Poly[]>();
   let covered: Poly[] = [];
   for (const object of [...design.objects].reverse()) {
@@ -304,7 +322,9 @@ export function designColors(design: Design): { hex: string; region: Poly[] }[] 
     }
     covered = union([...covered, ...objectOutline(object)]);
   }
-  return [...byColor].map(([hex, region]) => ({ hex, region: union(region) }));
+  const result = [...byColor].map(([hex, region]) => ({ hex, region: union(region) }));
+  colorCache.set(design, result);
+  return result;
 }
 
 export function describeObject(object: DesignObject): string {

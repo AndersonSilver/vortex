@@ -1184,3 +1184,8 @@ span.st-import-swatch {
     min-height: 60vh;
   }
 }
+
+.st-editor-thin em.st-thin-off {
+  color: var(--text-muted);
+  font-weight: 500;
+}
