@@ -40,6 +40,8 @@ import { isDesignField, ParamField, STYLE_KEYS } from "./ParamField";
 import { ModelThumb, QueuedThumb, StudioDialog, useDesignFonts, type DialogRequest } from "./parts";
 import { ImportImageDialog } from "./ImportImageDialog";
 import { QrDialog } from "./QrDialog";
+import { FontPicker } from "./FontPicker";
+import type { LibraryFont } from "./font-library";
 
 /** Mais fino que isto não sai direito com bico 0,4 (dois filetes). */
 const MIN_LINE = 0.8;
@@ -118,6 +120,8 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   /** Tela de QR code aberta: para criar um novo ou trocar o conteúdo de um que já existe. */
+  /** Texto cuja fonte está sendo escolhida na janela. */
+  const [fontFor, setFontFor] = useState<string | null>(null);
   const [qrFor, setQrFor] = useState<"new" | { id: string; text: string } | null>(null);
   /** Foto ou desenho escolhido, esperando na tela de importação. */
   const [importing, setImporting] = useState<File | null>(null);
@@ -129,6 +133,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
 
   const fontTick = useDesignFonts(design);
   const selected = design.objects.find((object) => object.id === selectedId) ?? null;
+  const fontTarget = fontFor ? design.objects.find((object) => object.id === fontFor) : undefined;
   const defaultFont = fonts[0];
   const bed = design.bed ?? DEFAULT_BED;
 
@@ -242,10 +247,15 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
     }
   }
 
-  async function changeFont(object: DesignObject, font: PersonalizationFontDTO) {
-    // Espera a fonte chegar antes de trocar, senão o texto some da mesa por um instante.
-    await ensureFont(font.fileUrl).catch(() => undefined);
-    patchObject(object.id, { fontUrl: font.fileUrl, fontName: font.name }, "font");
+  async function changeFont(id: string, font: LibraryFont) {
+    try {
+      // Espera a fonte chegar antes de trocar, senão o texto some da mesa por um instante.
+      await ensureFont(font.url);
+    } catch {
+      showToast(`Não consegui carregar a fonte ${font.name}.`, "error");
+      return;
+    }
+    patchObject(id, { fontUrl: font.url, fontName: font.name }, "font");
   }
 
   /**
@@ -413,7 +423,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   // Atalhos de teclado. Não valem enquanto se digita num campo.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (dialog || importing || qrFor) return;
+      if (dialog || importing || qrFor || fontFor) return;
       const target = event.target as HTMLElement;
       const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
@@ -457,7 +467,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [committed, selectedId, undo, redo, removeObject, patchObject, dialog, importing, qrFor]);
+  }, [committed, selectedId, undo, redo, removeObject, patchObject, dialog, importing, qrFor, fontFor]);
 
   // ---- O que a mesa desenha ----
 
@@ -694,25 +704,13 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
                     onChange={(event) => patchObject(selected.id, { text: event.target.value }, "text")}
                   />
                 </label>
-                <label className="st-prop">
+                <div className="st-prop">
                   Fonte
-                  <select
-                    value={selected.fontUrl}
-                    onChange={(event) => {
-                      const font = fonts.find((item) => item.fileUrl === event.target.value);
-                      if (font) void changeFont(selected, font);
-                    }}
-                  >
-                    {!fonts.some((font) => font.fileUrl === selected.fontUrl) && (
-                      <option value={selected.fontUrl}>{selected.fontName}</option>
-                    )}
-                    {fonts.map((font) => (
-                      <option key={font.id} value={font.fileUrl}>
-                        {font.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  <button type="button" className="st-font-button" title="Escolher fonte" onClick={() => setFontFor(selected.id)}>
+                    <span>{selected.fontName}</span>
+                    <span aria-hidden="true">▾</span>
+                  </button>
+                </div>
               </>
             )}
             {selected.kind === "qr" && (
@@ -1244,6 +1242,18 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
       </div>
 
       {dialog && <StudioDialog request={dialog} onClose={() => setDialog(null)} />}
+      {fontTarget?.kind === "text" && (
+        <FontPicker
+          shopFonts={fonts}
+          current={{ name: fontTarget.fontName, url: fontTarget.fontUrl }}
+          sample={fontTarget.text}
+          onCancel={() => setFontFor(null)}
+          onConfirm={(font) => {
+            setFontFor(null);
+            if (font.url !== fontTarget.fontUrl) void changeFont(fontTarget.id, font);
+          }}
+        />
+      )}
       {qrFor && (
         <QrDialog
           initial={qrFor === "new" ? undefined : qrFor.text}

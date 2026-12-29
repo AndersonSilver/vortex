@@ -1,0 +1,42 @@
+Fontes da janela "Escolha uma fonte" do estúdio. Vieram do Google Fonts (fonts.google.com),
+no recorte latino que o próprio serviço entrega, sem alteração nossa.
+
+SIL Open Font License 1.1 (https://openfontlicense.org):
+  Alex Brush, Allerta Stencil, Allura, Almendra, Amatic SC, Anonymous Pro, Archivo Black,
+  Arizonia, Arvo, Astloch, Atma, Audiowide, Bahiana, Baloo 2, Baloo Bhai 2, Bangers, Barlow
+  Condensed, Be Vietnam Pro, Berkshire Swash, Bevan, Big Shoulders Stencil, Bigelow Rules, Black
+  Ops One, Boogaloo, Bowlby One SC, Bree Serif, Bubbler One, Bungee, Bungee Inline, Butcherman,
+  Caesar Dressing, Carter One, Caveat, Caveat Brush, Ceviche One, Charm, Cherry Bomb One,
+  Chicle, Chonburi, Cinzel, Cinzel Decorative, Climate Crisis, Comfortaa, Concert One, Contrail
+  One, Cormorant Garamond, Courgette, Courier Prime, Covered By Your Grace, Creepster, Crete
+  Round, Cutive Mono, DM Serif Display, Damion, Dancing Script, Dela Gothic One, Dosis,
+  DynaPuff, EB Garamond, Eater, Emblema One, Emilys Candy, Engagement, Ewert, Exo 2, Fascinate,
+  Faster One, Federo, Finger Paint, Fira Sans, Fondamento, Freckle Face, Fredoka, Fugaz One,
+  Galada, Galindo, Germania One, Gloock, Gloria Hallelujah, Gochi Hand, Gorditas, Grandstander,
+  Gravitas One, Great Vibes, Grenze Gotisch, Griffy, Henny Penny, Holtwood One SC, IBM Plex
+  Mono, Iceland, Inconsolata, Indie Flower, Inter, JetBrains Mono, Jolly Lodger, Josefin Sans,
+  Jost, Kalam, Kanit, Kavoon, Keania One, Kenia, Krona One, Lato, League Spartan, Lemon, Lexend,
+  Libre Baskerville, Lilita One, Lily Script One, Limelight, Lobster Two, Londrina Solid, Lora,
+  Love Ya Like A Sister, M PLUS Rounded 1c, Macondo Swash Caps, Marcellus, Marck Script,
+  Margarine, MedievalSharp, Merienda, Merriweather, Metal Mania, Michroma, Mochiy Pop One,
+  Modak, Molle, Monoton, Montserrat, Mr Dafoe, Mystery Quest, New Rocker, Niconne, Norican,
+  Nosifer, Nunito, Oleo Script Swash Caps, Open Sans, Oranienbaum, Orbitron, Original Surfer,
+  Oswald, Outfit, Overpass Mono, Passion One, Patrick Hand, Pattaya, Patua One, Paytone One,
+  Philosopher, Pinyon Script, Pirata One, Pixelify Sans, Plaster, Playball, Playfair Display,
+  Playfair Display SC, Playwrite BR, Poiret One, Poppins, Press Start 2P, Quicksand, Racing Sans
+  One, Raleway, Rammetto One, Ribeye, Ribeye Marrow, Roboto, Roboto Mono, Rozha One, Rubik,
+  Rubik Bubbles, Rubik Mono One, Rufina, Russo One, Rye, Sacramento, Saira Stencil One, Salsa,
+  Sancreek, Sansita, Sansita Swashed, Seaweed Script, Secular One, Shadows Into Light Two, Share
+  Tech Mono, Sigmar One, Signika, Silkscreen, Sirin Stencil, Six Caps, Sniglet, Snowburst One,
+  Sofia, Source Code Pro, Space Mono, Spicy Rice, Squada One, Staatliches, Stardos Stencil,
+  Stick No Bills, Suez One, Tangerine, Titillium Web, Trade Winds, Trochut, Uncial Antiqua,
+  Unica One, UnifrakturCook, Urbanist, VT323, Varela Round, Vibur, Vidaloka, Wallpoet, Work
+  Sans, Yesteryear, Young Serif, Zilla Slab
+
+Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
+  Coming Soon, Irish Grover, Luckiest Guy, Mountains of Christmas, Permanent Marker, Roboto
+  Slab, Rochester, Rock Salt, Satisfy, Schoolbell, Slackey, Smokum, Special Elite, Ultra,
+  Yellowtail
+
+Ubuntu Font Licence 1.0 (https://ubuntu.com/legal/font-licence):
+  Ubuntu

@@ -1341,3 +1341,197 @@ span.st-import-swatch {
   fill: #6b3a1e;
   pointer-events: none;
 }
+
+/* Janela "Escolha uma fonte" */
+.st-font-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-width: 150px;
+  max-width: 220px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  font-family: "Inter", sans-serif;
+  cursor: pointer;
+}
+.st-font-button span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-font-button:hover {
+  border-color: var(--purple);
+}
+.st-fonts {
+  width: min(100%, 820px);
+  height: min(100%, 860px);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+.st-fonts > header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1rem 1.4rem;
+  border-bottom: 1px solid var(--border);
+}
+.st-fonts > header h2 {
+  flex: 1;
+  font-family: "Orbitron", monospace;
+  font-size: 1.05rem;
+}
+.st-fonts > header button {
+  width: auto;
+  padding: 0.65rem 1.2rem;
+  font-size: 0.88rem;
+}
+.st-fonts-filters {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.4rem;
+  border-bottom: 1px solid var(--border);
+}
+.st-fonts-filters label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.st-fonts-filters input {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.95rem;
+  font-family: "Inter", sans-serif;
+}
+.st-fonts-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.st-fonts-chips button {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 99px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.8rem;
+  font-family: "Inter", sans-serif;
+  cursor: pointer;
+}
+.st-fonts-chips button:hover {
+  border-color: var(--purple);
+}
+.st-fonts-chips button.active {
+  background: var(--purple);
+  border-color: var(--purple);
+  color: #fff;
+}
+.st-fonts-list {
+  overflow-y: auto;
+  padding: 0 1.4rem 1.4rem;
+}
+.st-fonts-list > .st-muted {
+  padding: 2rem 0;
+  text-align: center;
+}
+.st-fonts-list h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg2);
+  padding: 0.9rem 0 0.5rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.st-fonts-list h3 span {
+  opacity: 0.6;
+  font-weight: 400;
+}
+.st-fonts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.st-font {
+  position: relative;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.st-font:hover {
+  border-color: var(--purple);
+}
+.st-font.active {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 1px var(--purple);
+  background: rgba(124, 58, 237, 0.18);
+}
+.st-font-pick {
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+  padding: 0.65rem 2.6rem 0.65rem 0.9rem;
+  background: none;
+  border: none;
+  color: var(--text);
+  text-align: left;
+  font-family: "Inter", sans-serif;
+  cursor: pointer;
+}
+.st-font-pick small {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+/* Sem ligadura nem ajuste entre pares: é assim que o texto vira peça. */
+.st-font-sample {
+  height: 3rem;
+  line-height: 3rem;
+  font-size: 1.75rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-feature-settings: "calt" 0;
+}
+.st-font-sample.is-loading {
+  font-size: 0.9rem;
+  opacity: 0.35;
+}
+.st-font-star {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.45rem;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 1.15rem;
+  line-height: 1;
+  padding: 0.3rem;
+  cursor: pointer;
+}
+.st-font-star:hover,
+.st-font-star.active {
+  color: #ffc83d;
+}
+@media (max-width: 640px) {
+  .st-fonts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

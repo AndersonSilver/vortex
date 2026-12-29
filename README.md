@@ -60,6 +60,9 @@ etiquetas (com NFC), festa e confeitaria, casa e escritório, criança e escola.
 - `packages/shared/src/qr-content.ts`: o conteúdo do QR code de Pix, Wi-Fi e WhatsApp, com testes.
 - `DesignEditor.tsx`: o editor, dono da aparência (estilos, estampa, cores, posição do nome).
   `StudioPage.tsx`: a bancada, só com as medidas de impressão e as cores.
+- `FontPicker.tsx`: a janela "Escolha uma fonte" (prévia, busca, categorias e favoritas).
+  `font-library.ts`: as 256 fontes livres que vão com o site, em `public/fonts/biblioteca`.
+  Fonte enviada em Personalizados > Fontes aparece na seção "Enviadas por você".
 - `patterns.ts`: as estampas. `looks.ts`: os estilos prontos (cores, estampa e fonte) e o estilo com
   que cada modelo abre.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
