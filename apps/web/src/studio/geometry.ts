@@ -167,6 +167,14 @@ export function offset(polys: Poly[], delta: number, sharp = false): Poly[] {
   return fromTree(tree);
 }
 
+/** Tira pontos que não mudam a forma mais que `tolerance` mm. Para motivo pequeno repetido. */
+export function lighten(polys: Poly[], tolerance: number): Poly[] {
+  const clean = (ring: Ring) => toRing(ClipperLib.Clipper.CleanPolygon(toPath(ring), tolerance * SCALE));
+  return polys
+    .map((poly) => ({ outer: clean(poly.outer), holes: poly.holes.map(clean).filter((hole) => hole.length >= 3) }))
+    .filter((poly) => poly.outer.length >= 3);
+}
+
 /** Traços abertos com espessura: cada linha vira uma faixa de `width` mm com pontas redondas. */
 export function strokeLines(lines: Point[][], width: number): Poly[] {
   const offsetter = new ClipperLib.ClipperOffset(2, 0.02 * SCALE);
@@ -221,6 +229,29 @@ export const SHAPES = {
   diamond: () => fitWidth(rounded([[0, 0.62], [0.5, 0], [0, -0.62], [-0.5, 0]], 0.04), 1),
   square: () => fitWidth(rounded([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]], 0.08), 1),
   rectangle: () => fitWidth(rounded([[-0.5, -0.3], [0.5, -0.3], [0.5, 0.3], [-0.5, 0.3]], 0.06), 1),
+  pill: () => fitWidth(rounded([[-0.5, -0.21], [0.5, -0.21], [0.5, 0.21], [-0.5, 0.21]], 0.205), 1),
+  oval: () => mapPoints([normalize(regular(96))], ([x, y]) => [x, y * 0.68]),
+  /** Retângulo com os quatro cantos escavados, como plaquinha antiga. */
+  ticket: () => {
+    const bites = [[-50, -28], [50, -28], [50, 28], [-50, 28]].flatMap(([x, y]) => transform([normalize(regular(48))], 20, 0, x, y));
+    return fitWidth(subtract([rect(-50, -28, 50, 28)], bites), 1);
+  },
+  arch: () => {
+    const top = transform([normalize(regular(96))], 100, 0, 0, 8);
+    return fitWidth(offset(offset(union([...intersect(top, [rect(-50, 8, 50, 60)]), rect(-50, -42, 50, 9)]), -4), 4), 1);
+  },
+  /** Círculo de borda ondulada, como biscoito. */
+  scallop: () => {
+    const waves = Array.from({ length: 12 }, (_, i) => {
+      const angle = (i / 12) * Math.PI * 2;
+      return transform([normalize(regular(40))], 24, 0, Math.cos(angle) * 40, Math.sin(angle) * 40);
+    }).flat();
+    return fitWidth(union([...waves, ...transform([normalize(regular(96))], 84, 0, 0, 0)]), 1);
+  },
+  cloud: () => {
+    const puffs = [[-28, -4, 40], [-8, 12, 50], [20, 6, 44], [36, -10, 28]].flatMap(([x, y, size]) => transform([normalize(regular(64))], size, 0, x, y));
+    return fitWidth(offset(offset(union([...puffs, rect(-28, -24, 36, 0)]), 3), -3), 1);
+  },
   /** Tira em pé, três vezes e meia mais alta que larga. */
   strip: () => fitWidth(rounded([[-0.5, -1.75], [0.5, -1.75], [0.5, 1.75], [-0.5, 1.75]], 0.15), 1),
   bone: () => {
@@ -248,6 +279,12 @@ export const SHAPE_LABELS: Record<ShapeKind, string> = {
   diamond: "Losango",
   square: "Quadrado",
   rectangle: "Retângulo",
+  pill: "Pílula",
+  oval: "Oval",
+  ticket: "Plaquinha",
+  arch: "Arco",
+  scallop: "Ondulado",
+  cloud: "Nuvem",
   strip: "Tira",
   bone: "Osso",
   hexagon: "Hexágono",

@@ -9,12 +9,17 @@ import {
   colorFields,
   COLORS,
   fillHoles,
+  fitText,
   inlaidFace,
   lineArt,
   mirror,
   num,
   on,
   paint,
+  PATTERN_DEFAULTS,
+  patternGroup,
+  patternHeightField,
+  patternRegion,
   ringTab,
   textDesign,
   type Slab,
@@ -54,7 +59,7 @@ export const layeredSign: StudioModel = {
       ],
     },
   ],
-  defaultDesign: textDesign("heart", 150, 38, 0, 2.4),
+  defaultDesign: textDesign("square", 165, 58, 0, 2.6),
   printNotes: ["Cada troca de cor acontece numa altura só: dá para fazer com pausa de troca de filamento.", NO_SUPPORT],
   build(design, params) {
     const drawn = designRegion(design);
@@ -93,7 +98,7 @@ export const nameKeychain: StudioModel = {
     },
     { label: "Cores", open: true, fields: colorFields(["Cor do contorno", "O corpo do chaveiro."], ["Cor das letras", "O nome."]) },
   ],
-  defaultDesign: textDesign("heart", 60, 16, 0, 2.4),
+  defaultDesign: textDesign("square", 70, 20, 0, 2.4),
   printNotes: ["Para uma turma inteira, use “Vários nomes de uma vez”.", "A argola de metal é comprada à parte.", NO_SUPPORT],
   build(design, params) {
     const drawn = designRegion(design);
@@ -117,7 +122,7 @@ export const nameKeychain: StudioModel = {
 export const nfcKeychain: StudioModel = {
   label: "Chaveiro com NFC",
   summary: "Chaveiro com um vão fechado por dentro, onde vai a etiqueta NFC durante a impressão.",
-  formats: ["circle", "square", "heart", "hexagon", "rectangle"],
+  formats: ["scallop", "circle", "cloud", "square", "heart", "hexagon", "rectangle"],
   usesBorder: false,
   defaults: { tagDiameter: 25, tagDepth: 0.6, coverDepth: 1, reliefHeight: 0.8, holeDiameter: 4, ...COLORS },
   groups: [
@@ -139,7 +144,7 @@ export const nfcKeychain: StudioModel = {
     },
     { label: "Cores", open: true, fields: colorFields(["Cor do chaveiro", "O corpo."], ["Cor do relevo", "O desenho."]) },
   ],
-  defaultDesign: textDesign("circle", 38, 9, 0, 0),
+  defaultDesign: textDesign("scallop", 44, 15, 0, 0),
   printNotes: ["A etiqueta tem que ficar abaixo da borda do vão, senão o bico bate nela.", "Não use filamento com metal ou carbono: atrapalha a leitura.", "Grave e teste a etiqueta antes de fechar a peça."],
   build(design, params) {
     const outline = formatOutline(design);
@@ -169,12 +174,13 @@ export const nfcKeychain: StudioModel = {
 // ---- Pote com tampa ----
 
 export const pot: StudioModel = {
+  styled: true,
   label: "Pote com tampa",
   summary: "Pote no formato escolhido e tampa de encaixe com o desenho embutido, lisa.",
-  formats: ["circle", "heart", "square", "hexagon", "rectangle"],
+  formats: ["circle", "scallop", "heart", "oval", "cloud", "square", "hexagon", "rectangle"],
   usesBorder: false,
   elevation: 0.75,
-  defaults: { height: 45, wall: 2, floor: 2, lidDepth: 2.4, clearance: 0.25, ...COLORS },
+  defaults: { height: 45, wall: 2, floor: 2, lidDepth: 2.4, clearance: 0.25, ...COLORS, ...PATTERN_DEFAULTS },
   groups: [
     {
       label: "Pote",
@@ -193,9 +199,10 @@ export const pot: StudioModel = {
         { kind: "mm", key: "clearance", label: "Folga do encaixe", hint: "De cada lado. Apertada, aumente.", range: [0.1, 0.8, 0.05] },
       ],
     },
+    patternGroup(),
     { label: "Cores", open: true, fields: colorFields(["Cor do pote", "Pote e tampa."], ["Cor do desenho", "Embutido na face da tampa."]) },
   ],
-  defaultDesign: textDesign("circle", 75, 18, 0, 0),
+  defaultDesign: textDesign("scallop", 85, 28, 0, 0),
   printNotes: ["A tampa sai com a face contra a mesa: o desenho fica liso e no mesmo nível.", NO_SUPPORT],
   build(design, params) {
     const outline = formatOutline(design);
@@ -205,9 +212,10 @@ export const pot: StudioModel = {
     const floor = num(params, "floor");
     const lidDepth = num(params, "lidDepth");
     const drawn = intersect(designRegion(design), offset(outline, -1));
+    const print = patternRegion(offset(outline, -1), params, drawn);
     const lipOuter = mirror(offset(inner, -num(params, "clearance")));
     const lid: Slab[] = [
-      ...inlaidFace("Tampa", outline, drawn, lidDepth, design),
+      ...inlaidFace("Tampa", outline, drawn, lidDepth, design, print),
       { part: "Tampa", color: "a", region: subtract(lipOuter, offset(lipOuter, -1.6)), z0: lidDepth, z1: lidDepth + 5 },
     ];
     return {
@@ -223,7 +231,7 @@ export const pot: StudioModel = {
         { name: "Tampa", slabs: clean(lid), lid: { y: height + lidDepth } },
       ],
       warnings: inner.length ? [] : ["A parede é grossa demais para esse tamanho."],
-      flat: [{ part: "Tampa", color: "a", region: outline, z0: 0, z1: 1 }, ...paint("Desenho", drawn, 1, 2, design)],
+      flat: [{ part: "Tampa", color: "a", region: outline, z0: 0, z1: 1 }, { part: "Estampa", color: "p", region: print, z0: 1, z1: 1.5 }, ...paint("Desenho", drawn, 1, 2, design)],
       ground: 0,
     };
   },
@@ -234,7 +242,7 @@ export const pot: StudioModel = {
 export const tray: StudioModel = {
   label: "Bandeja",
   summary: "Bandeja rasa no formato escolhido, com o desenho em relevo no fundo.",
-  formats: ["rectangle", "circle", "heart", "square", "hexagon", "star"],
+  formats: ["oval", "scallop", "cloud", "rectangle", "pill", "circle", "heart", "square", "hexagon", "star"],
   usesBorder: false,
   elevation: 0.95,
   defaults: { height: 14, wall: 2.4, floor: 2, reliefHeight: 0.8, ...COLORS },
@@ -251,7 +259,7 @@ export const tray: StudioModel = {
     },
     { label: "Cores", open: true, fields: colorFields(["Cor da bandeja", "Fundo e borda."], ["Cor do relevo", "O desenho."]) },
   ],
-  defaultDesign: textDesign("rectangle", 160, 26, 0, 0),
+  defaultDesign: textDesign("oval", 165, 48, 0, 0),
   printNotes: [NO_SUPPORT],
   build(design, params) {
     const outline = formatOutline(design);
@@ -272,12 +280,13 @@ export const tray: StudioModel = {
 const WRAP_SINK = 0.2;
 
 export const penHolder: StudioModel = {
+  styled: true,
   label: "Porta-canetas",
   summary: "Cilindro com o desenho em relevo em volta. No editor a parede aparece aberta; o centro é a frente.",
   formats: null,
   usesBorder: false,
   elevation: 0.35,
-  defaults: { diameter: 80, height: 100, wall: 2.4, floor: 3, reliefHeight: 1.2, ...COLORS },
+  defaults: { diameter: 80, height: 100, wall: 2.4, floor: 3, reliefHeight: 1.2, ...COLORS, ...PATTERN_DEFAULTS },
   groups: [
     {
       label: "Porta-canetas",
@@ -290,9 +299,10 @@ export const penHolder: StudioModel = {
         { kind: "mm", key: "reliefHeight", label: "Altura do relevo", hint: "Acima de 1,6 mm a parte de baixo das letras começa a cair.", range: [0.4, 2.4, 0.2] },
       ],
     },
+    patternGroup([patternHeightField]),
     { label: "Cores", open: true, fields: colorFields(["Cor do corpo", "O cilindro."], ["Cor do relevo", "O desenho."]) },
   ],
-  defaultDesign: textDesign("rectangle", 120, 28, 0, 0),
+  defaultDesign: textDesign("rectangle", 105, 40, 0, 0),
   printNotes: ["Imprime em pé. Relevo em outra cor troca de filamento em toda camada: demora e gasta mais.", NO_SUPPORT],
   build(design, params) {
     const radius = num(params, "diameter") / 2;
@@ -301,6 +311,8 @@ export const penHolder: StudioModel = {
     const around = Math.PI * radius;
     const wallArea = [rect(-around, -height / 2, around, height / 2)];
     const drawn = intersect(designRegion(design), [rect(-around + 1, -height / 2 + 2, around - 1, height / 2 - 2)]);
+    // A costura atrás fica sem estampa por 1 mm de cada lado: os motivos não emendam ali.
+    const print = patternRegion([rect(-around + 1, -height / 2 + 2, around - 1, height / 2 - 2)], params, drawn);
     const body = disc(radius * 2);
     const relief = paint("Relevo", transform(drawn, 1, 0, 0, height / 2), -WRAP_SINK, num(params, "reliefHeight"), {
       ...design,
@@ -313,13 +325,21 @@ export const penHolder: StudioModel = {
           slabs: clean([
             { part: "Corpo", color: "a", region: body, z0: 0, z1: floor },
             { part: "Corpo", color: "a", region: subtract(body, disc((radius - num(params, "wall")) * 2)), z0: floor, z1: height },
+            {
+              part: "Estampa",
+              color: "p",
+              region: transform(print, 1, 0, 0, height / 2),
+              z0: -WRAP_SINK,
+              z1: num(params, "patternHeight"),
+              wrap: { radius },
+            },
             ...relief,
           ]),
           lay: { y: 0, z: 0 },
         },
       ],
       warnings: area(subtract(designRegion(design), drawn)) > 0.5 ? ["Parte do desenho passa da parede e foi cortada."] : [],
-      flat: [{ part: "Corpo", color: "a", region: wallArea, z0: 0, z1: 1 }, ...paint("Relevo", drawn, 1, 2, design)],
+      flat: [{ part: "Corpo", color: "a", region: wallArea, z0: 0, z1: 1 }, { part: "Estampa", color: "p", region: print, z0: 1, z1: 1.5 }, ...paint("Relevo", drawn, 1, 2, design)],
       ground: 0,
     };
   },
@@ -401,7 +421,7 @@ export const roller: StudioModel = {
 export const lamp: StudioModel = {
   label: "Luminária de LED",
   summary: "Caixa de luz: frente fina que deixa a luz passar, com o desenho escuro embutido, e fundo de encaixe.",
-  formats: ["rectangle", "circle", "heart", "square", "hexagon"],
+  formats: ["cloud", "rectangle", "pill", "circle", "scallop", "heart", "square", "hexagon"],
   usesBorder: false,
   defaults: { depth: 32, face: 1.2, wall: 2.4, cable: 8, clearance: 0.3, colorA: "#F4F4F2", colorB: "#7B3FE4" },
   groups: [
@@ -418,7 +438,7 @@ export const lamp: StudioModel = {
     },
     { label: "Cores", open: true, fields: colorFields(["Cor da caixa", "Use branco ou translúcido: é por onde a luz sai."], ["Cor do desenho", "Fica contra a luz. Use uma cor fechada."]) },
   ],
-  defaultDesign: textDesign("rectangle", 165, 42, 0, 0),
+  defaultDesign: textDesign("cloud", 170, 44, -4, 0),
   printNotes: [
     "Use só LED de baixa tensão (fita de 5 V ou 12 V). Lâmpada comum esquenta e deforma a peça.",
     "Frente e laterais saem juntas, com a frente na mesa. O fundo encaixa atrás.",
@@ -497,7 +517,7 @@ export const puzzle: StudioModel = {
   defaultDesign: (font, text) => ({
     format: { kind: "rectangle", size: 150 },
     objects: [
-      { id: newId(), kind: "text", text, fontUrl: font.url, fontName: font.name, x: 0, y: -14, rotation: 0, size: 34 },
+      { id: newId(), kind: "text", text, fontUrl: font.url, fontName: font.name, x: 0, y: -14, rotation: 0, size: fitText(text, 120, 42) },
       { id: newId(), kind: "icon", icon: "star", x: 0, y: 24, rotation: 0, size: 26 },
     ],
     border: { enabled: false, width: 1.6 },
@@ -587,7 +607,7 @@ export const canOpener: StudioModel = {
     },
     { label: "Cores", open: true, fields: colorFields(["Cor do abridor", "Corpo e língua."], ["Cor do relevo", "O desenho."]) },
   ],
-  defaultDesign: textDesign("rectangle", 52, 11, 0, 0),
+  defaultDesign: textDesign("rectangle", 54, 15, 0, 0),
   printNotes: ["Imprima deitado e com preenchimento de 100%: é peça de esforço.", "PETG aguenta mais que PLA. Teste em algumas latas antes de vender.", NO_SUPPORT],
   build(design, params) {
     const outline = formatOutline(design);
@@ -617,11 +637,12 @@ export const canOpener: StudioModel = {
 // ---- Caixa que dobra ----
 
 export const foldingBox: StudioModel = {
+  styled: true,
   label: "Caixa que dobra",
   summary: "Sai plana, em uma peça, e dobra nos vincos finos. O desenho fica embutido na tampa.",
   formats: null,
   usesBorder: false,
-  defaults: { width: 50, depth: 50, height: 25, panel: 1.2, hinge: 0.4, ...COLORS },
+  defaults: { width: 50, depth: 50, height: 25, panel: 1.2, hinge: 0.4, ...COLORS, ...PATTERN_DEFAULTS },
   groups: [
     {
       label: "Caixa pronta",
@@ -640,9 +661,10 @@ export const foldingBox: StudioModel = {
         { kind: "mm", key: "hinge", label: "Espessura do vinco", hint: "Duas camadas de 0,2 mm.", range: [0.2, 0.6, 0.1] },
       ],
     },
+    patternGroup(),
     { label: "Cores", open: true, fields: colorFields(["Cor da caixa", "Todos os painéis."], ["Cor do desenho", "Embutido na tampa."]) },
   ],
-  defaultDesign: textDesign("square", 50, 13, 0, 0),
+  defaultDesign: textDesign("square", 50, 17, 0, 0),
   printNotes: [
     "Vinco de PLA quebra depois de poucas dobras. PETG, PP ou TPU duram muito mais.",
     "Dobre com a face lisa para fora. As quatro abinhas dos cantos entram por dentro das laterais e são coladas.",
@@ -673,9 +695,12 @@ export const foldingBox: StudioModel = {
     // sem um bater no outro.
     const raised = panels.flatMap((item) => offset([item], -(panel - hinge) - 0.1, true));
     const drawn = intersect(designRegion(design), offset([lid], -2));
+    // A estampa fica dentro dos painéis: no vinco, a troca de cor enfraquece a dobra.
+    const print = patternRegion(raised, params, drawn);
     const face = mirror(sheet);
     const slabs: Slab[] = [
-      { part: "Caixa", color: "a", region: subtract(face, mirror(drawn)), z0: 0, z1: hinge },
+      { part: "Caixa", color: "a", region: subtract(face, mirror([...drawn, ...print])), z0: 0, z1: hinge },
+      { part: "Estampa", color: "p", region: mirror(print), z0: 0, z1: hinge },
       ...paint("Desenho", drawn, 0, hinge, design).map((slab) => ({ ...slab, region: mirror(slab.region) })),
       { part: "Caixa", color: "a", region: mirror(raised), z0: hinge, z1: panel },
     ];
@@ -684,6 +709,7 @@ export const foldingBox: StudioModel = {
       warnings: [],
       flat: [
         { part: "Caixa", color: "a", region: sheet, z0: 0, z1: 1 },
+        { part: "Estampa", color: "p", region: print, z0: 1, z1: 1.5 },
         ...paint("Desenho", drawn, 1, 2, design),
       ],
       ground: front,

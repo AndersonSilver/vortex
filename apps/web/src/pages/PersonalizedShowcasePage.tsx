@@ -10,8 +10,9 @@ import {
   type PersonalizedProductDTO,
 } from "@vortex/shared";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../hooks/usePersonalization";
+import { initialProject } from "../studio/looks";
 import { MODELS } from "../studio/models";
-import { ModelThumb } from "../studio/parts";
+import { QueuedThumb } from "../studio/parts";
 import "../studio/studio.css";
 
 const searchable = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/-/g, " ").toLowerCase();
@@ -21,15 +22,15 @@ function ModelCard({ product, fonts }: { product: PersonalizedProductDTO; fonts:
   const model = MODELS[product.previewTemplate];
   const font = fonts.find((item) => product.fontIds.includes(item.id));
   const example = product.textFields[0]?.placeholder || "Maria";
-  const design = useMemo(
-    () => (font ? model.defaultDesign({ url: font.fileUrl, name: font.name }, example) : null),
-    [model, font, example],
+  const opening = useMemo(
+    () => (font ? initialProject(product.previewTemplate, model, { url: font.fileUrl, name: font.name }, example) : null),
+    [product.previewTemplate, model, font, example],
   );
 
   return (
     <Link to={`/personalizados/${product.slug}`} className="product-card pz-card">
       <div className="product-img pz-card-thumb">
-        {product.imageUrl ? <img src={product.imageUrl} alt="" /> : design && <ModelThumb model={model} design={design} params={model.defaults} />}
+        {product.imageUrl ? <img src={product.imageUrl} alt="" /> : opening && <QueuedThumb model={model} design={opening.design} params={opening.params} />}
       </div>
       <div className="product-info">
         <div className="product-cat">{PREVIEW_TEMPLATE_LABELS[product.previewTemplate]}</div>

@@ -6,10 +6,12 @@ import { PreviewEngine } from "../components/personalizer/engine";
 import { useToast } from "../components/Toast";
 import { downloadBlob, fileNameFor } from "../lib/three-mf";
 import { DEFAULT_BED, renameFirstText, type Design } from "./design";
+import { initialProject, LOOKS, lookParams, restyle } from "./looks";
+import { PatternPicker } from "./PatternPicker";
 import { DesignEditor } from "./DesignEditor";
 import { buildPreviewGroup, buildStudioFile, type PrintItem } from "./mesh";
 import { buildPiece, MODELS, pieceSize, type Field, type Params } from "./models";
-import { MmSlider, ModelThumb, StudioDialog, useDesignFonts } from "./parts";
+import { MmSlider, ModelThumb, QueuedThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
 
 interface Project {
@@ -20,7 +22,7 @@ interface Project {
 }
 
 /** O projeto em andamento de cada produto fica guardado no navegador: fechar a aba não perde o trabalho. */
-const projectKey = (slug: string) => `vortex-studio:${slug}`;
+const projectKey = (slug: string) => `vortex-studio:v2:${slug}`;
 
 function loadProject(slug: string, defaults: Params): Project | null {
   try {
@@ -51,9 +53,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const exampleText = product.textFields[0]?.placeholder || "Maria";
 
   const freshProject = (): Project | null =>
-    fonts.length
-      ? { design: model.defaultDesign({ url: fonts[0].fileUrl, name: fonts[0].name }, exampleText), params: model.defaults }
-      : null;
+    fonts.length ? initialProject(product.previewTemplate, model, { url: fonts[0].fileUrl, name: fonts[0].name }, exampleText) : null;
 
   const [project, setProject] = useState<Project | null>(() => loadProject(product.slug, model.defaults) ?? freshProject());
   const [editing, setEditing] = useState(false);
@@ -91,6 +91,22 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const tooBig = size !== null && (size.width > bed || size.height > bed);
   const names = [...new Set((project?.names ?? "").split(/[,;\n]/).map((name) => name.trim()).filter(Boolean))].slice(0, MAX_NAMES);
   const hasText = design?.objects.some((object) => object.kind === "text") ?? false;
+
+  // Os estilos aparecem já aplicados ao desenho em andamento, depois que ele para de mudar.
+  const [settled, setSettled] = useState({ design, version: 0 });
+  useEffect(() => {
+    if (settled.design === design) return;
+    const handle = window.setTimeout(() => setSettled((prev) => ({ design, version: prev.version + 1 })), 700);
+    return () => window.clearTimeout(handle);
+  }, [design, settled.design]);
+  const lookVersion = settled.version;
+  const lookSamples = useMemo(
+    () =>
+      settled.design && model.styled
+        ? LOOKS.map((look) => ({ look, sample: restyle(model, settled.design!, look), sampleParams: { ...model.defaults, ...lookParams(model, look) } }))
+        : [],
+    [settled.design, model],
+  );
 
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -154,8 +170,22 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const palette = product.colors;
 
   function renderField(field: Field) {
+    if ("when" in field && field.when && !field.when(params)) return null;
+    if (field.kind === "pattern") {
+      return (
+        <PatternPicker
+          key={field.key}
+          value={String(params.pattern)}
+          tile={String(params.patternTile ?? "")}
+          color={String(params.colorP)}
+          background={String(params[model.patternOn === "b" ? "colorB" : "colorA"])}
+          onChange={(pattern, tile) =>
+            setProject((prev) => (prev ? { ...prev, params: { ...prev.params, pattern, ...(tile === undefined ? {} : { patternTile: tile }) } } : prev))
+          }
+        />
+      );
+    }
     if (field.kind === "mm") {
-      if (field.when && !field.when(params)) return null;
       return (
         <MmSlider
           key={field.key}
@@ -244,6 +274,45 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
                 </button>
                 <p className="st-muted">{model.summary}</p>
               </section>
+
+              {model.styled && (
+                <details className="st-group" open>
+                  <summary>Estilos prontos</summary>
+                  <div className="st-looks">
+                    {lookSamples.map(({ look, sample, sampleParams }) => (
+                      <button
+                        key={look.key}
+                        type="button"
+                        title={look.label}
+                        onClick={() =>
+                          setProject((prev) =>
+                            prev ? { ...prev, design: restyle(model, prev.design, look), params: { ...prev.params, ...lookParams(model, look) } } : prev,
+                          )
+                        }
+                      >
+                        {/* A chave refaz a fila quando o desenho muda, em vez de recalcular tudo junto. */}
+                        <QueuedThumb key={lookVersion} model={model} design={sample} params={sampleParams} />
+                        <span>{look.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              )}
+
+              {model.layouts && (
+                <div className="st-layouts" role="group" aria-label="Posição do nome">
+                  {model.layouts.map((layout) => (
+                    <button
+                      key={layout.label}
+                      type="button"
+                      className="st-mini"
+                      onClick={() => setProject((prev) => (prev ? { ...prev, design: layout.apply(prev.design) } : prev))}
+                    >
+                      {layout.label}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {tooBig && (
                 <p className="st-warning" role="status">

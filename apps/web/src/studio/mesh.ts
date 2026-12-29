@@ -4,7 +4,7 @@
  */
 import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Path, Shape, Vector2 } from "three";
 import { appendGeometry, build3mf, weld, type MfObject, type MfPart } from "../lib/three-mf";
-import { type Poly, type Ring } from "./geometry";
+import { offset, type Point, type Poly, type Ring } from "./geometry";
 import { hexOf, type Built, type Params, type Slab } from "./models";
 
 /** A cena da prévia foi dimensionada para peças de poucas unidades; a peça em mm entra reduzida. */
@@ -102,11 +102,53 @@ function wrapAround(source: BufferGeometry, radius: number): BufferGeometry {
   return geometry;
 }
 
+/** Toda aresta dividida por exatamente dois triângulos? É o que o fatiador chama de malha fechada. */
+function isClosed(geometry: BufferGeometry): boolean {
+  const index = geometry.index!;
+  const total = geometry.getAttribute("position").count;
+  const edges = new Map<number, number>();
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    if (new Set(corners).size < 3) continue;
+    for (let k = 0; k < 3; k++) {
+      const [a, b] = [corners[k], corners[(k + 1) % 3]];
+      const key = Math.min(a, b) * total + Math.max(a, b);
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    }
+  }
+  for (const uses of edges.values()) if (uses !== 2) return false;
+  return true;
+}
+
+/**
+ * As ilhas da fatia como sólidos fechados. A rara ilha que não fecha de jeito nenhum encosta nela
+ * mesma num ponto: afinar uns centésimos de milímetro desfaz o toque.
+ */
+function solids(slab: Slab): BufferGeometry[] {
+  return slab.region.flatMap((poly) => {
+    const whole = solid(poly, slab);
+    if (slab.wrap || isClosed(whole)) return [whole];
+    whole.dispose();
+    return offset(offset([poly], -0.04), 0.03).map((part) => solid(part, slab));
+  });
+}
+
 /** Uma ilha da fatia como sólido fechado e soldado, pronta para o arquivo. */
 function solid(poly: Poly, slab: Slab): BufferGeometry {
-  const raw = extrude(toShape(poly), slab);
-  const welded = weld(raw);
-  raw.dispose();
+  // Furos alinhados entre si às vezes fazem a triangulação ligar dois deles passando por cima de
+  // um vértice de outro, e a tampa fica com uma emenda aberta. O alinhamento depende da direção:
+  // triangular com a peça girada e desfazer o giro depois resolve.
+  let welded = new BufferGeometry();
+  for (const angle of [0, 0.37, 0.91, 1.31]) {
+    welded.dispose();
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const turn = ([x, y]: Point): Point => [x * cos - y * sin, x * sin + y * cos];
+    const raw = extrude(toShape(angle ? { outer: poly.outer.map(turn), holes: poly.holes.map((hole) => hole.map(turn)) } : poly), slab);
+    if (angle) raw.rotateZ(-angle);
+    welded = weld(raw);
+    raw.dispose();
+    if (isClosed(welded)) break;
+  }
   if (!slab.wrap) return welded;
   const wrapped = wrapAround(welded, slab.wrap.radius);
   welded.dispose();
@@ -116,8 +158,7 @@ function solid(poly: Poly, slab: Slab): BufferGeometry {
 /** As geometrias da fatia para a prévia. A plana sai num sólido só; a enrolada, um por ilha. */
 function previewGeometries(slab: Slab): BufferGeometry[] {
   if (!slab.wrap) return [extrude(slab.region.map(toShape), slab)];
-  return slab.region.map((poly) => {
-    const wrapped = solid(poly, slab);
+  return solids(slab).map((wrapped) => {
     const flat = wrapped.toNonIndexed();
     flat.computeVertexNormals();
     wrapped.dispose();
@@ -201,8 +242,7 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
         // Um sólido por ilha da fatia, soldado em separado. Duas ilhas que se tocam num ponto
         // ficam sendo dois sólidos fechados encostados; soldadas juntas, dividiriam uma aresta
         // entre quatro faces e o fatiador acusaria a malha.
-        for (const poly of slab.region) {
-          const geometry = solid(poly, slab);
+        for (const geometry of solids(slab)) {
           appendGeometry(part, geometry, (x, y, z) => [x, y, z]);
           geometry.dispose();
         }

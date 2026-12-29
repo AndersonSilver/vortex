@@ -9,7 +9,7 @@
  * Toda peça é pensada para imprimir deitada, de frente para cima: z é a altura a partir da mesa
  * de impressão. Na prévia ela aparece em pé, como vai ficar na estante.
  */
-import { designColors, newId, objectOutline, type Design } from "./design";
+import { designColors, formatOutline, newId, objectOutline, type Design } from "./design";
 import {
   boundsOf,
   intersect,
@@ -20,20 +20,22 @@ import {
   shape,
   subtract,
   transform,
+  unite,
   type Bounds,
   type Poly,
   type ShapeKind,
 } from "./geometry";
+import { patternIn, type PatternKind } from "./patterns";
 
 /**
- * De que cor é uma fatia: uma das cores da bancada ("a", "b" e, em alguns modelos, "c"), ou uma cor fixa em
+ * De que cor é uma fatia: uma das cores da bancada ("a", "b" e, em alguns modelos, "c" e a da estampa, "p"), ou uma cor fixa em
  * hexadecimal, que vem das imagens importadas com cores próprias.
  */
-export type SlabColor = "a" | "b" | "c" | `#${string}`;
+export type SlabColor = "a" | "b" | "c" | "p" | `#${string}`;
 
 /** A cor de verdade de uma fatia, dados os ajustes da bancada. */
 export const hexOf = (color: SlabColor, params: Params): string =>
-  color === "a" ? String(params.colorA) : color === "b" ? String(params.colorB) : color === "c" ? String(params.colorC) : color;
+  color === "a" ? String(params.colorA) : color === "b" ? String(params.colorB) : color === "c" ? String(params.colorC) : color === "p" ? String(params.colorP) : color;
 export type Params = Record<string, number | boolean | string>;
 
 /** Uma fatia da peça: a região vista de cima e de que altura a que altura ela vai. */
@@ -86,7 +88,8 @@ export interface Built {
 export type Field =
   | { kind: "mm"; key: string; label: string; hint?: string; range: [number, number, number]; /** Padrão: mm. Vazio para contagem. */ unit?: string; when?: (params: Params) => boolean }
   | { kind: "toggle"; key: string; label: string; hint?: string }
-  | { kind: "color"; key: "colorA" | "colorB" | "colorC"; label: string; hint: string };
+  | { kind: "color"; key: "colorA" | "colorB" | "colorC" | "colorP"; label: string; hint: string; when?: (params: Params) => boolean }
+  | { kind: "pattern"; key: "pattern"; label: string };
 
 export interface StudioModel {
   label: string;
@@ -105,6 +108,14 @@ export interface StudioModel {
   printNotes: string[];
   /** Troca o nome da peça, para gerar várias de uma vez. Sem isto, troca o primeiro texto. */
   rename?: (design: Design, name: string) => Design;
+  /** Estampa e estilos prontos fazem sentido aqui? */
+  styled?: boolean;
+  /** Sobre qual cor a estampa vai. Serve à amostra do seletor. */
+  patternOn?: "a" | "b";
+  /** O primeiro texto tem letra própria, que os estilos não trocam. */
+  keepsFirstFont?: boolean;
+  /** Arrumações prontas do desenho. */
+  layouts?: { label: string; apply: (design: Design) => Design }[];
   /** O que o QR code deste modelo costuma levar: é com ele que a tela de QR code abre. */
   qr?: "pix" | "wifi";
 }
@@ -120,12 +131,17 @@ export const colorFields = (a: [string, string], b: [string, string]): Field[] =
   { kind: "color", key: "colorB", label: b[0], hint: b[1] },
 ];
 
+/** Altura de letra para o texto encher a largura dada, sem passar de `max`. Estimativa por contagem. */
+export const fitText = (text: string, width: number, max: number): number =>
+  Math.round(Math.min(max, width / ([...text].length * 0.5 + 0.35)) * 2) / 2;
+
+/** Desenho de um texto só. `textSize` é a altura máxima; texto comprido encolhe para caber. */
 export const textDesign =
   (format: ShapeKind, formatSize: number, textSize: number, y = 0, border = 1.6): StudioModel["defaultDesign"] =>
   (font, text) => ({
     format: { kind: format, size: formatSize },
     objects: [
-      { id: newId(), kind: "text", text, fontUrl: font.url, fontName: font.name, x: 0, y, rotation: 0, size: textSize },
+      { id: newId(), kind: "text", text, fontUrl: font.url, fontName: font.name, x: 0, y, rotation: 0, size: fitText(text, formatSize * (format === "heart" ? 0.62 : 0.8), textSize) },
     ],
     // Borda 0 = desligada, mas já com uma largura razoável para quando for ligada.
     border: { enabled: border > 0, width: border || 1.6 },
@@ -294,10 +310,11 @@ export const INLAY = 0.6;
  * Placa impressa com a frente contra a mesa, com o desenho embutido na própria face: sai lisa,
  * em duas cores, sem relevo. As regiões entram do lado legível e saem espelhadas.
  */
-export const inlaidFace = (part: string, outline: Poly[], drawn: Poly[], depth: number, design: Design): Slab[] => {
+export const inlaidFace = (part: string, outline: Poly[], drawn: Poly[], depth: number, design: Design, print: Poly[] = []): Slab[] => {
   const face = mirror(outline);
   return [
-    { part, color: "a", region: subtract(face, mirror(drawn)), z0: 0, z1: INLAY },
+    { part, color: "a", region: subtract(face, mirror([...drawn, ...print])), z0: 0, z1: INLAY },
+    { part: "Estampa", color: "p", region: mirror(print), z0: 0, z1: INLAY },
     ...paint("Desenho", drawn, 0, INLAY, design).map((slab) => ({ ...slab, region: mirror(slab.region) })),
     { part, color: "a", region: face, z0: INLAY, z1: depth },
   ];
@@ -312,3 +329,98 @@ export const handle = (radius: number, length: number, at = 0): BuiltObject => (
   ],
   shiftZ: at - length,
 });
+
+// ---- Estampa ----
+
+export const PATTERN_DEFAULTS: Params = { pattern: "none", patternScale: 1, patternHeight: 0.4, patternTile: "", colorP: "#D4AF37" };
+
+const patterned = (params: Params) => params.pattern !== "none";
+
+export const patternGroup = (extra: Field[] = []): StudioModel["groups"][number] => ({
+  label: "Estampa",
+  open: true,
+  fields: [
+    { kind: "pattern", key: "pattern", label: "Estampa da frente" },
+    { kind: "mm", key: "patternScale", label: "Tamanho dos motivos", range: [0.5, 2.5, 0.1], unit: "×", when: patterned },
+    { kind: "color", key: "colorP", label: "Cor da estampa", hint: "Só a estampa.", when: patterned },
+    ...extra,
+  ],
+});
+
+export const patternHeightField: Field = {
+  kind: "mm",
+  key: "patternHeight",
+  label: "Altura da estampa",
+  hint: "Duas camadas de 0,2 mm já dão cor cheia.",
+  range: [0.2, 2, 0.1],
+  when: patterned,
+};
+
+/**
+ * A estampa escolhida, dentro da região e longe do que há por cima dela. O respiro em volta do
+ * desenho cresce com a peça: é ele que mantém o nome legível.
+ */
+export function patternRegion(region: Poly[], params: Params, avoid: Poly[] = []): Poly[] {
+  const bounds = boundsOf(region);
+  if (!bounds || !patterned(params)) return [];
+  const gap = Math.min(2.4, Math.max(1, (bounds.maxX - bounds.minX) * 0.016));
+  const free = avoid.length ? subtract(region, offset(avoid, gap)) : region;
+  return patternIn(free, bounds, String(params.pattern) as PatternKind, num(params, "patternScale"), String(params.patternTile ?? ""));
+}
+
+/**
+ * Acrescenta a um modelo a estampa e o filete de borda. Os dois vão sobre a face de cima da cor
+ * `face`, no que não estiver coberto por outra fatia, então servem a qualquer modelo de relevo.
+ */
+export function decorate(
+  model: StudioModel,
+  options: {
+    face: "a" | "b";
+    /** Altura da face, quando não é a mais alta dessa cor (o fundo de uma bandeja). */
+    at?: (params: Params) => number;
+    /** Fica dentro do formato: não desce para o pé, que precisa entrar na base. */
+    insideFormat?: boolean;
+    /** Oferece o filete em volta. Só para modelos com formato. */
+    frame?: boolean;
+  },
+): StudioModel {
+  const colorGroup = model.groups.findIndex((group) => group.label === "Cores");
+  const group = patternGroup([
+    patternHeightField,
+    ...(options.frame ? [{ kind: "toggle", key: "frame", label: "Filete na borda", hint: "Um contorno fino na cor do desenho." } as Field] : []),
+  ]);
+  return {
+    ...model,
+    styled: true,
+    patternOn: options.face,
+    defaults: { ...model.defaults, ...PATTERN_DEFAULTS, ...(options.frame ? { frame: true } : {}) },
+    groups: [...model.groups.slice(0, colorGroup), group, ...model.groups.slice(colorGroup)],
+    build(design, params) {
+      const built = model.build(design, params);
+      const main = built?.objects[0];
+      if (!built || !main) return built;
+      const hosts = main.slabs.filter((slab) => slab.color === options.face);
+      const top = options.at ? options.at(params) : Math.max(...hosts.map((slab) => slab.z1));
+      let face = hosts.filter((slab) => Math.abs(slab.z1 - top) < 0.001).flatMap((slab) => slab.region);
+      if (options.insideFormat) face = intersect(face, formatOutline(design));
+      const above = main.slabs.filter((slab) => slab.z1 > top + 0.001);
+      let covered = above.flatMap((slab) => slab.region);
+      const extra: Slab[] = [];
+      if (options.frame && on(params, "frame")) {
+        const ring = subtract(offset(face, -1.2), offset(face, -2.2));
+        const height = Math.max(0.6, ...above.filter((slab) => slab.color === "b").map((slab) => slab.z1 - top));
+        const line = subtract(ring, offset(covered, 0.8));
+        extra.push({ part: "Filete", color: "b", region: line, z0: top, z1: top + height });
+        covered = unite(covered, line);
+      }
+      extra.push({
+        part: "Estampa",
+        color: "p",
+        region: patternRegion(offset(face, options.frame && on(params, "frame") ? -2.2 : -0.6), params, covered),
+        z0: top,
+        z1: top + num(params, "patternHeight"),
+      });
+      return { ...built, objects: [{ ...main, slabs: [...main.slabs, ...clean(extra)] }, ...built.objects.slice(1)] };
+    },
+  };
+}

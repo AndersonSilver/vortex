@@ -1,0 +1,125 @@
+/**
+ * Estilos prontos: combinações de cores, estampa e letra que funcionam juntas. Um clique aplica
+ * na peça sem mexer no texto nem nas medidas.
+ */
+import type { PreviewTemplate } from "@vortex/shared";
+import type { Design } from "./design";
+import type { Params, StudioModel } from "./model-kit";
+import type { PatternKind } from "./patterns";
+
+const file = (name: string, path: string) => ({ name, url: `/fonts/personalizados/${path}.ttf` });
+/** Fontes que vão junto com o site, usadas pelos estilos e pela inicial da letra grande. */
+export const FONTS = {
+  slab: file("Alfa Slab One", "AlfaSlabOne-Regular"),
+  leckerli: file("Leckerli One", "LeckerliOne-Regular"),
+  hotel: file("Grand Hotel", "GrandHotel-Regular"),
+  oleo: file("Oleo Script", "OleoScript-Bold"),
+  kaushan: file("Kaushan Script", "KaushanScript-Regular"),
+  shrikhand: file("Shrikhand", "Shrikhand-Regular"),
+  chango: file("Chango", "Chango-Regular"),
+  pacifico: file("Pacifico", "Pacifico-Regular"),
+  lobster: file("Lobster", "Lobster-Regular"),
+  titan: file("Titan One", "TitanOne-Regular"),
+};
+
+export interface Look {
+  key: string;
+  label: string;
+  font: keyof typeof FONTS;
+  pattern: PatternKind;
+  /** a: corpo. b: letras. c: fundo, nos modelos de três camadas. p: estampa. */
+  colors: { a: string; b: string; c: string; p: string };
+}
+
+const look = (key: string, label: string, font: Look["font"], pattern: PatternKind, a: string, b: string, p: string, c: string): Look => ({
+  key,
+  label,
+  font,
+  pattern,
+  colors: { a, b, c, p },
+});
+
+export const LOOKS: Look[] = [
+  look("sky", "Céu", "leckerli", "clouds", "#2F6FDB", "#FFFFFF", "#DCE9FF", "#173B7A"),
+  look("stars", "Estrelinhas", "pacifico", "stars", "#C78F8B", "#FFFFFF", "#F8EAE5", "#8D5B5E"),
+  look("safari", "Oncinha", "leckerli", "leopard", "#EDB93B", "#FFFFFF", "#99480F", "#5E2C0C"),
+  look("rocket", "Foguete", "oleo", "space", "#8AA2EA", "#FFFFFF", "#34468F", "#26336B"),
+  look("hearts", "Corações", "pacifico", "hearts", "#F4AFC2", "#FFFFFF", "#D84C76", "#A92F55"),
+  look("garden", "Jardim", "hotel", "flowers", "#6FA98B", "#FFFFFF", "#FDF6E3", "#3F6B57"),
+  look("jungle", "Folhagem", "kaushan", "leaves", "#2F6D50", "#FFF6E0", "#8FCBA5", "#173B2B"),
+  look("sea", "Fundo do mar", "lobster", "scales", "#2AA5A0", "#FFFFFF", "#BDEBE5", "#0F5E66"),
+  look("pets", "Patinhas", "chango", "paws", "#F2C88C", "#5A3920", "#A8713F", "#FFF6E8"),
+  look("night", "Noite", "leckerli", "moons", "#2C2F5B", "#FFE9A8", "#F2C94C", "#15173A"),
+  look("party", "Confete", "titan", "confetti", "#FFF4E4", "#6B49D6", "#FF7D5C", "#F2B632"),
+  look("butterfly", "Borboletas", "hotel", "butterflies", "#B498E4", "#FFFFFF", "#7E57C2", "#4E3390"),
+  look("rattan", "Palhinha", "oleo", "weave", "#E8D3B0", "#5C3A1E", "#B98B52", "#7A5730"),
+  look("gold", "Preto e dourado", "shrikhand", "triangles", "#22232B", "#F4F1E8", "#D4AF37", "#D4AF37"),
+];
+
+const DEFAULT_LOOK: Partial<Record<PreviewTemplate, string>> = {
+  big_letter: "sky",
+  text: "hearts",
+  text_base: "garden",
+  layered_sign: "gold",
+  plaque: "rattan",
+  box: "butterfly",
+  keychain: "rocket",
+  name_keychain: "sea",
+  nfc_keychain: "night",
+  pet_tag: "pets",
+  can_opener: "safari",
+  bookmark: "jungle",
+  puzzle: "party",
+  tray: "stars",
+  pot: "garden",
+  pen_holder: "rocket",
+  cake_topper: "hearts",
+  string_art: "butterfly",
+  folding_box: "stars",
+  cookie_cutter: "hearts",
+  stamp: "sea",
+  ejector: "stars",
+  roller: "garden",
+};
+
+/** Os ajustes que o estilo muda neste modelo: só os que o modelo tem. */
+export function lookParams(model: StudioModel, item: Look): Params {
+  // Quando a estampa vai nas próprias letras, elas levam a cor cheia e o contorno, a clara:
+  // estampa sobre letra branca não se lê.
+  const onLetters = model.patternOn === "b";
+  const wanted: Params = {
+    colorA: onLetters ? item.colors.b : item.colors.a,
+    colorB: onLetters ? item.colors.a : item.colors.b,
+    colorC: item.colors.c,
+    colorP: item.colors.p,
+    pattern: item.pattern,
+  };
+  return Object.fromEntries(Object.entries(wanted).filter(([key]) => key in model.defaults));
+}
+
+/** Letras que não se ligam uma na outra. Num nome que passa da peça de trás, elas soltariam. */
+const UNJOINED = new Set<Look["font"]>(["chango", "titan", "shrikhand", "lobster"]);
+
+/** Troca a letra dos textos. Na letra grande, a inicial fica com a dela e o nome é sempre cursivo. */
+export function restyle(model: StudioModel, design: Design, item: Look): Design {
+  const font = FONTS[model.keepsFirstFont && UNJOINED.has(item.font) ? "leckerli" : item.font];
+  return {
+    ...design,
+    objects: design.objects.map((object, index) =>
+      object.kind === "text" && !(model.keepsFirstFont && index === 0)
+        ? { ...object, fontUrl: font.url, fontName: font.name }
+        : object,
+    ),
+  };
+}
+
+/** Com o que o modelo abre pela primeira vez: o desenho dele já no estilo que combina. */
+export function initialProject(template: PreviewTemplate, model: StudioModel, font: { url: string; name: string }, text: string): { design: Design; params: Params } {
+  const design = model.defaultDesign(font, text);
+  const item = LOOKS.find((candidate) => candidate.key === DEFAULT_LOOK[template]);
+  if (!item) return { design, params: model.defaults };
+  const params: Params = { ...model.defaults, ...lookParams(model, item) };
+  // Em peça pequena o motivo de tamanho normal não cabe inteiro: sobrariam só pedaços.
+  if ("patternScale" in params && model.formats && design.format.size < 80) params.patternScale = 0.6;
+  return { design: restyle(model, design, item), params };
+}

@@ -27,6 +27,42 @@ export function useDesignFonts(design: Design | null): number {
   return tick;
 }
 
+const queue: (() => void)[] = [];
+let running = false;
+
+/** Atende um por vez, devolvendo a tela ao navegador entre um e outro. */
+function runQueue() {
+  const next = queue.shift();
+  running = next !== undefined;
+  if (!next) return;
+  next();
+  window.setTimeout(runQueue, 16);
+}
+
+/** Vira verdadeiro quando chega a vez deste componente. Espalha contas pesadas no tempo. */
+function useTurn(enabled: boolean): boolean {
+  const [ready, setReady] = useState(!enabled);
+  useEffect(() => {
+    if (ready) return;
+    const enter = () => setReady(true);
+    queue.push(enter);
+    if (!running) {
+      running = true;
+      window.setTimeout(runQueue, 60);
+    }
+    return () => {
+      const index = queue.indexOf(enter);
+      if (index >= 0) queue.splice(index, 1);
+    };
+  }, [ready]);
+  return ready;
+}
+
+/** Miniatura que espera a vez: para listas, em que calcular todas juntas travaria a tela. */
+export function QueuedThumb(props: { model: StudioModel; design: Design; params: Params }) {
+  return useTurn(true) ? <ModelThumb {...props} /> : <svg className="st-thumb" aria-hidden="true" />;
+}
+
 /**
  * Miniatura da peça vista de cima, feita das mesmas fatias que viram o arquivo: o que aparece
  * aqui é o que sai da impressora, nas cores escolhidas.

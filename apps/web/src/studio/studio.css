@@ -1239,3 +1239,60 @@ span.st-import-swatch {
 .st-import[tabindex="-1"]:focus {
   outline: none;
 }
+
+.st-looks,
+.st-patterns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+.st-patterns {
+  grid-template-columns: repeat(4, 1fr);
+}
+.st-looks button,
+.st-patterns button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.3rem;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-family: "Inter", sans-serif;
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+.st-looks button:hover,
+.st-patterns button:hover,
+.st-patterns button.active {
+  border-color: var(--purple-light);
+  color: var(--text);
+}
+.st-patterns button.active {
+  box-shadow: 0 0 0 1px var(--purple-light);
+}
+.st-looks .st-thumb {
+  height: 62px;
+  background: #e9ecf4;
+  border-radius: 7px;
+  padding: 4px;
+}
+.st-patterns svg {
+  width: 100%;
+  border-radius: 6px;
+  display: block;
+}
+.st-looks span,
+.st-patterns span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-layouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+}

@@ -2,19 +2,24 @@
  * Modelos que marcam, cortam ou vão para colorir: cortador, carimbo, ejetor, desenho para
  * colorir, marcador de página e letra grande.
  */
-import { designColors, designRegion, formatOutline, newId } from "./design";
-import { boundsOf, intersect, offset, shape, subtract, transform, unite } from "./geometry";
+import { designColors, designRegion, formatOutline, newId, type Design } from "./design";
+import { area, boundsOf, intersect, offset, shape, subtract, transform, unite } from "./geometry";
 import {
   clean,
   colorFields,
   COLORS,
   fillHoles,
+  fitText,
   handle,
   lineArt,
   mirror,
   num,
   on,
   paint,
+  PATTERN_DEFAULTS,
+  patternGroup,
+  patternHeightField,
+  patternRegion,
   SOCKET,
   socketPlate,
   textDesign,
@@ -31,7 +36,7 @@ const FOOD_NOTE =
 export const cookieCutter: StudioModel = {
   label: "Cortador com marcador",
   summary: "Corta a massa pelo contorno e marca o desenho com uma segunda peça.",
-  formats: ["heart", "circle", "square", "rectangle", "hexagon", "star", "bone"],
+  formats: ["heart", "scallop", "cloud", "circle", "arch", "ticket", "square", "rectangle", "hexagon", "star", "bone"],
   usesBorder: true,
   elevation: 0.7,
   defaults: { byFormat: true, height: 14, wall: 1.2, blade: 0.6, flange: 4, withMarker: true, markDepth: 2, ...COLORS },
@@ -65,7 +70,7 @@ export const cookieCutter: StudioModel = {
       fields: colorFields(["Cor do cortador", "O cortador e a placa do marcador."], ["Cor da marca", "O relevo do marcador."]),
     },
   ],
-  defaultDesign: textDesign("heart", 70, 13, 4, 0),
+  defaultDesign: textDesign("scallop", 75, 24, 0, 0),
   printNotes: ["O cortador sai com a aba na mesa e o fio para cima.", "A peça sai espelhada de propósito: na massa fica do lado certo.", FOOD_NOTE],
   build(design, params) {
     const drawn = designRegion(design);
@@ -112,10 +117,10 @@ export const cookieCutter: StudioModel = {
 export const stamp: StudioModel = {
   label: "Carimbo com cabo",
   summary: "Placa com o desenho em relevo espelhado e um cabo que encaixa atrás.",
-  formats: ["circle", "square", "rectangle", "heart", "hexagon"],
+  formats: ["circle", "scallop", "cloud", "square", "rectangle", "heart", "hexagon"],
   usesBorder: false,
   elevation: 0.7,
-  defaults: { plateDepth: 6, reliefHeight: 2.5, rim: false, handleLength: 35, handleDiameter: 16, ...COLORS },
+  defaults: { plateDepth: 6, reliefHeight: 2.5, rim: true, handleLength: 35, handleDiameter: 16, ...COLORS },
   groups: [
     {
       label: "Carimbo",
@@ -135,7 +140,7 @@ export const stamp: StudioModel = {
     },
     { label: "Cores", fields: colorFields(["Cor do carimbo", "A placa e o cabo."], ["Cor do relevo", "O desenho."]) },
   ],
-  defaultDesign: textDesign("circle", 45, 14, 0, 0),
+  defaultDesign: textDesign("circle", 50, 22, 0, 0),
   printNotes: ["O relevo sai espelhado de propósito: carimbado, fica do lado certo.", "O pino do cabo tem 0,15 mm de folga de cada lado. Se ficar solto, cole.", FOOD_NOTE],
   build(design, params) {
     const outline = mirror(formatOutline(design));
@@ -191,7 +196,7 @@ export const ejector: StudioModel = {
     },
     { label: "Cores", fields: colorFields(["Cor do ejetor", "Tubo, êmbolo e cabo."], ["Cor da marca", "O desenho."]) },
   ],
-  defaultDesign: textDesign("circle", 32, 11, 0, 0),
+  defaultDesign: textDesign("circle", 34, 16, 0, 0),
   printNotes: [
     "A largura do formato, no editor, é a medida de dentro do tubo: o tamanho do doce.",
     "São três peças: tubo, êmbolo e cabo. O cabo encaixa atrás do êmbolo.",
@@ -238,7 +243,7 @@ export const ejector: StudioModel = {
 export const coloring: StudioModel = {
   label: "Desenho para colorir",
   summary: "Placa clara com as linhas do desenho em relevo, para pintar os espaços.",
-  formats: ["square", "rectangle", "circle", "heart", "hexagon"],
+  formats: ["square", "arch", "scallop", "cloud", "rectangle", "circle", "heart", "hexagon"],
   usesBorder: false,
   defaults: { plateDepth: 2, lineWidth: 1.2, lineHeight: 1.2, frame: true, colorA: "#F4F4F2", colorB: "#1D1D21" },
   groups: [
@@ -305,7 +310,7 @@ export const bookmark: StudioModel = {
   defaultDesign: (font, text) => ({
     format: { kind: "strip", size: 40 },
     objects: [
-      { id: newId(), kind: "text", text, fontUrl: font.url, fontName: font.name, x: 0, y: -8, rotation: 90, size: 20 },
+      { id: newId(), kind: "text", text, fontUrl: font.url, fontName: font.name, x: 0, y: -8, rotation: 90, size: fitText(text, 84, 24) },
       { id: newId(), kind: "icon", icon: "heart", x: 0, y: 40, rotation: 0, size: 14 },
     ],
     border: { enabled: false, width: 1.6 },
@@ -333,65 +338,126 @@ export const bookmark: StudioModel = {
 
 // ---- Letra grande com nome ----
 
+/** Posição do nome entre as camadas: o primeiro texto depois da inicial. */
+const nameIndex = (design: Design) => design.objects.findIndex((object, index) => index > 0 && object.kind === "text");
+
+const placeName =
+  (x: number, y: number, rotation: number) =>
+  (design: Design): Design => ({
+    ...design,
+    objects: design.objects.map((object, index) => (index === nameIndex(design) ? { ...object, x, y, rotation } : object)),
+  });
+
+/** Serifa grossa: dá pé largo para a letra parar em pé e área para a estampa. */
+const LETTER_FONT = { name: "Alfa Slab One", url: "/fonts/personalizados/AlfaSlabOne-Regular.ttf" };
+
 export const bigLetter: StudioModel = {
   label: "Letra grande com nome",
-  summary: "Uma letra grossa que fica em pé, com o nome atravessado na frente. A camada de baixo é a letra; as outras, o nome.",
+  summary: "Uma inicial grossa, em pé, com a frente estampada e o nome encaixado por cima, numa peça à parte.",
   formats: null,
   usesBorder: true,
-  defaults: { depth: 20, nameLift: 2, nameTop: 1.6, ...COLORS },
+  styled: true,
+  keepsFirstFont: true,
+  defaults: { depth: 25, separate: true, nameDepth: 8, pocket: 2, clearance: 0.2, ...COLORS, ...PATTERN_DEFAULTS },
   groups: [
+    patternGroup([patternHeightField]),
     {
-      label: "Letra",
+      label: "Cores",
       open: true,
-      fields: [{ kind: "mm", key: "depth", label: "Espessura da letra", hint: "Com 15 mm ou mais fica em pé sozinha.", range: [5, 40, 1] }],
+      fields: colorFields(["Cor da letra", "O corpo e as laterais."], ["Cor do nome", "A peça da frente."]),
     },
     {
-      label: "Nome",
+      label: "Letra e nome",
       open: true,
       fields: [
-        { kind: "mm", key: "nameLift", label: "Quanto o contorno passa da letra", range: [0.6, 8, 0.2] },
-        { kind: "mm", key: "nameTop", label: "Altura do nome sobre o contorno", range: [0.4, 5, 0.2] },
+        { kind: "mm", key: "depth", label: "Espessura da letra", hint: "Com 15 mm ou mais fica em pé sozinha.", range: [6, 45, 1] },
+        { kind: "mm", key: "nameDepth", label: "Espessura do nome", range: [2, 15, 0.5] },
+        {
+          kind: "toggle",
+          key: "separate",
+          label: "Nome em peça separada",
+          hint: "Imprime à parte e encaixa num rebaixo da letra: cor sem mistura e acabamento limpo. Desligado, sai tudo junto.",
+        },
+        { kind: "mm", key: "pocket", label: "Fundura do rebaixo", range: [0.6, 5, 0.2], when: (params) => on(params, "separate") },
+        { kind: "mm", key: "clearance", label: "Folga do encaixe", hint: "De cada lado. Apertado, aumente.", range: [0.05, 0.6, 0.05], when: (params) => on(params, "separate") },
       ],
     },
-    { label: "Cores", open: true, fields: colorFields(["Cor da letra", "A letra e o nome."], ["Cor do contorno", "A borda em volta do nome."]) },
   ],
   defaultDesign: (font, text) => ({
-    format: { kind: "square", size: 120 },
+    format: { kind: "square", size: 150 },
     objects: [
-      { id: newId(), kind: "text", text: [...text.trim()][0]?.toUpperCase() ?? "M", fontUrl: font.url, fontName: font.name, x: 0, y: 0, rotation: 0, size: 115 },
-      { id: newId(), kind: "text", text, fontUrl: font.url, fontName: font.name, x: 0, y: -8, rotation: 0, size: 30 },
+      { id: newId(), kind: "text", text: [...text.trim()][0]?.toUpperCase() ?? "M", fontUrl: LETTER_FONT.url, fontName: LETTER_FONT.name, x: 0, y: 0, rotation: 0, size: 150 },
+      { id: newId(), kind: "text", text: text.toLowerCase(), fontUrl: font.url, fontName: font.name, x: 0, y: -26, rotation: 0, size: fitText(text, 165, 62) },
     ],
-    border: { enabled: true, width: 3 },
+    border: { enabled: true, width: 1.2 },
   }),
+  layouts: [
+    { label: "Nome embaixo", apply: placeName(0, -26, 0) },
+    { label: "No meio", apply: placeName(0, 0, 0) },
+    { label: "Inclinado", apply: placeName(0, -12, 14) },
+    { label: "Na vertical", apply: placeName(-18, 4, 90) },
+  ],
   rename: (design, name) => ({
     ...design,
     // A primeira camada é a inicial; o primeiro texto depois dela, o nome.
     objects: design.objects.map((object, index) => {
       if (object.kind !== "text") return object;
       if (index === 0) return { ...object, text: [...name][0].toUpperCase() };
-      return design.objects.findIndex((other, i) => i > 0 && other.kind === "text") === index ? { ...object, text: name } : object;
+      if (index !== nameIndex(design)) return object;
+      return { ...object, text: object.text === object.text.toLowerCase() ? name.toLowerCase() : name };
     }),
   }),
-  printNotes: ["O contorno do nome vai até a mesa, então o que passa da letra não precisa de suporte.", "Peça grossa: com 10% a 15% de preenchimento já fica firme."],
+  printNotes: [
+    "Letra e nome saem deitados, de frente para cima. O nome encaixa no rebaixo; uma gota de cola garante.",
+    "Peça grossa: com 10% de preenchimento já fica firme.",
+    "Não precisa de suporte.",
+  ],
   build(design, params) {
     const [letterObject, ...others] = design.objects;
     if (!letterObject) return { objects: [], warnings: [EMPTY], ground: 0 };
     const letter = designRegion({ ...design, objects: [letterObject] });
-    const name = designRegion({ ...design, objects: others });
-    const plate = design.border.enabled ? offset(name, design.border.width) : name;
-    const whole = unite(letter, plate);
-    const bounds = boundsOf(whole);
+    const drawn = designRegion({ ...design, objects: others });
+    // Aqui a borda só encorpa o nome, na mesma cor: letra cursiva fina demais quebra.
+    const name = design.border.enabled ? offset(drawn, design.border.width) : drawn;
+    const bounds = boundsOf(unite(letter, name));
     if (!bounds) return { objects: [], warnings: [EMPTY], ground: 0 };
     const depth = num(params, "depth");
-    const lift = depth + num(params, "nameLift");
-    const slabs: Slab[] = [
-      { part: "Letra", color: "a", region: subtract(letter, plate), z0: 0, z1: depth },
-      { part: "Contorno do nome", color: "b", region: plate, z0: 0, z1: lift },
-      { part: "Nome", color: "a", region: name, z0: lift, z1: lift + num(params, "nameTop") },
-    ];
+    const nameDepth = num(params, "nameDepth");
+    const separate = on(params, "separate");
+    const print = patternRegion(offset(letter, -0.8), params, name);
+    const pocket = Math.min(num(params, "pocket"), nameDepth - 0.6, depth - 2);
+    const letterSlabs: Slab[] = separate
+      ? [
+          { part: "Letra", color: "a", region: letter, z0: 0, z1: depth - pocket },
+          { part: "Letra", color: "a", region: subtract(letter, offset(name, num(params, "clearance"))), z0: depth - pocket, z1: depth },
+        ]
+      : [
+          { part: "Letra", color: "a", region: subtract(letter, name), z0: 0, z1: depth },
+          // Junto, o nome desce até a mesa: o que passa da letra não fica no ar.
+          ...paint("Nome", name, 0, depth + nameDepth, design),
+        ];
+    letterSlabs.push({ part: "Estampa", color: "p", region: print, z0: depth, z1: depth + num(params, "patternHeight") });
+    const objects = [{ name: "Letra", slabs: clean(letterSlabs), shiftZ: 0 }];
+    if (separate && name.length) {
+      objects.push({ name: "Nome", slabs: clean(paint("Nome", name, 0, nameDepth, design)), shiftZ: depth - pocket });
+    }
     const warnings: string[] = [];
     if (others.length === 0) warnings.push("Só há a letra. Acrescente o nome no editor, numa camada acima dela.");
-    if (whole.length > 1) warnings.push(`A peça sai em ${whole.length} pedaços. Encoste o nome na letra ou aumente a borda.`);
-    return { objects: [{ name: "Letra", slabs: clean(slabs) }], warnings, ground: bounds.minY };
+    const loose = name.filter((part) => area(intersect([part], letter)) < 1).length;
+    if (loose > 0) {
+      warnings.push(
+        `${loose === 1 ? "Um pedaço do nome não encosta" : `${loose} pedaços do nome não encostam`} na letra e ${loose === 1 ? "ficaria solto" : "ficariam soltos"}. Mova o nome, troque a fonte ou aumente a borda.`,
+      );
+    }
+    return {
+      objects,
+      warnings,
+      flat: [
+        { part: "Letra", color: "a", region: letter, z0: 0, z1: 1 },
+        { part: "Estampa", color: "p", region: print, z0: 1, z1: 1.5 },
+        ...paint("Nome", name, 1, 2, design),
+      ],
+      ground: bounds.minY,
+    };
   },
 };

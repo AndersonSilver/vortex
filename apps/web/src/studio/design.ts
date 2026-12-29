@@ -243,7 +243,7 @@ export function qrToPolys(text: string): Poly[] {
 
 const iconCache = new Map<string, Poly[]>();
 
-function iconOutline(key: string): Poly[] {
+export function iconOutline(key: string): Poly[] {
   let polys = iconCache.get(key);
   if (!polys) {
     const icon = ICONS.find((item) => item.key === key);

@@ -32,6 +32,22 @@ export const ICONS: StudioIcon[] = [
   { key: "burst", label: "Sol", svg: `<polygon points="${star(12, 7.6)}"/>` },
   { key: "flower", label: "Flor", svg: `${petals(6, 5.6, 4.2)}<circle cx="12" cy="12" r="4.4"/>` },
   {
+    key: "rocket",
+    label: "Foguete",
+    svg: '<path fill-rule="evenodd" d="M12 1 C16 5 17 10 16.4 15 L7.6 15 C7 10 8 5 12 1 Z M12 7 A2.2 2.2 0 1 0 12 11.4 A2.2 2.2 0 1 0 12 7 Z"/><polygon points="7.6,10 3.4,16 3.4,20 8,15"/><polygon points="16.4,10 20.6,16 20.6,20 16,15"/><polygon points="9.8,16.2 14.2,16.2 12,22.5"/>',
+  },
+  {
+    key: "planet",
+    label: "Planeta",
+    svg: '<circle cx="12" cy="12" r="6"/><path fill-rule="evenodd" transform="rotate(-22 12 12)" d="M0.5 12 A11.5 3.8 0 1 0 23.5 12 A11.5 3.8 0 1 0 0.5 12 Z M3 12 A9 1.9 0 1 0 21 12 A9 1.9 0 1 0 3 12 Z"/>',
+  },
+  { key: "leaf", label: "Folha", svg: '<path d="M12 1.5 C19.5 8 19 17 12 22.5 C5 17 4.5 8 12 1.5 Z"/>' },
+  {
+    key: "butterfly",
+    label: "Borboleta",
+    svg: '<ellipse cx="6.6" cy="8" rx="5.2" ry="4.6" transform="rotate(35 6.6 8)"/><ellipse cx="17.4" cy="8" rx="5.2" ry="4.6" transform="rotate(-35 17.4 8)"/><ellipse cx="8" cy="16.2" rx="3.7" ry="3.9"/><ellipse cx="16" cy="16.2" rx="3.7" ry="3.9"/><ellipse cx="12" cy="12.4" rx="1.3" ry="7.4"/>',
+  },
+  {
     key: "paw",
     label: "Patinha",
     svg: '<ellipse cx="12" cy="16" rx="5.4" ry="4.4"/><ellipse cx="5.2" cy="10.6" rx="2.3" ry="3"/><ellipse cx="9.4" cy="6.2" rx="2.3" ry="3.1"/><ellipse cx="14.6" cy="6.2" rx="2.3" ry="3.1"/><ellipse cx="18.8" cy="10.6" rx="2.3" ry="3"/>',

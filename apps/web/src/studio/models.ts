@@ -8,6 +8,7 @@ import {
   baseFields,
   clean,
   colorFields,
+  decorate,
   COLORS,
   num,
   on,
@@ -117,7 +118,7 @@ const stringArt: StudioModel = {
       ),
     },
   ],
-  defaultDesign: textDesign("heart", 150, 26, 6),
+  defaultDesign: textDesign("heart", 150, 34, 8),
   printNotes: [
     "Os fios são as primeiras camadas, direto na mesa: não há ponte nem suporte.",
     "Duas cores: a moldura com a borda, e os fios com o topo do desenho.",
@@ -228,7 +229,7 @@ const sign: StudioModel = {
       fields: colorFields(["Cor do contorno", "A borda em volta das letras e a barra."], ["Cor das letras", "O topo do desenho."]),
     },
   ],
-  defaultDesign: textDesign("heart", 150, 40, 0, 2),
+  defaultDesign: textDesign("square", 170, 60, 0, 2.4),
   printNotes: ["Sem borda, o arquivo sai numa cor só.", "Não precisa de suporte."],
   build(design, params) {
     const drawn = designRegion(design);
@@ -291,7 +292,7 @@ const standing: StudioModel = {
       fields: colorFields(["Cor da base", "A base, o pé e o contorno."], ["Cor do desenho", "O topo do desenho."]),
     },
   ],
-  defaultDesign: textDesign("heart", 150, 60, 0, 0),
+  defaultDesign: textDesign("square", 110, 90, 0, 0),
   printNotes: ["O pé entra no rasgo da base com 0,3 mm de folga.", "Não precisa de suporte."],
   build(design, params) {
     const drawn = designRegion(design);
@@ -327,7 +328,7 @@ const standing: StudioModel = {
 const plaque: StudioModel = {
   label: "Placa com relevo",
   summary: "O formato vira uma placa cheia e o desenho sai em relevo sobre ela.",
-  formats: ["rectangle", "square", "circle", "heart", "hexagon", "diamond"],
+  formats: ["ticket", "arch", "rectangle", "pill", "scallop", "cloud", "oval", "square", "circle", "heart", "hexagon", "diamond"],
   usesBorder: false,
   defaults: { plateDepth: 3, reliefHeight: 1.2, withBase: true, baseDepth: 35, ...COLORS },
   groups: [
@@ -346,7 +347,7 @@ const plaque: StudioModel = {
       fields: colorFields(["Cor da placa", "A placa, o pé e a base."], ["Cor do relevo", "O desenho."]),
     },
   ],
-  defaultDesign: textDesign("rectangle", 140, 22, 0, 0),
+  defaultDesign: textDesign("ticket", 150, 44, 0, 0),
   printNotes: ["A troca de cor acontece numa altura só: dá para fazer com pausa de troca de filamento.", "Não precisa de suporte."],
   build(design, params) {
     const outline = formatOutline(design);
@@ -357,7 +358,7 @@ const plaque: StudioModel = {
     const objects: BuiltObject[] = [];
     let ground = bounds.minY;
     if (on(params, "withBase")) {
-      const support = stand(bounds, plateDepth, num(params, "baseDepth"), design.format.kind === "heart" || design.format.kind === "diamond");
+      const support = stand(bounds, plateDepth, num(params, "baseDepth"), ["heart", "diamond", "circle", "oval", "scallop"].includes(design.format.kind));
       plate = unite(plate, support.foot);
       objects.push(support.base);
       ground = support.ground;
@@ -377,7 +378,7 @@ const plaque: StudioModel = {
 const keychain: StudioModel = {
   label: "Chaveiro com relevo",
   summary: "Plaquinha com furo para a argola e o desenho em relevo.",
-  formats: ["rectangle", "circle", "heart", "square", "hexagon", "diamond", "bone"],
+  formats: ["pill", "ticket", "scallop", "cloud", "rectangle", "circle", "oval", "heart", "square", "hexagon", "diamond", "bone"],
   usesBorder: false,
   defaults: { plateDepth: 2.4, reliefHeight: 1, holeDiameter: 4, holeLeft: true, ...COLORS },
   groups: [
@@ -403,7 +404,7 @@ const keychain: StudioModel = {
       fields: colorFields(["Cor da plaquinha", "O fundo do chaveiro."], ["Cor do relevo", "O desenho."]),
     },
   ],
-  defaultDesign: textDesign("rectangle", 60, 11, 0, 0),
+  defaultDesign: textDesign("pill", 62, 16, 0, 0),
   printNotes: ["A argola não vem no arquivo: é de metal, comprada à parte.", "Não precisa de suporte."],
   build(design, params) {
     const outline = formatOutline(design);
@@ -461,7 +462,7 @@ const topper: StudioModel = {
       fields: colorFields(["Cor do topo", "O corpo e as hastes."], ["Cor das letras", "O relevo, quando a borda está ligada."]),
     },
   ],
-  defaultDesign: textDesign("heart", 150, 28, 0, 2.4),
+  defaultDesign: textDesign("square", 150, 44, 0, 2.4),
   printNotes: ["Confira o comprimento: o desenho mais a haste precisam caber na mesa da impressora.", "Não precisa de suporte."],
   build(design, params) {
     const drawn = designRegion(design);
@@ -540,38 +541,40 @@ const petTag: StudioModel = {
   label: "Plaquinha de pet",
   summary: "Plaquinha de coleira em osso ou outro formato, com furo para a argola.",
   defaults: { ...keychain.defaults, holeLeft: false },
-  defaultDesign: textDesign("bone", 48, 8, 0, 0),
+  defaultDesign: textDesign("bone", 52, 12, 0, 0),
 };
+
+const RELIEF = { face: "a", insideFormat: true, frame: true } as const;
 
 /** Qual modelo de peça cada produto usa. A caixinha vira placa: é a tampa com o desenho em relevo. */
 export const MODELS: Record<PreviewTemplate, StudioModel> = {
-  string_art: stringArt,
-  text: sign,
-  text_base: standing,
-  plaque,
-  box: plaque,
-  keychain,
-  cake_topper: topper,
+  string_art: { ...stringArt, styled: true },
+  text: decorate(sign, { face: "b" }),
+  text_base: decorate(standing, { face: "b" }),
+  plaque: decorate(plaque, RELIEF),
+  box: decorate(plaque, RELIEF),
+  keychain: decorate(keychain, RELIEF),
+  cake_topper: decorate(topper, { face: "b" }),
   cookie_cutter: cookieCutter,
   stamp,
   ejector,
   coloring,
-  bookmark,
+  bookmark: decorate(bookmark, RELIEF),
   big_letter: bigLetter,
   qr_plaque: qrPlaque,
-  pet_tag: petTag,
-  layered_sign: layeredSign,
-  name_keychain: nameKeychain,
-  nfc_keychain: nfcKeychain,
+  pet_tag: decorate(petTag, RELIEF),
+  layered_sign: decorate(layeredSign, { face: "b" }),
+  name_keychain: { ...nameKeychain, styled: true },
+  nfc_keychain: decorate(nfcKeychain, RELIEF),
   pix_plaque: pixPlaque,
   wifi_plaque: wifiPlaque,
   pot,
-  tray,
+  tray: decorate(tray, { face: "a", at: (params) => Number(params.floor) }),
   pen_holder: penHolder,
   roller,
   lamp,
-  puzzle,
-  can_opener: canOpener,
+  puzzle: decorate(puzzle, { face: "a" }),
+  can_opener: decorate(canOpener, RELIEF),
   folding_box: foldingBox,
 };
 
