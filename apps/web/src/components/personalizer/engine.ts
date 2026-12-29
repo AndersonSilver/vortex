@@ -176,7 +176,7 @@ export class PreviewEngine {
   }
 
   /** Afasta a câmera até a peça caber inteira, na largura e na altura. */
-  private frameCamera(resetAngle: boolean, elevation = 0.12) {
+  private frameCamera(resetAngle: boolean, elevation = 0.12, azimuth = 0) {
     if (!this.piece) return;
     const sphere = new Box3().setFromObject(this.piece).getBoundingSphere(new Sphere());
     const vertical = (this.camera.fov * Math.PI) / 180;
@@ -188,9 +188,9 @@ export class PreviewEngine {
     this.controls.maxDistance = distance * 1.6;
     if (resetAngle) {
       this.camera.position.set(
-        sphere.center.x,
+        sphere.center.x + Math.cos(elevation) * Math.sin(azimuth) * distance,
         sphere.center.y + Math.sin(elevation) * distance,
-        sphere.center.z + Math.cos(elevation) * distance,
+        sphere.center.z + Math.cos(elevation) * Math.cos(azimuth) * distance,
       );
     } else {
       // Mesma direção de antes, só corrige a distância para o novo tamanho.
@@ -208,7 +208,7 @@ export class PreviewEngine {
    * volta para o ângulo de apresentação; quando é o mesmo, o ângulo que a pessoa escolheu fica.
    * O motor passa a ser dono do grupo e o descarta na próxima troca.
    */
-  show(group: Group | null, viewKey: string, elevation = 0.12): void {
+  show(group: Group | null, viewKey: string, elevation = 0.12, azimuth = 0): void {
     if (this.disposed) {
       if (group) disposeGroup(group);
       return;
@@ -224,7 +224,7 @@ export class PreviewEngine {
       const resetAngle = this.framedFor !== viewKey;
       this.framedFor = viewKey;
       this.pivot.rotation.y = 0;
-      this.frameCamera(resetAngle, elevation);
+      this.frameCamera(resetAngle, elevation, azimuth);
     }
     this.shadow.visible = !!group;
     this.dirty = true;

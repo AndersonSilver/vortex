@@ -9,7 +9,7 @@
  * Toda peça é pensada para imprimir deitada, de frente para cima: z é a altura a partir da mesa
  * de impressão. Na prévia ela aparece em pé, como vai ficar na estante.
  */
-import { designColors, formatOutline, newId, objectOutline, type Design } from "./design";
+import { designRegion, designColors, formatOutline, newId, objectOutline, type Design, type DesignObject } from "./design";
 import {
   boundsOf,
   centerOfMassX,
@@ -52,6 +52,11 @@ export interface Slab {
    * z0 a z1 é a distância até o raio dado (para fora). x = 0 fica de frente.
    */
   wrap?: { radius: number };
+  /**
+   * Quanto a região cresce ou encolhe até a altura z1, em torno do (0, 0) da mesa. 1,2 abre 20%.
+   * É o que faz parede inclinada lisa (cumbuca, pé de suporte) sem degraus.
+   */
+  taper?: number;
 }
 
 export interface BuiltObject {
@@ -66,6 +71,10 @@ export interface BuiltObject {
   shiftZ?: number;
   /** Só para a prévia: impresso com a frente na mesa; montado, a frente vira para quem olha. */
   faceDown?: boolean;
+  /** Só para a prévia: giro em torno do eixo vertical, em graus. Para peças que se cruzam. */
+  turn?: number;
+  /** Só para a prévia: quanto o objeto anda para o lado. */
+  shiftX?: number;
   /** Só para a prévia: impresso de cabeça para baixo e usado como tampa. `y` é a altura do topo. */
   lid?: { y: number };
 }
@@ -84,6 +93,10 @@ export interface Built {
    * enrolado num cilindro, desenho impresso virado para baixo ou peça espelhada. Sem isto, vale o 1º objeto.
    */
   flat?: Slab[];
+  /** Só para a miniatura da lista, quando a mesa do editor não mostra a peça inteira. */
+  thumb?: Slab[];
+  /** Só na tela: o que vai na peça e não é impresso (foto, espelho, botton). */
+  ghosts?: BuiltObject[];
 }
 
 export type Field =
@@ -101,6 +114,8 @@ export interface StudioModel {
   usesBorder: boolean;
   /** Ângulo inicial da câmera acima da peça, em radianos. Maior nas peças em que o fundo importa. */
   elevation?: number;
+  /** Quanto a peça abre virada de lado, em radianos, quando a espessura é o que a explica. */
+  azimuth?: number;
   defaults: Params;
   groups: { label: string; open?: boolean; fields: Field[] }[];
   defaultDesign: (font: { url: string; name: string }, text: string) => Design;
@@ -109,6 +124,8 @@ export interface StudioModel {
   printNotes: string[];
   /** Troca o nome da peça, para gerar várias de uma vez. Sem isto, troca o primeiro texto. */
   rename?: (design: Design, name: string) => Design;
+  /** Cores com que a peça abre, por cima das do estilo: a madeira da moldura, o verde da guirlanda. */
+  opening?: Params;
   /** Estampa e estilos prontos fazem sentido aqui? */
   styled?: boolean;
   /** Sobre qual cor a estampa vai. Serve à amostra do seletor. */
@@ -128,6 +145,57 @@ export interface StudioModel {
 
 export const num = (params: Params, key: string) => Number(params[key]);
 export const on = (params: Params, key: string) => params[key] === true;
+/** Círculo, em mm. */
+export const circle = (diameter: number, x = 0, y = 0): Poly[] => transform(shape("circle"), diameter, 0, x, y);
+/** Um objeto da peça no desenho inicial de um modelo. */
+export const textAt = (font: { url: string; name: string }, text: string, x: number, y: number, size: number, extra: { rotation?: number; arc?: number } = {}): DesignObject => ({
+  id: newId(),
+  kind: "text",
+  text,
+  fontUrl: font.url,
+  fontName: font.name,
+  x,
+  y,
+  rotation: 0,
+  size,
+  ...extra,
+});
+export const iconAt = (icon: string, x: number, y: number, size: number, rotation = 0): DesignObject => ({ id: newId(), kind: "icon", icon, x, y, rotation, size });
+/** Campo de medida, na forma curta. */
+export const field = (key: string, label: string, range: [number, number, number], hint?: string, more: { unit?: string; when?: (params: Params) => boolean } = {}): Field => ({
+  kind: "mm",
+  key,
+  label,
+  range,
+  hint,
+  ...more,
+});
+/** A área que a fatia ocupa vista de cima, já com a inclinação das paredes. */
+export const footprint = (slab: Slab): Poly[] => (slab.taper && slab.taper > 1 ? transform(slab.region, slab.taper, 0, 0, 0) : slab.region);
+
+/** Uma foto de mentira, para mostrar onde a de verdade entra. */
+export function samplePhoto(area: Poly[], shiftZ: number): BuiltObject {
+  const bounds = boundsOf(area)!;
+  const [w, h] = [bounds.maxX - bounds.minX, bounds.maxY - bounds.minY];
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const hills = [...circle(w * 1.1, cx - w * 0.3, bounds.minY - w * 0.2), ...circle(w * 0.9, cx + w * 0.36, bounds.minY - w * 0.2)];
+  return {
+    name: "Foto",
+    shiftZ,
+    slabs: [
+      { part: "Foto", color: "#BFDDF2", region: area, z0: 0, z1: 0.1 },
+      { part: "Foto", color: "#FFD979", region: intersect(circle(Math.min(w, h) * 0.2, cx + w * 0.2, bounds.minY + h * 0.72), area), z0: 0.1, z1: 0.2 },
+      { part: "Foto", color: "#7FB58A", region: intersect(hills, area), z0: 0.1, z1: 0.25 },
+    ],
+  };
+}
+
+/** Letra dos números que os próprios modelos escrevem (calendário, contagem). Sempre carregada. */
+export const NUMBER_FONT = { name: "Titan One", url: "/fonts/personalizados/TitanOne-Regular.ttf" };
+
+export const EMPTY = "O desenho está vazio. Abra o editor e coloque um texto, uma forma ou uma imagem.";
+export const NO_SUPPORT = "Não precisa de suporte.";
+
 export const plural = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`);
 
 export const COLORS = { colorA: "#7B3FE4", colorB: "#F4F4F2" };
@@ -283,7 +351,7 @@ const PEG_CLEARANCE = 0.15;
 /** Profundidade do furo em que o pino do cabo entra. */
 export const SOCKET = 4;
 
-const disc = (radius: number): Poly[] => transform(shape("circle"), radius * 2, 0, 0, 0);
+const disc = (radius: number): Poly[] => circle(radius * 2);
 
 /** Placa com o furo do cabo por baixo, no centro. */
 export const socketPlate = (part: string, region: Poly[], depth: number): Slab[] => [
@@ -307,6 +375,40 @@ export function ringTab(outline: Poly[], diameter: number, left: boolean, out = 
   const [cx, cy] = left ? [edge.minX - out, midY] : [midX, edge.maxY + out];
   const circle = (radius: number) => transform(shape("circle"), radius * 2, 0, cx, cy);
   return { tab: circle(diameter / 2 + 2.6), hole: circle(diameter / 2) };
+}
+
+/**
+ * Aba da argola no ponto mais alto da peça, seja qual for o contorno. Entre pontos de altura
+ * parecida, prefere o do meio.
+ */
+export function topTab(outline: Poly[], diameter: number): { tab: Poly[]; hole: Poly[] } {
+  const bounds = boundsOf(outline)!;
+  const mid = (bounds.minX + bounds.maxX) / 2;
+  let best = { x: mid, y: -Infinity, score: -Infinity };
+  for (let i = 0; i <= 24; i++) {
+    const x = bounds.minX + ((bounds.maxX - bounds.minX) * i) / 24;
+    const y = boundsOf(intersect(outline, [rect(x - 1, bounds.minY - 1, x + 1, bounds.maxY + 1)]))?.maxY;
+    if (y === undefined) continue;
+    const score = y - Math.abs(x - mid) * 0.2;
+    if (score > best.score) best = { x, y, score };
+  }
+  const y = best.y + diameter * 0.35;
+  return { tab: circle(diameter + 5.2, best.x, y), hole: circle(diameter, best.x, y) };
+}
+
+/** Base comprida com um rasgo raso em que a peça entra de pé. `bottom` é o y do fundo da peça. */
+export function railBase(width: number, thickness: number, bottom: number, color: SlabColor, depth = 42): BuiltObject {
+  const half = width / 2 + 9;
+  const plate = offset([rect(-half + 4, -depth / 2 + 4, half - 4, depth / 2 - 4)], 4);
+  const slot = [rect(-width / 2 - 0.3, -(thickness + SLOT_CLEARANCE) / 2, width / 2 + 0.3, (thickness + SLOT_CLEARANCE) / 2)];
+  return {
+    name: "Base",
+    slabs: [
+      { part: "Base", color, region: plate, z0: 0, z1: BASE_HEIGHT - TENON },
+      { part: "Base", color, region: subtract(plate, slot), z0: BASE_HEIGHT - TENON, z1: BASE_HEIGHT },
+    ],
+    lay: { y: bottom - (BASE_HEIGHT - TENON), z: thickness / 2 },
+  };
 }
 
 /** Altura do desenho embutido numa face impressa contra a mesa. */
@@ -405,8 +507,7 @@ export function patternRegion(region: Poly[], params: Params, avoid: Poly[] = []
   const bounds = boundsOf(region);
   if (!bounds || !patterned(params)) return [];
   const gap = Math.min(2.4, Math.max(1, (bounds.maxX - bounds.minX) * 0.016));
-  const free = avoid.length ? subtract(region, offset(avoid, gap)) : region;
-  return patternIn(free, bounds, String(params.pattern) as PatternKind, num(params, "patternScale"), String(params.patternTile ?? ""));
+  return patternIn(region, bounds, String(params.pattern) as PatternKind, num(params, "patternScale"), String(params.patternTile ?? ""), avoid.length ? offset(avoid, gap) : []);
 }
 
 /**
@@ -454,10 +555,13 @@ export function decorate(
         extra.push({ part: "Filete", color: "b", region: line, z0: top, z1: top + height });
         covered = unite(covered, line);
       }
+      // Motivo que encosta no nome sai inteiro; no filete e no aro ele é cortado, como na beira.
+      const drawn = offset(designRegion(design), design.border.enabled ? design.border.width : 0);
+      const inside = offset(face, options.frame && on(params, "frame") ? -2.2 : -0.6);
       extra.push({
         part: "Estampa",
         color: "p",
-        region: patternRegion(offset(face, options.frame && on(params, "frame") ? -2.2 : -0.6), params, covered),
+        region: patternRegion(subtract(inside, offset(covered, 0.8)), params, intersect(covered, drawn)),
         z0: top,
         z1: top + num(params, "patternHeight"),
       });

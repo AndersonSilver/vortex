@@ -10,6 +10,11 @@ import {
   clean,
   colorFields,
   decorate,
+  field,
+  fitText,
+  iconAt,
+  textAt,
+  footprint,
   COLORS,
   cutBelow,
   num,
@@ -24,6 +29,7 @@ import {
   type Params,
   type Slab,
   type StudioModel,
+  NUMBER_FONT,
 } from "./model-kit";
 import { isPixContent, isWifiContent, type PreviewTemplate } from "@vortex/shared";
 import {
@@ -40,6 +46,38 @@ import {
   roller,
   tray,
 } from "./models-goods";
+import {
+  animalKeychain,
+  buttonKeychain,
+  charm,
+  color3Keychain,
+  familyPendant,
+  magnet,
+  mirrorKeychain,
+  overlayKeychain,
+  paperClip,
+  roseName,
+  spoolKeychain,
+  tubeCase,
+  xmasButton,
+} from "./models-keychains";
+import {
+  bowl,
+  businessCard,
+  cakeStand,
+  deskSign,
+  framedSign,
+  garland,
+  nailDisplay,
+  napkinRing,
+  photoFrame,
+  photoHolder,
+  rattanLetter,
+  slatSign,
+  socialSign,
+  trophy,
+} from "./models-more";
+import { adventCalendar, countdown, giftTag, photoOrnament, snowflake, spinningSnowflake, xmasOrnament, xmasTree } from "./models-xmas";
 import { bigLetter, bookmark, coloring, cookieCutter, ejector, stamp } from "./models-tools";
 
 export { hexOf, type Built, type Field, type Params, type Slab, type StudioModel } from "./model-kit";
@@ -502,6 +540,8 @@ const topper: StudioModel = {
   },
 };
 
+const SITE = "https://vortex3d.com.br";
+
 /** Placa que já abre com um QR code. Escuro sobre claro: invertido, muito celular não lê. */
 const qrPlaque: StudioModel = {
   ...plaque,
@@ -511,7 +551,7 @@ const qrPlaque: StudioModel = {
   defaultDesign: (font, text) => ({
     format: { kind: "square", size: 110 },
     objects: [
-      { id: newId(), kind: "qr", text: "https://vortex3d.com.br", polys: qrToPolys("https://vortex3d.com.br"), x: 0, y: 9, rotation: 0, size: 72 },
+      { id: newId(), kind: "qr", text: SITE, polys: qrToPolys(SITE), x: 0, y: 9, rotation: 0, size: 72 },
       { id: newId(), kind: "text", text, fontUrl: font.url, fontName: font.name, x: 0, y: -42, rotation: 0, size: 8 },
     ],
     border: { enabled: false, width: 1.6 },
@@ -554,6 +594,92 @@ const petTag: StudioModel = {
   defaultDesign: textDesign("bone", 52, 12, 0, 0),
 };
 
+/** Tira com um ícone de um lado e o nome do outro, para mochila e estojo. */
+const iconKeychain: StudioModel = {
+  ...keychain,
+  label: "Chaveiro com ícone e nome",
+  summary: "Tira comprida com um ícone e o nome. Boa para etiquetar mochila, estojo e mala.",
+  formats: ["bar", "pill", "ticket", "rectangle"],
+  defaultDesign: (font, text) => ({
+    format: { kind: "bar", size: 84 },
+    objects: [textAt(font, text, 9, 0, fitText(text, 62, 13)), iconAt("heart", -27, 0, 12)],
+    border: { enabled: false, width: 1.6 },
+  }),
+};
+
+/** Vários QR codes numa placa só, cada um com a sua legenda. */
+const qrList: StudioModel = {
+  ...qrPlaque,
+  label: "Placa com vários QR codes",
+  summary: "Um QR code para cada coisa: cardápio, Wi-Fi, Pix, avaliação. Troque cada um no editor.",
+  defaultDesign: (font, text) => ({
+    format: { kind: "arch", size: 168 },
+    objects: [
+      textAt(font, text, 0, 38, fitText(text, 150, 23)),
+      ...(
+        [
+          [-51, "wifi", "Wi-Fi"],
+          [0, "phone", "Cardápio"],
+          [51, "star", "Avalie"],
+        ] as const
+      ).flatMap(([x, icon, label]) => [
+        iconAt(icon, x, 11, 13),
+        { id: newId(), kind: "qr" as const, text: SITE, polys: qrToPolys(SITE), x, y: -25, rotation: 0, size: 46 },
+        textAt(NUMBER_FONT, label, x, -58, 9),
+      ]),
+    ],
+    border: { enabled: false, width: 1.6 },
+  }),
+};
+
+const doorSign: StudioModel = {
+  label: "Placa de maçaneta",
+  summary: "Pendura na maçaneta do quarto ou do consultório.",
+  formats: ["hanger"],
+  usesBorder: false,
+  defaults: { plateDepth: 2.4, reliefHeight: 0.8, ...COLORS },
+  groups: [
+    {
+      label: "Placa",
+      open: true,
+      fields: [field("plateDepth", "Espessura", [1.6, 5, 0.2]), field("reliefHeight", "Altura do relevo", [0.4, 2, 0.2])],
+    },
+    { label: "Cores", open: true, fields: colorFields(["Cor da placa", "O fundo."], ["Cor do relevo", "O desenho."]) },
+  ],
+  defaultDesign: (font, text) => ({
+    format: { kind: "hanger", size: 76 },
+    objects: [textAt(font, "Quarto de", 0, -12, 8), textAt(font, text, 0, -31, fitText(text, 80, 27)), iconAt("moon", -10, -59, 19, 10), iconAt("star", 12, -55, 11)],
+    border: { enabled: false, width: 1.6 },
+  }),
+  rename: (design, name) => {
+    const texts = design.objects.filter((object) => object.kind === "text");
+    const biggest = texts.reduce((best, object) => (object.size > best.size ? object : best), texts[0]);
+    return { ...design, objects: design.objects.map((object) => (object === biggest && object.kind === "text" ? { ...object, text: name } : object)) };
+  },
+  printNotes: ["Meça a maçaneta: o vão tem três quartos da largura da placa.", "Não precisa de suporte."],
+  build(design, params) {
+    const outline = formatOutline(design);
+    const depth = num(params, "plateDepth");
+    const relief = intersect(designRegion(design), offset(outline, -0.8));
+    const slabs: Slab[] = [
+      { part: "Placa", color: "a", region: outline, z0: 0, z1: depth },
+      ...paint("Relevo", relief, depth, depth + num(params, "reliefHeight"), design),
+    ];
+    return { objects: [{ name: "Placa", slabs: clean(slabs) }], warnings: [], ground: boundsOf(outline)!.minY };
+  },
+};
+
+const coaster: StudioModel = {
+  ...tray,
+  label: "Porta-copo",
+  summary: "Base para copo com borda baixa e o desenho em relevo.",
+  formats: ["circle", "scallop", "hexagon", "square", "heart", "cloud"],
+  defaults: { ...tray.defaults, height: 5, wall: 2.4, floor: 2.4, reliefHeight: 0.6 },
+  defaultDesign: textDesign("scallop", 98, 28, 0, 0),
+  printNotes: ["PLA amolece com caneca muito quente. Para bebida quente, prefira PETG.", "Faça o jogo com “Vários nomes de uma vez”.", "Não precisa de suporte."],
+};
+
+const onFloor = { face: "a", at: (params: Params) => Number(params.floor) } as const;
 const RELIEF = { face: "a", insideFormat: true, frame: true } as const;
 
 /** Qual modelo de peça cada produto usa. A caixinha vira placa: é a tampa com o desenho em relevo. */
@@ -579,13 +705,52 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   pix_plaque: pixPlaque,
   wifi_plaque: wifiPlaque,
   pot,
-  tray: decorate(tray, { face: "a", at: (params) => Number(params.floor) }),
+  tray: decorate(tray, onFloor),
   pen_holder: penHolder,
   roller,
   lamp,
   puzzle: decorate(puzzle, { face: "a" }),
   can_opener: decorate(canOpener, RELIEF),
   folding_box: foldingBox,
+  overlay_keychain: decorate(overlayKeychain, { face: "a" }),
+  color3_keychain: { ...color3Keychain, styled: true },
+  icon_keychain: decorate(iconKeychain, RELIEF),
+  animal_keychain: { ...animalKeychain, styled: true },
+  mirror_keychain: { ...mirrorKeychain, styled: true },
+  button_keychain: decorate(buttonKeychain, { face: "a", frame: true }),
+  charm: { ...charm, styled: true },
+  family_pendant: familyPendant,
+  spool_keychain: spoolKeychain,
+  magnet: decorate(magnet, RELIEF),
+  tube_case: tubeCase,
+  snowflake: { ...snowflake, styled: true },
+  spinning_snowflake: spinningSnowflake,
+  xmas_ornament: decorate(xmasOrnament, RELIEF),
+  xmas_button: decorate(xmasButton, { face: "a", frame: true }),
+  photo_ornament: photoOrnament,
+  countdown,
+  advent_calendar: adventCalendar,
+  xmas_tree: xmasTree,
+  gift_tag: decorate(giftTag, RELIEF),
+  garland,
+  napkin_ring: napkinRing,
+  cake_stand: cakeStand,
+  bowl,
+  trophy,
+  rose_name: roseName,
+  desk_sign: deskSign,
+  framed_sign: decorate(framedSign, { face: "a" }),
+  slat_sign: slatSign,
+  rattan_letter: rattanLetter,
+  qr_list: qrList,
+  social_sign: decorate(socialSign, { face: "a" }),
+  business_card: businessCard,
+  nail_display: decorate(nailDisplay, { face: "a", frame: true }),
+  door_sign: decorate(doorSign, RELIEF),
+  photo_holder: photoHolder,
+  photo_frame: photoFrame,
+  coaster: decorate(coaster, onFloor),
+  paper_clip: { ...paperClip, styled: true },
 };
 
 /** Tamanho da peça principal deitada na mesa, em mm. */
@@ -598,7 +763,7 @@ export function pieceSize(built: Built): { width: number; height: number; depth:
     const width = Math.max(...main.slabs.map((slab) => (slab.wrap ? (slab.wrap.radius + slab.z1) * 2 : 0)));
     return { width, height: width, depth: Math.max(...main.slabs.map((slab) => (slab.wrap ? 0 : slab.z1))) };
   }
-  const bounds = boundsOf(union(main.slabs.flatMap((slab) => slab.region)));
+  const bounds = boundsOf(union(main.slabs.flatMap(footprint)));
   if (!bounds) return null;
   return {
     width: bounds.maxX - bounds.minX,

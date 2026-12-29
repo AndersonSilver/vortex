@@ -501,7 +501,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
     let key: string;
     switch (object.kind) {
       case "text":
-        key = `t|${object.fontUrl}|${object.text}|${fontTick}`;
+        key = `t|${object.fontUrl}|${object.text}|${object.arc ? object.arc / object.size : 0}|${fontTick}`;
         break;
       case "shape":
         key = `s|${object.shape}`;
@@ -711,6 +711,20 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
                     <span aria-hidden="true">▾</span>
                   </button>
                 </div>
+                <label className="st-prop st-prop-num" title="Raio do círculo que o texto acompanha. Positivo curva para cima, negativo para baixo, 0 deixa reto.">
+                  Arco (mm)
+                  <input
+                    type="number"
+                    step={1}
+                    min={-400}
+                    max={400}
+                    value={selected.arc ?? 0}
+                    onChange={(event) => {
+                      const raw = Math.min(400, Math.max(-400, parseFloat(event.target.value) || 0));
+                      patchObject(selected.id, { arc: raw || undefined }, "arc");
+                    }}
+                  />
+                </label>
               </>
             )}
             {selected.kind === "qr" && (

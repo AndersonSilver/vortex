@@ -4,7 +4,7 @@
  */
 import type { PreviewTemplate } from "@vortex/shared";
 import type { Design } from "./design";
-import type { Params, StudioModel } from "./model-kit";
+import { NUMBER_FONT, type Params, type StudioModel } from "./model-kit";
 import type { PatternKind } from "./patterns";
 
 const file = (name: string, path: string) => ({ name, url: `/fonts/personalizados/${path}.ttf` });
@@ -54,6 +54,12 @@ export const LOOKS: Look[] = [
   look("butterfly", "Borboletas", "hotel", "butterflies", "#B498E4", "#FFFFFF", "#7E57C2", "#4E3390"),
   look("rattan", "Palhinha", "oleo", "weave", "#E8D3B0", "#5C3A1E", "#B98B52", "#7A5730"),
   look("gold", "Preto e dourado", "shrikhand", "triangles", "#22232B", "#F4F1E8", "#D4AF37", "#D4AF37"),
+  look("xmas", "Natal", "hotel", "snow", "#B3202C", "#FFFFFF", "#E9A7A2", "#1F5C3F"),
+  look("pines", "Pinheiros", "lobster", "pines", "#1F5C3F", "#FFF6E0", "#69A880", "#B3202C"),
+  look("candy", "Bengala doce", "pacifico", "stripes", "#FFFFFF", "#B3202C", "#F1A5A5", "#1F5C3F"),
+  look("ginger", "Gengibre", "leckerli", "xmas", "#A9652F", "#FFFFFF", "#F3DDBF", "#6B3A17"),
+  look("frost", "Geada", "hotel", "snow", "#2D5F93", "#FFFFFF", "#A9CDEB", "#17365A"),
+  look("noel", "Natal dourado", "oleo", "snow", "#7A1522", "#F5E6BE", "#D4AF37", "#D4AF37"),
 ];
 
 const DEFAULT_LOOK: Partial<Record<PreviewTemplate, string>> = {
@@ -80,6 +86,44 @@ const DEFAULT_LOOK: Partial<Record<PreviewTemplate, string>> = {
   stamp: "sea",
   ejector: "stars",
   roller: "garden",
+  overlay_keychain: "hearts",
+  color3_keychain: "butterfly",
+  icon_keychain: "rocket",
+  animal_keychain: "butterfly",
+  mirror_keychain: "xmas",
+  button_keychain: "garden",
+  charm: "night",
+  family_pendant: "rattan",
+  spool_keychain: "night",
+  magnet: "party",
+  tube_case: "hearts",
+  snowflake: "xmas",
+  spinning_snowflake: "noel",
+  xmas_ornament: "xmas",
+  xmas_button: "ginger",
+  photo_ornament: "pines",
+  countdown: "pines",
+  advent_calendar: "xmas",
+  xmas_tree: "pines",
+  gift_tag: "noel",
+  garland: "party",
+  napkin_ring: "garden",
+  cake_stand: "hearts",
+  bowl: "stars",
+  trophy: "gold",
+  rose_name: "hearts",
+  desk_sign: "rattan",
+  framed_sign: "night",
+  slat_sign: "sky",
+  rattan_letter: "garden",
+  social_sign: "sea",
+  business_card: "gold",
+  nail_display: "hearts",
+  door_sign: "night",
+  photo_holder: "safari",
+  photo_frame: "stars",
+  coaster: "sea",
+  paper_clip: "party",
 };
 
 /** Os ajustes que o estilo muda neste modelo: só os que o modelo tem. */
@@ -100,6 +144,14 @@ export function lookParams(model: StudioModel, item: Look): Params {
 /** Letras que não se ligam uma na outra. Num nome que passa da peça de trás, elas soltariam. */
 const UNJOINED = new Set<Look["font"]>(["chango", "titan", "shrikhand", "lobster"]);
 
+/**
+ * Legenda pequena em letra cursiva tem traço mais fino que o bico e some na impressão. Vale para o
+ * texto curvo e para o que acompanha um nome maior; o nome em si fica com a letra do estilo.
+ */
+function isCaption(design: Design, size: number, arc?: number): boolean {
+  return size < 11.5 && (Boolean(arc) || design.objects.some((object) => object.kind === "text" && object.size > size * 1.3));
+}
+
 /** Troca a letra dos textos. Na letra grande, a inicial fica com a dela e o nome é sempre cursivo. */
 export function restyle(model: StudioModel, design: Design, item: Look): Design {
   const font = FONTS[model.keepsFirstFont && UNJOINED.has(item.font) ? "leckerli" : item.font];
@@ -107,7 +159,9 @@ export function restyle(model: StudioModel, design: Design, item: Look): Design 
     ...design,
     objects: design.objects.map((object, index) =>
       object.kind === "text" && !(model.keepsFirstFont && index === 0)
-        ? { ...object, fontUrl: font.url, fontName: font.name }
+        ? isCaption(design, object.size, object.arc)
+          ? { ...object, fontUrl: NUMBER_FONT.url, fontName: NUMBER_FONT.name }
+          : { ...object, fontUrl: font.url, fontName: font.name }
         : object,
     ),
   };
@@ -117,8 +171,8 @@ export function restyle(model: StudioModel, design: Design, item: Look): Design 
 export function initialProject(template: PreviewTemplate, model: StudioModel, font: { url: string; name: string }, text: string): { design: Design; params: Params } {
   const design = model.defaultDesign(font, text);
   const item = LOOKS.find((candidate) => candidate.key === DEFAULT_LOOK[template]);
-  if (!item) return { design, params: model.defaults };
-  const params: Params = { ...model.defaults, ...lookParams(model, item) };
+  if (!item) return { design, params: { ...model.defaults, ...model.opening } };
+  const params: Params = { ...model.defaults, ...lookParams(model, item), ...model.opening };
   // Em peça pequena o motivo de tamanho normal não cabe inteiro: sobrariam só pedaços.
   if ("patternScale" in params && model.formats && design.format.size < 80) params.patternScale = 0.6;
   return { design: restyle(model, design, item), params };

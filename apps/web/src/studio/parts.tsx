@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ensureFont, fontReady, type Design } from "./design";
 import { boundsOf, toSvgPath } from "./geometry";
+import { NUMBER_FONT } from "./model-kit";
 import { buildPiece, flatSlabs, hexOf, type Params, type StudioModel } from "./models";
 
 /**
@@ -10,7 +11,7 @@ import { buildPiece, flatSlabs, hexOf, type Params, type StudioModel } from "./m
 export function useDesignFonts(design: Design | null): number {
   const [tick, setTick] = useState(0);
   const urls = useMemo(
-    () => [...new Set((design?.objects ?? []).flatMap((object) => (object.kind === "text" ? [object.fontUrl] : [])))],
+    () => [...new Set([NUMBER_FONT.url, ...(design?.objects ?? []).flatMap((object) => (object.kind === "text" ? [object.fontUrl] : []))])],
     [design],
   );
   useEffect(() => {
@@ -70,7 +71,9 @@ export function QueuedThumb(props: { model: StudioModel; design: Design; params:
 export function ModelThumb({ model, design, params }: { model: StudioModel; design: Design; params: Params }) {
   const fontTick = useDesignFonts(design);
   const drawing = useMemo(() => {
-    const slabs = flatSlabs(buildPiece(model, design, params));
+    const built = buildPiece(model, design, params);
+    // O que não é impresso (foto, espelho) entra por cima, só para mostrar o uso.
+    const slabs = built?.thumb ?? [...flatSlabs(built), ...(built?.ghosts ?? []).flatMap((object) => object.slabs)];
     const bounds = boundsOf(slabs.flatMap((slab) => slab.region));
     if (!bounds) return null;
     return {

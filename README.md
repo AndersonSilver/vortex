@@ -41,7 +41,7 @@ Ferramenta do admin para gerar arquivo de impressão (`.3mf`). Só quem entra co
   milímetros. O botão Baixar .3mf entrega um projeto do Bambu Studio: cada objeto deitado, de
   frente para cima, distribuído nas placas, com um filamento por cor e a impressora da mesa
   escolhida (180 mm, A1 mini; 256 mm, A1). Abre sem perguntar cor nem filamento.
-- Botão "Criar seu design": o **editor**, uma mesa 2D (180 ou 256 mm) com texto, imagem (PNG,
+- Botão "Criar seu design": o **editor**, uma mesa 2D (180 ou 256 mm) com texto (reto ou em arco), imagem (PNG,
   JPG ou SVG), QR code, ícones, formas, balde, régua, camadas, borda do desenho, aviso de linha
   fina e modelos prontos. "Usar no modelo" devolve o desenho para a bancada.
   Na letra grande e no letreiro recortado, a faixa "Corte da base" apara a peça embaixo para ela
@@ -49,14 +49,15 @@ Ferramenta do admin para gerar arquivo de impressão (`.3mf`). Só quem entra co
   grande encosta pouco na mesa ou tende a tombar.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 28 tipos de peça, em cinco seções: letreiros e placas (com Pix, Wi-Fi e QR code), chaveiros e
-etiquetas (com NFC), festa e confeitaria, casa e escritório, criança e escola. Em quase todos,
+São 67 tipos de peça, em seis seções: letreiros e placas (com Pix, Wi-Fi e QR code), chaveiros e
+etiquetas (com NFC), Natal, festa e confeitaria, casa e escritório, criança e escola. Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
 
 - `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
 - `design.ts`: o desenho que o editor produz. `trace.ts`: separa PNG/JPG em cores chapadas e
   contorna cada uma; `ImportImageDialog.tsx` é a tela onde isso é ajustado.
-- `models.ts`, `models-tools.ts` e `models-goods.ts`: os tipos de peça; `model-kit.ts`, o que eles têm em comum. Cada um devolve fatias (uma região e o intervalo de altura).
+- `models.ts` e os `models-*.ts` (`tools`, `goods`, `keychains`, `xmas`, `more`): os tipos de peça;
+  `model-kit.ts`, o que eles têm em comum. Cada um devolve fatias (uma região e o intervalo de altura).
   Fatia tem cor "a" ou "b" (as duas da bancada) ou uma cor fixa, vinda de imagem importada.
 - `packages/shared/src/qr-content.ts`: o conteúdo do QR code de Pix, Wi-Fi e WhatsApp, com testes.
 - `DesignEditor.tsx`: o editor, dono da aparência (estilos, estampa, cores, posição do nome).
@@ -74,7 +75,7 @@ andamento de cada modelo e os desenhos salvos ficam no navegador (localStorage),
 
 A migration `Personalization` cria 12 fontes, 10 cores e 6 modelos; a `StringArtProduct`, o da
 moldura com fios; a `StudioCatalog` e a
-`StudioCatalogTwo`, os outros 21. Fonte nova: envie o TTF ou OTF na aba Fontes do cadastro.
+`StudioCatalogTwo`, mais 21; a `StudioCatalogThree`, os 39 de chaveiros, Natal, festa e placas. Fonte nova: envie o TTF ou OTF na aba Fontes do cadastro.
 
 As tabelas ainda têm colunas de quando os produtos eram encomendados pelo site (tamanhos,
 preços, `personalized_orders`, `store_settings.whatsapp_number`). O estúdio não usa nenhuma.

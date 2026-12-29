@@ -4,7 +4,7 @@
  * menos estampa, sem esticar o motivo.
  */
 import { iconOutline } from "./design";
-import { area, intersect, lighten, offset, rect, shape, strokeLines, subtract, transform, union, type Bounds, type Point, type Poly } from "./geometry";
+import { area, boundsOf, intersect, lighten, offset, rect, shape, strokeLines, subtract, transform, union, type Bounds, type Point, type Poly } from "./geometry";
 
 export const PATTERN_LABELS = {
   none: "Lisa",
@@ -21,6 +21,9 @@ export const PATTERN_LABELS = {
   dots: "Bolinhas",
   confetti: "Confete",
   triangles: "Triângulos",
+  snow: "Flocos de neve",
+  pines: "Pinheiros",
+  xmas: "Natal",
   waves: "Ondas",
   scales: "Escamas",
   zigzag: "Zigue-zague",
@@ -89,6 +92,8 @@ const LEAF = () =>
   transform(subtract(transform(iconOutline("leaf"), 100, 0, 0, 0), strokeLines([[[0, -90], [0, 45]]], 9)), 0.01, 0, 0, 0);
 /** Um objeto só, para a versão leve dele ser calculada uma vez. */
 const SMALL_STAR = transform(shape("star"), 0.62, 0, 0, 0);
+const DOT = transform(shape("circle"), 0.3, 0, 0, 0);
+const XMAS = ["pine", "gift", "bell", "candy", "snowflake"];
 let flower: Poly[] | null = null;
 let leaf: Poly[] | null = null;
 
@@ -156,6 +161,12 @@ function cover(kind: PatternKind, bounds: Bounds, scale: number, tile: Poly[]): 
       });
     case "moons":
       return scatter(bounds, 13 * s, [0.58, 0.46], 18, (i, j) => ((i + j) & 1 ? SMALL_STAR : iconOutline("moon")));
+    case "snow":
+      return scatter(bounds, 13 * s, [0.8, 0.6, 0.36], 30, (i, j) => (noise(i, j, 7) < 0.3 ? DOT : iconOutline("snowflake")));
+    case "pines":
+      return scatter(bounds, 12 * s, [0.6, 0.46], 8, (i, j) => (noise(i, j, 7) < 0.22 ? SMALL_STAR : iconOutline("pine")));
+    case "xmas":
+      return scatter(bounds, 14 * s, [0.72, 0.6], 16, (i, j) => iconOutline(XMAS[(((i + j * 3) % XMAS.length) + XMAS.length) % XMAS.length]));
     case "dots":
       return scatter(bounds, 8.5 * s, [0.5, 0.36], 0, () => shape("circle"));
     case "triangles":
@@ -217,8 +228,35 @@ function cover(kind: PatternKind, bounds: Bounds, scale: number, tile: Poly[]): 
 
 const cache = new Map<string, Poly[]>();
 
-/** A estampa recortada na região. Migalhas que sobram no recorte ficam de fora: não imprimem. */
-export function patternIn(region: Poly[], bounds: Bounds, kind: PatternKind, scale: number, tileJson = ""): Poly[] {
+/** Estampas com motivo de várias partes soltas. */
+const IN_PARTS: PatternKind[] = ["paws", "space", "xmas", "butterflies", "flowers", "custom"];
+/** Estampas de linha contínua: param na beira do desenho, em vez de perder o motivo inteiro. */
+const LINEAR: PatternKind[] = ["waves", "scales", "zigzag", "stripes", "weave", "leopard"];
+
+/** Tira os motivos que encostam em `avoid`: meio coração atrás do nome parece defeito. */
+function dropTouched(motifs: Poly[], avoid: Poly[], join: number): Poly[] {
+  const touches = intersect(motifs, avoid).map((poly) => poly.outer[0]);
+  if (!touches.length) return motifs;
+  const boxes = motifs.map((motif) => boundsOf([motif])!);
+  const gone = boxes.map((box) => touches.some(([x, y]) => x >= box.minX - 0.01 && x <= box.maxX + 0.01 && y >= box.minY - 0.01 && y <= box.maxY + 0.01));
+  // A patinha tem cinco partes e a bengala, várias: saindo uma, sai o motivo todo.
+  const queue = join > 0 ? gone.flatMap((out, i) => (out ? [i] : [])) : [];
+  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+    const a = boxes[next];
+    boxes.forEach((b, i) => {
+      if (gone[i] || b.minX > a.maxX + join || b.maxX < a.minX - join || b.minY > a.maxY + join || b.maxY < a.minY - join) return;
+      gone[i] = true;
+      queue.push(i);
+    });
+  }
+  return motifs.filter((_, i) => !gone[i]);
+}
+
+/**
+ * A estampa recortada na região e fora de `avoid`. Migalhas que sobram no recorte ficam de fora:
+ * não imprimem.
+ */
+export function patternIn(region: Poly[], bounds: Bounds, kind: PatternKind, scale: number, tileJson = "", avoid: Poly[] = []): Poly[] {
   if (kind === "none" || region.length === 0) return [];
   const key = [kind, scale, tileJson, ...[bounds.minX, bounds.minY, bounds.maxX, bounds.maxY].map(Math.round)].join("|");
   let whole = cache.get(key);
@@ -233,7 +271,8 @@ export function patternIn(region: Poly[], bounds: Bounds, kind: PatternKind, sca
     if (cache.size > 60) cache.clear();
     cache.set(key, whole);
   }
-  return intersect(whole, region).filter((poly) => area([poly]) > 0.5);
+  const free = !avoid.length ? whole : LINEAR.includes(kind) ? subtract(whole, avoid) : dropTouched(whole, avoid, IN_PARTS.includes(kind) ? 0.3 * scale : 0);
+  return intersect(free, region).filter((poly) => area([poly]) > 0.5);
 }
 
 /** Amostra para o seletor: um pedaço de 34 × 24 mm. */

@@ -6,6 +6,7 @@ import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshStan
 import { packPlates, type MaterialKey, type Size } from "../lib/bambu-project";
 import { appendGeometry, build3mf, weld, type MfObject, type MfPart } from "../lib/three-mf";
 import { intersect, offset, rect, union, type Point, type Poly, type Ring } from "./geometry";
+import { footprint as areaOf } from "./model-kit";
 import { hexOf, type Built, type Params, type Slab } from "./models";
 
 /** A cena da prévia foi dimensionada para peças de poucas unidades; a peça em mm entra reduzida. */
@@ -40,6 +41,14 @@ function toShape(poly: Poly): Shape {
 /** Região extrudada de z0 a z1. */
 function extrude(shapes: Shape | Shape[], slab: Slab): BufferGeometry {
   const geometry = new ExtrudeGeometry(shapes, { depth: slab.z1 - slab.z0, bevelEnabled: false, curveSegments: 1 });
+  if (slab.taper && slab.taper !== 1) {
+    const position = geometry.getAttribute("position");
+    const half = (slab.z1 - slab.z0) / 2;
+    for (let i = 0; i < position.count; i++) {
+      if (position.getZ(i) > half) position.setXY(i, position.getX(i) * slab.taper, position.getY(i) * slab.taper);
+    }
+    geometry.computeVertexNormals();
+  }
   geometry.translate(0, 0, slab.z0);
   return geometry;
 }
@@ -178,7 +187,7 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
     return material;
   };
   const group = new Group();
-  for (const object of built.objects) {
+  for (const object of [...built.objects, ...(built.ghosts ?? [])]) {
     for (const slab of object.slabs) {
       for (const geometry of previewGeometries(slab)) {
         if (object.faceDown) geometry.rotateY(Math.PI);
@@ -193,6 +202,8 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
           geometry.rotateY(Math.PI);
           geometry.translate(0, object.lid.y, 0);
         }
+        if (object.turn) geometry.rotateY((object.turn * Math.PI) / 180);
+        if (object.shiftX) geometry.translate(object.shiftX, 0, 0);
         if (object.shiftZ) geometry.translate(0, 0, object.shiftZ);
         group.add(new Mesh(geometry, materialOf(hexOf(slab.color, params))));
       }
@@ -269,7 +280,7 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
       // Relevo enrolado no cilindro não tem contorno na mesa; aí vale o retângulo inteiro.
       const footprint = object.slabs.some((slab) => slab.wrap)
         ? null
-        : union(object.slabs.flatMap((slab) => slab.region.map((poly) => ({ outer: poly.outer, holes: [] }))));
+        : union(object.slabs.flatMap((slab) => areaOf(slab).map((poly) => ({ outer: poly.outer, holes: [] }))));
       sizes.push({
         width: maxX - minX,
         depth: maxY - minY,

@@ -229,6 +229,45 @@ function rounded(ring: Ring, radius: number): Poly[] {
   return mapPoints(offset(offset(big, -radius * 100), radius * 100), ([x, y]) => [x / 100, y / 100]);
 }
 
+const ball = (x: number, y: number, diameter: number): Poly[] => transform([normalize(regular(64))], diameter, 0, x, y);
+
+/** Suaviza cantos para fora e para dentro. Trabalha com a forma em torno de 100 de largura. */
+const soften = (polys: Poly[], radius: number): Poly[] =>
+  offset(offset(offset(offset(polys, -radius), radius), radius), -radius);
+
+/** Metade direita de um contorno, de cima para baixo; a esquerda é o espelho. */
+const mirrored = (half: Point[]): Poly => normalize([...half, ...half.map(([x, y]) => [-x, y] as Point).reverse()]);
+
+/** Bichinhos: o corpo e os detalhes que vão por cima dele, no mesmo sistema de medida. */
+const ANIMALS = {
+  bunny: () => ({
+    body: soften(union([...ball(0, -14, 76), ...strokeLines([[[-17, 14], [-20, 58]], [[17, 14], [20, 58]]], 25)]), 3),
+    inner: strokeLines([[[-18, 26], [-20, 56]], [[18, 26], [20, 56]]], 10),
+  }),
+  bear: () => ({
+    body: soften(union([...ball(0, -8, 84), ...ball(-32, 27, 36), ...ball(32, 27, 36)]), 3),
+    inner: [...ball(-33, 28, 17), ...ball(33, 28, 17)],
+  }),
+  cat: () => ({
+    body: soften(union([...ball(0, -8, 84), normalize([[-41, 0], [-39, 45], [-8, 29]]), normalize([[41, 0], [8, 29], [39, 45]])]), 4),
+    inner: soften([normalize([[-34, 17], [-34, 36], [-19, 28]]), normalize([[34, 17], [19, 28], [34, 36]])], 1),
+  }),
+};
+export type AnimalKind = keyof typeof ANIMALS;
+export const isAnimal = (kind: string): kind is AnimalKind => kind in ANIMALS;
+
+/** Miolo das orelhas, olhos e focinho, na escala da forma de largura 1. */
+export function animalDetails(kind: AnimalKind): { inner: Poly[]; face: Poly[] } {
+  const { body, inner } = ANIMALS[kind]();
+  const bounds = boundsOf(body)!;
+  const scale = 1 / (bounds.maxX - bounds.minX);
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cy = (bounds.minY + bounds.maxY) / 2;
+  const fit = (polys: Poly[]) => mapPoints(polys, ([x, y]) => [(x - cx) * scale, (y - cy) * scale]);
+  const nose = mapPoints(ball(0, -7, 1), ([x, y]) => [x * 11, (y + 7) * 7 - 7]);
+  return { inner: fit(inner), face: fit([...ball(-17, 4, 9), ...ball(17, 4, 9), ...nose]) };
+}
+
 export const SHAPES = {
   circle: () => [normalize(regular(96))],
   heart: () => {
@@ -284,6 +323,41 @@ export const SHAPES = {
     });
     return fitWidth(rounded(ring, 0.015), 1);
   },
+  bunny: () => fitWidth(ANIMALS.bunny().body, 1),
+  bear: () => fitWidth(ANIMALS.bear().body, 1),
+  cat: () => fitWidth(ANIMALS.cat().body, 1),
+  /** Faixa deitada, quatro vezes mais larga que alta. */
+  bar: () => fitWidth(soften([rect(-50, -13, 50, 13)], 6), 1),
+  /** Retângulo em pé. */
+  portrait: () => fitWidth(soften([rect(-50, -64, 50, 64)], 6), 1),
+  /** Etiqueta de presente: retângulo em pé com os cantos de cima chanfrados. */
+  tag: () => fitWidth(soften([mirrored([[17, 78], [50, 48], [50, -78]])], 4), 1),
+  /** Bandeirinha com a ponta de baixo em V. */
+  pennant: () => fitWidth(soften([mirrored([[50, 58], [50, -58], [0, -30]])], 2), 1),
+  /** Plaquinha de maçaneta, com a boca aberta para o lado. */
+  hanger: () => {
+    const plate = soften([rect(-50, -110, 50, 110)], 10);
+    return fitWidth(soften(subtract(plate, [...ball(0, 56, 75), ...transform([rect(0, -5, 90, 5)], 1, 32, 0, 56)]), 1.5), 1);
+  },
+  /** Bola de Natal com a tampinha. */
+  bauble: () => fitWidth(soften(union([...ball(0, 0, 100), rect(-15, 40, 15, 60)]), 2), 1),
+  tree: () =>
+    fitWidth(
+      soften([mirrored([[0, 74], [27, 34], [15, 34], [39, 0], [23, 0], [50, -42], [10, -42], [10, -60]])], 3),
+      1,
+    ),
+  bell: () => {
+    const dome = Array.from({ length: 13 }, (_, i) => [Math.sin((i / 12) * (Math.PI / 2)) * 28, 22 + Math.cos((i / 12) * (Math.PI / 2)) * 28] as Point);
+    return fitWidth(soften(union([mirrored([...dome, [31, 0], [37, -18], [50, -32], [50, -40]]), ...ball(0, -42, 22), ...ball(0, 51, 12)]), 2.5), 1);
+  },
+  gingerbread: () =>
+    fitWidth(
+      soften(union([...ball(0, 38, 52), ...strokeLines([[[-36, 4], [36, 4]]], 25), ...strokeLines([[[0, 0], [-19, -44]], [[0, 0], [19, -44]]], 28), ...ball(0, -8, 44)]), 4),
+      1,
+    ),
+  stocking: () =>
+    fitWidth(soften(union([...strokeLines([[[-12, 46], [-12, -14], [-4, -28], [24, -34]]], 42), rect(-39, 36, 15, 66)]), 4), 1),
+  house: () => fitWidth(soften(union([mirrored([[0, 56], [50, 14], [42, 14], [42, -44]]), rect(20, 20, 33, 52)]), 3), 1),
 } satisfies Record<string, () => Poly[]>;
 
 export type ShapeKind = keyof typeof SHAPES;
@@ -305,6 +379,20 @@ export const SHAPE_LABELS: Record<ShapeKind, string> = {
   hexagon: "Hexágono",
   triangle: "Triângulo",
   star: "Estrela",
+  bunny: "Coelho",
+  bear: "Urso",
+  cat: "Gato",
+  bar: "Faixa",
+  portrait: "Retângulo em pé",
+  tag: "Etiqueta",
+  pennant: "Bandeirinha",
+  hanger: "Maçaneta",
+  bauble: "Bola de Natal",
+  tree: "Pinheiro",
+  bell: "Sino",
+  gingerbread: "Biscoito de gengibre",
+  stocking: "Meia de Natal",
+  house: "Casinha",
 };
 
 const shapeCache = new Map<ShapeKind, Poly[]>();

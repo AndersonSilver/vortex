@@ -44,6 +44,11 @@ export interface TextObject extends BaseObject {
   text: string;
   fontUrl: string;
   fontName: string;
+  /**
+   * Raio do arco, em mm. Positivo curva para cima (texto no alto de um círculo), negativo para
+   * baixo (no pé dele). Ausente ou 0: reto. O (x, y) do objeto é o ponto do arco no meio do texto.
+   */
+  arc?: number;
 }
 
 export interface ShapeObject extends BaseObject {
@@ -182,6 +187,30 @@ function textOutline(text: string, fontUrl: string): Poly[] {
   return centered;
 }
 
+const arcCache = new Map<string, Poly[]>();
+
+/** Dobra o texto em arco. `radius` na escala do texto de altura 1. */
+function bend(key: string, polys: Poly[], radius: number): Poly[] {
+  const cached = arcCache.get(key);
+  if (cached) return cached;
+  // Reta comprida precisa de pontos no meio para virar curva.
+  const divide = (ring: Ring): Ring =>
+    ring.flatMap(([x, y], i) => {
+      const [nx, ny] = ring[(i + 1) % ring.length];
+      const steps = Math.max(1, Math.ceil(Math.abs(nx - x) / 0.12));
+      return Array.from({ length: steps }, (_, k) => [x + ((nx - x) * k) / steps, y + ((ny - y) * k) / steps] as [number, number]);
+    });
+  const curve = (ring: Ring): Ring =>
+    divide(ring).map(([x, y]) => {
+      const angle = x / radius;
+      return [(radius + y) * Math.sin(angle), (radius + y) * Math.cos(angle) - radius];
+    });
+  const bent = union(polys.map((poly) => normalize(curve(poly.outer), poly.holes.map(curve))));
+  if (arcCache.size > 200) arcCache.clear();
+  arcCache.set(key, bent);
+  return bent;
+}
+
 /**
  * Converte SVG em polígonos de largura 1. Só o que tem preenchimento entra: traço sem
  * preenchimento não tem área. Lança erro se não sobrar nada.
@@ -256,8 +285,12 @@ export function iconOutline(key: string): Poly[] {
 /** Contorno do objeto no tamanho 1, antes de escalar, girar e posicionar. */
 export function localOutline(object: DesignObject): Poly[] {
   switch (object.kind) {
-    case "text":
-      return textOutline(object.text, object.fontUrl);
+    case "text": {
+      const straight = textOutline(object.text, object.fontUrl);
+      if (!object.arc || !straight.length) return straight;
+      const radius = object.arc / object.size;
+      return bend(`${object.fontUrl}\n${object.text}\n${radius.toFixed(4)}`, straight, radius);
+    }
     case "shape":
       return shape(object.shape);
     case "icon":
