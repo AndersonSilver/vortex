@@ -277,17 +277,26 @@ export const PERSONALIZATION_COLOR_FINISH_LABELS: Record<PersonalizationColorFin
   translucent: "Translúcido",
 };
 
-// Molde da prévia 3D. Cada produto escolhe um; produto novo não precisa de molde novo.
-export const PREVIEW_TEMPLATES = ["text", "text_base", "cake_topper", "keychain", "plaque", "box"] as const;
+// Modelo de peça do estúdio. Cada produto escolhe um; produto novo não precisa de modelo novo.
+export const PREVIEW_TEMPLATES = [
+  "text",
+  "text_base",
+  "cake_topper",
+  "keychain",
+  "plaque",
+  "box",
+  "string_art",
+] as const;
 export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
 
 export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
-  text: "Texto solto (letreiro)",
-  text_base: "Texto em pé sobre base",
-  cake_topper: "Topo de bolo (texto com hastes)",
-  keychain: "Chaveiro (plaquinha com argola)",
-  plaque: "Placa com texto em relevo",
-  box: "Caixinha com texto na tampa",
+  string_art: "Moldura com fios e base",
+  text: "Letreiro recortado",
+  text_base: "Recorte em pé sobre base",
+  cake_topper: "Topo de bolo",
+  keychain: "Chaveiro com relevo",
+  plaque: "Placa com relevo",
+  box: "Tampa com relevo",
 };
 
 export const PERSONALIZED_ORDER_STATUSES = [

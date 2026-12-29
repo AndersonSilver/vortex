@@ -778,3 +778,69 @@
     overflow: visible;
   }
 }
+
+/* Acréscimos: notas de impressão, mesa, balde e régua */
+.st-field-hint {
+  margin-top: 0.3rem;
+}
+.st-notes {
+  padding-left: 1.1rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.st-editor-title label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+}
+.st-editor-title select {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0.15rem 0.3rem;
+  font-size: 0.74rem;
+  font-family: "Inter", sans-serif;
+}
+.st-prop-range input {
+  width: 11rem;
+  accent-color: var(--purple-light);
+  padding: 0;
+  height: 2rem;
+}
+.st-props .st-toggle {
+  padding-bottom: 0.45rem;
+}
+.st-tools > button:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+.st-tool-fill > svg,
+.st-tool-measure > svg {
+  cursor: crosshair;
+}
+.st-tool-fill .st-object,
+.st-tool-measure .st-object {
+  cursor: crosshair;
+}
+.st-measure-value {
+  color: #ff9f0a;
+  font-style: normal;
+  font-size: 0.95rem;
+}
+.st-props > .st-muted:has(.st-measure-value) {
+  font-style: normal;
+}
+.st-measure-label {
+  fill: #fff;
+  stroke: #1b1b28;
+  stroke-width: 0.25em;
+  paint-order: stroke;
+  font-family: "Inter", sans-serif;
+  font-weight: 700;
+  pointer-events: none;
+}

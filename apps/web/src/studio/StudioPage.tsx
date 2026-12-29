@@ -1,77 +1,76 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { usePersonalizationColors, usePersonalizationFonts } from "../hooks/usePersonalization";
+import { Link, useParams } from "react-router-dom";
+import type { PersonalizedProductDetailDTO } from "@vortex/shared";
+import { usePersonalizedProduct } from "../hooks/usePersonalization";
 import { PreviewEngine } from "../components/personalizer/engine";
 import { useToast } from "../components/Toast";
 import { downloadBlob, fileNameFor } from "../lib/three-mf";
-import { PRESETS, type Design } from "./design";
+import type { Design } from "./design";
 import { DesignEditor } from "./DesignEditor";
 import { buildPreviewGroup, buildStudioFile } from "./mesh";
-import { DesignThumb, MmSlider, useDesignFonts } from "./parts";
-import { buildStringArt, DEFAULT_PARAMS, PARAM_RANGES, type StringArtParams } from "./string-art";
+import { MODELS, pieceSize, type Field, type Params } from "./models";
+import { MmSlider, ModelThumb, useDesignFonts } from "./parts";
 import "./studio.css";
-
-const PROJECT_KEY = "vortex-studio:project";
 
 interface Project {
   design: Design;
-  params: StringArtParams;
+  params: Params;
 }
 
-/** O projeto em andamento fica guardado no navegador: fechar a aba não perde o trabalho. */
-function loadProject(): Project | null {
+/** O projeto em andamento de cada produto fica guardado no navegador: fechar a aba não perde o trabalho. */
+const projectKey = (slug: string) => `vortex-studio:${slug}`;
+
+function loadProject(slug: string, defaults: Params): Project | null {
   try {
-    const parsed = JSON.parse(localStorage.getItem(PROJECT_KEY) ?? "null") as Project | null;
+    const parsed = JSON.parse(localStorage.getItem(projectKey(slug)) ?? "null") as Project | null;
     if (!parsed?.design?.format || !Array.isArray(parsed.design.objects)) return null;
-    return { design: parsed.design, params: { ...DEFAULT_PARAMS, ...parsed.params } };
+    // Ajuste criado depois que o projeto foi salvo entra com o valor padrão.
+    return { design: parsed.design, params: { ...defaults, ...parsed.params } };
   } catch {
     return null;
   }
 }
 
-const mm = (value: number) => value.toFixed(1).replace(".", ",").replace(",0", "");
+const mm = (value: number) => (Math.round(value * 10) / 10).toString().replace(".", ",");
 
-/** Nome do arquivo: o primeiro texto do desenho, que quase sempre é o nome de quem vai receber. */
-function titleOf(design: Design): string {
+/** Nome do arquivo: o produto mais o primeiro texto do desenho, que quase sempre é o nome de quem recebe. */
+function titleOf(productName: string, design: Design): string {
   const text = design.objects.find((object) => object.kind === "text");
-  return `Moldura com fios ${text?.kind === "text" ? text.text : ""}`.trim();
+  return `${productName} ${text?.kind === "text" ? text.text : ""}`.trim();
 }
 
-/**
- * Bancada do estúdio: a peça em 3D e, à direita, os ajustes de como ela será impressa. O desenho
- * em si é feito no editor, que abre por cima e devolve o resultado para cá.
- */
-export default function StudioPage() {
-  const { data: fonts = [], isLoading: loadingFonts } = usePersonalizationFonts();
-  const { data: palette = [] } = usePersonalizationColors();
+function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
+  const model = MODELS[product.previewTemplate];
   const { showToast } = useToast();
+  const fonts = product.fonts;
+  const exampleText = product.textFields[0]?.placeholder || "Maria";
 
-  const [project, setProject] = useState<Project | null>(loadProject);
+  const freshProject = (): Project | null =>
+    fonts.length
+      ? { design: model.defaultDesign({ url: fonts[0].fileUrl, name: fonts[0].name }, exampleText), params: model.defaults }
+      : null;
+
+  const [project, setProject] = useState<Project | null>(() => loadProject(product.slug, model.defaults) ?? freshProject());
   const [editing, setEditing] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
 
-  // Primeira visita: começa pelo primeiro modelo pronto, na primeira fonte do catálogo.
   useEffect(() => {
-    if (project || fonts.length === 0) return;
-    setProject({ design: PRESETS[0].build({ url: fonts[0].fileUrl, name: fonts[0].name }), params: DEFAULT_PARAMS });
-  }, [project, fonts]);
-
-  useEffect(() => {
-    if (project) localStorage.setItem(PROJECT_KEY, JSON.stringify(project));
-  }, [project]);
+    if (project) localStorage.setItem(projectKey(product.slug), JSON.stringify(project));
+  }, [project, product.slug]);
 
   const design = project?.design ?? null;
-  const params = project?.params ?? DEFAULT_PARAMS;
+  const params = project?.params ?? model.defaults;
   const fontTick = useDesignFonts(design);
 
   // Arrastar uma régua dispara dezenas de mudanças; a conta da peça acompanha no ritmo que der.
   const deferred = useDeferredValue(project);
-  const model = useMemo(
-    () => (deferred ? buildStringArt(deferred.design, deferred.params) : null),
+  const built = useMemo(
+    () => (deferred ? model.build(deferred.design, deferred.params) : null),
     // fontTick: os contornos de texto só existem depois que a fonte chega.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [deferred, fontTick],
+    [deferred, model, fontTick],
   );
+  const size = built ? pieceSize(built) : null;
 
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -98,21 +97,24 @@ export default function StudioPage() {
 
   useEffect(() => {
     if (!engineReady || !engineRef.current) return;
-    engineRef.current.show(model && deferred ? buildPreviewGroup(model, deferred.params) : null, "string-art", 0.16);
-  }, [engineReady, model, deferred]);
+    const hasPiece = built && deferred && built.objects.length > 0;
+    engineRef.current.show(hasPiece ? buildPreviewGroup(built, deferred.params) : null, product.slug, 0.16);
+  }, [engineReady, built, deferred, product.slug]);
 
-  function setParam<K extends keyof StringArtParams>(key: K, value: StringArtParams[K]) {
+  function setParam(key: string, value: Params[string]) {
     setProject((prev) => (prev ? { ...prev, params: { ...prev.params, [key]: value } } : prev));
   }
 
   function handleDownload() {
-    if (!project || !model) return;
+    if (!project || !built || built.objects.length === 0) return;
     try {
-      const title = titleOf(project.design);
-      const file = buildStudioFile(title, model, project.params);
+      const title = titleOf(product.name, project.design);
+      const file = buildStudioFile(title, built, project.params);
       downloadBlob(file.blob, fileNameFor(title));
       showToast(
-        file.objects > 1 ? "Arquivo gerado: a moldura e a base, lado a lado." : "Arquivo gerado.",
+        `Arquivo gerado: ${file.objects === 1 ? "1 objeto" : `${file.objects} objetos lado a lado`}, ${
+          file.colors === 1 ? "1 cor" : `${file.colors} cores`
+        }.`,
         "success",
       );
     } catch (error) {
@@ -121,51 +123,77 @@ export default function StudioPage() {
   }
 
   function handleReset() {
-    if (fonts.length === 0) return;
-    if (!window.confirm("Recomeçar do modelo inicial? O desenho e os ajustes atuais serão descartados.")) return;
-    setProject({ design: PRESETS[0].build({ url: fonts[0].fileUrl, name: fonts[0].name }), params: DEFAULT_PARAMS });
+    if (!window.confirm("Recomeçar do zero? O desenho e os ajustes atuais deste produto serão descartados.")) return;
+    setProject(freshProject());
   }
 
-  const colorChoices = [...new Set([...palette.map((color) => color.hex.toUpperCase())])];
+  const palette = product.colors;
 
-  const colorField = (label: string, hint: string, key: "frameColor" | "stringColor") => (
-    <div className="st-color">
-      <span className="st-color-label">{label}</span>
-      <p>{hint}</p>
-      <div className="st-swatches">
-        {colorChoices.map((hex) => (
-          <button
-            key={hex}
-            type="button"
-            className={`st-swatch${params[key].toUpperCase() === hex ? " active" : ""}`}
-            style={{ background: hex }}
-            aria-label={palette.find((color) => color.hex.toUpperCase() === hex)?.name ?? hex}
-            title={palette.find((color) => color.hex.toUpperCase() === hex)?.name ?? hex}
-            aria-pressed={params[key].toUpperCase() === hex}
-            onClick={() => setParam(key, hex)}
-          />
-        ))}
-        <label className="st-swatch st-swatch-custom" title="Outra cor">
-          <input type="color" value={params[key]} onChange={(event) => setParam(key, event.target.value)} />
-          <span aria-hidden="true">+</span>
-        </label>
+  function renderField(field: Field) {
+    if (field.kind === "mm") {
+      if (field.when && !field.when(params)) return null;
+      return (
+        <MmSlider
+          key={field.key}
+          label={field.label}
+          hint={field.hint}
+          value={Number(params[field.key])}
+          range={field.range}
+          onChange={(value) => setParam(field.key, value)}
+        />
+      );
+    }
+    if (field.kind === "toggle") {
+      return (
+        <div key={field.key}>
+          <label className="st-toggle">
+            <input type="checkbox" checked={params[field.key] === true} onChange={(event) => setParam(field.key, event.target.checked)} />
+            {field.label}
+          </label>
+          {field.hint && <p className="st-muted st-field-hint">{field.hint}</p>}
+        </div>
+      );
+    }
+    const current = String(params[field.key]).toUpperCase();
+    return (
+      <div className="st-color" key={field.key}>
+        <span className="st-color-label">{field.label}</span>
+        <p>{field.hint}</p>
+        <div className="st-swatches">
+          {palette.map((color) => (
+            <button
+              key={color.id}
+              type="button"
+              className={`st-swatch${current === color.hex.toUpperCase() ? " active" : ""}`}
+              style={{ background: color.hex }}
+              aria-label={color.name}
+              title={color.name}
+              aria-pressed={current === color.hex.toUpperCase()}
+              onClick={() => setParam(field.key, color.hex.toUpperCase())}
+            />
+          ))}
+          <label className="st-swatch st-swatch-custom" title="Outra cor">
+            <input type="color" value={String(params[field.key])} onChange={(event) => setParam(field.key, event.target.value)} />
+            <span aria-hidden="true">+</span>
+          </label>
+        </div>
+        <code>{current}</code>
       </div>
-      <code>{params[key].toUpperCase()}</code>
-    </div>
-  );
+    );
+  }
 
   return (
     <div className="st-page">
-      <Link to="/admin" className="st-back">
-        ← Painel
+      <Link to="/personalizados" className="st-back">
+        ← Modelos
       </Link>
 
       <div className="st-stage" ref={stageRef}>
-        <canvas ref={canvasRef} role="img" aria-label="Prévia 3D da peça" />
+        <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D de ${product.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
-        {model && (
+        {size && (
           <span className="st-chip st-chip-size">
-            📏 {mm(model.size.width)} × {mm(model.size.height)} × {mm(model.size.depth)} mm
+            📏 {mm(size.width)} × {mm(size.height)} × {mm(size.depth)} mm
           </span>
         )}
         <span className="st-chip st-chip-hint">Arraste para girar</span>
@@ -173,156 +201,69 @@ export default function StudioPage() {
 
       <aside className="st-panel">
         <header className="st-panel-head">
-          <span>Estúdio</span>
-          <h1>Moldura com fios e base</h1>
+          <span>{model.label}</span>
+          <h1>{product.name}</h1>
         </header>
 
         <div className="st-panel-body">
           {!design ? (
-            <p className="st-muted">
-              {loadingFonts ? "Carregando..." : "Cadastre ao menos uma fonte em Personalizados > Fontes para começar."}
-            </p>
+            <p className="st-muted">Este produto não tem fonte ativa. Marque ao menos uma em Personalizados &gt; Produtos.</p>
           ) : (
             <>
               <section className="st-design-card">
                 <div className="st-design-thumb">
-                  <DesignThumb
-                    design={design}
-                    frameWidth={params.frameWidth}
-                    frameColor={params.frameColor}
-                    stringColor={params.stringColor}
-                  />
+                  <ModelThumb model={model} design={design} params={params} />
                 </div>
                 <button type="button" className="st-primary" onClick={() => setEditing(true)}>
                   ✏️ Criar seu design
                 </button>
-                <p className="st-muted">
-                  Os fios passam por baixo do desenho e o seguram. Cada pedaço dele precisa cruzar pelo menos um fio.
-                </p>
+                <p className="st-muted">{model.summary}</p>
               </section>
 
-              {model && model.looseParts > 0 && (
-                <p className="st-warning" role="status">
-                  {model.looseParts === 1 ? "1 pedaço do desenho não cruza" : `${model.looseParts} pedaços do desenho não cruzam`}{" "}
-                  nenhum fio e {model.looseParts === 1 ? "sairia solto" : "sairiam soltos"} da impressão. Aumente a
-                  borda do desenho, aproxime os fios ou mova o pedaço.
+              {built?.warnings.map((warning) => (
+                <p className="st-warning" role="status" key={warning}>
+                  {warning}
                 </p>
-              )}
-              {model && !model.hasDesign && (
-                <p className="st-warning" role="status">
-                  Não há desenho dentro da moldura. Abra o editor e coloque um texto ou uma forma no vão.
-                </p>
-              )}
+              ))}
 
-              <details className="st-group" open>
-                <summary>Moldura</summary>
-                <MmSlider
-                  label="Largura da moldura"
-                  hint="Vista de frente."
-                  value={params.frameWidth}
-                  range={PARAM_RANGES.frameWidth}
-                  onChange={(value) => setParam("frameWidth", value)}
-                />
-                <MmSlider
-                  label="Profundidade da moldura"
-                  hint="Espessura da moldura, da mesa de impressão para cima."
-                  value={params.frameDepth}
-                  range={PARAM_RANGES.frameDepth}
-                  onChange={(value) => setParam("frameDepth", value)}
-                />
-              </details>
-
-              <details className="st-group" open>
-                <summary>Desenho</summary>
-                <MmSlider
-                  label="Profundidade total do desenho"
-                  hint="Da mesa até o topo das letras."
-                  value={params.designDepth}
-                  range={PARAM_RANGES.designDepth}
-                  onChange={(value) => setParam("designDepth", value)}
-                />
-                <MmSlider
-                  label="Profundidade da cor de cima"
-                  hint="Quanto do topo sai na cor do fio. O resto, por baixo, sai na cor da moldura."
-                  value={params.topColorDepth}
-                  range={PARAM_RANGES.topColorDepth}
-                  onChange={(value) => setParam("topColorDepth", value)}
-                />
-              </details>
-
-              <details className="st-group" open>
-                <summary>Fios</summary>
-                <MmSlider
-                  label="Espaçamento entre os fios"
-                  value={params.stringSpacing}
-                  range={PARAM_RANGES.stringSpacing}
-                  onChange={(value) => setParam("stringSpacing", value)}
-                />
-                <MmSlider
-                  label="Largura do fio"
-                  hint="Com bico 0,4, dois filetes dão 0,8."
-                  value={params.stringWidth}
-                  range={PARAM_RANGES.stringWidth}
-                  onChange={(value) => setParam("stringWidth", value)}
-                />
-                <MmSlider
-                  label="Altura do fio"
-                  hint="Os fios são as primeiras camadas da peça."
-                  value={params.stringHeight}
-                  range={PARAM_RANGES.stringHeight}
-                  onChange={(value) => setParam("stringHeight", value)}
-                />
-              </details>
+              {model.groups.map((group) => (
+                <details className="st-group" key={group.label} open={group.open}>
+                  <summary>{group.label}</summary>
+                  {group.fields.map(renderField)}
+                </details>
+              ))}
 
               <details className="st-group">
-                <summary>Base</summary>
-                <label className="st-toggle">
-                  <input
-                    type="checkbox"
-                    checked={params.withBase}
-                    onChange={(event) => setParam("withBase", event.target.checked)}
-                  />
-                  Com base de apoio
-                </label>
-                <p className="st-muted">
-                  A moldura ganha um pé e o arquivo leva uma base separada, com um rasgo onde o pé encaixa.
-                </p>
-                {params.withBase && (
-                  <MmSlider
-                    label="Profundidade da base"
-                    hint="Da frente para trás."
-                    value={params.baseDepth}
-                    range={PARAM_RANGES.baseDepth}
-                    onChange={(value) => setParam("baseDepth", value)}
-                  />
-                )}
-              </details>
-
-              <details className="st-group" open>
-                <summary>Cores</summary>
-                {colorField("Cor da moldura", "Moldura, base e a borda do desenho.", "frameColor")}
-                {colorField("Cor do fio", "Os fios e o topo do desenho.", "stringColor")}
+                <summary>Como imprimir</summary>
+                <ul className="st-notes">
+                  {model.printNotes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                  <li>Peça deitada, de frente para cima, como sai no arquivo.</li>
+                </ul>
               </details>
 
               <button type="button" className="st-link" onClick={handleReset}>
-                Recomeçar do modelo inicial
+                Recomeçar do zero
               </button>
             </>
           )}
         </div>
 
         <footer className="st-panel-foot">
-          <button type="button" className="st-download" disabled={!model} onClick={handleDownload}>
+          <button type="button" className="st-download" disabled={!built || built.objects.length === 0} onClick={handleDownload}>
             ⬇ Baixar .3mf
           </button>
-          <p className="st-muted">Peça deitada, de frente para cima, com os fios na mesa. Duas cores.</p>
         </footer>
       </aside>
 
       {editing && design && (
         <DesignEditor
+          title={product.name}
+          model={model}
           initial={design}
           fonts={fonts}
+          exampleText={exampleText}
           params={params}
           onCancel={() => setEditing(false)}
           onUse={(next) => {
@@ -333,4 +274,24 @@ export default function StudioPage() {
       )}
     </div>
   );
+}
+
+/**
+ * Bancada do estúdio: a peça em 3D e, à direita, os ajustes de como ela será impressa. O desenho
+ * em si é feito no editor, que abre por cima e devolve o resultado para cá.
+ */
+export default function StudioPage() {
+  const { slug } = useParams();
+  const { data: product, isLoading, isError } = usePersonalizedProduct(slug);
+
+  if (isLoading) return <p className="pz-empty">Abrindo o estúdio...</p>;
+  if (isError || !product) {
+    return (
+      <p className="pz-empty">
+        Não encontramos este modelo. <Link to="/personalizados">Ver os modelos</Link>
+      </p>
+    );
+  }
+  // A chave recria a bancada ao trocar de produto, em vez de herdar o projeto do anterior.
+  return <Workbench key={product.id} product={product} />;
 }

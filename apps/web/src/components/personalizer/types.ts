@@ -1,6 +1,6 @@
 import type { PersonalizationColorFinish, PreviewTemplate } from "@vortex/shared";
 
-/** Tudo que a prévia precisa para desenhar a peça. */
+/** O que a miniatura em CSS da vitrine precisa para desenhar o exemplo do produto. */
 export interface PreviewState {
   template: PreviewTemplate;
   /** Uma entrada por linha de texto, já sem as vazias. */
@@ -8,12 +8,4 @@ export interface PreviewState {
   fontUrl: string;
   colorHex: string;
   finish: PersonalizationColorFinish;
-}
-
-/**
- * A caixinha da prévia é um bloco maciço que só mostra como o texto fica na tampa. Não tem
- * parede, encaixe nem tampa solta, então o arquivo dela não serviria para imprimir.
- */
-export function isPrintable(template: PreviewTemplate): boolean {
-  return template !== "box";
 }

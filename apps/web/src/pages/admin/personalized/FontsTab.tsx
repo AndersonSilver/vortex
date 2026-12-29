@@ -87,7 +87,7 @@ export function FontsTab() {
     <div>
       <div className="pz-tab-head">
         <p>
-          Letras que o cliente pode escolher. Prefira fontes cheias: traço muito fino quebra na impressão.
+          Letras disponíveis no editor de desenho. Prefira fontes cheias: traço muito fino quebra na impressão.
         </p>
         <button className="btn-primary" onClick={() => setForm(EMPTY)}>
           + Nova fonte
@@ -187,7 +187,7 @@ export function FontsTab() {
               />
             </div>
             <div className="form-group">
-              <label>Nome que o cliente vê</label>
+              <label>Nome</label>
               <input
                 className="admin-input"
                 value={form.name}
@@ -226,7 +226,7 @@ export function FontsTab() {
                 checked={form.active}
                 onChange={(e) => setForm({ ...form, active: e.target.checked })}
               />
-              Ativa no site
+              Ativa
             </label>
             <button
               className="btn-primary"

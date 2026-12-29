@@ -1,15 +1,19 @@
 import { Link } from "react-router-dom";
-import type { PersonalizationColorDTO, PersonalizationFontDTO, PersonalizedProductDTO } from "@vortex/shared";
+import {
+  PREVIEW_TEMPLATE_LABELS as MODEL_LABELS,
+  type PersonalizationColorDTO,
+  type PersonalizationFontDTO,
+  type PersonalizedProductDTO,
+} from "@vortex/shared";
 import {
   usePersonalizationColors,
   usePersonalizationFonts,
   usePersonalizedProducts,
 } from "../hooks/usePersonalization";
 import { Preview25D } from "../components/personalizer/Preview25D";
-import { brl } from "../lib/format";
 import { luminance } from "../lib/personalization";
 
-/** Card da vitrine. Sem foto cadastrada, mostra a peça com o texto de exemplo do produto. */
+/** Card do modelo. Sem foto cadastrada, mostra o texto de exemplo do produto. */
 function ShowcaseCard({
   product,
   fonts,
@@ -50,14 +54,11 @@ function ShowcaseCard({
         )}
       </div>
       <div className="product-info">
-        <div className="product-cat">Personalizado</div>
+        <div className="product-cat">{MODEL_LABELS[product.previewTemplate]}</div>
         <div className="product-name">{product.name}</div>
         <div className="product-desc">{product.description}</div>
         <div className="product-footer">
-          <div>
-            <span className="pz-from">a partir de</span>
-            <span className="product-price">{brl(product.fromPrice)}</span>
-          </div>
+          <span className="pz-from">{product.active ? "" : "inativo"}</span>
           <span className="btn-cart">Personalizar</span>
         </div>
       </div>
@@ -74,19 +75,18 @@ export function PersonalizedShowcasePage() {
     <div className="section pz-showcase">
       <div className="container">
         <div className="section-header">
-          <div className="section-tag">Personalizados</div>
-          <h1 className="section-title">Feito com o seu nome</h1>
+          <div className="section-tag">Estúdio 3D</div>
+          <h1 className="section-title">Escolha o modelo</h1>
           <p className="section-sub">
-            Escolha a peça, digite o texto e veja como fica em 3D. Gostou? A encomenda vai direto para o nosso
-            WhatsApp.
+            Cada modelo abre uma bancada com a peça em 3D, o editor de desenho e o arquivo .3mf para imprimir.
           </p>
         </div>
         {isLoading ? (
-          <p className="pz-empty">Carregando produtos...</p>
+          <p className="pz-empty">Carregando modelos...</p>
         ) : isError ? (
-          <p className="pz-empty">Não conseguimos carregar os produtos agora. Tente de novo em instantes.</p>
+          <p className="pz-empty">Não foi possível carregar os modelos. Confira se a API está no ar.</p>
         ) : products.length === 0 ? (
-          <p className="pz-empty">Ainda não temos produtos personalizáveis por aqui. Volte em breve!</p>
+          <p className="pz-empty">Nenhum modelo ativo. Ative ou cadastre um em Modelos do estúdio, no painel.</p>
         ) : (
           <div className="product-grid">
             {products.map((product, index) => (

@@ -4,21 +4,21 @@ import { FontsTab } from "./personalized/FontsTab";
 import { ColorsTab } from "./personalized/ColorsTab";
 
 const TABS = [
-  { key: "products", label: "Produtos" },
+  { key: "products", label: "Modelos" },
   { key: "fonts", label: "Fontes" },
   { key: "colors", label: "Cores" },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
 
-/** Cadastro do que o cliente pode personalizar: produtos, e o catálogo de fontes e cores que eles usam. */
+/** Cadastro dos modelos do estúdio e do catálogo de fontes e cores que eles usam. */
 export function AdminPersonalizedPage() {
   const [tab, setTab] = useState<TabKey>("products");
 
   return (
     <div>
       <div className="admin-header">
-        <h1>Personalizados</h1>
+        <h1>Modelos do estúdio</h1>
       </div>
       <div className="tabs">
         {TABS.map((item) => (

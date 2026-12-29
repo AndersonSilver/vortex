@@ -1,50 +1,73 @@
 /**
  * Transforma as fatias do modelo em malha: para a prévia (peça montada, em pé) e para o arquivo
- * de impressão (peça deitada, base ao lado).
+ * de impressão (cada objeto deitado na mesa, um ao lado do outro).
  */
 import { BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Path, Shape, Vector2 } from "three";
 import { appendGeometry, build3mf, weld, type MfObject, type MfPart } from "../lib/three-mf";
-import { TENON_HEIGHT, type Slab, type StringArtModel, type StringArtParams } from "./string-art";
+import { boundsOf, type Poly, type Ring } from "./geometry";
+import type { Built, Params, Slab } from "./models";
 
 /** A cena da prévia foi dimensionada para peças de poucas unidades; a peça em mm entra reduzida. */
 const PREVIEW_SCALE = 0.03;
-/** Espaço entre a peça e a base na mesa de impressão, em mm. */
+/** Espaço entre um objeto e o próximo na mesa de impressão, em mm. */
 const BED_GAP = 8;
 
-/** A fatia como sólido: a região extrudada de z0 a z1. */
-function slabGeometry(slab: Slab): BufferGeometry {
-  const shapes = slab.region.map((poly) => {
-    const shape = new Shape(poly.outer.map(([x, y]) => new Vector2(x, y)));
-    for (const hole of poly.holes) shape.holes.push(new Path(hole.map(([x, y]) => new Vector2(x, y))));
-    return shape;
-  });
+/**
+ * Tira os pontos que ficam no meio de um trecho reto. O three.js ignora esses pontos ao fechar
+ * a tampa do sólido, mas não ao levantar as paredes; a tampa fica com uma aresta longa onde a
+ * parede tem várias curtas, e o fatiador vê a malha aberta. Acontece em tudo que é feito de
+ * quadradinhos, como QR code.
+ */
+function straighten(ring: Ring): Vector2[] {
+  const points: Vector2[] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, ay] = ring[(i - 1 + ring.length) % ring.length];
+    const [bx, by] = ring[i];
+    const [cx, cy] = ring[(i + 1) % ring.length];
+    if (Math.abs((bx - ax) * (cy - by) - (by - ay) * (cx - bx)) > 1e-7) points.push(new Vector2(bx, by));
+  }
+  return points;
+}
+
+function toShape(poly: Poly): Shape {
+  const shape = new Shape(straighten(poly.outer));
+  for (const hole of poly.holes) {
+    const points = straighten(hole);
+    if (points.length >= 3) shape.holes.push(new Path(points));
+  }
+  return shape;
+}
+
+/** Região extrudada de z0 a z1. */
+function extrude(shapes: Shape | Shape[], slab: Slab): BufferGeometry {
   const geometry = new ExtrudeGeometry(shapes, { depth: slab.z1 - slab.z0, bevelEnabled: false, curveSegments: 1 });
   geometry.translate(0, 0, slab.z0);
   return geometry;
 }
 
-/** A peça montada e em pé, com a base encaixada, do jeito que vai ficar na estante. */
-export function buildPreviewGroup(model: StringArtModel, params: StringArtParams): Group {
+/** A fatia inteira num sólido só. Basta para a prévia. */
+const slabGeometry = (slab: Slab): BufferGeometry => extrude(slab.region.map(toShape), slab);
+
+/** A peça montada e em pé, do jeito que vai ficar na estante. */
+export function buildPreviewGroup(built: Built, params: Params): Group {
   const materials = {
-    frame: new MeshStandardMaterial({ color: params.frameColor, roughness: 0.5 }),
-    string: new MeshStandardMaterial({ color: params.stringColor, roughness: 0.5 }),
+    a: new MeshStandardMaterial({ color: String(params.colorA), roughness: 0.5 }),
+    b: new MeshStandardMaterial({ color: String(params.colorB), roughness: 0.5 }),
   };
   const group = new Group();
-  for (const slab of model.piece) group.add(new Mesh(slabGeometry(slab), materials[slab.color]));
-
-  const frameDepth = Math.max(...model.piece.filter((slab) => slab.part === "Moldura").map((slab) => slab.z1));
-  const baseTop = model.footBottomY + TENON_HEIGHT;
-  for (const slab of model.base) {
-    const geometry = slabGeometry(slab);
-    // A base foi desenhada deitada na mesa (z é a altura dela). Na prévia ela fica sob a peça:
-    // a altura da base vira o y, e a profundidade passa para o eixo que vem na direção de quem olha.
-    geometry.rotateX(-Math.PI / 2);
-    geometry.translate(0, baseTop - model.baseSize.height, frameDepth / 2);
-    group.add(new Mesh(geometry, materials[slab.color]));
+  for (const object of built.objects) {
+    for (const slab of object.slabs) {
+      const geometry = slabGeometry(slab);
+      if (object.lay) {
+        // Objeto desenhado deitado (z é a altura dele). Montado, fica sob a peça: a altura dele
+        // vira o y, e a profundidade passa para o eixo que vem na direção de quem olha.
+        geometry.rotateX(-Math.PI / 2);
+        geometry.translate(0, object.lay.y, object.lay.z);
+      }
+      group.add(new Mesh(geometry, materials[slab.color]));
+    }
   }
-
-  const ground = model.base.length ? baseTop - model.baseSize.height : model.footBottomY;
-  group.position.y = -ground * PREVIEW_SCALE;
+  group.position.y = -built.ground * PREVIEW_SCALE;
   group.scale.setScalar(PREVIEW_SCALE);
   return group;
 }
@@ -53,44 +76,43 @@ export interface StudioPrintFile {
   blob: Blob;
   /** Quantos objetos separados o arquivo leva para a mesa. */
   objects: number;
+  /** Quantas cores a peça usa. */
+  colors: number;
 }
 
 /**
- * Arquivo de impressão: a peça deitada de frente para cima, com os fios na mesa, e a base ao
- * lado, já na posição de imprimir. Cada objeto tem uma parte por nome de fatia, para o fatiador
- * deixar escolher o filamento da moldura e o dos fios.
+ * Arquivo de impressão: cada objeto deitado, de frente para cima, um ao lado do outro. Dentro
+ * de cada objeto há uma parte por nome de fatia, para o fatiador deixar escolher o filamento.
  */
-export function buildStudioFile(title: string, model: StringArtModel, params: StringArtParams): StudioPrintFile {
-  const colors = { frame: params.frameColor, string: params.stringColor };
-
-  const toObject = (name: string, slabs: Slab[], dx: number, dy: number): MfObject => {
+export function buildStudioFile(title: string, built: Built, params: Params): StudioPrintFile {
+  const colors = { a: String(params.colorA), b: String(params.colorB) };
+  const used = new Set<string>();
+  const objects: MfObject[] = [];
+  let cursor = 0;
+  built.objects.forEach((object, index) => {
+    const bounds = boundsOf(object.slabs.flatMap((slab) => slab.region));
+    if (!bounds) return;
     const parts = new Map<string, MfPart>();
-    for (const slab of slabs) {
+    for (const slab of object.slabs) {
       let part = parts.get(slab.part);
       if (!part) {
         part = { name: slab.part, colorHex: colors[slab.color], vertices: [], triangles: [] };
         parts.set(slab.part, part);
+        used.add(slab.color);
       }
-      const raw = slabGeometry(slab);
-      const welded = weld(raw);
-      appendGeometry(part, welded, (x, y, z) => [x + dx, y + dy, z]);
-      raw.dispose();
-      welded.dispose();
+      // Um sólido por ilha da fatia, soldado em separado. Duas ilhas que se tocam num ponto
+      // ficam sendo dois sólidos fechados encostados; soldadas juntas, dividiriam uma aresta
+      // entre quatro faces e o fatiador acusaria a malha.
+      for (const poly of slab.region) {
+        const raw = extrude(toShape(poly), slab);
+        const welded = weld(raw);
+        appendGeometry(part, welded, (x, y, z) => [x - bounds.minX + cursor, y - bounds.minY, z]);
+        raw.dispose();
+        welded.dispose();
+      }
     }
-    return { name, parts: [...parts.values()] };
-  };
-
-  const pieceMinX = -model.size.width / 2;
-  const objects: MfObject[] = [toObject(title, model.piece, -pieceMinX, -model.footBottomY)];
-  if (model.base.length) {
-    objects.push(
-      toObject(
-        "Base",
-        model.base,
-        model.size.width + BED_GAP + model.baseSize.width / 2,
-        model.baseSize.depth / 2,
-      ),
-    );
-  }
-  return { blob: build3mf(title, objects), objects: objects.length };
+    objects.push({ name: index === 0 ? title : object.name, parts: [...parts.values()] });
+    cursor += bounds.maxX - bounds.minX + BED_GAP;
+  });
+  return { blob: build3mf(title, objects), objects: objects.length, colors: used.size };
 }

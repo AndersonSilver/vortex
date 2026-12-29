@@ -32,42 +32,35 @@ A API lê as variáveis do ambiente, não do `.env` da raiz; por isso o `source 
 qual for o valor gravado no `.env`. A API aplica as migrations sozinha ao subir. Para criar o
 usuário admin: `pnpm seed`, com as mesmas variáveis.
 
-## Personalizados
-
-Produtos que o cliente personaliza com texto, fonte, cor e tamanho, vê em 3D e encomenda pelo
-WhatsApp.
-
-- Vitrine: `/personalizados`. Personalizador: `/personalizados/<slug>`.
-- Cadastro, sem mexer em código: `/admin/personalizados` (abas Produtos, Fontes e Cores).
-- Encomendas recebidas: `/admin/encomendas`. O código (`P-0042`) vem na mensagem do cliente.
-- Número do WhatsApp: `/admin/configuracoes`, campo "WhatsApp das encomendas".
-
-A migration `Personalization` já cria 12 fontes, 10 cores e 6 produtos. Os preços que vêm nela
-são ponto de partida: ajuste no admin.
-
-Cada produto escolhe um modelo de prévia 3D (texto solto, texto sobre base, topo de bolo,
-chaveiro, placa, caixinha). Os modelos ficam em `apps/web/src/components/personalizer/engine.ts`;
-produto novo usa um dos que existem, e só um formato de peça novo pede código.
-
-Fonte nova: envie o TTF ou OTF na aba Fontes. O arquivo vai para o MinIO e serve tanto a prévia
-3D quanto a lista de fontes.
-
 ## Estúdio 3D
 
-Ferramenta do admin para gerar arquivo de impressão (`.3mf`), em `/estudio` (menu Estúdio 3D).
-São duas telas:
+Ferramenta do admin para gerar arquivo de impressão (`.3mf`). Só quem entra como admin vê.
 
-- **Bancada**: a peça em 3D e os ajustes de impressão em milímetros (moldura, desenho, fios,
-  base, cores). O botão Baixar .3mf entrega a peça deitada de frente para cima, com uma parte
-  por cor, e a base ao lado.
-- **Editor de desenho** (botão "Criar seu design"): mesa 2D de 180 × 180 mm com texto, formas,
-  ícones, SVG importado, camadas, borda do desenho, aviso de linha fina e modelos prontos.
-  "Usar no modelo" devolve o desenho para a bancada.
+- `/personalizados`: lista de modelos. Cada um abre a bancada.
+- `/personalizados/<slug>`: a **bancada**, com a peça em 3D e os ajustes de impressão em
+  milímetros. O botão Baixar .3mf entrega cada objeto deitado, de frente para cima, com uma
+  parte por cor.
+- Botão "Criar seu design": o **editor**, uma mesa 2D (180 ou 256 mm) com texto, imagem (PNG,
+  JPG ou SVG), QR code, ícones, formas, balde, régua, camadas, borda do desenho, aviso de linha
+  fina e modelos prontos. "Usar no modelo" devolve o desenho para a bancada.
+- `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-Hoje há um modelo de peça, a moldura com fios e base. O código fica em `apps/web/src/studio`:
-`geometry.ts` (polígonos), `design.ts` (o desenho), `string-art.ts` (o modelo, em fatias com
-altura), `mesh.ts` (malha da prévia e do arquivo). O projeto em andamento e os modelos salvos
-ficam no navegador (localStorage), não no banco.
+Há seis tipos de peça: moldura com fios e base, letreiro recortado, recorte em pé sobre base,
+placa com relevo, chaveiro com relevo e topo de bolo. O código fica em `apps/web/src/studio`:
+
+- `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
+- `design.ts`: o desenho que o editor produz. `trace.ts`: imagem em silhueta.
+- `models.ts`: os tipos de peça. Cada um devolve fatias (uma região e o intervalo de altura).
+- `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
+
+Tipo de peça novo é uma entrada em `models.ts` e um valor em `PREVIEW_TEMPLATES`. O projeto em
+andamento de cada modelo e os desenhos salvos ficam no navegador (localStorage), não no banco.
+
+A migration `Personalization` cria 12 fontes, 10 cores e 6 modelos; a `StringArtProduct`, o da
+moldura com fios. Fonte nova: envie o TTF ou OTF na aba Fontes do cadastro.
+
+As tabelas ainda têm colunas de quando os produtos eram encomendados pelo site (tamanhos,
+preços, `personalized_orders`, `store_settings.whatsapp_number`). O estúdio não usa nenhuma.
 
 Para conferir um arquivo sem abrir a tela do fatiador:
 
@@ -78,8 +71,8 @@ flatpak run --filesystem="$PWD" com.bambulab.BambuStudio --info "$PWD/arquivo.3m
 ## Deploy
 
 Push na `main` dispara o workflow `Deploy`: copia o projeto para o servidor, constrói as imagens,
-roda as migrations e só então troca os containers. Não há passo manual para os personalizados:
-as tabelas e os dados iniciais entram pela migration, e as fontes vão dentro da imagem do site.
+roda as migrations e só então troca os containers. Não há passo manual para o estúdio: as
+tabelas e os dados iniciais entram pelas migrations, e as fontes vão dentro da imagem do site.
 
 Em servidor novo, o `.env.production` precisa existir na pasta do projeto antes do primeiro deploy
 (modelo em `.env.example`).

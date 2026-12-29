@@ -69,7 +69,7 @@ export function ColorsTab() {
   return (
     <div>
       <div className="pz-tab-head">
-        <p>Paleta de filamentos. Cada produto escolhe quais destas cores oferece.</p>
+        <p>Paleta de filamentos. Cada modelo escolhe quais destas cores aparecem na bancada.</p>
         <button className="btn-primary" onClick={() => setForm(EMPTY)}>
           + Nova cor
         </button>
@@ -192,7 +192,7 @@ export function ColorsTab() {
                   checked={form.active}
                   onChange={(e) => setForm({ ...form, active: e.target.checked })}
                 />
-                Ativa no site
+                Ativa
               </label>
             </div>
             <button

@@ -4,10 +4,6 @@ import type {
   PersonalizationColorInput,
   PersonalizationFontDTO,
   PersonalizationFontInput,
-  PersonalizedOrderCreateInput,
-  PersonalizedOrderDTO,
-  PersonalizedOrderStatus,
-  PersonalizedOrderUpdateInput,
   PersonalizedProductDetailDTO,
   PersonalizedProductDTO,
   PersonalizedProductInput,
@@ -18,13 +14,12 @@ const KEY = "personalization";
 const PRODUCTS_KEY = [KEY, "products"];
 const FONTS_KEY = [KEY, "fonts"];
 const COLORS_KEY = [KEY, "colors"];
-const ORDERS_KEY = [KEY, "orders"];
 
 const inactiveParam = (includeInactive: boolean) => ({ includeInactive: includeInactive ? "true" : undefined });
 
 // ---- Produtos ----
 
-/** Vitrine recebe só os ativos; o admin pede todos com includeInactive. */
+/** A lista de modelos recebe só os ativos; o cadastro pede todos com includeInactive. */
 export function usePersonalizedProducts(includeInactive = false) {
   return useQuery({
     queryKey: [...PRODUCTS_KEY, includeInactive],
@@ -37,7 +32,7 @@ export function usePersonalizedProducts(includeInactive = false) {
   });
 }
 
-/** Produto do personalizador, já com as fontes e cores que o cliente pode escolher. */
+/** Produto do estúdio, já com as fontes e cores ativas que ele pode usar. */
 export function usePersonalizedProduct(slug: string | undefined) {
   return useQuery({
     queryKey: [...PRODUCTS_KEY, "detail", slug],
@@ -157,51 +152,5 @@ export function useDeletePersonalizationColor() {
       await api.delete(`/personalization/colors/${id}`);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
-  });
-}
-
-// ---- Encomendas ----
-
-export function useCreatePersonalizedOrder() {
-  return useMutation({
-    mutationFn: async (input: PersonalizedOrderCreateInput) => {
-      const { data } = await api.post<PersonalizedOrderDTO>("/personalization/orders", input);
-      return data;
-    },
-  });
-}
-
-export function usePersonalizedOrders(status: PersonalizedOrderStatus | "all" = "all") {
-  return useQuery({
-    queryKey: [...ORDERS_KEY, status],
-    queryFn: async () => {
-      const { data } = await api.get<PersonalizedOrderDTO[]>("/personalization/orders", {
-        params: { status: status === "all" ? undefined : status },
-      });
-      return data;
-    },
-    // O painel fica aberto no balcão: confere encomenda nova sem precisar recarregar.
-    refetchInterval: 60 * 1000,
-  });
-}
-
-export function useUpdatePersonalizedOrder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, input }: { id: string; input: PersonalizedOrderUpdateInput }) => {
-      const { data } = await api.patch<PersonalizedOrderDTO>(`/personalization/orders/${id}`, input);
-      return data;
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ORDERS_KEY }),
-  });
-}
-
-export function useDeletePersonalizedOrder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      await api.delete(`/personalization/orders/${id}`);
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ORDERS_KEY }),
   });
 }

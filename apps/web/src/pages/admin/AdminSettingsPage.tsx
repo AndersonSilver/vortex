@@ -51,16 +51,6 @@ export function AdminSettingsPage() {
             <input className="admin-input" value={form.storePhone} onChange={(e) => set("storePhone", e.target.value)} />
           </div>
           <div className="form-group">
-            <label>WhatsApp das encomendas (só dígitos, com 55 e DDD)</label>
-            <input
-              className="admin-input"
-              inputMode="numeric"
-              value={form.whatsappNumber}
-              onChange={(e) => set("whatsappNumber", e.target.value.replace(/\D/g, ""))}
-              placeholder="5535999523630"
-            />
-          </div>
-          <div className="form-group">
             <label>CNPJ</label>
             <input className="admin-input" value={form.storeCnpj} onChange={(e) => set("storeCnpj", e.target.value)} />
           </div>

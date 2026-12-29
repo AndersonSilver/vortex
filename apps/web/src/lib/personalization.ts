@@ -1,6 +1,3 @@
-import type { PersonalizedOption, PersonalizedOrderText } from "@vortex/shared";
-import { brl } from "./format";
-
 /** Nome CSS de uma fonte do personalizador. Único por arquivo, para duas fontes nunca colidirem. */
 export function fontFamilyFor(fileUrl: string): string {
   let hash = 0;
@@ -23,41 +20,6 @@ export function cssFontFamily(fileUrl: string | null | undefined): string {
     document.fonts.add(face);
   }
   return `"${family}", cursive`;
-}
-
-export interface WhatsAppOrder {
-  code?: string | null;
-  productName: string;
-  texts: PersonalizedOrderText[];
-  fontName: string;
-  colorName: string;
-  sizeLabel: string | null;
-  options: PersonalizedOption[];
-  price: number;
-}
-
-/** Mensagem pronta do pedido. Os asteriscos viram negrito no WhatsApp. */
-export function buildWhatsAppMessage(order: WhatsAppOrder): string {
-  const filled = order.texts.filter((text) => text.value !== "");
-  const lines = [
-    "Olá! Quero encomendar um personalizado:",
-    "",
-    `*${order.productName}*${order.code ? ` (encomenda ${order.code})` : ""}`,
-    // Um campo só dispensa o rótulo; com dois ou mais, o rótulo diz qual texto é qual.
-    ...(filled.length === 1
-      ? [`• Texto: ${filled[0].value}`]
-      : filled.map((text) => `• ${text.label}: ${text.value}`)),
-    `• Fonte: ${order.fontName}`,
-    `• Cor: ${order.colorName}`,
-    ...(order.sizeLabel ? [`• Tamanho: ${order.sizeLabel}`] : []),
-    ...(order.options.length ? [`• Adicionais: ${order.options.map((option) => option.label).join(", ")}`] : []),
-    `• Valor: ${brl(order.price)}`,
-  ];
-  return lines.join("\n");
-}
-
-export function whatsAppUrl(number: string, message: string): string {
-  return `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
 }
 
 /** Brilho percebido da cor, de 0 (preto) a 255 (branco). */

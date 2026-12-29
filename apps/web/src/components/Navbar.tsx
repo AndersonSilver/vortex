@@ -18,15 +18,11 @@ export function Navbar() {
       <div className="nav-links">
         <Link to="/">Início</Link>
         <a href="/#catalog">Catálogo</a>
-        <Link to="/personalizados">Personalizados</Link>
-        <a href="/#custom">Seu arquivo</a>
+        <a href="/#custom">Personalizado</a>
         <a href="/#how">Como funciona</a>
+        {isAdmin && <Link to="/personalizados">Estúdio 3D</Link>}
       </div>
       <div className="nav-actions">
-        {/* No celular os links do meio somem; este atalho é o caminho para os personalizados. */}
-        <Link to="/personalizados" className="btn-ghost nav-personalize" aria-label="Personalizados">
-          ✨ <span className="nav-text">Personalizados</span>
-        </Link>
         {user ? (
           <>
             <Link to="/conta" className="btn-ghost nav-greeting">

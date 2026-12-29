@@ -2,61 +2,82 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PersonalizationFontDTO } from "@vortex/shared";
 import { useToast } from "../components/Toast";
 import {
+  BED_SIZES,
+  DEFAULT_BED,
   describeObject,
   designRegion,
   ensureFont,
-  FORMAT_KINDS,
-  formatOutline,
   loadSavedDesigns,
   localBounds,
   localOutline,
   newId,
   PRESETS,
+  qrToPolys,
   storeSavedDesigns,
   svgToPolys,
   type Design,
   type DesignObject,
+  type ImageObject,
   type SavedDesign,
 } from "./design";
-import { boundsOf, offset, SHAPE_LABELS, subtract, thinParts, toSvgPath, type ShapeKind } from "./geometry";
+import {
+  boundsOf,
+  insidePoly,
+  insideRing,
+  normalize,
+  offset,
+  SHAPE_LABELS,
+  subtract,
+  thinParts,
+  toSvgPath,
+  type Point,
+  type ShapeKind,
+} from "./geometry";
 import { ICONS } from "./icons";
-import { DesignThumb, useDesignFonts } from "./parts";
-import type { StringArtParams } from "./string-art";
+import type { Params, StudioModel } from "./models";
+import { ModelThumb, useDesignFonts } from "./parts";
+import { prepareImage, traceImage } from "./trace";
 
-/** Mesa da impressora, em mm. É o espaço em que o desenho precisa caber. */
-const BED = 180;
 /** Mais fino que isto não sai direito com bico 0,4 (dois filetes). */
 const MIN_LINE = 0.8;
 const OBJECT_SHAPES: ShapeKind[] = ["circle", "heart", "star", "square", "rectangle", "triangle", "hexagon", "diamond"];
 const BED_COLORS = ["#E3E7F1", "#FFFFFF", "#C9CEDB", "#2A2A40", "#F3E9DC"];
 
 interface EditorProps {
+  /** Nome do produto, no topo da tela. */
+  title: string;
+  model: StudioModel;
   initial: Design;
   fonts: PersonalizationFontDTO[];
-  /** Ajustes da bancada, para a mesa mostrar a moldura e os fios como eles vão sair. */
-  params: StringArtParams;
+  /** Texto dos modelos prontos, vindo do cadastro do produto. */
+  exampleText: string;
+  /** Ajustes da bancada: a mesa desenha a peça como ela vai sair com eles. */
+  params: Params;
   onCancel: () => void;
   onUse: (design: Design) => void;
 }
 
 type DragMode = "move" | "scale" | "rotate";
+/** O que o clique na mesa faz: mexer nos objetos, preencher uma área fechada ou medir. */
+type Tool = "select" | "fill" | "measure";
 
 interface Drag {
   mode: DragMode;
   id: string;
   /** Onde o ponteiro estava ao começar, em mm na mesa. */
-  from: [number, number];
+  from: Point;
   object: DesignObject;
   moved: boolean;
 }
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
+const mmText = (value: number) => round1(value).toString().replace(".", ",");
 
 /**
- * Editor do desenho: a tela em que se monta, em 2D, o que vai dentro da moldura. O que sai
- * daqui é um Design; a bancada é que transforma em peça.
+ * Editor do desenho: a tela em que se monta, em 2D, o que vai na peça. O que sai daqui é um
+ * Design; a bancada é que transforma em peça.
  */
-export function DesignEditor({ initial, fonts, params, onCancel, onUse }: EditorProps) {
+export function DesignEditor({ title, model, initial, fonts, exampleText, params, onCancel, onUse }: EditorProps) {
   const { showToast } = useToast();
 
   // Histórico para desfazer e refazer. `draft` é o estado no meio de um arrasto, antes de valer.
@@ -68,6 +89,9 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
   const lastEdit = useRef("");
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tool, setTool] = useState<Tool>("select");
+  const [measure, setMeasure] = useState<{ from: Point; to: Point } | null>(null);
+  const measuring = useRef(false);
   const [zoom, setZoom] = useState(1);
   const [showGrid, setShowGrid] = useState(true);
   const [bedColor, setBedColor] = useState(BED_COLORS[0]);
@@ -75,6 +99,7 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
   const [popover, setPopover] = useState<"shapes" | "icons" | "bed" | null>(null);
   const [tab, setTab] = useState<"presets" | "mine">("presets");
   const [saved, setSaved] = useState<SavedDesign[]>(loadSavedDesigns);
+  const [busy, setBusy] = useState(false);
 
   const svgRef = useRef<SVGSVGElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -84,6 +109,7 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
   const fontTick = useDesignFonts(design);
   const selected = design.objects.find((object) => object.id === selectedId) ?? null;
   const defaultFont = fonts[0];
+  const bed = design.bed ?? DEFAULT_BED;
 
   const commit = useCallback((next: Design, editKey = "") => {
     setHistory((prev) => {
@@ -127,6 +153,7 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
     commit({ ...committed, objects: [...committed.objects, object] });
     setSelectedId(object.id);
     setPopover(null);
+    setTool("select");
   }
 
   const removeObject = useCallback(
@@ -153,7 +180,7 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
 
   function addText() {
     if (!defaultFont) {
-      showToast("Cadastre uma fonte em Personalizados > Fontes.", "error");
+      showToast("Este produto não tem fonte ativa. Marque uma em Personalizados > Produtos.", "error");
       return;
     }
     addObject({
@@ -165,17 +192,61 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
       x: 0,
       y: 0,
       rotation: 0,
-      size: 20,
+      size: Math.round(bed * 0.11),
     });
   }
 
-  async function importSvg(file: File | undefined) {
-    if (!file) return;
+  function addQr() {
+    const text = window.prompt("O que o QR code deve abrir? Cole o link ou o texto:", "https://vortex3d.com.br");
+    if (!text?.trim()) return;
     try {
-      const polys = svgToPolys(await file.text());
-      addObject({ id: newId(), kind: "svg", name: file.name.replace(/\.svg$/i, ""), polys, x: 0, y: 0, rotation: 0, size: 60 });
+      addObject({ id: newId(), kind: "qr", text: text.trim(), polys: qrToPolys(text.trim()), x: 0, y: 0, rotation: 0, size: 40 });
+    } catch {
+      showToast("Esse conteúdo é longo demais para um QR code.", "error");
+    }
+  }
+
+  /** SVG entra como desenho vetorial; PNG e JPG viram silhueta. */
+  async function importImage(file: File | undefined) {
+    if (!file) return;
+    const name = file.name.replace(/\.[a-z0-9]+$/i, "");
+    setBusy(true);
+    try {
+      if (/\.svg$/i.test(file.name) || file.type === "image/svg+xml") {
+        addObject({ id: newId(), kind: "svg", name, polys: svgToPolys(await file.text()), x: 0, y: 0, rotation: 0, size: 60 });
+        return;
+      }
+      const source = await prepareImage(file);
+      const polys = await traceImage(source.dataUrl, 128, false, source.hasAlpha);
+      addObject({
+        id: newId(),
+        kind: "image",
+        name,
+        dataUrl: source.dataUrl,
+        alpha: source.hasAlpha,
+        threshold: 128,
+        invert: false,
+        polys,
+        x: 0,
+        y: 0,
+        rotation: 0,
+        size: 60,
+      });
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Não consegui ler esse arquivo.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Refaz a silhueta da imagem com outro limiar ou invertida. */
+  async function retrace(object: ImageObject, changes: { threshold?: number; invert?: boolean }) {
+    const next = { threshold: object.threshold, invert: object.invert, ...changes };
+    try {
+      const polys = await traceImage(object.dataUrl, next.threshold, next.invert, object.alpha);
+      patchObject(object.id, { ...next, polys }, "trace");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Não consegui refazer a silhueta.", "error");
     }
   }
 
@@ -185,25 +256,60 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
     patchObject(object.id, { fontUrl: font.fileUrl, fontName: font.name }, "font");
   }
 
+  /**
+   * Balde: preenche a área fechada do desenho em que se clicou (o miolo de um "o", o vão de um
+   * aro, o espaço cercado por formas que se tocam). O preenchimento entra como objeto novo.
+   */
+  function fillAt(point: Point): boolean {
+    const region = designRegion(committed);
+    for (const poly of region) {
+      for (const hole of poly.holes) {
+        if (!insideRing(point, hole)) continue;
+        // O vão menos o que houver solto dentro dele (o pingo dentro de um aro, por exemplo).
+        const target = subtract([normalize(hole)], region).find((part) => insidePoly(point, part));
+        if (!target) continue;
+        // Um fio a mais em volta, para o preenchimento fundir com o que o cerca em vez de só encostar.
+        const grown = offset([target], 0.05);
+        const bounds = boundsOf(grown);
+        if (!bounds) continue;
+        const cx = (bounds.minX + bounds.maxX) / 2;
+        const cy = (bounds.minY + bounds.maxY) / 2;
+        const width = bounds.maxX - bounds.minX || 1;
+        const toLocal = ([x, y]: Point): Point => [(x - cx) / width, (y - cy) / width];
+        addObject({
+          id: newId(),
+          kind: "fill",
+          polys: grown.map((part) => ({ outer: part.outer.map(toLocal), holes: part.holes.map((ring) => ring.map(toLocal)) })),
+          x: round1(cx),
+          y: round1(cy),
+          rotation: 0,
+          size: width,
+        });
+        return true;
+      }
+    }
+    return false;
+  }
+
   // ---- Mesa ----
 
-  const view = (BED * 1.3) / zoom;
+  const view = (bed * 1.3) / zoom;
 
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
-    const measure = () => {
+    const update = () => {
       const box = svg.getBoundingClientRect();
       setPixelsPerMm(Math.min(box.width, box.height) / view || 3);
     };
-    measure();
-    const observer = new ResizeObserver(measure);
+    update();
+    const observer = new ResizeObserver(update);
     observer.observe(svg);
     return () => observer.disconnect();
   }, [view]);
 
   /** Posição do ponteiro em mm na mesa, com y para cima. */
-  function pointOf(event: { clientX: number; clientY: number }): [number, number] {
+  function pointOf(event: { clientX: number; clientY: number }): Point {
     const svg = svgRef.current!;
     const matrix = svg.getScreenCTM();
     if (!matrix) return [0, 0];
@@ -212,6 +318,8 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
   }
 
   function startDrag(event: React.PointerEvent, object: DesignObject, mode: DragMode) {
+    // Com o balde ou a régua na mão, o clique é da ferramenta, não do objeto.
+    if (tool !== "select") return;
     event.stopPropagation();
     setSelectedId(object.id);
     setPopover(null);
@@ -219,7 +327,30 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
     svgRef.current?.setPointerCapture(event.pointerId);
   }
 
+  function onCanvasDown(event: React.PointerEvent) {
+    setPopover(null);
+    const point = pointOf(event);
+    if (tool === "measure") {
+      measuring.current = true;
+      setMeasure({ from: point, to: point });
+      svgRef.current?.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (tool === "fill") {
+      if (!fillAt(point)) {
+        showToast("Clique dentro de uma área fechada do desenho, como o miolo de uma letra ou de um aro.", "info");
+      }
+      return;
+    }
+    setSelectedId(null);
+  }
+
   function onPointerMove(event: React.PointerEvent) {
+    if (measuring.current) {
+      const point = pointOf(event);
+      setMeasure((prev) => (prev ? { ...prev, to: point } : prev));
+      return;
+    }
     const current = drag.current;
     if (!current) return;
     const [px, py] = pointOf(event);
@@ -247,11 +378,22 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
   }
 
   function onPointerUp(event: React.PointerEvent) {
+    svgRef.current?.releasePointerCapture(event.pointerId);
+    if (measuring.current) {
+      measuring.current = false;
+      return;
+    }
     const current = drag.current;
     drag.current = null;
-    svgRef.current?.releasePointerCapture(event.pointerId);
     if (current?.moved && draft) commit(draft);
     setDraft(null);
+  }
+
+  function pickTool(next: Tool) {
+    setTool((current) => (current === next ? "select" : next));
+    setMeasure(null);
+    setPopover(null);
+    if (next !== "select") setSelectedId(null);
   }
 
   // Atalhos de teclado. Não valem enquanto se digita num campo.
@@ -274,6 +416,8 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
       if (event.key === "Escape") {
         setSelectedId(null);
         setPopover(null);
+        setTool("select");
+        setMeasure(null);
         return;
       }
       const object = committed.objects.find((item) => item.id === selectedId);
@@ -284,7 +428,7 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
         return;
       }
       const step = event.shiftKey ? 5 : 1;
-      const moves: Record<string, [number, number]> = {
+      const moves: Record<string, Point> = {
         ArrowLeft: [-step, 0],
         ArrowRight: [step, 0],
         ArrowUp: [0, step],
@@ -302,44 +446,45 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
 
   // ---- O que a mesa desenha ----
 
-  const scene = useMemo(() => {
-    const outline = formatOutline(design);
-    const inner = offset(outline, -Math.min(params.frameWidth, design.format.size / 4));
-    const region = designRegion(design);
-    const innerBounds = boundsOf(inner);
-    const strings: number[] = [];
-    if (innerBounds) {
-      const reach = Math.floor(innerBounds.maxX / params.stringSpacing);
-      for (let k = -reach; k <= reach; k++) strings.push(k * params.stringSpacing);
-    }
-    return {
-      frame: toSvgPath(subtract(outline, inner)),
-      inner: toSvgPath(inner),
-      innerBounds,
-      strings,
-      border: design.border.enabled ? toSvgPath(offset(region, design.border.width)) : "",
-      region,
-    };
+  // A peça vista de cima, feita das mesmas fatias que viram o arquivo: a mesa mostra o que sai.
+  const piece = useMemo(() => {
+    const main = model.build(design, params)?.objects[0];
+    return main
+      ? [...main.slabs].sort((a, b) => a.z1 - b.z1).map((slab) => ({ path: toSvgPath(slab.region), color: slab.color }))
+      : [];
     // fontTick: os contornos de texto só existem depois que a fonte chega.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [design, params.frameWidth, params.stringSpacing, fontTick]);
+  }, [model, design, params, fontTick]);
 
   // Linha fina é conta pesada; só roda com o arrasto parado.
   const thin = useMemo(
-    () => (showThin && !draft ? thinParts(scene.region, MIN_LINE) : []),
-    [showThin, draft, scene.region],
+    () => (showThin && !draft ? thinParts(designRegion(design), MIN_LINE) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [showThin, draft, design, fontTick],
   );
 
   const localPaths = useRef(new Map<string, string>());
   function pathOf(object: DesignObject): string {
-    const key =
-      object.kind === "text"
-        ? `t|${object.fontUrl}|${object.text}|${fontTick}`
-        : object.kind === "shape"
-          ? `s|${object.shape}`
-          : object.kind === "icon"
-            ? `i|${object.icon}`
-            : `v|${object.id}`;
+    let key: string;
+    switch (object.kind) {
+      case "text":
+        key = `t|${object.fontUrl}|${object.text}|${fontTick}`;
+        break;
+      case "shape":
+        key = `s|${object.shape}`;
+        break;
+      case "icon":
+        key = `i|${object.icon}`;
+        break;
+      case "qr":
+        key = `q|${object.id}|${object.text}`;
+        break;
+      case "image":
+        key = `m|${object.id}|${object.threshold}|${object.invert}`;
+        break;
+      default:
+        key = `v|${object.id}`;
+    }
     let path = localPaths.current.get(key);
     if (path === undefined) {
       path = toSvgPath(localOutline(object));
@@ -350,13 +495,20 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
 
   const handle = 6 / pixelsPerMm;
   const selectedBounds = selected ? localBounds(selected) : null;
+  const colors = { a: String(params.colorA), b: String(params.colorB) };
 
   function saveAsModel() {
-    const name = window.prompt("Nome do modelo:", describeObject(committed.objects[0] ?? ({ kind: "shape" } as DesignObject)));
+    const first = committed.objects[0];
+    const name = window.prompt("Nome do modelo:", first ? describeObject(first) : title);
     if (!name?.trim()) return;
     const next = [{ id: newId(), name: name.trim(), design: committed }, ...saved];
+    try {
+      storeSavedDesigns(next);
+    } catch {
+      showToast("O navegador está sem espaço para guardar mais modelos. Exclua algum de “Meus”.", "error");
+      return;
+    }
     setSaved(next);
-    storeSavedDesigns(next);
     setTab("mine");
     showToast("Modelo salvo neste navegador.", "success");
   }
@@ -367,34 +519,66 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
     storeSavedDesigns(next);
   }
 
-  /** Aplica um modelo, com ids novos para não colidir com o que já estava selecionado. */
-  function applyDesign(next: Design) {
-    commit({ ...next, objects: next.objects.map((object) => ({ ...object, id: newId() })) });
+  /** Troca os objetos pelos de um modelo, com ids novos e sem mexer no formato nem na mesa. */
+  function applyObjects(objects: DesignObject[]) {
+    commit({ ...committed, objects: objects.map((object) => ({ ...object, id: newId() })) });
     setSelectedId(null);
   }
 
-  // Os modelos prontos são montados uma vez; refazer a cada render recriaria as miniaturas à toa.
+  // Tamanho de referência dos modelos prontos: a peça em uso, ou dois terços da mesa.
+  const reference = model.formats ? committed.format.size : Math.round(bed * 0.66);
   const presetSamples = useMemo(
     () =>
       defaultFont
-        ? PRESETS.map((preset) => ({ preset, sample: preset.build({ url: defaultFont.fileUrl, name: defaultFont.name }) }))
+        ? PRESETS.map((preset) => ({
+            preset,
+            objects: preset.objects({ font: { url: defaultFont.fileUrl, name: defaultFont.name }, text: exampleText, s: reference }),
+          }))
         : [],
-    [defaultFont],
+    [defaultFont, exampleText, reference],
+  );
+  // As miniaturas usam o formato e a borda do desenho atual, e só refazem quando eles mudam.
+  const { format: currentFormat, border: currentBorder } = committed;
+  const presetDesigns = useMemo(
+    () =>
+      presetSamples.map(({ preset, objects }) => ({
+        preset,
+        objects,
+        design: { format: currentFormat, border: currentBorder, objects } as Design,
+      })),
+    [presetSamples, currentFormat, currentBorder],
+  );
+  const savedDesigns = useMemo(
+    () =>
+      saved.map((item) => ({
+        item,
+        design: { format: currentFormat, border: currentBorder, objects: item.design.objects } as Design,
+      })),
+    [saved, currentFormat, currentBorder],
   );
 
   const gridLines = [];
   if (showGrid) {
-    for (let value = -BED / 2; value <= BED / 2; value += 10) gridLines.push(value);
+    for (let value = -bed / 2; value <= bed / 2 + 0.01; value += 10) gridLines.push(value);
   }
+
+  const measured = measure ? Math.hypot(measure.to[0] - measure.from[0], measure.to[1] - measure.from[1]) : 0;
 
   return (
     <div className="st-editor" role="dialog" aria-modal="true" aria-label="Editor de desenho">
       <header className="st-editor-top">
         <div className="st-editor-title">
-          <strong>Seu desenho</strong>
-          <span>
-            Mesa {BED} × {BED} mm
-          </span>
+          <strong>{title}</strong>
+          <label>
+            Mesa
+            <select value={bed} onChange={(event) => commit({ ...committed, bed: Number(event.target.value) })}>
+              {BED_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size} × {size} mm
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <label className="st-toggle st-editor-thin">
           <input type="checkbox" checked={showThin} onChange={(event) => setShowThin(event.target.checked)} />
@@ -420,9 +604,25 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
         </div>
       </header>
 
-      {/* Faixa de propriedades do objeto selecionado */}
+      {/* Faixa de propriedades: da ferramenta em uso ou do objeto selecionado */}
       <div className="st-props">
-        {!selected ? (
+        {tool === "measure" ? (
+          <span className="st-muted">
+            {measure && measured > 0.05 ? (
+              <>
+                <strong className="st-measure-value">{mmText(measured)} mm</strong> · horizontal{" "}
+                {mmText(Math.abs(measure.to[0] - measure.from[0]))} mm · vertical{" "}
+                {mmText(Math.abs(measure.to[1] - measure.from[1]))} mm
+              </>
+            ) : (
+              "Régua: clique e arraste na mesa para medir uma distância. Esc sai da régua."
+            )}
+          </span>
+        ) : tool === "fill" ? (
+          <span className="st-muted">
+            Balde: clique dentro de uma área fechada do desenho para preencher. Esc sai do balde.
+          </span>
+        ) : !selected ? (
           <span className="st-muted">Selecione um objeto para editar, ou adicione um pela barra à esquerda.</span>
         ) : (
           <>
@@ -454,6 +654,46 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
                       </option>
                     ))}
                   </select>
+                </label>
+              </>
+            )}
+            {selected.kind === "qr" && (
+              <label className="st-prop st-prop-text">
+                Conteúdo do QR code
+                <input
+                  value={selected.text}
+                  maxLength={300}
+                  onChange={(event) => {
+                    const text = event.target.value;
+                    try {
+                      patchObject(selected.id, { text, polys: text.trim() ? qrToPolys(text) : selected.polys }, "qr");
+                    } catch {
+                      showToast("Esse conteúdo é longo demais para um QR code.", "error");
+                    }
+                  }}
+                />
+              </label>
+            )}
+            {selected.kind === "image" && (
+              <>
+                <label className="st-prop st-prop-range">
+                  {selected.alpha ? "Limiar da transparência" : "Limiar (claro ↔ escuro)"}
+                  <input
+                    type="range"
+                    min={10}
+                    max={245}
+                    step={5}
+                    value={selected.threshold}
+                    onChange={(event) => void retrace(selected, { threshold: Number(event.target.value) })}
+                  />
+                </label>
+                <label className="st-toggle">
+                  <input
+                    type="checkbox"
+                    checked={selected.invert}
+                    onChange={(event) => void retrace(selected, { invert: event.target.checked })}
+                  />
+                  Inverter
                 </label>
               </>
             )}
@@ -515,8 +755,12 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
           <button type="button" onClick={addText}>
             <span aria-hidden="true">T</span>Texto
           </button>
-          <button type="button" onClick={() => fileRef.current?.click()} title="Importar desenho vetorial (SVG)">
-            <span aria-hidden="true">🖼</span>Imagem
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} title="PNG, JPG ou SVG">
+            <span aria-hidden="true">🖼</span>
+            {busy ? "Lendo..." : "Imagem"}
+          </button>
+          <button type="button" onClick={addQr}>
+            <span aria-hidden="true">▣</span>QR Code
           </button>
           <button type="button" className={popover === "icons" ? "active" : ""} onClick={() => setPopover(popover === "icons" ? null : "icons")}>
             <span aria-hidden="true">✦</span>Ícones
@@ -524,20 +768,26 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
           <button type="button" className={popover === "shapes" ? "active" : ""} onClick={() => setPopover(popover === "shapes" ? null : "shapes")}>
             <span aria-hidden="true">◍</span>Formas
           </button>
-          <hr />
+          <button type="button" className={tool === "fill" ? "active" : ""} aria-pressed={tool === "fill"} onClick={() => pickTool("fill")}>
+            <span aria-hidden="true">🪣</span>Preencher
+          </button>
+          <button type="button" className={tool === "measure" ? "active" : ""} aria-pressed={tool === "measure"} onClick={() => pickTool("measure")}>
+            <span aria-hidden="true">📐</span>Medir
+          </button>
           <button type="button" className={showGrid ? "active" : ""} aria-pressed={showGrid} onClick={() => setShowGrid(!showGrid)}>
             <span aria-hidden="true">▦</span>Grade
           </button>
+          <hr />
           <button type="button" className={popover === "bed" ? "active" : ""} onClick={() => setPopover(popover === "bed" ? null : "bed")}>
             <span aria-hidden="true">◐</span>Fundo
           </button>
           <input
             ref={fileRef}
             type="file"
-            accept=".svg,image/svg+xml"
+            accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
             className="hidden"
             onChange={(event) => {
-              void importSvg(event.target.files?.[0]);
+              void importImage(event.target.files?.[0]);
               event.target.value = "";
             }}
           />
@@ -550,7 +800,7 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
                   type="button"
                   title={SHAPE_LABELS[kind]}
                   aria-label={SHAPE_LABELS[kind]}
-                  onClick={() => addObject({ id: newId(), kind: "shape", shape: kind, x: 0, y: 0, rotation: 0, size: 30 })}
+                  onClick={() => addObject({ id: newId(), kind: "shape", shape: kind, x: 0, y: 0, rotation: 0, size: Math.round(bed * 0.17) })}
                 >
                   <svg viewBox="-0.6 -0.75 1.2 1.5">
                     <path transform="scale(1,-1)" d={pathOf({ kind: "shape", shape: kind } as DesignObject)} />
@@ -567,7 +817,7 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
                   type="button"
                   title={icon.label}
                   aria-label={icon.label}
-                  onClick={() => addObject({ id: newId(), kind: "icon", icon: icon.key, x: 0, y: 0, rotation: 0, size: 24 })}
+                  onClick={() => addObject({ id: newId(), kind: "icon", icon: icon.key, x: 0, y: 0, rotation: 0, size: Math.round(bed * 0.13) })}
                 >
                   <svg viewBox="-0.6 -0.75 1.2 1.5">
                     <path fillRule="evenodd" transform="scale(1,-1)" d={pathOf({ kind: "icon", icon: icon.key } as DesignObject)} />
@@ -595,43 +845,30 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
           )}
         </nav>
 
-        <div className="st-canvas">
+        <div className={`st-canvas st-tool-${tool}`}>
           <svg
             ref={svgRef}
             viewBox={`${-view / 2} ${-view / 2} ${view} ${view}`}
-            onPointerDown={() => {
-              setSelectedId(null);
-              setPopover(null);
-            }}
+            onPointerDown={onCanvasDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
             onWheel={(event) => setZoom((value) => Math.min(4, Math.max(0.5, value * (event.deltaY < 0 ? 1.1 : 0.9))))}
           >
-            <defs>
-              <clipPath id="st-inner">
-                <path d={scene.inner} clipRule="evenodd" />
-              </clipPath>
-            </defs>
             <g transform="scale(1,-1)" fillRule="evenodd">
-              <rect x={-BED / 2} y={-BED / 2} width={BED} height={BED} fill={bedColor} rx={2} />
+              <rect x={-bed / 2} y={-bed / 2} width={bed} height={bed} fill={bedColor} rx={2} />
               {gridLines.map((value) => (
-                <g key={value} stroke="rgba(0,0,0,.09)" strokeWidth={value === 0 ? 0.35 : 0.15}>
-                  <line x1={value} y1={-BED / 2} x2={value} y2={BED / 2} />
-                  <line x1={-BED / 2} y1={value} x2={BED / 2} y2={value} />
+                <g key={value} stroke="rgba(0,0,0,.09)" strokeWidth={Math.abs(value) < 0.01 ? 0.35 : 0.15}>
+                  <line x1={value} y1={-bed / 2} x2={value} y2={bed / 2} />
+                  <line x1={-bed / 2} y1={value} x2={bed / 2} y2={value} />
                 </g>
               ))}
 
-              {/* Fios, só para orientar onde o desenho vai se apoiar */}
-              {scene.innerBounds && (
-                <g clipPath="url(#st-inner)" stroke={params.stringColor} strokeWidth={params.stringWidth}>
-                  {scene.strings.map((x) => (
-                    <line key={x} x1={x} y1={scene.innerBounds!.minY} x2={x} y2={scene.innerBounds!.maxY} />
-                  ))}
-                </g>
-              )}
-              <path d={scene.frame} fill={params.frameColor} />
-              <path d={scene.border} fill={params.frameColor} />
+              <g pointerEvents="none">
+                {piece.map((slab, index) => (
+                  <path key={index} d={slab.path} fill={colors[slab.color]} />
+                ))}
+              </g>
 
               {design.objects.map((object) => {
                 const bounds = localBounds(object);
@@ -652,12 +889,14 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
                         fill="transparent"
                       />
                     )}
+                    {/* O objeto inteiro, por cima da peça: mostra também o que a peça cortou fora. */}
                     <path
                       transform={`scale(${object.size})`}
                       d={pathOf(object)}
-                      fill={params.stringColor}
-                      stroke="rgba(0,0,0,.4)"
-                      strokeWidth={0.6}
+                      fill={colors.b}
+                      fillOpacity={0.28}
+                      stroke="rgba(0,0,0,.45)"
+                      strokeWidth={0.7}
                       vectorEffect="non-scaling-stroke"
                     />
                   </g>
@@ -715,7 +954,27 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
                   ))}
                 </g>
               )}
+
+              {measure && measured > 0.05 && (
+                <g pointerEvents="none" stroke="#ff9f0a" strokeWidth={2 / pixelsPerMm}>
+                  <line x1={measure.from[0]} y1={measure.from[1]} x2={measure.to[0]} y2={measure.to[1]} />
+                  <circle cx={measure.from[0]} cy={measure.from[1]} r={3 / pixelsPerMm} fill="#ff9f0a" />
+                  <circle cx={measure.to[0]} cy={measure.to[1]} r={3 / pixelsPerMm} fill="#ff9f0a" />
+                </g>
+              )}
             </g>
+            {/* O rótulo fica fora do grupo espelhado, senão o texto sai de cabeça para baixo. */}
+            {measure && measured > 0.05 && (
+              <text
+                className="st-measure-label"
+                x={(measure.from[0] + measure.to[0]) / 2}
+                y={-(measure.from[1] + measure.to[1]) / 2 - 8 / pixelsPerMm}
+                fontSize={13 / pixelsPerMm}
+                textAnchor="middle"
+              >
+                {mmText(measured)} mm
+              </text>
+            )}
           </svg>
           <div className="st-zoom">
             <button type="button" onClick={() => setZoom((value) => Math.max(0.5, value / 1.25))} aria-label="Afastar">
@@ -737,7 +996,14 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
             <ul>
               {[...design.objects].reverse().map((object) => (
                 <li key={object.id} className={object.id === selectedId ? "active" : ""}>
-                  <button type="button" className="st-layer-name" onClick={() => setSelectedId(object.id)}>
+                  <button
+                    type="button"
+                    className="st-layer-name"
+                    onClick={() => {
+                      setTool("select");
+                      setSelectedId(object.id);
+                    }}
+                  >
                     {describeObject(object)}
                   </button>
                   <button type="button" onClick={() => reorder(object.id, 1)} aria-label="Trazer para frente" title="Para frente">
@@ -754,79 +1020,83 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
             </ul>
           </div>
 
-          <div className="st-layer">
-            <h3>Borda do desenho</h3>
-            <label className="st-toggle">
-              <input
-                type="checkbox"
-                checked={design.border.enabled}
-                onChange={(event) => commit({ ...committed, border: { ...committed.border, enabled: event.target.checked } })}
-              />
-              Engordar o desenho
-            </label>
-            <p className="st-muted">Junta letras e pingos numa peça só e dá mais área para os fios segurarem.</p>
-            {design.border.enabled && (
+          {model.usesBorder && (
+            <div className="st-layer">
+              <h3>Borda do desenho</h3>
+              <label className="st-toggle">
+                <input
+                  type="checkbox"
+                  checked={design.border.enabled}
+                  onChange={(event) => commit({ ...committed, border: { ...committed.border, enabled: event.target.checked } })}
+                />
+                Engordar o desenho
+              </label>
+              <p className="st-muted">Junta letras e pingos numa peça só, numa segunda cor por baixo.</p>
+              {design.border.enabled && (
+                <label className="st-prop st-prop-num">
+                  Largura (mm)
+                  <input
+                    type="number"
+                    min={0.4}
+                    max={6}
+                    step={0.2}
+                    value={design.border.width}
+                    onChange={(event) =>
+                      commit(
+                        {
+                          ...committed,
+                          border: { ...committed.border, width: Math.min(6, Math.max(0.4, parseFloat(event.target.value) || 0.4)) },
+                        },
+                        "border:width",
+                      )
+                    }
+                  />
+                </label>
+              )}
+            </div>
+          )}
+
+          {model.formats && (
+            <div className="st-layer">
+              <h3>Formato</h3>
+              <div className="st-formats">
+                {model.formats.map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    className={design.format.kind === kind ? "active" : ""}
+                    title={SHAPE_LABELS[kind]}
+                    aria-label={SHAPE_LABELS[kind]}
+                    aria-pressed={design.format.kind === kind}
+                    onClick={() => commit({ ...committed, format: { ...committed.format, kind } })}
+                  >
+                    <svg viewBox="-0.6 -0.75 1.2 1.5">
+                      <path transform="scale(1,-1)" d={pathOf({ kind: "shape", shape: kind } as DesignObject)} />
+                    </svg>
+                  </button>
+                ))}
+              </div>
               <label className="st-prop st-prop-num">
                 Largura (mm)
                 <input
                   type="number"
-                  min={0.4}
-                  max={6}
-                  step={0.2}
-                  value={design.border.width}
+                  min={20}
+                  max={bed}
+                  step={5}
+                  value={design.format.size}
                   onChange={(event) =>
                     commit(
                       {
                         ...committed,
-                        border: { ...committed.border, width: Math.min(6, Math.max(0.4, parseFloat(event.target.value) || 0.4)) },
+                        format: { ...committed.format, size: Math.min(bed, Math.max(20, parseFloat(event.target.value) || 20)) },
                       },
-                      "border:width",
+                      "format:size",
                     )
                   }
                 />
               </label>
-            )}
-          </div>
-
-          <div className="st-layer">
-            <h3>Formato</h3>
-            <div className="st-formats">
-              {FORMAT_KINDS.map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  className={design.format.kind === kind ? "active" : ""}
-                  title={SHAPE_LABELS[kind]}
-                  aria-label={SHAPE_LABELS[kind]}
-                  aria-pressed={design.format.kind === kind}
-                  onClick={() => commit({ ...committed, format: { ...committed.format, kind } })}
-                >
-                  <svg viewBox="-0.6 -0.75 1.2 1.5">
-                    <path transform="scale(1,-1)" d={pathOf({ kind: "shape", shape: kind } as DesignObject)} />
-                  </svg>
-                </button>
-              ))}
             </div>
-            <label className="st-prop st-prop-num">
-              Largura (mm)
-              <input
-                type="number"
-                min={40}
-                max={BED}
-                step={5}
-                value={design.format.size}
-                onChange={(event) =>
-                  commit(
-                    {
-                      ...committed,
-                      format: { ...committed.format, size: Math.min(BED, Math.max(40, parseFloat(event.target.value) || 40)) },
-                    },
-                    "format:size",
-                  )
-                }
-              />
-            </label>
-          </div>
+          )}
         </section>
 
         <aside className="st-models">
@@ -848,9 +1118,9 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
           </div>
           <div className="st-models-list">
             {tab === "presets" &&
-              presetSamples.map(({ preset, sample }) => (
-                <button key={preset.key} type="button" className="st-model" onClick={() => applyDesign(sample)}>
-                  <DesignThumb design={sample} frameWidth={params.frameWidth} frameColor={params.frameColor} stringColor={params.stringColor} />
+              presetDesigns.map(({ preset, objects, design: sample }) => (
+                <button key={preset.key} type="button" className="st-model" onClick={() => applyObjects(objects)}>
+                  <ModelThumb model={model} design={sample} params={params} />
                   <span>{preset.label}</span>
                 </button>
               ))}
@@ -858,10 +1128,10 @@ export function DesignEditor({ initial, fonts, params, onCancel, onUse }: Editor
               <p className="st-muted">Nenhum modelo salvo. Use “Salvar modelo” para guardar o desenho atual neste navegador.</p>
             )}
             {tab === "mine" &&
-              saved.map((item) => (
+              savedDesigns.map(({ item, design: sample }) => (
                 <div key={item.id} className="st-model">
-                  <button type="button" className="st-model-open" onClick={() => applyDesign(item.design)}>
-                    <DesignThumb design={item.design} frameWidth={params.frameWidth} frameColor={params.frameColor} stringColor={params.stringColor} />
+                  <button type="button" className="st-model-open" onClick={() => applyObjects(item.design.objects)}>
+                    <ModelThumb model={model} design={sample} params={params} />
                     <span>{item.name}</span>
                   </button>
                   <button type="button" className="st-model-delete" onClick={() => deleteSaved(item.id)} aria-label={`Excluir ${item.name}`}>

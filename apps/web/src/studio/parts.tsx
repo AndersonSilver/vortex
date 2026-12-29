@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ensureFont, fontReady, formatOutline, objectOutline, type Design } from "./design";
-import { boundsOf, offset, subtract, toSvgPath, union } from "./geometry";
+import { ensureFont, fontReady, type Design } from "./design";
+import { boundsOf, toSvgPath } from "./geometry";
+import type { Params, StudioModel } from "./models";
 
 /**
  * Garante que as fontes dos textos do desenho estejam na memória. Devolve um contador que muda
@@ -26,37 +27,28 @@ export function useDesignFonts(design: Design | null): number {
   return tick;
 }
 
-/** Miniatura do desenho: a moldura, a borda e os objetos, nas cores da peça. */
-export function DesignThumb({
-  design,
-  frameWidth,
-  frameColor,
-  stringColor,
-}: {
-  design: Design;
-  frameWidth: number;
-  frameColor: string;
-  stringColor: string;
-}) {
+/**
+ * Miniatura da peça vista de cima, feita das mesmas fatias que viram o arquivo: o que aparece
+ * aqui é o que sai da impressora, nas cores escolhidas.
+ */
+export function ModelThumb({ model, design, params }: { model: StudioModel; design: Design; params: Params }) {
   const fontTick = useDesignFonts(design);
-  const paths = useMemo(() => {
-    const outline = formatOutline(design);
-    const bounds = boundsOf(outline);
-    if (!bounds) return null;
-    const drawn = union(design.objects.flatMap(objectOutline));
+  const drawing = useMemo(() => {
+    const main = model.build(design, params)?.objects[0];
+    const bounds = main ? boundsOf(main.slabs.flatMap((slab) => slab.region)) : null;
+    if (!main || !bounds) return null;
     return {
       bounds,
-      frame: toSvgPath(subtract(outline, offset(outline, -frameWidth))),
-      border: design.border.enabled ? toSvgPath(offset(drawn, design.border.width)) : "",
-      drawn: toSvgPath(drawn),
+      slabs: [...main.slabs].sort((a, b) => a.z1 - b.z1).map((slab) => ({ path: toSvgPath(slab.region), color: slab.color })),
     };
     // fontTick: os contornos de texto só existem depois que a fonte chega.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [design, frameWidth, fontTick]);
+  }, [model, design, params, fontTick]);
 
-  if (!paths) return null;
-  const { bounds } = paths;
-  const pad = 4;
+  if (!drawing) return <svg className="st-thumb" aria-hidden="true" />;
+  const { bounds } = drawing;
+  const pad = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) * 0.04;
+  const colors = { a: String(params.colorA), b: String(params.colorB) };
   return (
     <svg
       className="st-thumb"
@@ -64,9 +56,9 @@ export function DesignThumb({
       aria-hidden="true"
     >
       <g transform="scale(1,-1)" fillRule="evenodd">
-        <path d={paths.frame} fill={frameColor} />
-        <path d={paths.border} fill={frameColor} />
-        <path d={paths.drawn} fill={stringColor} stroke="rgba(0,0,0,.35)" strokeWidth={0.25} />
+        {drawing.slabs.map((slab, index) => (
+          <path key={index} d={slab.path} fill={colors[slab.color]} stroke="rgba(0,0,0,.3)" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />
+        ))}
       </g>
     </svg>
   );

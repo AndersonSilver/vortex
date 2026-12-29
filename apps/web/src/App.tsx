@@ -4,7 +4,6 @@ import { Navbar } from "./components/Navbar";
 import { HomePage } from "./pages/HomePage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { PersonalizedShowcasePage } from "./pages/PersonalizedShowcasePage";
-import { PersonalizerPage } from "./pages/PersonalizerPage";
 import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { PaymentPage } from "./pages/PaymentPage";
@@ -35,7 +34,6 @@ import { AdminConsignmentStoresPage } from "./pages/admin/AdminConsignmentStores
 import { AdminConsignmentStorePage } from "./pages/admin/AdminConsignmentStorePage";
 import { AdminConsignmentRequestsPage } from "./pages/admin/AdminConsignmentRequestsPage";
 import { AdminPersonalizedPage } from "./pages/admin/AdminPersonalizedPage";
-import { AdminPersonalizedOrdersPage } from "./pages/admin/AdminPersonalizedOrdersPage";
 import { ConsignadoLayout } from "./pages/consignado/ConsignadoLayout";
 import { ConsignadoDashboardPage } from "./pages/consignado/ConsignadoDashboardPage";
 import { ConsignadoProductsPage } from "./pages/consignado/ConsignadoProductsPage";
@@ -62,8 +60,25 @@ export function App() {
         <Route element={<StorefrontLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/produtos/:slug" element={<ProductDetailPage />} />
-          <Route path="/personalizados" element={<PersonalizedShowcasePage />} />
-          <Route path="/personalizados/:slug" element={<PersonalizerPage />} />
+          {/* Estúdio: ferramenta do dono para gerar arquivo de impressão. Só admin entra. */}
+          <Route
+            path="/personalizados"
+            element={
+              <RequireAdmin>
+                <PersonalizedShowcasePage />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/personalizados/:slug"
+            element={
+              <RequireAdmin>
+                <Suspense fallback={<p className="pz-empty">Abrindo o estúdio...</p>}>
+                  <StudioPage />
+                </Suspense>
+              </RequireAdmin>
+            }
+          />
           <Route path="/carrinho" element={<CartPage />} />
           <Route
             path="/checkout"
@@ -87,16 +102,6 @@ export function App() {
               <RequireAuth>
                 <SuccessPage />
               </RequireAuth>
-            }
-          />
-          <Route
-            path="/estudio"
-            element={
-              <RequireAdmin>
-                <Suspense fallback={<p className="pz-empty">Abrindo o estúdio...</p>}>
-                  <StudioPage />
-                </Suspense>
-              </RequireAdmin>
             }
           />
           <Route path="/entrar" element={<LoginPage />} />
@@ -126,7 +131,6 @@ export function App() {
           <Route path="cupons" element={<AdminCouponsPage />} />
           <Route path="clientes" element={<AdminCustomersPage />} />
           <Route path="personalizados" element={<AdminPersonalizedPage />} />
-          <Route path="encomendas" element={<AdminPersonalizedOrdersPage />} />
           <Route path="orcamentos" element={<AdminQuotesPage />} />
           <Route path="estoque" element={<AdminFilamentsPage />} />
           <Route path="fornecedores" element={<AdminSuppliersPage />} />

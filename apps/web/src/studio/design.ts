@@ -3,6 +3,7 @@
  * moldura), os objetos soltos por cima (texto, formas, ícones, SVG importado) e a borda que
  * engorda o desenho para ele não ficar solto entre os fios.
  */
+import qrcode from "qrcode-generator";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import type { Font } from "three/examples/jsm/loaders/FontLoader.js";
 import { cleanRing, loadFont } from "../components/personalizer/engine";
@@ -11,6 +12,8 @@ import {
   boundsOf,
   fitWidth,
   normalize,
+  offset,
+  rect,
   shape,
   transform,
   union,
@@ -30,6 +33,10 @@ interface BaseObject {
   /** Texto: altura da letra maiúscula. Demais: largura do objeto. Sempre em mm. */
   size: number;
 }
+
+/** Tamanhos de mesa oferecidos, em mm de lado. */
+export const BED_SIZES = [180, 256] as const;
+export const DEFAULT_BED = 180;
 
 export interface TextObject extends BaseObject {
   kind: "text";
@@ -55,11 +62,43 @@ export interface SvgObject extends BaseObject {
   polys: Poly[];
 }
 
-export type DesignObject = TextObject | ShapeObject | IconObject | SvgObject;
+/** QR code: cada quadradinho escuro vira área preenchida. */
+export interface QrObject extends BaseObject {
+  kind: "qr";
+  text: string;
+  polys: Poly[];
+}
+
+/**
+ * Foto ou desenho em PNG/JPG, convertido em silhueta. A imagem reduzida fica guardada junto
+ * para dar para refazer a silhueta com outro limiar sem enviar o arquivo de novo.
+ */
+export interface ImageObject extends BaseObject {
+  kind: "image";
+  name: string;
+  dataUrl: string;
+  /** A imagem tem fundo transparente? Então a silhueta sai da transparência, não do tom. */
+  alpha: boolean;
+  /** 0 a 255: pontos mais escuros que isto viram peça. */
+  threshold: number;
+  /** Troca o que é peça pelo que é vazio. */
+  invert: boolean;
+  polys: Poly[];
+}
+
+/** Área fechada do desenho preenchida com o balde. */
+export interface FillObject extends BaseObject {
+  kind: "fill";
+  polys: Poly[];
+}
+
+export type DesignObject = TextObject | ShapeObject | IconObject | SvgObject | QrObject | ImageObject | FillObject;
 
 export const FORMAT_KINDS: ShapeKind[] = ["heart", "circle", "diamond", "square", "hexagon"];
 
 export interface Design {
+  /** Lado da mesa de impressão, em mm. Ausente em desenho antigo: vale DEFAULT_BED. */
+  bed?: number;
   format: { kind: ShapeKind; /** Largura externa da moldura, em mm. */ size: number };
   objects: DesignObject[];
   border: { enabled: boolean; /** Quanto a borda passa do desenho, em mm. */ width: number };
@@ -159,6 +198,35 @@ export function svgToPolys(svgText: string): Poly[] {
   return fitWidth(union(polys), 1);
 }
 
+/**
+ * Polígonos do QR code do texto dado, com largura 1. Quadradinhos vizinhos são fundidos, então
+ * o resultado são poucas ilhas, não centenas de quadrados soltos.
+ */
+export function qrToPolys(text: string): Poly[] {
+  // Tipo 0 = o menor tamanho que couber; nível M aguenta uns 15% de dano na leitura.
+  const code = qrcode(0, "M");
+  code.addData(text);
+  code.make();
+  const count = code.getModuleCount();
+  const cells: Poly[] = [];
+  for (let row = 0; row < count; row++) {
+    let start = -1;
+    for (let col = 0; col <= count; col++) {
+      const dark = col < count && code.isDark(row, col);
+      if (dark && start < 0) start = col;
+      if (!dark && start >= 0) {
+        // Uma faixa por sequência de quadradinhos escuros da linha. A linha 0 fica no topo.
+        cells.push(rect(start, count - row - 1, col, count - row));
+        start = -1;
+      }
+    }
+  }
+  // Quadradinhos em diagonal se tocam só pela ponta, e ponta com ponta não é sólido nem vazio:
+  // a malha sai com defeito ali. Engordar um fio de cada lado transforma o toque numa ponte
+  // mínima e separa os vazios que se tocavam do mesmo jeito.
+  return fitWidth(offset(cells, 0.04, true), 1);
+}
+
 const iconCache = new Map<string, Poly[]>();
 
 function iconOutline(key: string): Poly[] {
@@ -181,6 +249,9 @@ export function localOutline(object: DesignObject): Poly[] {
     case "icon":
       return iconOutline(object.icon);
     case "svg":
+    case "qr":
+    case "image":
+    case "fill":
       return object.polys;
   }
 }
@@ -221,55 +292,68 @@ export function describeObject(object: DesignObject): string {
     case "icon":
       return ICONS.find((icon) => icon.key === object.icon)?.label ?? "Ícone";
     case "svg":
+    case "image":
       return object.name;
+    case "qr":
+      return "QR code";
+    case "fill":
+      return "Preenchimento";
   }
 }
 
 // ---- Modelos prontos e o que fica guardado no navegador ----
 
+/**
+ * Arranjo pronto de objetos. As medidas saem proporcionais ao tamanho de referência da peça em
+ * uso, então o mesmo arranjo serve num chaveiro de 60 mm e numa moldura de 150 mm.
+ */
 export interface DesignPreset {
   key: string;
   label: string;
-  build: (font: { url: string; name: string }) => Design;
+  objects: (context: { font: { url: string; name: string }; text: string; s: number }) => DesignObject[];
 }
 
-const nameOn = (kind: ShapeKind, size: number, textSize: number, y = 0): DesignPreset["build"] => (font) => ({
-  format: { kind, size },
-  objects: [
-    { id: newId(), kind: "text", text: "Maria", fontUrl: font.url, fontName: font.name, x: 0, y, rotation: 0, size: textSize },
-  ],
-  border: { enabled: true, width: 1.6 },
-});
+const at = (x: number, y: number, size: number, rotation = 0) => ({ id: newId(), x, y, size, rotation });
 
 export const PRESETS: DesignPreset[] = [
-  { key: "heart-name", label: "Coração com nome", build: nameOn("heart", 150, 26, 6) },
-  { key: "circle-name", label: "Círculo com nome", build: nameOn("circle", 140, 26) },
-  { key: "diamond-name", label: "Losango com nome", build: nameOn("diamond", 130, 20) },
   {
-    key: "heart-hearts",
-    label: "Nome com corações",
-    build: (font) => ({
-      format: { kind: "heart", size: 150 },
-      objects: [
-        { id: newId(), kind: "text", text: "Maria", fontUrl: font.url, fontName: font.name, x: 0, y: 4, rotation: 0, size: 24 },
-        { id: newId(), kind: "icon", icon: "heart", x: -34, y: 32, rotation: 15, size: 14 },
-        { id: newId(), kind: "icon", icon: "heart", x: 36, y: 30, rotation: -12, size: 11 },
-        { id: newId(), kind: "icon", icon: "heart", x: 2, y: -28, rotation: 0, size: 12 },
-      ],
-      border: { enabled: true, width: 1.6 },
-    }),
+    key: "name",
+    label: "Só o nome",
+    objects: ({ font, text, s }) => [{ kind: "text", text, fontUrl: font.url, fontName: font.name, ...at(0, 0, s * 0.17) }],
   },
   {
-    key: "square-star",
-    label: "Quadro com estrela",
-    build: (font) => ({
-      format: { kind: "square", size: 130 },
-      objects: [
-        { id: newId(), kind: "icon", icon: "star", x: 0, y: 22, rotation: 0, size: 34 },
-        { id: newId(), kind: "text", text: "Davi", fontUrl: font.url, fontName: font.name, x: 0, y: -22, rotation: 0, size: 22 },
-      ],
-      border: { enabled: true, width: 1.6 },
-    }),
+    key: "name-hearts",
+    label: "Nome com corações",
+    objects: ({ font, text, s }) => [
+      { kind: "text", text, fontUrl: font.url, fontName: font.name, ...at(0, s * 0.02, s * 0.16) },
+      { kind: "icon", icon: "heart", ...at(-s * 0.22, s * 0.2, s * 0.09, 15) },
+      { kind: "icon", icon: "heart", ...at(s * 0.23, s * 0.19, s * 0.07, -12) },
+      { kind: "icon", icon: "heart", ...at(0, -s * 0.17, s * 0.08) },
+    ],
+  },
+  {
+    key: "star-name",
+    label: "Estrela e nome",
+    objects: ({ font, text, s }) => [
+      { kind: "icon", icon: "star", ...at(0, s * 0.15, s * 0.2) },
+      { kind: "text", text, fontUrl: font.url, fontName: font.name, ...at(0, -s * 0.13, s * 0.14) },
+    ],
+  },
+  {
+    key: "two-lines",
+    label: "Duas linhas",
+    objects: ({ font, text, s }) => [
+      { kind: "text", text: "Sr. & Sra.", fontUrl: font.url, fontName: font.name, ...at(0, s * 0.11, s * 0.11) },
+      { kind: "text", text, fontUrl: font.url, fontName: font.name, ...at(0, -s * 0.1, s * 0.15) },
+    ],
+  },
+  {
+    key: "paw-name",
+    label: "Patinha e nome",
+    objects: ({ font, text, s }) => [
+      { kind: "icon", icon: "paw", ...at(-s * 0.24, 0, s * 0.16, 12) },
+      { kind: "text", text, fontUrl: font.url, fontName: font.name, ...at(s * 0.1, 0, s * 0.13) },
+    ],
   },
 ];
 

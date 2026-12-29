@@ -48,6 +48,21 @@ export function normalize(outer: Ring, holes: Ring[] = []): Poly {
   };
 }
 
+/** O ponto está dentro do contorno? Conta cruzamentos de uma semirreta horizontal. */
+export function insideRing([px, py]: Point, ring: Ring): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** O ponto está na área da região (dentro do contorno e fora dos furos)? */
+export const insidePoly = (point: Point, poly: Poly): boolean =>
+  insideRing(point, poly.outer) && !poly.holes.some((hole) => insideRing(point, hole));
+
 export function area(polys: Poly[]): number {
   return polys.reduce(
     (total, poly) => total + signedArea(poly.outer) + poly.holes.reduce((sum, hole) => sum + signedArea(hole), 0),
@@ -117,6 +132,9 @@ function fromTree(tree: ClipperNamespace.PolyTree): Poly[] {
 
 function run(type: ClipperNamespace.ClipType, subject: Poly[], clip: Poly[]): Poly[] {
   const clipper = new ClipperLib.Clipper();
+  // Contorno que encosta nele mesmo num ponto (dois quadradinhos de QR code em diagonal) sai
+  // como dois contornos separados. Sem isso a malha da peça nasce com defeito nesse ponto.
+  clipper.StrictlySimple = true;
   clipper.AddPaths(toPaths(subject), ClipperLib.PolyType.ptSubject, true);
   if (clip.length) clipper.AddPaths(toPaths(clip), ClipperLib.PolyType.ptClip, true);
   const tree = new ClipperLib.PolyTree();
@@ -132,12 +150,16 @@ export const subtract = (a: Poly[], b: Poly[]): Poly[] => (a.length ? run(Clippe
 export const intersect = (a: Poly[], b: Poly[]): Poly[] =>
   a.length && b.length ? run(ClipperLib.ClipType.ctIntersection, a, b) : [];
 
-/** Engorda (delta positivo) ou afina (negativo) a região, em milímetros, com cantos arredondados. */
-export function offset(polys: Poly[], delta: number): Poly[] {
+/**
+ * Engorda (delta positivo) ou afina (negativo) a região, em milímetros. Os cantos saem
+ * arredondados, ou vivos com `sharp` (para o que é feito de quadradinhos, como QR code).
+ */
+export function offset(polys: Poly[], delta: number, sharp = false): Poly[] {
   if (polys.length === 0) return [];
   if (delta === 0) return union(polys);
   const offsetter = new ClipperLib.ClipperOffset(2, 0.02 * SCALE);
-  offsetter.AddPaths(toPaths(union(polys)), ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
+  const join = sharp ? ClipperLib.JoinType.jtMiter : ClipperLib.JoinType.jtRound;
+  offsetter.AddPaths(toPaths(union(polys)), join, ClipperLib.EndType.etClosedPolygon);
   const tree = new ClipperLib.PolyTree();
   offsetter.Execute(tree, delta * SCALE);
   return fromTree(tree);
@@ -145,13 +167,13 @@ export function offset(polys: Poly[], delta: number): Poly[] {
 
 /**
  * Partes do desenho mais finas que `minWidth`. Afinar e engordar de volta apaga o que era
- * estreito demais; o que sumiu é a linha fina. Sobra um contorno de fração de milímetro em
- * volta de tudo por arredondamento, por isso o resultado é afinado um fio antes de voltar.
+ * estreito demais; o que sumiu é a linha fina. Todo canto vivo também perde uma lasquinha nesse
+ * vaivém, sem ser linha fina de verdade; por isso só conta o que tem área que se enxerga.
  */
 export function thinParts(polys: Poly[], minWidth: number): Poly[] {
   const region = union(polys);
-  const opened = offset(offset(region, -minWidth / 2), minWidth / 2 + 0.05);
-  return offset(subtract(region, opened), -0.02);
+  const opened = offset(offset(region, -minWidth / 2), minWidth / 2 + 0.02);
+  return subtract(region, opened).filter((part) => area([part]) > 0.12);
 }
 
 // ---- Formas prontas (largura 1, centradas) ----
@@ -163,8 +185,15 @@ function regular(sides: number, rotation = 0): Ring {
   });
 }
 
-/** Arredonda os cantos: afina e engorda pelo mesmo raio. */
-const rounded = (ring: Ring, radius: number): Poly[] => offset(offset([normalize(ring)], -radius), radius);
+/**
+ * Arredonda os cantos: afina e engorda pelo mesmo raio. A conta é feita com a forma ampliada 100
+ * vezes, porque o arredondamento tem precisão fixa em milímetros e, numa forma de largura 1, o
+ * canto sairia chanfrado em vez de curvo.
+ */
+function rounded(ring: Ring, radius: number): Poly[] {
+  const big = mapPoints([normalize(ring)], ([x, y]) => [x * 100, y * 100]);
+  return mapPoints(offset(offset(big, -radius * 100), radius * 100), ([x, y]) => [x / 100, y / 100]);
+}
 
 export const SHAPES = {
   circle: () => [normalize(regular(96))],
