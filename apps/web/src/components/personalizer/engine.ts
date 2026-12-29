@@ -427,7 +427,7 @@ export class PreviewEngine {
     const sphere = new Box3().setFromObject(this.piece).getBoundingSphere(new Sphere());
     const vertical = (this.camera.fov * Math.PI) / 180;
     const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
-    const distance = (sphere.radius / Math.sin(Math.min(vertical, horizontal) / 2)) * 1.04;
+    const distance = (sphere.radius / Math.sin(Math.min(vertical, horizontal) / 2)) * 1.1;
 
     this.controls.target.copy(sphere.center);
     this.controls.minDistance = distance * 0.55;

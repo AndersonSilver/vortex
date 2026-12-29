@@ -131,8 +131,13 @@ function Personalizer({ product }: { product: PersonalizedProductDetailDTO }) {
         />
       </div>
 
+      {/* No computador isto é o painel da direita: cabeçalho fixo, opções que rolam e a compra presa embaixo. */}
       <div className="pz-controls">
-        <h1 className="pz-title">{product.name}</h1>
+        <div className="pz-panel-head">
+          <span className="pz-panel-tag">Personalize</span>
+          <h1 className="pz-title">{product.name}</h1>
+        </div>
+        <div className="pz-panel-body">
         {product.description && <p className="pz-desc">{product.description}</p>}
 
         {product.textFields.map((field, index) => {
@@ -247,6 +252,8 @@ function Personalizer({ product }: { product: PersonalizedProductDetailDTO }) {
             ))}
           </div>
         )}
+
+        </div>
 
         <div className="pz-buy">
           {sent && (

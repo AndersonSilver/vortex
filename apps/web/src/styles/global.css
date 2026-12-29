@@ -3663,45 +3663,153 @@ footer {
   font-weight: 700;
 }
 
+.pz-panel-tag {
+  display: block;
+  font-size: 0.7rem;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--cyan);
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+/*
+ * No computador a página vira uma bancada: a peça ocupa a tela inteira e as opções ficam num
+ * painel à direita, com a compra presa no pé do painel. A página não rola; quem rola é o painel.
+ */
 @media (min-width: 900px) {
   .pz-page {
-    padding: 2rem 2rem 4rem;
+    --pz-panel: clamp(360px, 31vw, 440px);
+    position: relative;
+    max-width: none;
+    height: calc(100dvh - 64px);
+    padding: 0;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at calc((100% - var(--pz-panel)) / 2) 42%, #2e2e4c 0%, rgba(19, 19, 29, 0) 62%),
+      linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px) 0 0 / 44px 44px,
+      linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px) 0 0 / 44px 44px,
+      #11111a;
+  }
+  .pz-page .back-link {
+    position: absolute;
+    top: 1.1rem;
+    left: 1.25rem;
+    z-index: 4;
+    margin: 0;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    background: rgba(10, 10, 15, 0.72);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(6px);
+    transition: 0.2s;
+  }
+  .pz-page .back-link:hover {
+    color: var(--text);
+    border-color: var(--purple);
+  }
+  .pz-page > .pz-empty {
+    padding-top: 30vh;
   }
   .pz-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: 3rem;
-    align-items: start;
+    height: 100%;
   }
+  /* A peça fica centrada no espaço que sobra à esquerda do painel, não atrás dele. */
   .pz-preview-col {
-    top: 88px;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: calc(var(--pz-panel) + 1rem);
     margin: 0;
     padding: 0;
     background: none;
   }
   .pz-stage {
-    height: min(64vh, 540px);
+    height: 100%;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+  }
+  .pz-stage-chip {
+    font-size: 0.8rem;
+    padding: 0.35rem 0.8rem;
+  }
+  .pz-stage-size {
+    left: 1.25rem;
+    bottom: 1.25rem;
+  }
+  .pz-stage-hint {
+    right: 1.25rem;
+    bottom: 1.25rem;
+  }
+  .pz-stage-example {
+    top: 4rem;
+    left: 1.25rem;
   }
   .pz-controls {
-    padding-top: 0;
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    width: var(--pz-panel);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+  }
+  .pz-panel-head {
+    padding: 1.25rem 1.5rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, rgba(108, 59, 255, 0.16), rgba(0, 212, 255, 0.05));
   }
   .pz-title {
-    font-size: 1.6rem;
+    font-size: 1.2rem;
+    line-height: 1.35;
+    margin-bottom: 0;
+  }
+  .pz-panel-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1.25rem 1.5rem 0.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
   .pz-input {
-    scroll-margin-top: 100px;
-  }
-  .pz-fonts {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    scroll-margin-top: 1rem;
   }
   .pz-buy {
     position: static;
-    margin: 1.5rem 0 0;
-    padding: 1.25rem;
-    border: 1px solid var(--border);
-    border-radius: 14px;
+    margin: 0;
+    padding: 1rem 1.5rem 1.1rem;
     background: var(--bg2);
     backdrop-filter: none;
+    border-top: 1px solid var(--border);
+  }
+  .pz-buy-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+  .pz-price {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .pz-price span {
+    font-size: 0.78rem;
+  }
+  .pz-price strong {
+    font-size: 1.5rem;
+  }
+  .pz-whatsapp {
+    padding: 1rem;
   }
 }
 
