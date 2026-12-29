@@ -49,8 +49,10 @@ Há seis tipos de peça: moldura com fios e base, letreiro recortado, recorte em
 placa com relevo, chaveiro com relevo e topo de bolo. O código fica em `apps/web/src/studio`:
 
 - `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
-- `design.ts`: o desenho que o editor produz. `trace.ts`: imagem em silhueta.
+- `design.ts`: o desenho que o editor produz. `trace.ts`: separa PNG/JPG em cores chapadas e
+  contorna cada uma; `ImportImageDialog.tsx` é a tela onde isso é ajustado.
 - `models.ts`: os tipos de peça. Cada um devolve fatias (uma região e o intervalo de altura).
+  Fatia tem cor "a" ou "b" (as duas da bancada) ou uma cor fixa, vinda de imagem importada.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
 
 Tipo de peça novo é uma entrada em `models.ts` e um valor em `PREVIEW_TEMPLATES`. O projeto em

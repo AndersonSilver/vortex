@@ -15,6 +15,7 @@ import {
   offset,
   rect,
   shape,
+  subtract,
   transform,
   union,
   type Bounds,
@@ -69,21 +70,23 @@ export interface QrObject extends BaseObject {
   polys: Poly[];
 }
 
+/** Uma cor da imagem importada. */
+export interface ImageLayer {
+  /** Cor própria da camada. `null` = segue a cor do desenho escolhida na bancada. */
+  hex: string | null;
+  polys: Poly[];
+}
+
 /**
- * Foto ou desenho em PNG/JPG, convertido em silhueta. A imagem reduzida fica guardada junto
- * para dar para refazer a silhueta com outro limiar sem enviar o arquivo de novo.
+ * Foto ou desenho em PNG/JPG, separado em áreas de cor chapada na tela de importação. `polys` é
+ * a silhueta inteira (serve de contorno e de área de clique); `layers`, cada cor.
  */
 export interface ImageObject extends BaseObject {
   kind: "image";
   name: string;
-  dataUrl: string;
-  /** A imagem tem fundo transparente? Então a silhueta sai da transparência, não do tom. */
-  alpha: boolean;
-  /** 0 a 255: pontos mais escuros que isto viram peça. */
-  threshold: number;
-  /** Troca o que é peça pelo que é vazio. */
-  invert: boolean;
   polys: Poly[];
+  /** Ausente em imagem importada antes de existir separação por cor: vale a silhueta numa cor só. */
+  layers?: ImageLayer[];
 }
 
 /** Área fechada do desenho preenchida com o balde. */
@@ -281,6 +284,27 @@ export function formatOutline(design: Design): Poly[] {
 /** Todos os objetos fundidos numa região só. */
 export function designRegion(design: Design): Poly[] {
   return union(design.objects.flatMap(objectOutline));
+}
+
+/**
+ * Áreas do desenho que têm cor própria (as camadas das imagens importadas), em mm, uma entrada
+ * por cor. Objeto de cima esconde o que está embaixo, então nenhuma área se sobrepõe a outra.
+ */
+export function designColors(design: Design): { hex: string; region: Poly[] }[] {
+  const byColor = new Map<string, Poly[]>();
+  let covered: Poly[] = [];
+  for (const object of [...design.objects].reverse()) {
+    if (object.kind === "image") {
+      for (const layer of object.layers ?? []) {
+        if (!layer.hex) continue;
+        const placed = transform(layer.polys, object.size, object.rotation, object.x, object.y);
+        const visible = covered.length ? subtract(placed, covered) : union(placed);
+        if (visible.length) byColor.set(layer.hex, [...(byColor.get(layer.hex) ?? []), ...visible]);
+      }
+    }
+    covered = union([...covered, ...objectOutline(object)]);
+  }
+  return [...byColor].map(([hex, region]) => ({ hex, region: union(region) }));
 }
 
 export function describeObject(object: DesignObject): string {

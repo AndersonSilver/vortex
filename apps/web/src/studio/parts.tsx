@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ensureFont, fontReady, type Design } from "./design";
 import { boundsOf, toSvgPath } from "./geometry";
-import type { Params, StudioModel } from "./models";
+import { hexOf, type Params, type StudioModel } from "./models";
 
 /**
  * Garante que as fontes dos textos do desenho estejam na memória. Devolve um contador que muda
@@ -48,7 +48,6 @@ export function ModelThumb({ model, design, params }: { model: StudioModel; desi
   if (!drawing) return <svg className="st-thumb" aria-hidden="true" />;
   const { bounds } = drawing;
   const pad = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) * 0.04;
-  const colors = { a: String(params.colorA), b: String(params.colorB) };
   return (
     <svg
       className="st-thumb"
@@ -57,7 +56,7 @@ export function ModelThumb({ model, design, params }: { model: StudioModel; desi
     >
       <g transform="scale(1,-1)" fillRule="evenodd">
         {drawing.slabs.map((slab, index) => (
-          <path key={index} d={slab.path} fill={colors[slab.color]} stroke="rgba(0,0,0,.3)" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />
+          <path key={index} d={slab.path} fill={hexOf(slab.color, params)} stroke="rgba(0,0,0,.3)" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />
         ))}
       </g>
     </svg>

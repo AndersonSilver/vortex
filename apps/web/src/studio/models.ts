@@ -7,7 +7,7 @@
  * de impressão. Na prévia ela aparece em pé, como vai ficar na estante.
  */
 import type { PreviewTemplate } from "@vortex/shared";
-import { designRegion, formatOutline, newId, type Design } from "./design";
+import { designColors, designRegion, formatOutline, newId, type Design } from "./design";
 import {
   area,
   boundsOf,
@@ -24,14 +24,22 @@ import {
   type ShapeKind,
 } from "./geometry";
 
-export type ColorRole = "a" | "b";
+/**
+ * De que cor é uma fatia: uma das duas cores da bancada ("a" e "b"), ou uma cor fixa em
+ * hexadecimal, que vem das imagens importadas com cores próprias.
+ */
+export type SlabColor = "a" | "b" | `#${string}`;
+
+/** A cor de verdade de uma fatia, dados os ajustes da bancada. */
+export const hexOf = (color: SlabColor, params: Params): string =>
+  color === "a" ? String(params.colorA) : color === "b" ? String(params.colorB) : color;
 export type Params = Record<string, number | boolean | string>;
 
 /** Uma fatia da peça: a região vista de cima e de que altura a que altura ela vai. */
 export interface Slab {
   /** Nome da parte no fatiador. Fatias de mesmo nome formam uma parte só. */
   part: string;
-  color: ColorRole;
+  color: SlabColor;
   region: Poly[];
   z0: number;
   z1: number;
@@ -174,6 +182,25 @@ const baseFields: Field[] = [
 
 const clean = (slabs: Slab[]) => slabs.filter((slab) => slab.region.length > 0 && slab.z1 - slab.z0 > 0.01);
 
+/**
+ * A fatia de cima do desenho, a que aparece. O que tem cor própria (imagem importada em várias
+ * cores) sai numa fatia por cor; o resto sai na cor "b" da bancada. Todas na mesma altura.
+ */
+function paint(part: string, drawn: Poly[], z0: number, z1: number, design: Design): Slab[] {
+  const colored = designColors(design)
+    .map((entry) => ({ hex: entry.hex, region: intersect(entry.region, drawn) }))
+    .filter((entry) => entry.region.length > 0);
+  // Tirar as áreas coloridas deixa lascas de milésimo de milímetro nas emendas, por
+  // arredondamento. Afinar e engordar um fio some com elas sem mexer no resto.
+  const plain = colored.length
+    ? offset(offset(subtract(drawn, colored.flatMap((entry) => entry.region)), -0.02), 0.02)
+    : drawn;
+  return [
+    { part, color: "b", region: plain, z0, z1 },
+    ...colored.map((entry) => ({ part: `${part} ${entry.hex}`, color: entry.hex as SlabColor, region: entry.region, z0, z1 })),
+  ];
+}
+
 // ---- Moldura com fios ----
 
 /** Quanto os fios e a borda do desenho entram na moldura para ficarem presos nela. */
@@ -305,7 +332,7 @@ const stringArt: StudioModel = {
       { part: "Moldura", color: "a", region: subtract(frame, strings), z0: 0, z1: sh },
       { part: "Moldura", color: "a", region: frame, z0: sh, z1: frameDepth },
       { part: "Borda do desenho", color: "a", region: bordered, z0: sh, z1: colorFloor },
-      { part: "Desenho", color: "b", region: drawn, z0: colorFloor, z1: designDepth },
+      ...paint("Desenho", drawn, colorFloor, designDepth, design),
     ];
 
     const warnings: string[] = [];
@@ -379,10 +406,10 @@ const sign: StudioModel = {
     const slabs: Slab[] = bordered
       ? [
           { part: "Contorno", color: "a", region: body, z0: 0, z1: floor },
-          { part: "Letras", color: "b", region: drawn, z0: floor, z1: depth },
+          ...paint("Letras", drawn, floor, depth, design),
         ]
       : [
-          { part: "Letras", color: "b", region: drawn, z0: 0, z1: depth },
+          ...paint("Letras", drawn, 0, depth, design),
           // A barra é da cor do contorno, e só o trecho dela que não é letra.
           { part: "Barra", color: "a", region: subtract(body, drawn), z0: 0, z1: depth },
         ];
@@ -441,10 +468,10 @@ const standing: StudioModel = {
       ? [
           { part: "Contorno", color: "a", region: body, z0: 0, z1: floor },
           { part: "Contorno", color: "a", region: subtract(body, drawn), z0: floor, z1: depth },
-          { part: "Desenho", color: "b", region: drawn, z0: floor, z1: depth },
+          ...paint("Desenho", drawn, floor, depth, design),
         ]
       : [
-          { part: "Desenho", color: "b", region: drawn, z0: 0, z1: depth },
+          ...paint("Desenho", drawn, 0, depth, design),
           { part: "Pé", color: "a", region: subtract(body, drawn), z0: 0, z1: depth },
         ];
     const warnings =
@@ -498,7 +525,7 @@ const plaque: StudioModel = {
     const relief = intersect(designRegion(design), outline);
     const slabs: Slab[] = [
       { part: "Placa", color: "a", region: plate, z0: 0, z1: plateDepth },
-      { part: "Relevo", color: "b", region: relief, z0: plateDepth, z1: plateDepth + num(params, "reliefHeight") },
+      ...paint("Relevo", relief, plateDepth, plateDepth + num(params, "reliefHeight"), design),
     ];
     const warnings = relief.length === 0 ? ["Não há desenho sobre a placa. Abra o editor e coloque um texto ou uma forma."] : [];
     return { objects: [{ name: "Placa", slabs: clean(slabs) }, ...objects], warnings, ground };
@@ -554,7 +581,7 @@ const keychain: StudioModel = {
     const relief = subtract(intersect(designRegion(design), outline), circle(tabRadius));
     const slabs: Slab[] = [
       { part: "Plaquinha", color: "a", region: plate, z0: 0, z1: plateDepth },
-      { part: "Relevo", color: "b", region: relief, z0: plateDepth, z1: plateDepth + num(params, "reliefHeight") },
+      ...paint("Relevo", relief, plateDepth, plateDepth + num(params, "reliefHeight"), design),
     ];
     const warnings = relief.length === 0 ? ["Não há desenho sobre a plaquinha. Abra o editor e coloque um texto ou uma forma."] : [];
     return { objects: [{ name: "Chaveiro", slabs: clean(slabs) }], warnings, ground: boundsOf(plate)!.minY };
@@ -620,7 +647,7 @@ const topper: StudioModel = {
     const body = unite(bordered ? offset(drawn, design.border.width) : drawn, sticks);
     const depth = num(params, "depth");
     const slabs: Slab[] = [{ part: "Topo", color: "a", region: body, z0: 0, z1: depth }];
-    if (bordered) slabs.push({ part: "Letras", color: "b", region: drawn, z0: depth, z1: depth + num(params, "topColorDepth") });
+    if (bordered) slabs.push(...paint("Letras", drawn, depth, depth + num(params, "topColorDepth"), design));
     const warnings =
       body.length > 1
         ? [`${plural(body.length - 1, "pedaço do desenho não está preso", "pedaços do desenho não estão presos")} a nenhuma haste. Ligue a borda do desenho ou aproxime o pedaço.`]

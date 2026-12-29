@@ -17,7 +17,6 @@ import {
   svgToPolys,
   type Design,
   type DesignObject,
-  type ImageObject,
   type SavedDesign,
 } from "./design";
 import {
@@ -31,12 +30,13 @@ import {
   thinParts,
   toSvgPath,
   type Point,
+  type Poly,
   type ShapeKind,
 } from "./geometry";
 import { ICONS } from "./icons";
-import type { Params, StudioModel } from "./models";
+import { hexOf, type Params, type StudioModel } from "./models";
 import { ModelThumb, StudioDialog, useDesignFonts, type DialogRequest } from "./parts";
-import { prepareImage, traceImage } from "./trace";
+import { ImportImageDialog } from "./ImportImageDialog";
 
 /** Mais fino que isto não sai direito com bico 0,4 (dois filetes). */
 const MIN_LINE = 0.8;
@@ -101,6 +101,8 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   const [saved, setSaved] = useState<SavedDesign[]>(loadSavedDesigns);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
+  /** Foto ou desenho escolhido, esperando na tela de importação. */
+  const [importing, setImporting] = useState<File | null>(null);
 
   const svgRef = useRef<SVGSVGElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -213,47 +215,22 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
     });
   }
 
-  /** SVG entra como desenho vetorial; PNG e JPG viram silhueta. */
+  /** SVG já é vetor e entra direto. PNG e JPG passam pela tela de importação, que separa as cores. */
   async function importImage(file: File | undefined) {
     if (!file) return;
-    const name = file.name.replace(/\.[a-z0-9]+$/i, "");
+    if (!/\.svg$/i.test(file.name) && file.type !== "image/svg+xml") {
+      setPopover(null);
+      setImporting(file);
+      return;
+    }
     setBusy(true);
     try {
-      if (/\.svg$/i.test(file.name) || file.type === "image/svg+xml") {
-        addObject({ id: newId(), kind: "svg", name, polys: svgToPolys(await file.text()), x: 0, y: 0, rotation: 0, size: 60 });
-        return;
-      }
-      const source = await prepareImage(file);
-      const polys = await traceImage(source.dataUrl, 128, false, source.hasAlpha);
-      addObject({
-        id: newId(),
-        kind: "image",
-        name,
-        dataUrl: source.dataUrl,
-        alpha: source.hasAlpha,
-        threshold: 128,
-        invert: false,
-        polys,
-        x: 0,
-        y: 0,
-        rotation: 0,
-        size: 60,
-      });
+      const name = file.name.replace(/\.[a-z0-9]+$/i, "");
+      addObject({ id: newId(), kind: "svg", name, polys: svgToPolys(await file.text()), x: 0, y: 0, rotation: 0, size: 60 });
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Não consegui ler esse arquivo.", "error");
     } finally {
       setBusy(false);
-    }
-  }
-
-  /** Refaz a silhueta da imagem com outro limiar ou invertida. */
-  async function retrace(object: ImageObject, changes: { threshold?: number; invert?: boolean }) {
-    const next = { threshold: object.threshold, invert: object.invert, ...changes };
-    try {
-      const polys = await traceImage(object.dataUrl, next.threshold, next.invert, object.alpha);
-      patchObject(object.id, { ...next, polys }, "trace");
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Não consegui refazer a silhueta.", "error");
     }
   }
 
@@ -406,7 +383,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   // Atalhos de teclado. Não valem enquanto se digita num campo.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (dialog) return;
+      if (dialog || importing) return;
       const target = event.target as HTMLElement;
       const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
@@ -450,7 +427,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [committed, selectedId, undo, redo, removeObject, patchObject, dialog]);
+  }, [committed, selectedId, undo, redo, removeObject, patchObject, dialog, importing]);
 
   // ---- O que a mesa desenha ----
 
@@ -487,9 +464,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
       case "qr":
         key = `q|${object.id}|${object.text}`;
         break;
-      case "image":
-        key = `m|${object.id}|${object.threshold}|${object.invert}`;
-        break;
+
       default:
         key = `v|${object.id}`;
     }
@@ -501,9 +476,19 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
     return path;
   }
 
+  function layerPath(objectId: string, index: number, polys: Poly[]): string {
+    const key = `l|${objectId}|${index}`;
+    let path = localPaths.current.get(key);
+    if (path === undefined) {
+      path = toSvgPath(polys);
+      localPaths.current.set(key, path);
+    }
+    return path;
+  }
+
   const handle = 6 / pixelsPerMm;
   const selectedBounds = selected ? localBounds(selected) : null;
-  const colors = { a: String(params.colorA), b: String(params.colorB) };
+  const designColor = String(params.colorB);
 
   function saveAsModel() {
     const first = committed.objects[0];
@@ -688,29 +673,6 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
                 />
               </label>
             )}
-            {selected.kind === "image" && (
-              <>
-                <label className="st-prop st-prop-range">
-                  {selected.alpha ? "Limiar da transparência" : "Limiar (claro ↔ escuro)"}
-                  <input
-                    type="range"
-                    min={10}
-                    max={245}
-                    step={5}
-                    value={selected.threshold}
-                    onChange={(event) => void retrace(selected, { threshold: Number(event.target.value) })}
-                  />
-                </label>
-                <label className="st-toggle">
-                  <input
-                    type="checkbox"
-                    checked={selected.invert}
-                    onChange={(event) => void retrace(selected, { invert: event.target.checked })}
-                  />
-                  Inverter
-                </label>
-              </>
-            )}
             <label className="st-prop st-prop-num">
               {selected.kind === "text" ? "Altura (mm)" : "Largura (mm)"}
               <input
@@ -880,7 +842,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
 
               <g pointerEvents="none">
                 {piece.map((slab, index) => (
-                  <path key={index} d={slab.path} fill={colors[slab.color]} />
+                  <path key={index} d={slab.path} fill={hexOf(slab.color, params)} />
                 ))}
               </g>
 
@@ -903,11 +865,26 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
                         fill="transparent"
                       />
                     )}
+                    {/* Imagem em várias cores: cada camada na sua cor, fraquinha, para dar para ver
+                        como ela é mesmo onde a peça a corta. */}
+                    {object.kind === "image" &&
+                      object.layers?.map(
+                        (layer, index) =>
+                          layer.hex && (
+                            <path
+                              key={index}
+                              transform={`scale(${object.size})`}
+                              d={layerPath(object.id, index, layer.polys)}
+                              fill={layer.hex}
+                              fillOpacity={0.45}
+                            />
+                          ),
+                      )}
                     {/* O objeto inteiro, por cima da peça: mostra também o que a peça cortou fora. */}
                     <path
                       transform={`scale(${object.size})`}
                       d={pathOf(object)}
-                      fill={colors.b}
+                      fill={designColor}
                       fillOpacity={0.28}
                       stroke="rgba(0,0,0,.45)"
                       strokeWidth={0.7}
@@ -1158,6 +1135,17 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
       </div>
 
       {dialog && <StudioDialog request={dialog} onClose={() => setDialog(null)} />}
+      {importing && (
+        <ImportImageDialog
+          file={importing}
+          pieceColor={designColor}
+          onCancel={() => setImporting(null)}
+          onAdd={(image) => {
+            addObject({ id: newId(), kind: "image", ...image, x: 0, y: 0, rotation: 0, size: Math.round(bed * 0.4) });
+            setImporting(null);
+          }}
+        />
+      )}
     </div>
   );
 }

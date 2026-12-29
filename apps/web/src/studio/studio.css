@@ -909,3 +909,278 @@
 .st-primary-danger {
   background: var(--danger);
 }
+
+/* Tela de importar imagem */
+.st-import {
+  width: min(100%, 1120px);
+  height: min(100%, 760px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+.st-import > header,
+.st-import > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.4rem;
+  border-bottom: 1px solid var(--border);
+}
+.st-import > footer {
+  justify-content: flex-end;
+  border-bottom: none;
+  border-top: 1px solid var(--border);
+}
+.st-import > footer button {
+  width: auto;
+  padding: 0.7rem 1.4rem;
+}
+.st-import h2 {
+  font-family: "Orbitron", monospace;
+  font-size: 1.05rem;
+}
+.st-import-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.st-import-close:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.st-import-body {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  min-height: 0;
+}
+.st-import-options {
+  padding: 1.2rem 1.4rem;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.st-import-options h3 {
+  font-size: 0.7rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 1.4rem 0 0.4rem;
+}
+.st-import-options > .st-muted {
+  margin-bottom: 0.7rem;
+}
+.st-import-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.st-import-row > span {
+  width: 6.2rem;
+  flex-shrink: 0;
+}
+.st-import-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--purple-light);
+}
+.st-import-row output {
+  width: 2.4rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.st-segment {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.st-segment button {
+  min-width: 2.4rem;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  border-radius: 7px;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.85rem;
+  font-family: "Inter", sans-serif;
+  font-weight: 600;
+  cursor: pointer;
+}
+.st-segment button.active {
+  background: var(--purple);
+  color: #fff;
+}
+.st-import-colors {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.st-import-colors li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+.st-import-swatch {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 7px;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+span.st-import-swatch {
+  cursor: default;
+}
+.st-import-share {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  width: 2.6rem;
+}
+.st-import-colors select {
+  margin-left: auto;
+  min-width: 0;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  border-radius: 7px;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.76rem;
+  font-family: "Inter", sans-serif;
+}
+.st-import-colors li > button {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.3rem 0.4rem;
+  border-radius: 6px;
+}
+.st-import-colors li > button:hover {
+  color: var(--danger);
+}
+.st-import-add {
+  margin-top: 0.6rem;
+  background: none;
+  border: 1px dashed var(--border);
+  color: var(--text-muted);
+  border-radius: 10px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.85rem;
+  font-family: "Inter", sans-serif;
+  cursor: pointer;
+}
+.st-import-add:hover {
+  border-color: var(--purple);
+  color: var(--text);
+}
+.st-import-options .st-warning {
+  margin: 1.2rem 0 0;
+}
+.st-import-preview {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.8rem;
+  padding: 1.2rem 1.4rem;
+  min-width: 0;
+  min-height: 0;
+}
+.st-import-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.st-import-stage {
+  position: relative;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: auto;
+  /* Xadrez: deixa claro o que é fundo removido e o que é peça branca. */
+  background: repeating-conic-gradient(#d9dde8 0 25%, #eef0f6 0 50%) 0 0 / 22px 22px;
+}
+.st-import-zoomed {
+  min-width: 100%;
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 1.2rem;
+}
+.st-import-zoomed svg,
+.st-import-zoomed img {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.st-import-original {
+  position: sticky;
+  left: 0.8rem;
+  bottom: 0.8rem;
+  float: left;
+  margin: -150px 0 0.8rem 0.8rem;
+  width: 130px;
+  padding: 0.4rem;
+  background: #fff;
+  border: 1px solid #cfd4e2;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.st-import-original figcaption {
+  font-size: 0.62rem;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #6b7186;
+  margin-bottom: 0.2rem;
+}
+.st-import-original img {
+  width: 100%;
+  max-height: 96px;
+  object-fit: contain;
+  display: block;
+}
+.st-import-stage .st-zoom {
+  position: sticky;
+  float: right;
+  margin: -52px 0.8rem 0.8rem 0;
+}
+@media (max-width: 900px) {
+  .st-import-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .st-import-options {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    overflow: visible;
+  }
+  .st-import-preview {
+    min-height: 60vh;
+  }
+}

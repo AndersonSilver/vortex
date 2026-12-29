@@ -5,7 +5,7 @@
 import { BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Path, Shape, Vector2 } from "three";
 import { appendGeometry, build3mf, weld, type MfObject, type MfPart } from "../lib/three-mf";
 import { boundsOf, type Poly, type Ring } from "./geometry";
-import type { Built, Params, Slab } from "./models";
+import { hexOf, type Built, type Params, type Slab } from "./models";
 
 /** A cena da prévia foi dimensionada para peças de poucas unidades; a peça em mm entra reduzida. */
 const PREVIEW_SCALE = 0.03;
@@ -50,9 +50,15 @@ const slabGeometry = (slab: Slab): BufferGeometry => extrude(slab.region.map(toS
 
 /** A peça montada e em pé, do jeito que vai ficar na estante. */
 export function buildPreviewGroup(built: Built, params: Params): Group {
-  const materials = {
-    a: new MeshStandardMaterial({ color: String(params.colorA), roughness: 0.5 }),
-    b: new MeshStandardMaterial({ color: String(params.colorB), roughness: 0.5 }),
+  // Um material por cor usada; fatias da mesma cor dividem o mesmo.
+  const materials = new Map<string, MeshStandardMaterial>();
+  const materialOf = (hex: string) => {
+    let material = materials.get(hex);
+    if (!material) {
+      material = new MeshStandardMaterial({ color: hex, roughness: 0.5 });
+      materials.set(hex, material);
+    }
+    return material;
   };
   const group = new Group();
   for (const object of built.objects) {
@@ -64,7 +70,7 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
         geometry.rotateX(-Math.PI / 2);
         geometry.translate(0, object.lay.y, object.lay.z);
       }
-      group.add(new Mesh(geometry, materials[slab.color]));
+      group.add(new Mesh(geometry, materialOf(hexOf(slab.color, params))));
     }
   }
   group.position.y = -built.ground * PREVIEW_SCALE;
@@ -85,7 +91,6 @@ export interface StudioPrintFile {
  * de cada objeto há uma parte por nome de fatia, para o fatiador deixar escolher o filamento.
  */
 export function buildStudioFile(title: string, built: Built, params: Params): StudioPrintFile {
-  const colors = { a: String(params.colorA), b: String(params.colorB) };
   const used = new Set<string>();
   const objects: MfObject[] = [];
   let cursor = 0;
@@ -96,9 +101,9 @@ export function buildStudioFile(title: string, built: Built, params: Params): St
     for (const slab of object.slabs) {
       let part = parts.get(slab.part);
       if (!part) {
-        part = { name: slab.part, colorHex: colors[slab.color], vertices: [], triangles: [] };
+        part = { name: slab.part, colorHex: hexOf(slab.color, params), vertices: [], triangles: [] };
         parts.set(slab.part, part);
-        used.add(slab.color);
+        used.add(part.colorHex.toUpperCase());
       }
       // Um sólido por ilha da fatia, soldado em separado. Duas ilhas que se tocam num ponto
       // ficam sendo dois sólidos fechados encostados; soldadas juntas, dividiriam uma aresta
