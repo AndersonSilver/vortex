@@ -35,7 +35,7 @@ import {
 } from "./geometry";
 import { ICONS } from "./icons";
 import type { Params, StudioModel } from "./models";
-import { ModelThumb, useDesignFonts } from "./parts";
+import { ModelThumb, StudioDialog, useDesignFonts, type DialogRequest } from "./parts";
 import { prepareImage, traceImage } from "./trace";
 
 /** Mais fino que isto não sai direito com bico 0,4 (dois filetes). */
@@ -100,6 +100,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   const [tab, setTab] = useState<"presets" | "mine">("presets");
   const [saved, setSaved] = useState<SavedDesign[]>(loadSavedDesigns);
   const [busy, setBusy] = useState(false);
+  const [dialog, setDialog] = useState<DialogRequest | null>(null);
 
   const svgRef = useRef<SVGSVGElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -197,13 +198,19 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   }
 
   function addQr() {
-    const text = window.prompt("O que o QR code deve abrir? Cole o link ou o texto:", "https://vortex3d.com.br");
-    if (!text?.trim()) return;
-    try {
-      addObject({ id: newId(), kind: "qr", text: text.trim(), polys: qrToPolys(text.trim()), x: 0, y: 0, rotation: 0, size: 40 });
-    } catch {
-      showToast("Esse conteúdo é longo demais para um QR code.", "error");
-    }
+    setDialog({
+      title: "QR code",
+      label: "O que ele deve abrir? Cole o link ou o texto.",
+      initial: "https://vortex3d.com.br",
+      confirmLabel: "Criar QR code",
+      onConfirm: (text) => {
+        try {
+          addObject({ id: newId(), kind: "qr", text, polys: qrToPolys(text), x: 0, y: 0, rotation: 0, size: 40 });
+        } catch {
+          showToast("Esse conteúdo é longo demais para um QR code.", "error");
+        }
+      },
+    });
   }
 
   /** SVG entra como desenho vetorial; PNG e JPG viram silhueta. */
@@ -399,6 +406,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
   // Atalhos de teclado. Não valem enquanto se digita num campo.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (dialog) return;
       const target = event.target as HTMLElement;
       const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
@@ -442,7 +450,7 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [committed, selectedId, undo, redo, removeObject, patchObject]);
+  }, [committed, selectedId, undo, redo, removeObject, patchObject, dialog]);
 
   // ---- O que a mesa desenha ----
 
@@ -499,18 +507,24 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
 
   function saveAsModel() {
     const first = committed.objects[0];
-    const name = window.prompt("Nome do modelo:", first ? describeObject(first) : title);
-    if (!name?.trim()) return;
-    const next = [{ id: newId(), name: name.trim(), design: committed }, ...saved];
-    try {
-      storeSavedDesigns(next);
-    } catch {
-      showToast("O navegador está sem espaço para guardar mais modelos. Exclua algum de “Meus”.", "error");
-      return;
-    }
-    setSaved(next);
-    setTab("mine");
-    showToast("Modelo salvo neste navegador.", "success");
+    setDialog({
+      title: "Salvar modelo",
+      label: "Nome do modelo",
+      initial: first ? describeObject(first) : title,
+      confirmLabel: "Salvar",
+      onConfirm: (name) => {
+        const next = [{ id: newId(), name, design: committed }, ...saved];
+        try {
+          storeSavedDesigns(next);
+        } catch {
+          showToast("O navegador está sem espaço para guardar mais modelos. Exclua algum de “Meus”.", "error");
+          return;
+        }
+        setSaved(next);
+        setTab("mine");
+        showToast("Modelo salvo neste navegador.", "success");
+      },
+    });
   }
 
   function deleteSaved(id: string) {
@@ -1142,6 +1156,8 @@ export function DesignEditor({ title, model, initial, fonts, exampleText, params
           </div>
         </aside>
       </div>
+
+      {dialog && <StudioDialog request={dialog} onClose={() => setDialog(null)} />}
     </div>
   );
 }

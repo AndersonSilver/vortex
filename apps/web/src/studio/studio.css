@@ -844,3 +844,68 @@
   font-weight: 700;
   pointer-events: none;
 }
+
+/* Diálogo do estúdio: nome do modelo, conteúdo do QR code, confirmações */
+.st-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(5, 5, 10, 0.72);
+  backdrop-filter: blur(4px);
+}
+.st-dialog {
+  width: min(100%, 420px);
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.4rem;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+}
+.st-dialog h2 {
+  font-family: "Orbitron", monospace;
+  font-size: 1.05rem;
+  margin-bottom: 0.8rem;
+}
+.st-dialog p {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin-bottom: 0.9rem;
+}
+.st-dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.st-dialog input {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.95rem;
+  font-family: "Inter", sans-serif;
+}
+.st-dialog-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 1.2rem;
+}
+.st-dialog-actions button {
+  flex: 1;
+  padding: 0.75rem 1rem;
+  font-size: 0.9rem;
+}
+.st-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: none;
+}
+.st-primary-danger {
+  background: var(--danger);
+}

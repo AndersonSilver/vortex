@@ -9,7 +9,7 @@ import type { Design } from "./design";
 import { DesignEditor } from "./DesignEditor";
 import { buildPreviewGroup, buildStudioFile } from "./mesh";
 import { MODELS, pieceSize, type Field, type Params } from "./models";
-import { MmSlider, ModelThumb, useDesignFonts } from "./parts";
+import { MmSlider, ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
 
 interface Project {
@@ -122,10 +122,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
     }
   }
 
-  function handleReset() {
-    if (!window.confirm("Recomeçar do zero? O desenho e os ajustes atuais deste produto serão descartados.")) return;
-    setProject(freshProject());
-  }
+  const [confirmingReset, setConfirmingReset] = useState(false);
 
   const palette = product.colors;
 
@@ -243,7 +240,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
                 </ul>
               </details>
 
-              <button type="button" className="st-link" onClick={handleReset}>
+              <button type="button" className="st-link" onClick={() => setConfirmingReset(true)}>
                 Recomeçar do zero
               </button>
             </>
@@ -256,6 +253,19 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
           </button>
         </footer>
       </aside>
+
+      {confirmingReset && (
+        <StudioDialog
+          request={{
+            title: "Recomeçar do zero?",
+            message: "O desenho e os ajustes atuais deste modelo serão descartados.",
+            confirmLabel: "Recomeçar",
+            danger: true,
+            onConfirm: () => setProject(freshProject()),
+          }}
+          onClose={() => setConfirmingReset(false)}
+        />
+      )}
 
       {editing && design && (
         <DesignEditor

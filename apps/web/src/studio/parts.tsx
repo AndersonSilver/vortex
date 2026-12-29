@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ensureFont, fontReady, type Design } from "./design";
 import { boundsOf, toSvgPath } from "./geometry";
 import type { Params, StudioModel } from "./models";
@@ -106,6 +106,89 @@ export function MmSlider({
       <div className="st-slider-scale">
         <span>{min} mm</span>
         <span>{max} mm</span>
+      </div>
+    </div>
+  );
+}
+
+export interface DialogRequest {
+  title: string;
+  /** Texto de apoio, acima do campo ou no lugar dele. */
+  message?: string;
+  /** Com rótulo, o diálogo pede um texto. Sem rótulo, só confirma. */
+  label?: string;
+  initial?: string;
+  placeholder?: string;
+  confirmLabel: string;
+  /** Ação que descarta trabalho: o botão de confirmar sai em vermelho. */
+  danger?: boolean;
+  onConfirm: (value: string) => void;
+}
+
+/**
+ * Diálogo do próprio estúdio, no lugar das caixas nativas do navegador ("localhost diz..."),
+ * que não seguem o visual da tela e bloqueiam a página inteira.
+ */
+export function StudioDialog({ request, onClose }: { request: DialogRequest; onClose: () => void }) {
+  const [value, setValue] = useState(request.initial ?? "");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const asksText = request.label !== undefined;
+
+  useEffect(() => {
+    if (asksText) inputRef.current?.select();
+    else confirmRef.current?.focus();
+  }, [asksText]);
+
+  const canConfirm = !asksText || value.trim() !== "";
+  function confirm() {
+    if (!canConfirm) return;
+    request.onConfirm(value.trim());
+    onClose();
+  }
+
+  return (
+    <div
+      className="st-dialog-overlay"
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      onKeyDown={(event) => {
+        // O editor tem atalhos na janela inteira; o que é digitado aqui não pode chegar neles.
+        event.stopPropagation();
+        if (event.key === "Escape") onClose();
+        if (event.key === "Enter") confirm();
+      }}
+    >
+      <div className="st-dialog" role="dialog" aria-modal="true" aria-label={request.title}>
+        <h2>{request.title}</h2>
+        {request.message && <p>{request.message}</p>}
+        {asksText && (
+          <label>
+            {request.label}
+            <input
+              ref={inputRef}
+              value={value}
+              placeholder={request.placeholder}
+              maxLength={300}
+              onChange={(event) => setValue(event.target.value)}
+            />
+          </label>
+        )}
+        <div className="st-dialog-actions">
+          <button type="button" className="st-secondary" onClick={onClose}>
+            Cancelar
+          </button>
+          <button
+            ref={confirmRef}
+            type="button"
+            className={request.danger ? "st-primary st-primary-danger" : "st-primary"}
+            disabled={!canConfirm}
+            onClick={confirm}
+          >
+            {request.confirmLabel}
+          </button>
+        </div>
       </div>
     </div>
   );
