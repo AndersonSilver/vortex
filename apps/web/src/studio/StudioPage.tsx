@@ -4,6 +4,7 @@ import type { PersonalizedProductDetailDTO } from "@vortex/shared";
 import { usePersonalizedProduct } from "../hooks/usePersonalization";
 import { PreviewEngine } from "../components/personalizer/engine";
 import { useToast } from "../components/Toast";
+import { MATERIALS, type MaterialKey } from "../lib/bambu-project";
 import { downloadBlob, fileNameFor } from "../lib/three-mf";
 import { DEFAULT_BED, renameFirstText, type Design } from "./design";
 import { initialProject } from "./looks";
@@ -46,6 +47,14 @@ function titleOf(productName: string, design: Design): string {
   return `${productName} ${text?.kind === "text" ? text.text : ""}`.trim();
 }
 
+const MATERIAL_KEY = "vortex-studio:filamento";
+
+/** O filamento vale para todos os modelos: é o que está na impressora, não algo da peça. */
+function loadMaterial(): MaterialKey {
+  const saved = localStorage.getItem(MATERIAL_KEY);
+  return saved && saved in MATERIALS ? (saved as MaterialKey) : "petg";
+}
+
 function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const model = MODELS[product.previewTemplate];
   const { showToast } = useToast();
@@ -57,6 +66,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
 
   const [project, setProject] = useState<Project | null>(() => loadProject(product.slug, model.defaults) ?? freshProject());
   const [editing, setEditing] = useState(false);
+  const [material, setMaterial] = useState(loadMaterial);
   const [webglFailed, setWebglFailed] = useState(false);
 
   const storageFull = useRef(false);
@@ -143,14 +153,19 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
             return { title: name, built: model.build(named, project.params)! };
           })
         : [{ title, built }];
-      const file = buildStudioFile(title, items, project.params, bed);
+      const file = buildStudioFile(title, items, project.params, bed, material);
       downloadBlob(file.blob, fileNameFor(title));
-      showToast(
-        `Arquivo gerado: ${file.objects === 1 ? "1 objeto" : `${file.objects} objetos lado a lado`}, ${
-          file.colors === 1 ? "1 cor" : `${file.colors} cores`
-        }.${file.fits ? "" : ` Não cabe tudo numa mesa de ${bed} mm: separe em placas no fatiador.`}`,
-        file.fits ? "success" : "info",
-      );
+      const summary = [
+        file.objects === 1 ? "1 objeto" : `${file.objects} objetos`,
+        file.colors === 1 ? "1 cor" : `${file.colors} cores`,
+        ...(file.plates > 1 ? [`${file.plates} placas`] : []),
+      ].join(", ");
+      const caution = !file.fits
+        ? ` Há peça maior que a mesa de ${bed} mm.`
+        : !file.tower
+          ? " Não sobrou lugar para a torre de limpeza, então ela vai desligada."
+          : "";
+      showToast(`Arquivo gerado: ${summary}.${caution}`, caution ? "info" : "success");
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Não foi possível gerar o arquivo.", "error");
     }
@@ -258,6 +273,23 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
         </div>
 
         <footer className="st-panel-foot">
+          <label className="st-material">
+            Filamento
+            <select
+              value={material}
+              onChange={(event) => {
+                const next = event.target.value as MaterialKey;
+                setMaterial(next);
+                localStorage.setItem(MATERIAL_KEY, next);
+              }}
+            >
+              {Object.entries(MATERIALS).map(([key, item]) => (
+                <option key={key} value={key}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button type="button" className="st-download" disabled={!built || built.objects.length === 0} onClick={handleDownload}>
             {hasText && names.length > 1 ? `⬇ Baixar .3mf com ${names.length} nomes` : "⬇ Baixar .3mf"}
           </button>

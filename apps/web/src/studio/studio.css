@@ -1535,3 +1535,23 @@ span.st-import-swatch {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Filamento que vai no projeto do Bambu Studio */
+.st-material {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.7rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.st-material select {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  font-family: "Inter", sans-serif;
+}

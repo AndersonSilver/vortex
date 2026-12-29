@@ -3,14 +3,13 @@
  * de impressão (cada objeto na posição de imprimir, em fileiras).
  */
 import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Path, Shape, Vector2 } from "three";
+import { packPlates, type MaterialKey, type Size } from "../lib/bambu-project";
 import { appendGeometry, build3mf, weld, type MfObject, type MfPart } from "../lib/three-mf";
-import { offset, type Point, type Poly, type Ring } from "./geometry";
+import { intersect, offset, rect, union, type Point, type Poly, type Ring } from "./geometry";
 import { hexOf, type Built, type Params, type Slab } from "./models";
 
 /** A cena da prévia foi dimensionada para peças de poucas unidades; a peça em mm entra reduzida. */
 const PREVIEW_SCALE = 0.03;
-/** Espaço entre um objeto e o próximo na mesa de impressão, em mm. */
-const BED_GAP = 8;
 
 /**
  * Tira os pontos que ficam no meio de um trecho reto. O three.js ignora esses pontos ao fechar
@@ -215,29 +214,30 @@ export interface StudioPrintFile {
   objects: number;
   /** Quantas cores a peça usa. */
   colors: number;
-  /** Os objetos, lado a lado, cabem na mesa escolhida? */
+  /** Em quantas mesas os objetos foram distribuídos. */
+  plates: number;
+  /** Todas as peças cabem na mesa? */
   fits: boolean;
+  /** O projeto vai com a torre de limpeza ligada? */
+  tower: boolean;
 }
 
 /**
- * Arquivo de impressão: cada objeto na posição de imprimir, em fileiras que respeitam a largura
- * da mesa. Dentro de cada objeto há uma parte por nome de fatia, para o fatiador deixar escolher
- * o filamento.
+ * Arquivo de impressão: cada objeto na posição de imprimir, já distribuído nas placas. Dentro de
+ * cada objeto há uma parte por nome de fatia, e cada cor é um filamento do projeto.
  */
-export function buildStudioFile(title: string, items: PrintItem[], params: Params, bed: number): StudioPrintFile {
+export function buildStudioFile(title: string, items: PrintItem[], params: Params, bed: number, material: MaterialKey): StudioPrintFile {
   const used = new Set<string>();
   const objects: MfObject[] = [];
-  let [cursorX, cursorY, rowDepth] = [0, 0, 0];
-  let fits = true;
+  const sizes: Size[] = [];
   for (const item of items) {
     item.built.objects.forEach((object, index) => {
-      const parts = new Map<string, MfPart>();
+      const byName = new Map<string, MfPart>();
       for (const slab of object.slabs) {
-        let part = parts.get(slab.part);
+        let part = byName.get(slab.part);
         if (!part) {
           part = { name: slab.part, colorHex: hexOf(slab.color, params), vertices: [], triangles: [] };
-          parts.set(slab.part, part);
-          used.add(part.colorHex.toUpperCase());
+          byName.set(slab.part, part);
         }
         // Um sólido por ilha da fatia, soldado em separado. Duas ilhas que se tocam num ponto
         // ficam sendo dois sólidos fechados encostados; soldadas juntas, dividiriam uma aresta
@@ -247,8 +247,9 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
           geometry.dispose();
         }
       }
+      const parts = [...byName.values()].filter((part) => part.triangles.length > 0);
       let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
-      for (const { vertices } of parts.values()) {
+      for (const { vertices } of parts) {
         for (let i = 0; i < vertices.length; i += 3) {
           minX = Math.min(minX, vertices[i]);
           maxX = Math.max(maxX, vertices[i]);
@@ -257,23 +258,33 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
         }
       }
       if (minX > maxX) return;
-      const [width, depth] = [maxX - minX, maxY - minY];
-      if (cursorX > 0 && cursorX + width > bed) {
-        cursorY += rowDepth + BED_GAP;
-        cursorX = 0;
-        rowDepth = 0;
-      }
-      if (cursorX + width > bed || cursorY + depth > bed) fits = false;
-      for (const { vertices } of parts.values()) {
+      for (const { vertices, colorHex } of parts) {
+        used.add(colorHex.toUpperCase());
         for (let i = 0; i < vertices.length; i += 3) {
-          vertices[i] += cursorX - minX;
-          vertices[i + 1] += cursorY - minY;
+          vertices[i] -= minX;
+          vertices[i + 1] -= minY;
         }
       }
-      objects.push({ name: index === 0 ? item.title : `${object.name} - ${item.title}`, parts: [...parts.values()] });
-      cursorX += width + BED_GAP;
-      rowDepth = Math.max(rowDepth, depth);
+      objects.push({ name: index === 0 ? item.title : `${object.name} - ${item.title}`, parts });
+      // Relevo enrolado no cilindro não tem contorno na mesa; aí vale o retângulo inteiro.
+      const footprint = object.slabs.some((slab) => slab.wrap)
+        ? null
+        : union(object.slabs.flatMap((slab) => slab.region.map((poly) => ({ outer: poly.outer, holes: [] }))));
+      sizes.push({
+        width: maxX - minX,
+        depth: maxY - minY,
+        colors: parts.map((part) => part.colorHex.toUpperCase()),
+        touches: (x0, y0, x1, y1) => !footprint || intersect(footprint, [rect(x0 + minX, y0 + minY, x1 + minX, y1 + minY)]).length > 0,
+      });
     });
   }
-  return { blob: build3mf(title, objects), objects: objects.length, colors: used.size, fits };
+  const packing = packPlates(sizes, bed);
+  return {
+    blob: build3mf(title, objects, packing, bed, material),
+    objects: objects.length,
+    colors: used.size,
+    plates: packing.plates.length,
+    fits: packing.fits,
+    tower: packing.tower,
+  };
 }

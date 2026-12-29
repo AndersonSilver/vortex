@@ -38,8 +38,9 @@ Ferramenta do admin para gerar arquivo de impressão (`.3mf`). Só quem entra co
 
 - `/personalizados`: lista de modelos. Cada um abre a bancada.
 - `/personalizados/<slug>`: a **bancada**, com a peça em 3D e os ajustes de impressão em
-  milímetros. O botão Baixar .3mf entrega cada objeto deitado, de frente para cima, com uma
-  parte por cor.
+  milímetros. O botão Baixar .3mf entrega um projeto do Bambu Studio: cada objeto deitado, de
+  frente para cima, distribuído nas placas, com um filamento por cor e a impressora da mesa
+  escolhida (180 mm, A1 mini; 256 mm, A1). Abre sem perguntar cor nem filamento.
 - Botão "Criar seu design": o **editor**, uma mesa 2D (180 ou 256 mm) com texto, imagem (PNG,
   JPG ou SVG), QR code, ícones, formas, balde, régua, camadas, borda do desenho, aviso de linha
   fina e modelos prontos. "Usar no modelo" devolve o desenho para a bancada.
@@ -65,6 +66,7 @@ etiquetas (com NFC), festa e confeitaria, casa e escritório, criança e escola.
   Fonte enviada em Personalizados > Fontes aparece na seção "Enviadas por você".
 - `patterns.ts`: as estampas. `looks.ts`: os estilos prontos (cores, estampa e fonte) e o estilo com
   que cada modelo abre.
+- `apps/web/src/lib/bambu-project.ts`: impressora, filamentos, placas e torre de limpeza do projeto.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
 
 Tipo de peça novo é uma entrada em `models.ts` e um valor em `PREVIEW_TEMPLATES`. O projeto em

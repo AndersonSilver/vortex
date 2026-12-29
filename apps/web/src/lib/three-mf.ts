@@ -6,6 +6,7 @@
 import type { BufferGeometry } from "three";
 import { strToU8, zipSync } from "three/examples/jsm/libs/fflate.module.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { BAMBU_VERSION, plateOrigin, projectSettings, type MaterialKey, type Packing, type Plate } from "./bambu-project";
 
 /** Uma parte de cor única dentro de um objeto. */
 export interface MfPart {
@@ -69,30 +70,41 @@ const fmt = (value: number) => {
   return /^-?0\.0+$/.test(text) ? "0" : text.replace(/\.?0+$/, "");
 };
 
-function modelXml(title: string, objects: MfObject[]): string {
-  const colors = [...new Set(objects.flatMap((object) => object.parts.map((part) => part.colorHex.toUpperCase())))];
+/** As cores do arquivo, na ordem em que aparecem: a posição de cada uma é o número do filamento. */
+const colorsOf = (objects: MfObject[]) => [...new Set(objects.flatMap((object) => object.parts.map((part) => part.colorHex.toUpperCase())))];
+
+interface Numbered {
+  id: number;
+  object: MfObject;
+  parts: { id: number; part: MfPart; filament: number }[];
+}
+
+/** Dá a cada parte e a cada objeto o número que os dois arquivos de dentro do .3mf usam. */
+function numberObjects(objects: MfObject[], colors: string[]): Numbered[] {
+  let nextId = 2;
+  return objects.map((object) => {
+    const parts = object.parts.map((part) => ({ id: nextId++, part, filament: colors.indexOf(part.colorHex.toUpperCase()) + 1 }));
+    return { id: nextId++, object, parts };
+  });
+}
+
+function modelXml(title: string, numbered: Numbered[], colors: string[], plates: Plate[], bed: number): string {
   const out: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<model unit="millimeter" xml:lang="pt-BR" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">',
+    '<model unit="millimeter" xml:lang="pt-BR" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">',
+    // O Bambu Studio só abre como projeto o arquivo que se declara do formato dele.
+    `<metadata name="Application">BambuStudio-${BAMBU_VERSION}</metadata>`,
+    '<metadata name="BambuStudio:3mfVersion">1</metadata>',
     `<metadata name="Title">${escapeXml(title)}</metadata>`,
-    '<metadata name="Application">Vortex 3D</metadata>',
+    '<metadata name="Description">Gerado pelo estúdio da Vortex 3D</metadata>',
     "<resources>",
     '<basematerials id="1">',
     ...colors.map((color, index) => `<base name="Cor ${index + 1}" displaycolor="${color}FF"/>`),
     "</basematerials>",
   ];
-  let nextId = 2;
-  const buildIds: number[] = [];
-  for (const object of objects) {
-    const partIds: number[] = [];
-    for (const part of object.parts) {
-      const id = nextId++;
-      partIds.push(id);
-      out.push(
-        `<object id="${id}" type="model" name="${escapeXml(part.name)}" pid="1" pindex="${colors.indexOf(part.colorHex.toUpperCase())}">`,
-        "<mesh>",
-        "<vertices>",
-      );
+  for (const { id, object, parts } of numbered) {
+    for (const { id: partId, part, filament } of parts) {
+      out.push(`<object id="${partId}" type="model" name="${escapeXml(part.name)}" pid="1" pindex="${filament - 1}">`, "<mesh>", "<vertices>");
       for (let i = 0; i < part.vertices.length; i += 3) {
         out.push(`<vertex x="${fmt(part.vertices[i])}" y="${fmt(part.vertices[i + 1])}" z="${fmt(part.vertices[i + 2])}"/>`);
       }
@@ -102,26 +114,66 @@ function modelXml(title: string, objects: MfObject[]): string {
       }
       out.push("</triangles>", "</mesh>", "</object>");
     }
-    // Um objeto só, com uma parte por cor: o fatiador abre como peça única e deixa escolher o
-    // filamento de cada parte.
-    const assemblyId = nextId++;
-    buildIds.push(assemblyId);
+    // Um objeto só, com uma parte por cor: o fatiador abre como peça única.
     out.push(
-      `<object id="${assemblyId}" type="model" name="${escapeXml(object.name)}">`,
+      `<object id="${id}" type="model" name="${escapeXml(object.name)}">`,
       "<components>",
-      ...partIds.map((id) => `<component objectid="${id}"/>`),
+      ...parts.map((part) => `<component objectid="${part.id}"/>`),
       "</components>",
       "</object>",
     );
   }
-  out.push("</resources>", "<build>", ...buildIds.map((id) => `<item objectid="${id}"/>`), "</build>", "</model>");
+  out.push("</resources>", "<build>");
+  plates.forEach((plate, index) => {
+    const [originX, originY] = plateOrigin(index, plates.length, bed);
+    for (const place of plate.placements) {
+      out.push(`<item objectid="${numbered[place.item].id}" transform="1 0 0 0 1 0 0 0 1 ${fmt(originX + place.x)} ${fmt(originY + place.y)} 0"/>`);
+    }
+  });
+  out.push("</build>", "</model>");
   return out.join("\n");
+}
+
+/** Diz ao Bambu Studio o nome e o filamento de cada parte, e em que placa cada objeto está. */
+function modelSettings(numbered: Numbered[], plates: Plate[]): string {
+  const meta = (key: string, value: string | number) => `<metadata key="${key}" value="${escapeXml(String(value))}"/>`;
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    "<config>",
+    ...numbered.flatMap(({ id, object, parts }) => [
+      `<object id="${id}">`,
+      meta("name", object.name),
+      meta("extruder", parts[0].filament),
+      ...parts.flatMap(({ id: partId, part, filament }) => [
+        `<part id="${partId}" subtype="normal_part">`,
+        meta("name", part.name),
+        meta("extruder", filament),
+        "</part>",
+      ]),
+      "</object>",
+    ]),
+    ...plates.flatMap((plate, index) => [
+      "<plate>",
+      meta("plater_id", index + 1),
+      meta("plater_name", ""),
+      meta("locked", "false"),
+      ...plate.placements.flatMap((place) => [
+        "<model_instance>",
+        meta("object_id", numbered[place.item].id),
+        meta("instance_id", 0),
+        "</model_instance>",
+      ]),
+      "</plate>",
+    ]),
+    "</config>",
+  ].join("\n");
 }
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
 <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
+<Default Extension="config" ContentType="text/xml"/>
 </Types>`;
 
 const RELS = `<?xml version="1.0" encoding="UTF-8"?>
@@ -129,15 +181,20 @@ const RELS = `<?xml version="1.0" encoding="UTF-8"?>
 <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
 </Relationships>`;
 
-/** Monta o arquivo .3mf com os objetos dados. Parte sem triângulo é ignorada. */
-export function build3mf(title: string, objects: MfObject[]): Blob {
-  const filled = objects
-    .map((object) => ({ ...object, parts: object.parts.filter((part) => part.triangles.length > 0) }))
-    .filter((object) => object.parts.length > 0);
+/**
+ * Monta o arquivo .3mf como projeto do Bambu Studio. Cada objeto vem com o canto em (0, 0); quem
+ * diz onde ele fica são as placas, que apontam para a posição do objeto na lista.
+ */
+export function build3mf(title: string, objects: MfObject[], packing: Packing, bed: number, material: MaterialKey): Blob {
+  const { plates } = packing;
+  const colors = colorsOf(objects);
+  const numbered = numberObjects(objects, colors);
   const archive = zipSync({
     "[Content_Types].xml": strToU8(CONTENT_TYPES),
     "_rels/.rels": strToU8(RELS),
-    "3D/3dmodel.model": strToU8(modelXml(title, filled)),
+    "3D/3dmodel.model": strToU8(modelXml(title, numbered, colors, plates, bed)),
+    "Metadata/model_settings.config": strToU8(modelSettings(numbered, plates)),
+    "Metadata/project_settings.config": strToU8(projectSettings(colors, packing, bed, material)),
   });
   return new Blob([archive], { type: "model/3mf" });
 }
