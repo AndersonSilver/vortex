@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { personalizedFromPrice, personalizedOrderCode, personalizedPrice } from "@vortex/shared";
+import {
+  personalizedFromPrice,
+  personalizedOrderCode,
+  personalizedPrice,
+  personalizedSizeWidthMm,
+} from "@vortex/shared";
 import {
   buildOrderSnapshot,
   PersonalizationError,
@@ -124,5 +129,23 @@ describe("buildOrderSnapshot", () => {
     const snapshot = buildOrderSnapshot(product({ sizes: [] }), FONT, COLOR, input({ sizeLabel: "20 cm" }));
     expect(snapshot.sizeLabel).toBeNull();
     expect(snapshot.price).toBe(15);
+  });
+});
+
+describe("personalizedSizeWidthMm", () => {
+  it("usa a largura cadastrada quando existe", () => {
+    expect(personalizedSizeWidthMm({ label: "Grande", widthMm: 240 })).toBe(240);
+  });
+
+  it("lê o número do rótulo, em centímetros por padrão", () => {
+    expect(personalizedSizeWidthMm({ label: "15 cm" })).toBe(150);
+    expect(personalizedSizeWidthMm({ label: "7,5cm" })).toBe(75);
+    expect(personalizedSizeWidthMm({ label: "80 mm" })).toBe(80);
+    expect(personalizedSizeWidthMm({ label: "8 x 8 cm" })).toBe(80);
+    expect(personalizedSizeWidthMm({ label: "20" })).toBe(200);
+  });
+
+  it("devolve null quando o rótulo não tem número", () => {
+    expect(personalizedSizeWidthMm({ label: "Grande" })).toBeNull();
   });
 });

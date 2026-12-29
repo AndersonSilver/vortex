@@ -24,12 +24,12 @@ import {
   Shape,
   Sphere,
   TorusGeometry,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
 import { Font } from "three/examples/jsm/loaders/FontLoader.js";
 import { TTFLoader } from "three/examples/jsm/loaders/TTFLoader.js";
 import { contrastOn } from "../../lib/personalization";
@@ -39,7 +39,7 @@ import type { PreviewState } from "./types";
 
 const fontCache = new Map<string, Promise<Font>>();
 
-function loadFont(url: string): Promise<Font> {
+export function loadFont(url: string): Promise<Font> {
   let pending = fontCache.get(url);
   if (!pending) {
     const loader = new TTFLoader();
@@ -61,7 +61,7 @@ interface FontData {
 }
 
 /** Separa o que a fonte sabe desenhar do que ela não tem (emoji, letra de outro alfabeto). */
-function splitByGlyphs(text: string, font: Font): { drawable: string; missing: string[] } {
+export function splitByGlyphs(text: string, font: Font): { drawable: string; missing: string[] } {
   const glyphs = (font.data as unknown as FontData).glyphs;
   const missing: string[] = [];
   let drawable = "";
@@ -82,12 +82,51 @@ interface TextBlock {
   baseline: number;
 }
 
+/** Pontos mais próximos que isto (em altura de letra) contam como o mesmo ponto. */
+const SAME_POINT_SQ = 1e-3 ** 2;
+
+/**
+ * Tira de um contorno os pontos repetidos e as "agulhas" (vai a um ponto e volta pelo mesmo
+ * caminho). Fonte desenhada à mão tem dessas sobras; na tela não aparecem, mas no arquivo de
+ * impressão viram paredes de espessura zero que o fatiador acusa como malha com defeito.
+ */
+function cleanRing(points: Vector2[]): Vector2[] {
+  const ring = points.slice();
+  let changed = true;
+  while (changed && ring.length > 3) {
+    changed = false;
+    for (let i = 0; i < ring.length && ring.length > 3; i++) {
+      const previous = ring[(i - 1 + ring.length) % ring.length];
+      const next = ring[(i + 1) % ring.length];
+      if (ring[i].distanceToSquared(next) < SAME_POINT_SQ || previous.distanceToSquared(next) < SAME_POINT_SQ) {
+        ring.splice(i, 1);
+        changed = true;
+        i--;
+      }
+    }
+  }
+  return ring;
+}
+
+/** Contorno de uma letra já em polígono e sem sobras, ou null se não sobrar área. */
+function cleanOutline(shape: Shape, divisions: number): Shape | null {
+  const { shape: outer, holes } = shape.extractPoints(divisions);
+  const ring = cleanRing(outer);
+  if (ring.length < 3) return null;
+  const clean = new Shape(ring);
+  for (const hole of holes) {
+    const holeRing = cleanRing(hole);
+    if (holeRing.length >= 3) clean.holes.push(new Path(holeRing));
+  }
+  return clean;
+}
+
 /**
  * Monta as linhas de texto extrudadas, centralizadas em x, com o pé do bloco em y = 0 e a face
  * de trás em z = 0. A altura das letras é normalizada (ascendente = 1) para toda fonte ocupar
  * um espaço parecido.
  */
-function buildTextBlock(lines: string[], font: Font, depth: number): TextBlock | null {
+function buildTextBlock(lines: string[], font: Font, depth: number, detail: number): TextBlock | null {
   const data = font.data as unknown as FontData;
   const size = data.resolution / data.ascender;
   const pitch = ((data.ascender - data.descender) / data.ascender) * 0.92;
@@ -97,11 +136,15 @@ function buildTextBlock(lines: string[], font: Font, depth: number): TextBlock |
   const bounds = new Box3();
   lines.forEach((line, index) => {
     if (line.trim() === "") return;
-    const geometry = new TextGeometry(line, {
-      font,
-      size,
+    const outlines = font
+      .generateShapes(line, size)
+      .map((shape) => cleanOutline(shape, Math.round(5 * detail)))
+      .filter((shape): shape is Shape => shape !== null);
+    if (outlines.length === 0) return;
+    const geometry = new ExtrudeGeometry(outlines, {
       depth: depth - bevel * 2,
-      curveSegments: 5,
+      // Os contornos já chegam como polígonos; não há curva para dividir de novo.
+      curveSegments: 1,
       bevelEnabled: true,
       bevelThickness: bevel,
       bevelSize: bevel * 0.7,
@@ -149,11 +192,11 @@ function roundedRect(width: number, height: number, radius: number): Shape {
 }
 
 /** Chapa de cantos arredondados, centrada em x e y, com a face de trás em z = 0. */
-function plate(shape: Shape, depth: number): BufferGeometry {
+function plate(shape: Shape, depth: number, detail = 1): BufferGeometry {
   const bevel = Math.min(0.025, depth / 4);
   const geometry = new ExtrudeGeometry(shape, {
     depth: depth - bevel * 2,
-    curveSegments: 10,
+    curveSegments: Math.round(10 * detail),
     bevelEnabled: true,
     bevelThickness: bevel,
     bevelSize: bevel,
@@ -163,7 +206,7 @@ function plate(shape: Shape, depth: number): BufferGeometry {
   return geometry;
 }
 
-interface Materials {
+export interface Materials {
   body: Material;
   accent: Material;
   metal: Material;
@@ -179,8 +222,17 @@ interface Built {
  * Os moldes. Cada um recebe o texto e devolve a peça com o pé em y = 0. Produto novo escolhe um
  * destes no admin; molde novo é uma função a mais aqui e um valor em PREVIEW_TEMPLATES.
  */
-function buildPiece(state: PreviewState, font: Font, lines: string[], materials: Materials): Built | null {
+export function buildPiece(
+  state: PreviewState,
+  font: Font,
+  lines: string[],
+  materials: Materials,
+  /** 1 na prévia. O arquivo de impressão pede curvas mais lisas e passa um valor maior. */
+  detail = 1,
+): Built | null {
   const group = new Group();
+  const text3d = (depth: number) => buildTextBlock(lines, font, depth, detail);
+  const slab = (shape: Shape, depth: number) => plate(shape, depth, detail);
   const add = (geometry: BufferGeometry, material: Material, position?: [number, number, number]) => {
     const mesh = new Mesh(geometry, material);
     if (position) mesh.position.set(...position);
@@ -190,17 +242,17 @@ function buildPiece(state: PreviewState, font: Font, lines: string[], materials:
 
   switch (state.template) {
     case "text": {
-      const text = buildTextBlock(lines, font, 0.3);
+      const text = text3d(0.3);
       if (!text) return null;
       for (const geometry of text.geometries) add(geometry, materials.body, [0, 0, -0.15]);
       return { group, elevation: 0.12 };
     }
 
     case "text_base": {
-      const text = buildTextBlock(lines, font, 0.32);
+      const text = text3d(0.32);
       if (!text) return null;
       const baseHeight = 0.16;
-      const base = plate(roundedRect(text.width + 0.7, 0.9, 0.12), baseHeight);
+      const base = slab(roundedRect(text.width + 0.7, 0.9, 0.12), baseHeight);
       base.rotateX(-Math.PI / 2);
       add(base, materials.body);
       // O texto afunda um pouco na base para não parecer solto.
@@ -209,7 +261,7 @@ function buildPiece(state: PreviewState, font: Font, lines: string[], materials:
     }
 
     case "cake_topper": {
-      const text = buildTextBlock(lines, font, 0.09);
+      const text = text3d(0.09);
       if (!text) return null;
       const stick = Math.max(1.7, text.height * 0.9);
       for (const geometry of text.geometries) add(geometry, materials.body, [0, stick, -0.045]);
@@ -224,7 +276,7 @@ function buildPiece(state: PreviewState, font: Font, lines: string[], materials:
     }
 
     case "keychain": {
-      const text = buildTextBlock(lines, font, 0.09);
+      const text = text3d(0.09);
       if (!text) return null;
       const depth = 0.14;
       const hole = 0.17;
@@ -234,7 +286,7 @@ function buildPiece(state: PreviewState, font: Font, lines: string[], materials:
       const shape = roundedRect(width, height, height / 2.4);
       const holeX = -width / 2 + tab * 0.55;
       shape.holes.push(new Path().absarc(holeX, 0, hole, 0, Math.PI * 2, true));
-      add(plate(shape, depth), materials.body, [0, height / 2, -depth / 2]);
+      add(slab(shape, depth), materials.body, [0, height / 2, -depth / 2]);
       for (const geometry of text.geometries) {
         add(geometry, materials.accent, [tab / 2, 0.25, depth / 2 - 0.01]);
       }
@@ -251,16 +303,16 @@ function buildPiece(state: PreviewState, font: Font, lines: string[], materials:
     }
 
     case "plaque": {
-      const text = buildTextBlock(lines, font, 0.1);
+      const text = text3d(0.1);
       if (!text) return null;
       const depth = 0.14;
       const width = text.width + 0.9;
       const height = text.height + 0.7;
       const foot = 0.14;
-      const footGeometry = plate(roundedRect(width * 0.72, 0.8, 0.1), foot);
+      const footGeometry = slab(roundedRect(width * 0.72, 0.8, 0.1), foot);
       footGeometry.rotateX(-Math.PI / 2);
       add(footGeometry, materials.body);
-      add(plate(roundedRect(width, height, 0.18), depth), materials.body, [0, foot + height / 2 - 0.03, -depth / 2]);
+      add(slab(roundedRect(width, height, 0.18), depth), materials.body, [0, foot + height / 2 - 0.03, -depth / 2]);
       for (const geometry of text.geometries) {
         add(geometry, materials.accent, [0, foot + 0.35 - 0.03, depth / 2 - 0.01]);
       }
@@ -268,16 +320,16 @@ function buildPiece(state: PreviewState, font: Font, lines: string[], materials:
     }
 
     case "box": {
-      const text = buildTextBlock(lines, font, 0.08);
+      const text = text3d(0.08);
       if (!text) return null;
       const width = Math.max(text.width + 0.8, 2.4);
       const length = Math.max(text.height + 0.8, width * 0.7);
       const bodyHeight = Math.max(1, width * 0.34);
       const lid = 0.26;
-      const body = plate(roundedRect(width, length, 0.16), bodyHeight);
+      const body = slab(roundedRect(width, length, 0.16), bodyHeight);
       body.rotateX(-Math.PI / 2);
       add(body, materials.body);
-      const lidGeometry = plate(roundedRect(width + 0.1, length + 0.1, 0.2), lid);
+      const lidGeometry = slab(roundedRect(width + 0.1, length + 0.1, 0.2), lid);
       lidGeometry.rotateX(-Math.PI / 2);
       add(lidGeometry, materials.body, [0, bodyHeight + 0.02, 0]);
       // Texto deitado sobre a tampa, lido de quem olha de frente e de cima.

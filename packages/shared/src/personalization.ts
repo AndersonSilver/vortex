@@ -54,3 +54,18 @@ export function cleanPersonalizedText(value: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/**
+ * Largura da peça em milímetros para um tamanho: o valor cadastrado ou, na falta dele, o
+ * primeiro número do rótulo ("15 cm" → 150, "80mm" → 80, "8 x 8 cm" → 80). Sem unidade, lê
+ * como centímetros, que é como a loja escreve os tamanhos. Devolve null se não achar número.
+ */
+export function personalizedSizeWidthMm(size: Pick<PersonalizedSize, "label" | "widthMm">): number | null {
+  if (size.widthMm && size.widthMm > 0) return size.widthMm;
+  const match = /(\d+(?:[.,]\d+)?)\s*(mm|cm|m)?/i.exec(size.label);
+  if (!match) return null;
+  const value = parseFloat(match[1].replace(",", "."));
+  if (!(value > 0)) return null;
+  const unit = (match[2] ?? "cm").toLowerCase();
+  return unit === "mm" ? value : unit === "m" ? value * 1000 : value * 10;
+}

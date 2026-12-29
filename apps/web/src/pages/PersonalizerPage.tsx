@@ -4,15 +4,21 @@ import axios from "axios";
 import {
   cleanPersonalizedText,
   personalizedPrice,
+  personalizedSizeWidthMm,
   type PersonalizedProductDetailDTO,
 } from "@vortex/shared";
 import { usePersonalizedProduct, useCreatePersonalizedOrder } from "../hooks/usePersonalization";
 import { useStoreSettings } from "../hooks/useSettings";
 import { ProductPreview } from "../components/personalizer/ProductPreview";
+import { isPrintable } from "../components/personalizer/types";
+import { useIsAdmin } from "../state/auth-store";
 import { useToast } from "../components/Toast";
 import { extractErrorMessage } from "../lib/api-client";
 import { brl } from "../lib/format";
 import { buildWhatsAppMessage, cssFontFamily, whatsAppUrl } from "../lib/personalization";
+
+/** Largura usada no arquivo quando o produto não tem tamanho com medida. */
+const DEFAULT_WIDTH_MM = 100;
 
 /** Corta por caractere visível, para acento e emoji contarem 1 no limite do campo. */
 const clip = (value: string, max: number) => [...value].slice(0, max).join("");
@@ -27,6 +33,8 @@ function Personalizer({ product }: { product: PersonalizedProductDetailDTO }) {
   const createOrder = useCreatePersonalizedOrder();
   const { showToast } = useToast();
   const firstInputRef = useRef<HTMLInputElement>(null);
+  const isAdmin = useIsAdmin();
+  const [generating, setGenerating] = useState(false);
 
   const [texts, setTexts] = useState<string[]>(() => product.textFields.map(() => ""));
   const [fontId, setFontId] = useState(product.fonts[0]?.id ?? "");
@@ -109,6 +117,51 @@ function Personalizer({ product }: { product: PersonalizedProductDetailDTO }) {
     // Navegar na mesma aba abre o app no celular; window.open depois de uma chamada assíncrona
     // é bloqueado como pop-up no iPhone e no navegador interno do Instagram.
     window.location.href = url;
+  }
+
+  const size = product.sizes.find((item) => item.label === sizeLabel);
+  const widthMm = (size && personalizedSizeWidthMm(size)) ?? DEFAULT_WIDTH_MM;
+  const printable = isPrintable(product.previewTemplate);
+
+  /** Gera o .3mf da peça que está na tela e entrega como download. Só o admin chega aqui. */
+  async function handleDownload() {
+    if (!hasText) {
+      showToast("Digite o texto da peça antes de gerar o arquivo.", "info");
+      firstInputRef.current?.focus();
+      return;
+    }
+    setGenerating(true);
+    try {
+      const { buildPrintFile } = await import("../components/personalizer/print-file");
+      const file = await buildPrintFile(
+        {
+          template: product.previewTemplate,
+          lines: previewLines,
+          fontUrl: font.fileUrl,
+          colorHex: color.hex,
+          finish: color.finish,
+        },
+        { widthMm, title: `${product.name} ${previewLines.join(" ")}` },
+      );
+      const url = URL.createObjectURL(file.blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.fileName;
+      link.click();
+      // O navegador precisa de um instante para começar o download antes de a URL sumir.
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      const mm = (value: number) => value.toFixed(1).replace(".", ",");
+      showToast(
+        `Arquivo gerado: ${mm(file.size.x)} × ${mm(file.size.y)} × ${mm(file.size.z)} mm, ${
+          file.colors === 1 ? "1 cor" : `${file.colors} cores`
+        }.`,
+        "success",
+      );
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Não foi possível gerar o arquivo.", "error");
+    } finally {
+      setGenerating(false);
+    }
   }
 
   const sampleText = clip(cleaned.find((text) => text !== "") ?? "", 14);
@@ -283,6 +336,23 @@ function Personalizer({ product }: { product: PersonalizedProductDetailDTO }) {
             </button>
           </div>
           <p className="pz-buy-note">Você combina pagamento e entrega com a gente na conversa.</p>
+          {isAdmin && (
+            <div className="pz-print">
+              <button
+                type="button"
+                className="pz-download"
+                disabled={!printable || generating}
+                onClick={handleDownload}
+              >
+                {generating ? "Gerando..." : "⬇ Baixar .3mf"}
+              </button>
+              <p className="pz-buy-note">
+                {printable
+                  ? `Arquivo de impressão com ${widthMm} mm de largura. Só o admin vê este botão.`
+                  : "Este modelo ainda não gera arquivo: a prévia da caixinha é um bloco maciço."}
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>

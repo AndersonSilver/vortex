@@ -706,6 +706,11 @@ export interface PersonalizationColorDTO {
 export interface PersonalizedSize {
   label: string;
   price: number;
+  /**
+   * Largura real da peça pronta, em milímetros. É o que dá escala ao arquivo de impressão.
+   * Sem isso, a largura sai do número escrito no rótulo ("15 cm" vira 150).
+   */
+  widthMm?: number;
 }
 
 export interface PersonalizedTextField {

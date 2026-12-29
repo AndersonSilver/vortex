@@ -4022,3 +4022,43 @@ footer {
   color: var(--text-muted);
   font-family: "Inter", sans-serif;
 }
+
+/* Arquivo de impressão: botão que só o admin vê, abaixo da compra. */
+.pz-print {
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--border);
+}
+.pz-download {
+  width: 100%;
+  background: linear-gradient(135deg, var(--purple), var(--purple-light));
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  font-family: "Inter", sans-serif;
+  border: none;
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.pz-download:hover {
+  filter: brightness(1.1);
+}
+.pz-download:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: none;
+}
+.pz-download:focus-visible {
+  outline: 2px solid var(--purple-light);
+  outline-offset: 2px;
+}
+.pz-row-size {
+  grid-template-columns: minmax(0, 1fr) 96px 96px auto;
+}
+@media (max-width: 768px) {
+  .pz-row-size {
+    grid-template-columns: minmax(0, 1fr) 76px 76px auto;
+  }
+}

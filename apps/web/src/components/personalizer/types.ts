@@ -9,3 +9,11 @@ export interface PreviewState {
   colorHex: string;
   finish: PersonalizationColorFinish;
 }
+
+/**
+ * A caixinha da prévia é um bloco maciço que só mostra como o texto fica na tampa. Não tem
+ * parede, encaixe nem tampa solta, então o arquivo dela não serviria para imprimir.
+ */
+export function isPrintable(template: PreviewTemplate): boolean {
+  return template !== "box";
+}

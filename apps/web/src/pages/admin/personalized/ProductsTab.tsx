@@ -3,6 +3,7 @@ import {
   PERSONALIZATION_FONT_STYLE_LABELS,
   PREVIEW_TEMPLATES,
   PREVIEW_TEMPLATE_LABELS,
+  personalizedSizeWidthMm,
   type PersonalizedProductDTO,
   type PersonalizedProductInput,
   type PreviewTemplate,
@@ -26,6 +27,11 @@ interface PricedRow {
   price: string;
 }
 
+interface SizeRow extends PricedRow {
+  /** Largura real em mm. Vazio = sai do número do rótulo. */
+  widthMm: string;
+}
+
 interface TextFieldRow {
   label: string;
   maxLength: string;
@@ -40,7 +46,7 @@ interface ProductForm {
   imageUrl: string | null;
   previewTemplate: PreviewTemplate;
   basePrice: string;
-  sizes: PricedRow[];
+  sizes: SizeRow[];
   textFields: TextFieldRow[];
   options: PricedRow[];
   fontIds: string[];
@@ -60,7 +66,7 @@ function emptyForm(): ProductForm {
     imageUrl: null,
     previewTemplate: "text",
     basePrice: "0",
-    sizes: [{ label: "", price: "" }],
+    sizes: [{ label: "", price: "", widthMm: "" }],
     textFields: [{ label: "Nome", maxLength: "12", placeholder: "" }],
     options: [],
     fontIds: [],
@@ -78,7 +84,11 @@ function formFrom(product: PersonalizedProductDTO): ProductForm {
     imageUrl: product.imageUrl,
     previewTemplate: product.previewTemplate,
     basePrice: product.basePrice.toFixed(2),
-    sizes: product.sizes.map((size) => ({ label: size.label, price: size.price.toFixed(2) })),
+    sizes: product.sizes.map((size) => ({
+      label: size.label,
+      price: size.price.toFixed(2),
+      widthMm: size.widthMm ? String(size.widthMm) : "",
+    })),
     textFields: product.textFields.map((field) => ({ ...field, maxLength: String(field.maxLength) })),
     options: product.options.map((option) => ({ label: option.label, price: option.price.toFixed(2) })),
     fontIds: product.fontIds,
@@ -98,7 +108,13 @@ function toInput(form: ProductForm): PersonalizedProductInput {
     imageUrl: form.imageUrl,
     previewTemplate: form.previewTemplate,
     basePrice: toNumber(form.basePrice),
-    sizes: priced(form.sizes),
+    sizes: form.sizes
+      .filter((row) => row.label.trim() !== "")
+      .map((row) => ({
+        label: row.label.trim(),
+        price: toNumber(row.price),
+        ...(toNumber(row.widthMm) > 0 ? { widthMm: toNumber(row.widthMm) } : {}),
+      })),
     textFields: form.textFields
       .filter((field) => field.label.trim() !== "")
       .map((field) => ({
@@ -325,9 +341,13 @@ export function ProductsTab() {
 
             <div className="pz-form-block">
               <h3>Tamanhos e preços</h3>
-              <p>O cliente paga o preço do tamanho que escolher. O menor vira o “a partir de” da vitrine.</p>
+              <p>
+                O cliente paga o preço do tamanho que escolher. O menor vira o “a partir de” da vitrine. A largura
+                em mm é a medida real da peça no arquivo de impressão; em branco, vale o número do nome (15 cm = 150
+                mm).
+              </p>
               {form.sizes.map((size, index) => (
-                <div className="pz-row" key={index}>
+                <div className="pz-row pz-row-size" key={index}>
                   <input
                     className="admin-input"
                     value={size.label}
@@ -349,6 +369,18 @@ export function ProductsTab() {
                       patch({ sizes: form.sizes.map((row, i) => (i === index ? { ...row, price: e.target.value } : row)) })
                     }
                   />
+                  <input
+                    className="admin-input"
+                    type="number"
+                    min="1"
+                    value={size.widthMm}
+                    placeholder={String(personalizedSizeWidthMm({ label: size.label }) ?? "mm")}
+                    aria-label="Largura em milímetros"
+                    title="Largura real da peça, em mm"
+                    onChange={(e) =>
+                      patch({ sizes: form.sizes.map((row, i) => (i === index ? { ...row, widthMm: e.target.value } : row)) })
+                    }
+                  />
                   <button
                     className="action-btn danger"
                     aria-label="Remover tamanho"
@@ -358,7 +390,7 @@ export function ProductsTab() {
                   </button>
                 </div>
               ))}
-              <button className="action-btn" onClick={() => patch({ sizes: [...form.sizes, { label: "", price: "" }] })}>
+              <button className="action-btn" onClick={() => patch({ sizes: [...form.sizes, { label: "", price: "", widthMm: "" }] })}>
                 + Tamanho
               </button>
               {form.sizes.every((size) => size.label.trim() === "") && (

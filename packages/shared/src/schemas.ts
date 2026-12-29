@@ -584,7 +584,13 @@ export const personalizedProductSchema = z.object({
   previewTemplate: z.enum(PREVIEW_TEMPLATES),
   basePrice: z.number().min(0),
   sizes: z
-    .array(z.object({ label: z.string().trim().min(1).max(40), price: z.number().min(0) }))
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(40),
+        price: z.number().min(0),
+        widthMm: z.number().positive().max(2000).optional(),
+      }),
+    )
     .max(12)
     .refine(uniqueLabels, "Dois tamanhos com o mesmo nome."),
   textFields: z
