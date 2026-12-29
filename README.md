@@ -49,8 +49,8 @@ Ferramenta do admin para gerar arquivo de impressão (`.3mf`). Só quem entra co
   grande encosta pouco na mesa ou tende a tombar.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 117 tipos de peça, em seis seções: letreiros e placas (com Pix, Wi-Fi e QR code), chaveiros e
-etiquetas (com NFC), Natal, festa e confeitaria, casa e escritório, criança e escola. Em quase todos,
+São 117 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
+confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
 
 - `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
@@ -68,9 +68,10 @@ etiquetas (com NFC), Natal, festa e confeitaria, casa e escritório, criança e 
 - `patterns.ts`: as estampas. `looks.ts`: os estilos prontos (cores, estampa e fonte) e o estilo com
   que cada modelo abre.
 - `apps/web/src/lib/bambu-project.ts`: impressora, filamentos, placas e torre de limpeza do projeto.
+- `catalog.ts`: os grupos da lista de modelos e em quais cada tipo de peça aparece.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
 
-Tipo de peça novo é uma entrada em `models.ts` e um valor em `PREVIEW_TEMPLATES`. O projeto em
+Tipo de peça novo é uma entrada em `models.ts`, um valor em `PREVIEW_TEMPLATES` e os grupos em `catalog.ts`. O projeto em
 andamento de cada modelo e os desenhos salvos ficam no navegador (localStorage), não no banco.
 
 A migration `Personalization` cria 12 fontes, 10 cores e 6 modelos; a `StringArtProduct`, o da

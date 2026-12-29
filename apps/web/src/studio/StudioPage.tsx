@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import type { PersonalizedProductDetailDTO } from "@vortex/shared";
 import { usePersonalizedProduct } from "../hooks/usePersonalization";
 import { PreviewEngine } from "../components/personalizer/engine";
@@ -7,6 +7,7 @@ import { useToast } from "../components/Toast";
 import { MATERIALS, type MaterialKey } from "../lib/bambu-project";
 import { downloadBlob, fileNameFor } from "../lib/three-mf";
 import { DEFAULT_BED, renameFirstText, type Design } from "./design";
+import { rememberDownload } from "./catalog";
 import { initialProject } from "./looks";
 import { isDesignField, ParamField } from "./ParamField";
 import { DesignEditor } from "./DesignEditor";
@@ -58,6 +59,9 @@ function loadMaterial(): MaterialKey {
 function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const model = MODELS[product.previewTemplate];
   const { showToast } = useToast();
+  // A lista manda o filtro em que estava, para o "Modelos" voltar ao mesmo lugar.
+  const { state } = useLocation();
+  const from = typeof state?.from === "string" ? state.from : "";
   const fonts = product.fonts;
   const exampleText = product.textFields[0]?.placeholder || "Maria";
 
@@ -155,6 +159,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
         : [{ title, built }];
       const file = buildStudioFile(title, items, project.params, bed, material);
       downloadBlob(file.blob, fileNameFor(title));
+      rememberDownload(product.slug);
       const summary = [
         file.objects === 1 ? "1 objeto" : `${file.objects} objetos`,
         file.colors === 1 ? "1 cor" : `${file.colors} cores`,
@@ -176,7 +181,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
 
   return (
     <div className="st-page">
-      <Link to="/personalizados" className="st-back">
+      <Link to={{ pathname: "/personalizados", search: from }} className="st-back">
         ← Modelos
       </Link>
 

@@ -14,9 +14,11 @@ export function useDesignFonts(design: Design | null): number {
     () => [...new Set([NUMBER_FONT.url, ...(design?.objects ?? []).flatMap((object) => (object.kind === "text" ? [object.fontUrl] : []))])],
     [design],
   );
+  // Conferido ao desenhar, não no efeito: a fonte pode chegar entre um e outro, e aí a peça ficaria
+  // sem o texto para sempre.
+  const missing = urls.filter((url) => !fontReady(url));
   useEffect(() => {
     let cancelled = false;
-    const missing = urls.filter((url) => !fontReady(url));
     if (missing.length === 0) return;
     Promise.allSettled(missing.map(ensureFont)).then(() => {
       if (!cancelled) setTick((value) => value + 1);
@@ -24,6 +26,8 @@ export function useDesignFonts(design: Design | null): number {
     return () => {
       cancelled = true;
     };
+    // missing sai de urls: o que vale é o que faltava no desenho em que a lista de fontes mudou.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urls]);
   return tick;
 }
