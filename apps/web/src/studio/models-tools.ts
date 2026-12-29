@@ -2,12 +2,15 @@
  * Modelos que marcam, cortam ou vão para colorir: cortador, carimbo, ejetor, desenho para
  * colorir, marcador de página e letra grande.
  */
-import { designColors, designRegion, formatOutline, newId, type Design } from "./design";
+import { designColors, designRegion, formatOutline, newId, objectOutline, type Design } from "./design";
 import { area, boundsOf, intersect, offset, shape, subtract, transform, unite } from "./geometry";
 import {
+  balanceWarnings,
+  baseCutField,
   clean,
   colorFields,
   COLORS,
+  cutBelow,
   fillHoles,
   fitText,
   handle,
@@ -24,6 +27,7 @@ import {
   socketPlate,
   textDesign,
   type Slab,
+  type Params,
   type StudioModel,
 } from "./model-kit";
 
@@ -341,11 +345,40 @@ export const bookmark: StudioModel = {
 /** Posição do nome entre as camadas: o primeiro texto depois da inicial. */
 const nameIndex = (design: Design) => design.objects.findIndex((object, index) => index > 0 && object.kind === "text");
 
+/** Deslocamentos tentados ao posicionar o nome, do mais perto ao mais longe, só para cima. */
+const NUDGES = [0, 3, 6, 9, 12]
+  .flatMap((dy) => [0, 4, -4, 8, -8, 12, -12].map((dx) => [dx, dy]))
+  .sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+
 const placeName =
   (x: number, y: number, rotation: number) =>
-  (design: Design): Design => ({
+  (design: Design, params: Params): Design => ({
     ...design,
-    objects: design.objects.map((object, index) => (index === nameIndex(design) ? { ...object, x, y, rotation } : object)),
+    objects: design.objects.map((object, index) => {
+      if (index !== nameIndex(design) || object.kind !== "text") return object;
+      const placed = { ...object, x, y, rotation };
+      const letter = boundsOf(objectOutline(design.objects[0]));
+      const name = boundsOf(objectOutline(placed));
+      if (!letter || !name) return placed;
+      // Na vertical o nome encolhe para a altura da letra. Em qualquer posição, fica acima da
+      // linha de corte, com folga para a borda: o que descesse dela seria aparado.
+      const floor = letter.minY + num(params, "baseCut") + (design.border.enabled ? design.border.width : 0) + 3;
+      const room = letter.maxY - floor - 4;
+      const shrink = Math.abs(rotation) === 90 ? Math.min(1, room / (name.maxY - name.minY)) : 1;
+      const size = Math.round(object.size * shrink * 2) / 2;
+      const low = y + (name.minY - y) * shrink;
+      const base = { ...placed, size, y: Math.ceil(y + Math.max(0, floor - low)) };
+      // O pingo do i pode cair num vão da letra e ficar solto: procura perto dali um lugar em que
+      // todo pedaço do nome encoste nela.
+      const letterRegion = designRegion({ ...design, objects: [design.objects[0]] });
+      for (const [dx, dy] of NUDGES) {
+        const candidate = { ...base, x: x + dx, y: base.y + dy };
+        const drawn = designRegion({ ...design, objects: [candidate] });
+        const region = design.border.enabled ? offset(drawn, design.border.width) : drawn;
+        if (region.every((piece) => area(intersect([piece], letterRegion)) > 1)) return candidate;
+      }
+      return base;
+    }),
   });
 
 /** Serifa grossa: dá pé largo para a letra parar em pé e área para a estampa. */
@@ -358,7 +391,7 @@ export const bigLetter: StudioModel = {
   usesBorder: true,
   styled: true,
   keepsFirstFont: true,
-  defaults: { depth: 25, separate: true, nameDepth: 8, pocket: 2, clearance: 0.2, ...COLORS, ...PATTERN_DEFAULTS },
+  defaults: { depth: 25, separate: true, nameDepth: 8, pocket: 2, clearance: 0.2, baseCut: 1.5, ...COLORS, ...PATTERN_DEFAULTS },
   groups: [
     patternGroup([patternHeightField]),
     {
@@ -371,6 +404,7 @@ export const bigLetter: StudioModel = {
       open: true,
       fields: [
         { kind: "mm", key: "depth", label: "Espessura da letra", hint: "Com 15 mm ou mais fica em pé sozinha.", range: [6, 45, 1] },
+        baseCutField,
         { kind: "mm", key: "nameDepth", label: "Espessura do nome", range: [2, 15, 0.5] },
         {
           kind: "toggle",
@@ -412,13 +446,17 @@ export const bigLetter: StudioModel = {
     "Peça grossa: com 10% de preenchimento já fica firme.",
     "Não precisa de suporte.",
   ],
+  bottom: (design) => (design.objects[0] ? boundsOf(objectOutline(design.objects[0]))?.minY ?? null : null),
   build(design, params) {
     const [letterObject, ...others] = design.objects;
     if (!letterObject) return { objects: [], warnings: [EMPTY], ground: 0 };
-    const letter = designRegion({ ...design, objects: [letterObject] });
+    const wholeLetter = designRegion({ ...design, objects: [letterObject] });
+    const line = (boundsOf(wholeLetter)?.minY ?? 0) + num(params, "baseCut");
+    const letter = cutBelow(wholeLetter, line);
     const drawn = designRegion({ ...design, objects: others });
     // Aqui a borda só encorpa o nome, na mesma cor: letra cursiva fina demais quebra.
-    const name = design.border.enabled ? offset(drawn, design.border.width) : drawn;
+    const wholeName = design.border.enabled ? offset(drawn, design.border.width) : drawn;
+    const name = cutBelow(wholeName, line);
     const bounds = boundsOf(unite(letter, name));
     if (!bounds) return { objects: [], warnings: [EMPTY], ground: 0 };
     const depth = num(params, "depth");
@@ -443,6 +481,8 @@ export const bigLetter: StudioModel = {
     }
     const warnings: string[] = [];
     if (others.length === 0) warnings.push("Só há a letra. Acrescente o nome no editor, numa camada acima dela.");
+    warnings.push(...balanceWarnings(letter, line));
+    if (area(wholeName) - area(name) > 1) warnings.push("O nome passa da linha de corte da base e será aparado. Suba o nome no editor.");
     const loose = name.filter((part) => area(intersect([part], letter)) < 1).length;
     if (loose > 0) {
       warnings.push(
@@ -457,7 +497,7 @@ export const bigLetter: StudioModel = {
         { part: "Estampa", color: "p", region: print, z0: 1, z1: 1.5 },
         ...paint("Nome", name, 1, 2, design),
       ],
-      ground: bounds.minY,
+      ground: line,
     };
   },
 };

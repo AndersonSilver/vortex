@@ -5,11 +5,13 @@
 import { currentFontVersion, designRegion, formatOutline, newId, qrToPolys, type Design } from "./design";
 import { area, boundsOf, intersect, offset, rect, subtract, union, unite, type Poly } from "./geometry";
 import {
+  baseCutField,
   baseFields,
   clean,
   colorFields,
   decorate,
   COLORS,
+  cutBelow,
   num,
   on,
   paint,
@@ -200,13 +202,14 @@ const sign: StudioModel = {
   summary: "O desenho vira a própria peça, grossa o bastante para ficar em pé.",
   formats: null,
   usesBorder: true,
-  defaults: { depth: 15, topColorDepth: 2, joinBar: false, joinBarHeight: 5, ...COLORS },
+  defaults: { depth: 15, topColorDepth: 2, joinBar: false, joinBarHeight: 5, baseCut: 0, ...COLORS },
   groups: [
     {
       label: "Peça",
       open: true,
       fields: [
         { kind: "mm", key: "depth", label: "Espessura", hint: "Com 15 mm ou mais o letreiro fica em pé sozinho.", range: [3, 40, 0.5] },
+        baseCutField,
         {
           kind: "mm",
           key: "topColorDepth",
@@ -231,18 +234,25 @@ const sign: StudioModel = {
   ],
   defaultDesign: textDesign("square", 170, 60, 0, 2.4),
   printNotes: ["Sem borda, o arquivo sai numa cor só.", "Não precisa de suporte."],
+  bottom: (design) => {
+    const bounds = boundsOf(designRegion(design));
+    return bounds && bounds.minY - (design.border.enabled ? design.border.width : 0);
+  },
   build(design, params) {
-    const drawn = designRegion(design);
-    const bounds = boundsOf(drawn);
+    const whole = designRegion(design);
+    const bounds = boundsOf(whole);
     if (!bounds) {
       return { objects: [], warnings: ["O desenho está vazio. Abra o editor e coloque um texto ou uma forma."], ground: 0 };
     }
     const depth = num(params, "depth");
     const bordered = design.border.enabled && design.border.width > 0;
-    let body = bordered ? offset(drawn, design.border.width) : drawn;
+    const line = bounds.minY - (bordered ? design.border.width : 0) + num(params, "baseCut");
+    const drawn = cutBelow(whole, line);
+    let body = bordered ? offset(whole, design.border.width) : whole;
     if (on(params, "joinBar")) {
       body = unite(body, [rect(bounds.minX, bounds.minY, bounds.maxX, bounds.minY + num(params, "joinBarHeight"))]);
     }
+    body = cutBelow(body, line);
     const floor = bordered ? Math.max(0.6, depth - num(params, "topColorDepth")) : 0;
     const slabs: Slab[] = bordered
       ? [

@@ -12,6 +12,7 @@
 import { designColors, formatOutline, newId, objectOutline, type Design } from "./design";
 import {
   boundsOf,
+  centerOfMassX,
   intersect,
   mapPoints,
   normalize,
@@ -114,8 +115,13 @@ export interface StudioModel {
   patternOn?: "a" | "b";
   /** O primeiro texto tem letra própria, que os estilos não trocam. */
   keepsFirstFont?: boolean;
+  /**
+   * O ponto mais baixo da peça antes do corte da base, em mm na mesa. Modelo que tem isto fica em
+   * pé sozinho e ganha a faixa de corte no editor.
+   */
+  bottom?: (design: Design, params: Params) => number | null;
   /** Arrumações prontas do desenho. */
-  layouts?: { label: string; apply: (design: Design) => Design }[];
+  layouts?: { label: string; apply: (design: Design, params: Params) => Design }[];
   /** O que o QR code deste modelo costuma levar: é com ele que a tela de QR code abre. */
   qr?: "pix" | "wifi";
 }
@@ -329,6 +335,41 @@ export const handle = (radius: number, length: number, at = 0): BuiltObject => (
   ],
   shiftZ: at - length,
 });
+
+// ---- Corte da base ----
+
+export const baseCutField: Field = {
+  kind: "mm",
+  key: "baseCut",
+  label: "Corte da base",
+  hint: "Quanto se apara embaixo para a peça assentar reta. Letra redonda ou de ponta pede mais. No editor, arraste a faixa.",
+  range: [0, 30, 0.5],
+};
+
+/** O que sobra da região acima da linha de corte. */
+export function cutBelow(region: Poly[], line: number): Poly[] {
+  const bounds = boundsOf(region);
+  if (!bounds || bounds.minY >= line) return region;
+  return subtract(region, [rect(bounds.minX - 1, bounds.minY - 1, bounds.maxX + 1, line)]);
+}
+
+/** A peça para em pé? Confere quanto dela encosta na mesa e se o peso cai dentro do apoio. */
+export function balanceWarnings(region: Poly[], line: number): string[] {
+  const bounds = boundsOf(region);
+  const contact = bounds && intersect(region, [rect(bounds.minX, line - 1, bounds.maxX, line + 0.4)]);
+  const support = contact && boundsOf(contact);
+  if (!bounds || !contact || !support) return [];
+  const touching = contact.reduce((sum, poly) => sum + (boundsOf([poly])!.maxX - boundsOf([poly])!.minX), 0);
+  if (touching < (bounds.maxY - bounds.minY) * 0.12) {
+    return [`Só ${Math.round(touching)} mm da peça encostam na mesa, pouco para ficar em pé. Aumente o corte da base.`];
+  }
+  const center = centerOfMassX(region);
+  const margin = (support.maxX - support.minX) * 0.06;
+  if (center < support.minX + margin || center > support.maxX - margin) {
+    return ["O peso cai para fora do apoio e a peça tende a tombar de lado. Aumente o corte da base ou troque a letra."];
+  }
+  return [];
+}
 
 // ---- Estampa ----
 

@@ -43,6 +43,9 @@ Ferramenta do admin para gerar arquivo de impressão (`.3mf`). Só quem entra co
 - Botão "Criar seu design": o **editor**, uma mesa 2D (180 ou 256 mm) com texto, imagem (PNG,
   JPG ou SVG), QR code, ícones, formas, balde, régua, camadas, borda do desenho, aviso de linha
   fina e modelos prontos. "Usar no modelo" devolve o desenho para a bancada.
+  Na letra grande e no letreiro recortado, a faixa "Corte da base" apara a peça embaixo para ela
+  ficar em pé: arraste na mesa ou use o ajuste em milímetros. A bancada avisa quando a letra
+  grande encosta pouco na mesa ou tende a tombar.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
 São 28 tipos de peça, em cinco seções: letreiros e placas (com Pix, Wi-Fi e QR code), chaveiros e

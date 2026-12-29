@@ -337,7 +337,23 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
     setSelectedId(null);
   }
 
+  // Faixa do corte da base: tudo dela para baixo sai da peça.
+  const pieceBottom = useMemo(
+    () => model.bottom?.(design, params) ?? null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [model, design, params, fontTick],
+  );
+  const cutLine = pieceBottom === null ? null : pieceBottom + Number(params.baseCut);
+  /** Distância entre o ponteiro e a linha ao pegar a faixa. Nulo quando não se arrasta. */
+  const cutGrab = useRef<number | null>(null);
+
   function onPointerMove(event: React.PointerEvent) {
+    if (cutGrab.current !== null && pieceBottom !== null) {
+      const raw = pointOf(event)[1] - cutGrab.current - pieceBottom;
+      const value = Math.min(30, Math.max(0, Math.round(raw * 2) / 2));
+      if (value !== params.baseCut) commit(committed, "param:baseCut", { ...params, baseCut: value });
+      return;
+    }
     if (measuring.current) {
       const point = pointOf(event);
       setMeasure((prev) => (prev ? { ...prev, to: point } : prev));
@@ -371,6 +387,12 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
 
   function onPointerUp(event: React.PointerEvent) {
     svgRef.current?.releasePointerCapture(event.pointerId);
+    if (cutGrab.current !== null) {
+      cutGrab.current = null;
+      // O próximo arrasto é outro passo do desfazer.
+      lastEdit.current = "";
+      return;
+    }
     if (measuring.current) {
       measuring.current = false;
       return;
@@ -920,6 +942,21 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
                 );
               })}
 
+              {cutLine !== null && (
+                <g
+                  className="st-cut"
+                  onPointerDown={(event) => {
+                    if (tool !== "select") return;
+                    event.stopPropagation();
+                    cutGrab.current = pointOf(event)[1] - cutLine;
+                    svgRef.current?.setPointerCapture(event.pointerId);
+                  }}
+                >
+                  <rect x={-bed / 2} y={cutLine - 12} width={bed} height={12} />
+                  <line x1={-bed / 2} x2={bed / 2} y1={cutLine} y2={cutLine} />
+                </g>
+              )}
+
               {thin.length > 0 && <path d={toSvgPath(thin)} fill="#ff2d55" stroke="#ff2d55" strokeWidth={0.5} pointerEvents="none" />}
 
               {selected && selectedBounds && (
@@ -981,6 +1018,11 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
               )}
             </g>
             {/* O rótulo fica fora do grupo espelhado, senão o texto sai de cabeça para baixo. */}
+            {cutLine !== null && (
+              <text className="st-cut-label" x={0} y={-cutLine + 8} textAnchor="middle">
+                Corte da base · {mmText(Number(params.baseCut))} mm
+              </text>
+            )}
             {measure && measured > 0.05 && (
               <text
                 className="st-measure-label"
@@ -1042,7 +1084,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
               <h3>Posição do nome</h3>
               <div className="st-layouts">
                 {model.layouts.map((layout) => (
-                  <button key={layout.label} type="button" className="st-mini" onClick={() => commit(layout.apply(committed))}>
+                  <button key={layout.label} type="button" className="st-mini" onClick={() => commit(layout.apply(committed, params))}>
                     {layout.label}
                   </button>
                 ))}

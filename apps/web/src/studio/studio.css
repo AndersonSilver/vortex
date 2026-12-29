@@ -1316,3 +1316,28 @@ span.st-import-swatch {
 .st-layer .st-layouts {
   margin-bottom: 0;
 }
+
+/* Corte da base: faixa arrastável na mesa */
+.st-cut {
+  cursor: ns-resize;
+}
+.st-cut rect {
+  fill: #ecd6bf;
+  fill-opacity: 0.88;
+}
+.st-cut line {
+  stroke: #a0603a;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+}
+.st-cut:hover rect {
+  fill: #f3c79c;
+}
+.st-cut-label {
+  font-family: "Inter", sans-serif;
+  font-size: 5px;
+  font-weight: 600;
+  fill: #6b3a1e;
+  pointer-events: none;
+}

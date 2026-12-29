@@ -70,6 +70,21 @@ export function area(polys: Poly[]): number {
   );
 }
 
+/** Posição horizontal do centro de massa da região. */
+export function centerOfMassX(polys: Poly[]): number {
+  let [moment, total] = [0, 0];
+  for (const ring of polys.flatMap((poly) => [poly.outer, ...poly.holes])) {
+    for (let i = 0; i < ring.length; i++) {
+      const [x1, y1] = ring[i];
+      const [x2, y2] = ring[(i + 1) % ring.length];
+      const cross = x1 * y2 - x2 * y1;
+      moment += ((x1 + x2) * cross) / 6;
+      total += cross / 2;
+    }
+  }
+  return total ? moment / total : 0;
+}
+
 export function boundsOf(polys: Poly[]): Bounds | null {
   let minX = Infinity;
   let minY = Infinity;
