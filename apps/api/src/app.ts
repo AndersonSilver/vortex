@@ -29,6 +29,7 @@ import { suppliesRouter } from "./modules/supplies/supplies.routes";
 import { assetsRouter } from "./modules/assets/assets.routes";
 import { recurringExpensesRouter } from "./modules/recurring-expenses/recurring-expenses.routes";
 import { expensesRouter } from "./modules/expenses/expenses.routes";
+import { personalizationRouter } from "./modules/personalization/personalization.routes";
 
 export function createApp() {
   const app = express();
@@ -85,6 +86,7 @@ export function createApp() {
   app.use("/assets", assetsRouter);
   app.use("/recurring-expenses", recurringExpensesRouter);
   app.use("/expenses", expensesRouter);
+  app.use("/personalization", personalizationRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

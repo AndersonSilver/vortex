@@ -254,3 +254,57 @@ export const CONSIGNMENT_PAYMENT_METHOD_LABELS: Record<ConsignmentPaymentMethod,
   transfer: "Transferência",
   other: "Outro",
 };
+
+// ---- Personalizados (produtos com nome/texto do cliente, encomendados pelo WhatsApp) ----
+
+export const PERSONALIZATION_FONT_STYLES = ["cursiva", "bold", "infantil", "elegante"] as const;
+export type PersonalizationFontStyle = (typeof PERSONALIZATION_FONT_STYLES)[number];
+
+export const PERSONALIZATION_FONT_STYLE_LABELS: Record<PersonalizationFontStyle, string> = {
+  cursiva: "Cursiva",
+  bold: "Bold",
+  infantil: "Infantil",
+  elegante: "Elegante",
+};
+
+// Acabamento do filamento. Muda só como a prévia pinta a peça (brilho e transparência).
+export const PERSONALIZATION_COLOR_FINISHES = ["solid", "metallic", "translucent"] as const;
+export type PersonalizationColorFinish = (typeof PERSONALIZATION_COLOR_FINISHES)[number];
+
+export const PERSONALIZATION_COLOR_FINISH_LABELS: Record<PersonalizationColorFinish, string> = {
+  solid: "Fosco",
+  metallic: "Metálico",
+  translucent: "Translúcido",
+};
+
+// Molde da prévia 3D. Cada produto escolhe um; produto novo não precisa de molde novo.
+export const PREVIEW_TEMPLATES = ["text", "text_base", "cake_topper", "keychain", "plaque", "box"] as const;
+export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
+
+export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
+  text: "Texto solto (letreiro)",
+  text_base: "Texto em pé sobre base",
+  cake_topper: "Topo de bolo (texto com hastes)",
+  keychain: "Chaveiro (plaquinha com argola)",
+  plaque: "Placa com texto em relevo",
+  box: "Caixinha com texto na tampa",
+};
+
+export const PERSONALIZED_ORDER_STATUSES = [
+  "new",
+  "in_contact",
+  "confirmed",
+  "producing",
+  "done",
+  "cancelled",
+] as const;
+export type PersonalizedOrderStatus = (typeof PERSONALIZED_ORDER_STATUSES)[number];
+
+export const PERSONALIZED_ORDER_STATUS_LABELS: Record<PersonalizedOrderStatus, string> = {
+  new: "Nova",
+  in_contact: "Em conversa",
+  confirmed: "Confirmada",
+  producing: "Produzindo",
+  done: "Entregue",
+  cancelled: "Cancelada",
+};

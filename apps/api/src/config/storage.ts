@@ -80,3 +80,7 @@ export function uploadProductImage(buffer: Buffer, originalName: string, content
 export function uploadProductVideo(buffer: Buffer, originalName: string, contentType: string): Promise<string> {
   return uploadFile(buffer, originalName, "products/videos", contentType);
 }
+
+export function uploadPersonalizationFont(buffer: Buffer, originalName: string): Promise<string> {
+  return uploadFile(buffer, originalName, "personalization/fonts", "font/ttf");
+}

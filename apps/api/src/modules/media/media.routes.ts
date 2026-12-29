@@ -1,8 +1,9 @@
 import { Router } from "express";
 import multer from "multer";
+import path from "path";
 import { requireAuth, requireRole } from "../../middleware/auth";
 import { asyncHandler, HttpError } from "../../utils/async-handler";
-import { uploadProductImage, uploadProductVideo } from "../../config/storage";
+import { uploadPersonalizationFont, uploadProductImage, uploadProductVideo } from "../../config/storage";
 
 export const mediaRouter = Router();
 mediaRouter.use(requireAuth, requireRole("admin"));
@@ -47,6 +48,31 @@ mediaRouter.post(
   asyncHandler(async (req, res) => {
     if (!req.file) throw new HttpError(400, "Envie um arquivo de vídeo.");
     const url = await uploadProductVideo(req.file.buffer, req.file.originalname, req.file.mimetype);
+    res.status(201).json({ url });
+  }),
+);
+
+// Fonte do personalizador. Só TTF e OTF: é o que a prévia 3D do site sabe ler.
+const FONT_EXTENSIONS = new Set([".ttf", ".otf"]);
+
+const fontUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 3 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (!FONT_EXTENSIONS.has(path.extname(file.originalname).toLowerCase())) {
+      cb(new HttpError(400, "Envie a fonte em TTF ou OTF."));
+      return;
+    }
+    cb(null, true);
+  },
+});
+
+mediaRouter.post(
+  "/personalization/font",
+  fontUpload.single("file"),
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw new HttpError(400, "Envie o arquivo da fonte.");
+    const url = await uploadPersonalizationFont(req.file.buffer, req.file.originalname);
     res.status(201).json({ url });
   }),
 );
