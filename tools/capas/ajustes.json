@@ -231,5 +231,23 @@
  },
  "cofrinho-com-nome": {
   "tema": "claro"
+ },
+ "bichinho-articulado": {
+  "tema": "festa",
+  "zoom": 0.8
+ },
+ "suporte-gamer": {
+  "tema": "escuro",
+  "zoom": 0.88
+ },
+ "porta-joias": {
+  "tema": "festa",
+  "zoom": 0.88
+ },
+ "jogo-com-nome": {
+  "tema": "casa"
+ },
+ "medalha-personalizada": {
+  "tema": "trabalho"
  }
 }
