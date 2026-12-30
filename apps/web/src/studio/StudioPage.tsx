@@ -10,6 +10,7 @@ import { DEFAULT_BED, renameFirstText, type Design } from "./design";
 import { rememberDownload } from "./catalog";
 import { initialProject } from "./looks";
 import { isDesignField, ParamField } from "./ParamField";
+import { placeCrest, type Crest } from "./crests";
 import { DesignEditor } from "./DesignEditor";
 import { buildPreviewGroup, buildStudioFile, type PrintItem } from "./mesh";
 import { buildPiece, MODELS, pieceSize, type Params } from "./models";
@@ -103,7 +104,8 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const size = built ? pieceSize(built) : null;
   const bed = design?.bed ?? DEFAULT_BED;
   const tooBig = size !== null && (size.width > bed || size.height > bed);
-  const names = [...new Set((project?.names ?? "").split(/[,;\n]/).map((name) => name.trim()).filter(Boolean))].slice(0, MAX_NAMES);
+  const maxNames = model.maxNames ?? MAX_NAMES;
+  const names = [...new Set((project?.names ?? "").split(/[,;\n]/).map((name) => name.trim()).filter(Boolean))].slice(0, maxNames);
   const hasText = design?.objects.some((object) => object.kind === "text") ?? false;
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -134,6 +136,9 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
     const hasPiece = built && deferred && built.objects.length > 0;
     engineRef.current.show(hasPiece ? buildPreviewGroup(built, deferred.params) : null, product.slug, model.elevation ?? 0.16, model.azimuth);
   }, [engineReady, built, deferred, product.slug, model]);
+
+  const setTeam = (changes: Params, crest: Crest | null, force: boolean) =>
+    setProject((prev) => prev && { ...prev, params: { ...prev.params, ...changes }, design: model.crest ? placeCrest(prev.design, model.crest, crest, force) : prev.design });
 
   const setParams = (changes: Params) =>
     setProject((prev) => (prev ? { ...prev, params: { ...prev.params, ...changes } } : prev));
@@ -232,7 +237,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
                 <details className="st-group" key={group.label} open={group.open}>
                   <summary>{group.label}</summary>
                   {group.fields.map((field) => (
-                    <ParamField key={field.key} field={field} params={params} model={model} palette={product.colors} onChange={setParams} />
+                    <ParamField key={field.key} field={field} params={params} model={model} palette={product.colors} onChange={setParams} onTeam={setTeam} />
                   ))}
                 </details>
               ))}
@@ -252,7 +257,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
                   <p className="st-muted">
                     {names.length > 0
                       ? `O arquivo sai com ${names.length} ${names.length === 1 ? "peça" : "peças"}, cada uma com seu nome no lugar do texto do desenho.`
-                      : `Até ${MAX_NAMES} nomes. Em branco, sai só a peça da prévia.`}
+                      : `Até ${maxNames} nomes. Em branco, sai só a peça da prévia.`}
                   </p>
                 </details>
               )}

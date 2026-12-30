@@ -31,6 +31,8 @@ import {
   type StudioModel,
   NUMBER_FONT,
 } from "./model-kit";
+import { giftBox } from "./models-giftbox";
+import { mug } from "./models-mug";
 import {
   birthLetter,
   domeEjector,
@@ -869,12 +871,15 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   carrot_keychain: carrotKeychain,
   scratch_counter: scratchCounter,
   button_test: buttonTest,
+  mug,
+  gift_box: giftBox,
 };
 
 /** Tamanho da peça principal deitada na mesa, em mm. */
 export function pieceSize(built: Built): { width: number; height: number; depth: number } | null {
   const main = built.objects[0];
   if (!main) return null;
+  if (built.size) return built.size;
   const wrapped = main.slabs.find((slab) => slab.wrap);
   if (wrapped) {
     // Relevo num cilindro: o tamanho é o do cilindro com o relevo.

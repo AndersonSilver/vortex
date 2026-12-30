@@ -396,6 +396,8 @@ export const PREVIEW_TEMPLATES = [
   "carrot_keychain",
   "scratch_counter",
   "button_test",
+  "mug",
+  "gift_box",
 ] as const;
 export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
 
@@ -517,6 +519,8 @@ export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
   carrot_keychain: "Chaveiro de cenoura",
   scratch_counter: "Contador de metas",
   button_test: "Teste de tamanho de botton",
+  mug: "Caneca com alça",
+  gift_box: "Caixa de presente para caneca",
 };
 
 

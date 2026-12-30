@@ -8,6 +8,7 @@ import { appendGeometry, build3mf, weld, type MfObject, type MfPart } from "../l
 import { intersect, offset, rect, union, type Point, type Poly, type Ring } from "./geometry";
 import { footprint as areaOf } from "./model-kit";
 import type { Thread } from "./model-kit";
+import type { Shell } from "./mug";
 import { hexOf, type Built, type Params, type Slab } from "./models";
 
 /** A cena da prévia foi dimensionada para peças de poucas unidades; a peça em mm entra reduzida. */
@@ -65,7 +66,7 @@ function extrude(shapes: Shape | Shape[], slab: Slab): BufferGeometry {
  * sentido da volta, sempre no meio: os dois triângulos vizinhos dividem no mesmo ponto, então a
  * malha continua fechada. Sem dividir, um triângulo largo viraria uma corda por dentro da parede.
  */
-function wrapAround(source: BufferGeometry, radius: number): BufferGeometry {
+function wrapAround(source: BufferGeometry, { radius, profile }: NonNullable<Slab["wrap"]>): BufferGeometry {
   const position = source.getAttribute("position");
   const points: [number, number, number][] = [];
   for (let i = 0; i < position.count; i++) points.push([position.getX(i), position.getY(i), position.getZ(i)]);
@@ -75,7 +76,8 @@ function wrapAround(source: BufferGeometry, radius: number): BufferGeometry {
     divided = false;
     const middles = new Map<string, number>();
     const middle = (a: number, b: number): number => {
-      if (Math.abs(points[a][0] - points[b][0]) <= longest) return -1;
+      // Numa parede curva na altura, a aresta em pé também precisa acompanhar.
+      if (Math.abs(points[a][0] - points[b][0]) <= longest && (!profile || Math.abs(points[a][1] - points[b][1]) <= 5)) return -1;
       const key = a < b ? `${a}|${b}` : `${b}|${a}`;
       let index = middles.get(key);
       if (index === undefined) {
@@ -109,7 +111,8 @@ function wrapAround(source: BufferGeometry, radius: number): BufferGeometry {
   const out = new Float32Array(points.length * 3);
   points.forEach(([x, y, z], i) => {
     const angle = x / radius;
-    out.set([(radius + z) * Math.sin(angle), -(radius + z) * Math.cos(angle), y], i * 3);
+    const reach = (profile ? profile(y) : radius) + z;
+    out.set([reach * Math.sin(angle), -reach * Math.cos(angle), y], i * 3);
   });
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(out, 3));
@@ -202,17 +205,31 @@ function isClosed(geometry: BufferGeometry): boolean {
   return true;
 }
 
+function fromShell({ points, faces }: Shell): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(points), 3));
+  geometry.setIndex(faces);
+  return geometry;
+}
+
+/** Põe a fatia no lugar: de pé contra uma parede, ou de cabeça para baixo, com o topo na mesa. */
+function turnOver(geometry: BufferGeometry, { flip, upright }: Slab): BufferGeometry {
+  if (upright) geometry.rotateX(Math.PI / 2).translate(0, -upright.distance, 0).rotateZ((upright.turn * Math.PI) / 180);
+  return flip === undefined ? geometry : geometry.rotateY(Math.PI).translate(0, 0, flip);
+}
+
 /**
  * As ilhas da fatia como sólidos fechados. A rara ilha que não fecha de jeito nenhum encosta nela
  * mesma num ponto: afinar uns centésimos de milímetro desfaz o toque.
  */
 function solids(slab: Slab): BufferGeometry[] {
+  if (slab.shell) return [fromShell(slab.shell(true))];
   if (slab.thread) return [threaded(slab.thread, slab.z0, slab.z1)];
   return slab.region.flatMap((poly) => {
-    const whole = solid(poly, slab);
+    const whole = turnOver(solid(poly, slab), slab);
     if (slab.wrap || isClosed(whole)) return [whole];
     whole.dispose();
-    return offset(offset([poly], -0.04), 0.03).map((part) => solid(part, slab));
+    return offset(offset([poly], -0.04), 0.03).map((part) => turnOver(solid(part, slab), slab));
   });
 }
 
@@ -233,14 +250,19 @@ function solid(poly: Poly, slab: Slab): BufferGeometry {
     if (isClosed(welded)) break;
   }
   if (!slab.wrap) return welded;
-  const wrapped = wrapAround(welded, slab.wrap.radius);
+  const wrapped = wrapAround(welded, slab.wrap);
   welded.dispose();
   return wrapped;
 }
 
 /** As geometrias da fatia para a prévia. A plana sai num sólido só; a enrolada, um por ilha. */
 function previewGeometries(slab: Slab): BufferGeometry[] {
-  if (!slab.wrap && !slab.thread) return [extrude(slab.region.map(toShape), slab)];
+  if (slab.shell) {
+    const geometry = fromShell(slab.shell(false));
+    geometry.computeVertexNormals();
+    return [geometry];
+  }
+  if (!slab.wrap && !slab.thread) return [turnOver(extrude(slab.region.map(toShape), slab), slab)];
   return solids(slab).map((wrapped) => {
     const flat = wrapped.toNonIndexed();
     flat.computeVertexNormals();
@@ -278,6 +300,7 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
           geometry.rotateY(Math.PI);
           geometry.translate(0, object.lid.y, 0);
         }
+        if (object.swing) geometry.translate(0, -object.swing.y, -object.swing.z).rotateX((-object.swing.degrees * Math.PI) / 180).translate(0, object.swing.y, object.swing.z);
         if (object.turn) geometry.rotateY((object.turn * Math.PI) / 180);
         if (object.shiftX) geometry.translate(object.shiftX, 0, 0);
         if (object.shiftZ) geometry.translate(0, 0, object.shiftZ);
@@ -352,9 +375,9 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
           vertices[i + 1] -= minY;
         }
       }
-      objects.push({ name: index === 0 ? item.title : `${object.name} - ${item.title}`, parts });
-      // Relevo enrolado no cilindro não tem contorno na mesa; aí vale o retângulo inteiro.
-      const footprint = object.slabs.some((slab) => slab.wrap)
+      objects.push({ name: index === 0 ? item.title : `${object.name} - ${item.title}`, parts, support: object.support });
+      // Relevo enrolado e malha pronta não têm contorno na mesa; aí vale o retângulo inteiro.
+      const footprint = object.slabs.some((slab) => slab.wrap || slab.shell || slab.upright)
         ? null
         : union(object.slabs.flatMap((slab) => areaOf(slab).map((poly) => ({ outer: poly.outer, holes: [] }))));
       sizes.push({

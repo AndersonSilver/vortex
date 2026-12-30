@@ -144,6 +144,8 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   carrot_keychain: ["chaveiros"],
   scratch_counter: ["escritorio"],
   button_test: ["botton"],
+  mug: ["casa", "lembrancinhas"],
+  gift_box: ["lembrancinhas", "aniversario"],
 };
 
 /** Os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o começo. */

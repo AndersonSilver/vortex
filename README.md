@@ -49,14 +49,14 @@ Ferramenta do admin para gerar arquivo de impressão (`.3mf`). Só quem entra co
   grande encosta pouco na mesa ou tende a tombar.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 117 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
+São 119 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
 confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
 
 - `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
 - `design.ts`: o desenho que o editor produz. `trace.ts`: separa PNG/JPG em cores chapadas e
   contorna cada uma; `ImportImageDialog.tsx` é a tela onde isso é ajustado.
-- `models.ts` e os `models-*.ts` (`tools`, `goods`, `keychains`, `xmas`, `more`, `letters`, `screw`, `gifts`, `craft`): os tipos de peça;
+- `models.ts` e os `models-*.ts` (`tools`, `goods`, `keychains`, `xmas`, `more`, `letters`, `screw`, `gifts`, `craft`, `mug`, `giftbox`): os tipos de peça;
   `model-kit.ts`, o que eles têm em comum. Cada um devolve fatias (uma região e o intervalo de altura).
   Fatia tem cor "a" ou "b" (as duas da bancada) ou uma cor fixa, vinda de imagem importada.
 - `packages/shared/src/qr-content.ts`: o conteúdo do QR code de Pix, Wi-Fi e WhatsApp, com testes.
@@ -70,6 +70,10 @@ confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 - `apps/web/src/lib/bambu-project.ts`: impressora, filamentos, placas e torre de limpeza do projeto.
 - `catalog.ts`: os grupos da lista de modelos e em quais cada tipo de peça aparece.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
+- `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.
+- `crests.ts` e `TeamPicker.tsx`: os times da caneca e da caixa. O estúdio traz as cores e um escudo
+  genérico por time; o oficial é marca do clube e entra por imagem enviada (Ctrl+V, um arquivo ou
+  vários com o nome do time), guardada no navegador (IndexedDB).
 
 Tipo de peça novo é uma entrada em `models.ts`, um valor em `PREVIEW_TEMPLATES` e os grupos em `catalog.ts`. O projeto em
 andamento de cada modelo e os desenhos salvos ficam no navegador (localStorage), não no banco.

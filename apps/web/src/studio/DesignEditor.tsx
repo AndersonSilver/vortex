@@ -37,6 +37,7 @@ import { ICONS } from "./icons";
 import { buildPiece, flatSlabs, hexOf, type Params, type StudioModel } from "./models";
 import { LOOKS, lookParams, restyle } from "./looks";
 import { isDesignField, ParamField, STYLE_KEYS } from "./ParamField";
+import { placeCrest } from "./crests";
 import { ModelThumb, QueuedThumb, StudioDialog, useDesignFonts, type DialogRequest } from "./parts";
 import { ImportImageDialog } from "./ImportImageDialog";
 import { QrDialog } from "./QrDialog";
@@ -136,6 +137,8 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   const fontTarget = fontFor ? design.objects.find((object) => object.id === fontFor) : undefined;
   const defaultFont = fonts[0];
   const bed = design.bed ?? DEFAULT_BED;
+  // A mesa desenhada: a de impressão, ou maior quando o modelo mostra duas faces lado a lado.
+  const table = Math.max(bed, model.canvas ?? 0);
 
   const commit = useCallback((next: Design, editKey = "", nextParams?: Params) => {
     setHistory((prev) => {
@@ -177,7 +180,8 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   );
 
   function addObject(object: DesignObject) {
-    commit({ ...committed, objects: [...committed.objects, object] });
+    // Com duas faces na mesa, o centro dela não é de nenhuma: o objeto novo nasce na principal.
+    commit({ ...committed, objects: [...committed.objects, object.x || object.y ? object : { ...object, x: model.presets?.x ?? 0 }] });
     setSelectedId(object.id);
     setPopover(null);
     setTool("select");
@@ -295,7 +299,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
 
   // ---- Mesa ----
 
-  const view = (bed * 1.3) / zoom;
+  const view = (table * 1.3) / zoom;
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -598,19 +602,23 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   // é a primeira camada e não faz parte do modelo: ela fica, e só o resto é trocado.
   const presetDesigns = useMemo(() => {
     const { design: base } = settled;
-    const kept = model.keepsFirstFont ? base.objects.slice(0, 1) : [];
-    const name = base.objects.slice(kept.length).find((object) => object.kind === "text");
+    const stays = model.presets?.keep;
+    const kept = stays ? base.objects.filter((object) => stays(object, params)) : model.keepsFirstFont ? base.objects.slice(0, 1) : [];
+    const name = base.objects.find((object) => object.kind === "text" && !kept.includes(object));
     const font =
       name?.kind === "text" ? { url: name.fontUrl, name: name.fontName } : defaultFont && { url: defaultFont.fileUrl, name: defaultFont.name };
     if (!font) return [];
     const bedSize = base.bed ?? DEFAULT_BED;
     // Sobre a letra grande o nome é o destaque e pode passar dela; os arranjos vão maiores.
-    const s = model.formats ? base.format.size : Math.round(bedSize * (kept.length ? 1.25 : 0.66));
+    const s = model.presets ? model.presets.size : model.formats ? base.format.size : Math.round(bedSize * (kept.length ? 1.25 : 0.66));
     return PRESETS.map((preset) => {
-      const objects = [...kept, ...preset.objects({ font, text: name?.kind === "text" ? name.text : "Maria", s })];
+      const placed = preset.objects({ font, text: name?.kind === "text" ? name.text : "Maria", s });
+      const objects = [...kept, ...placed.map((object) => ({ ...object, x: object.x + (model.presets?.x ?? 0) }))];
       return { preset, objects, design: { ...base, objects } as Design };
     });
-  }, [settled, model, defaultFont]);
+    // Só modelo que guarda parte do desenho depende das medidas; nos outros, trocar uma cor não refaz a lista.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled, model, defaultFont, model.presets ? params : null]);
   const savedDesigns = useMemo(
     () => saved.map((item) => ({
         item,
@@ -622,11 +630,11 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
 
   const tabs = (Object.keys(TAB_LABELS) as Tab[]).filter((key) => model.styled || (key !== "looks" && key !== "pattern"));
   const fields = model.groups.flatMap((group) => group.fields);
-  const tabFields = tab === "pattern" ? fields.filter(isDesignField) : tab === "colors" ? fields.filter((field) => field.kind === "color") : [];
+  const tabFields = tab === "pattern" ? fields.filter(isDesignField) : tab === "colors" ? fields.filter((field) => field.kind === "color" || field.kind === "palettes") : [];
 
   const gridLines = [];
   if (showGrid) {
-    for (let value = -bed / 2; value <= bed / 2 + 0.01; value += 10) gridLines.push(value);
+    for (let value = -table / 2; value <= table / 2 + 0.01; value += 10) gridLines.push(value);
   }
 
   const measured = measure ? Math.hypot(measure.to[0] - measure.from[0], measure.to[1] - measure.from[1]) : 0;
@@ -891,11 +899,11 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
             onWheel={(event) => setZoom((value) => Math.min(4, Math.max(0.5, value * (event.deltaY < 0 ? 1.1 : 0.9))))}
           >
             <g transform="scale(1,-1)" fillRule="evenodd">
-              <rect x={-bed / 2} y={-bed / 2} width={bed} height={bed} fill={bedColor} rx={2} />
+              <rect x={-table / 2} y={-table / 2} width={table} height={table} fill={bedColor} rx={2} />
               {gridLines.map((value) => (
                 <g key={value} stroke="rgba(0,0,0,.09)" strokeWidth={Math.abs(value) < 0.01 ? 0.35 : 0.15}>
-                  <line x1={value} y1={-bed / 2} x2={value} y2={bed / 2} />
-                  <line x1={-bed / 2} y1={value} x2={bed / 2} y2={value} />
+                  <line x1={value} y1={-table / 2} x2={value} y2={table / 2} />
+                  <line x1={-table / 2} y1={value} x2={table / 2} y2={value} />
                 </g>
               ))}
 
@@ -1093,7 +1101,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
 
           {model.layouts && (
             <div className="st-layer">
-              <h3>Posição do nome</h3>
+              <h3>Arrumações prontas</h3>
               <div className="st-layouts">
                 {model.layouts.map((layout) => (
                   <button key={layout.label} type="button" className="st-mini" onClick={() => commit(layout.apply(committed, params))}>
@@ -1224,6 +1232,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
                 model={model}
                 palette={palette}
                 onChange={(changes) => commit(committed, `param:${field.key}`, { ...params, ...changes })}
+                onTeam={(changes, crest, force) => commit(model.crest ? placeCrest(committed, model.crest, crest, force) : committed, undefined, { ...params, ...changes })}
               />
             ))}
             {tab === "pattern" && !("pattern" in model.defaults) && (

@@ -2,12 +2,14 @@ import type { PersonalizationColorDTO } from "@vortex/shared";
 import type { Field, Params, StudioModel } from "./models";
 import { MmSlider } from "./parts";
 import { PatternPicker } from "./PatternPicker";
+import { TeamPicker } from "./TeamPicker";
+import type { Crest } from "./crests";
 
 /** Ajustes que são do desenho, não da impressão: ficam no editor. */
 const DESIGN_FIELDS = new Set(["pattern", "patternScale", "colorP", "frame"]);
 export const isDesignField = (field: Field) => DESIGN_FIELDS.has(field.key);
 /** O que um estilo ou um desenho salvo leva junto: a aparência, sem as medidas. */
-export const STYLE_KEYS = ["colorA", "colorB", "colorC", "colorP", "pattern", "patternScale", "patternTile", "frame"];
+export const STYLE_KEYS = ["colorA", "colorB", "colorC", "colorD", "colorE", "colorP", "pattern", "patternScale", "patternTile", "frame", "team"];
 
 /** Um ajuste do modelo, com o controle que lhe cabe. Serve à bancada e ao editor. */
 export function ParamField({
@@ -16,12 +18,15 @@ export function ParamField({
   model,
   palette,
   onChange,
+  onTeam,
 }: {
   field: Field;
   params: Params;
   model: StudioModel;
   palette: PersonalizationColorDTO[];
   onChange: (changes: Params) => void;
+  /** Escolha de time: mexe nas cores e no desenho ao mesmo tempo. */
+  onTeam?: (changes: Params, crest: Crest | null, force: boolean) => void;
 }) {
   if ("when" in field && field.when && !field.when(params)) return null;
   if (field.kind === "pattern") {
@@ -47,6 +52,7 @@ export function ParamField({
       />
     );
   }
+  if (field.kind === "palettes") return <TeamPicker field={field} params={params} onPick={(changes, crest, force) => onTeam?.(changes, crest, force)} />;
   if (field.kind === "toggle") {
     return (
       <div>

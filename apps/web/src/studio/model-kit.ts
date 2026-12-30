@@ -26,17 +26,21 @@ import {
   type Poly,
   type ShapeKind,
 } from "./geometry";
+import type { CrestRecipe, CrestSpot } from "./crests";
+import type { Shell } from "./mug";
 import { patternIn, type PatternKind } from "./patterns";
 
 /**
- * De que cor é uma fatia: uma das cores da bancada ("a", "b" e, em alguns modelos, "c" e a da estampa, "p"), ou uma cor fixa em
+ * De que cor é uma fatia: uma das cores da bancada ("a", "b" e, em alguns modelos, "c", "d", "e" e a da estampa, "p"), ou uma cor fixa em
  * hexadecimal, que vem das imagens importadas com cores próprias.
  */
-export type SlabColor = "a" | "b" | "c" | "p" | `#${string}`;
+export type SlabColor = keyof typeof COLOR_KEYS | `#${string}`;
+const COLOR_KEYS = { a: "colorA", b: "colorB", c: "colorC", d: "colorD", e: "colorE", p: "colorP" } as const;
+export type ColorKey = (typeof COLOR_KEYS)[keyof typeof COLOR_KEYS];
 
 /** A cor de verdade de uma fatia, dados os ajustes da bancada. */
 export const hexOf = (color: SlabColor, params: Params): string =>
-  color === "a" ? String(params.colorA) : color === "b" ? String(params.colorB) : color === "c" ? String(params.colorC) : color === "p" ? String(params.colorP) : color;
+  color in COLOR_KEYS ? String(params[COLOR_KEYS[color as keyof typeof COLOR_KEYS]]) : color;
 export type Params = Record<string, number | boolean | string>;
 
 /** Uma fatia da peça: a região vista de cima e de que altura a que altura ela vai. */
@@ -51,7 +55,11 @@ export interface Slab {
    * Fatia enrolada num cilindro em pé: o x da região corre em volta dele, o y é a altura, e
    * z0 a z1 é a distância até o raio dado (para fora). x = 0 fica de frente.
    */
-  wrap?: { radius: number };
+  wrap?: {
+    radius: number;
+    /** Parede que não é reta: o raio dela em cada altura. A volta continua medida em `radius`. */
+    profile?: (height: number) => number;
+  };
   /**
    * Quanto a região cresce ou encolhe até a altura z1, em torno do (0, 0) da mesa. 1,2 abre 20%.
    * É o que faz parede inclinada lisa (cumbuca, pé de suporte) sem degraus.
@@ -59,6 +67,15 @@ export interface Slab {
   taper?: number;
   /** O mesmo, só para os furos da região: parede de fora reta com miolo em cúpula, por exemplo. */
   taperHoles?: number;
+  /**
+   * Malha pronta, já na posição de imprimir, no lugar da região extrudada. `fine` pede a do
+   * arquivo; sem ele, uma mais leve, para a prévia.
+   */
+  shell?: (fine: boolean) => Shell;
+  /** Impresso de cabeça para baixo: a fatia, montada em pé, gira meia volta e o topo, nesta altura, vai para a mesa. */
+  flip?: number;
+  /** Fatia em pé, colada numa parede: o y da região vira altura e o z sai da parede, que fica a `distance` do centro e olha para a frente girada de `turn` graus. */
+  upright?: { distance: number; turn: number };
   /** A fatia é um cilindro com rosca. A região é o anel que ele ocupa, vista de cima. */
   thread?: Thread;
 }
@@ -92,10 +109,14 @@ export interface BuiltObject {
   faceDown?: boolean;
   /** Só para a prévia: giro em torno do eixo vertical, em graus. Para peças que se cruzam. */
   turn?: number;
+  /** Só para a prévia: tampa presa por dobradiça, girada em torno de um eixo de lado a lado. `y` é a altura dele e `z`, a profundidade. */
+  swing?: { y: number; z: number; degrees: number };
   /** Só para a prévia: quanto o objeto anda para o lado. */
   shiftX?: number;
   /** Só para a prévia: impresso de cabeça para baixo e usado como tampa. `y` é a altura do topo. */
   lid?: { y: number };
+  /** Tem parte no ar: vai para o arquivo com suporte ligado. */
+  support?: boolean;
   /** Só para a prévia: vai para o arquivo, mas não aparece montado. */
   hidden?: boolean;
 }
@@ -116,6 +137,8 @@ export interface Built {
   flat?: Slab[];
   /** Só para a miniatura da lista, quando a mesa do editor não mostra a peça inteira. */
   thumb?: Slab[];
+  /** Largura, altura e profundidade da peça montada, quando não dá para tirar do 1º objeto. */
+  size?: { width: number; height: number; depth: number };
   /** Só na tela: o que vai na peça e não é impresso (foto, espelho, botton). */
   ghosts?: BuiltObject[];
 }
@@ -123,8 +146,10 @@ export interface Built {
 export type Field =
   | { kind: "mm"; key: string; label: string; hint?: string; range: [number, number, number]; /** Padrão: mm. Vazio para contagem. */ unit?: string; when?: (params: Params) => boolean }
   | { kind: "toggle"; key: string; label: string; hint?: string }
-  | { kind: "color"; key: "colorA" | "colorB" | "colorC" | "colorP"; label: string; hint: string; when?: (params: Params) => boolean }
-  | { kind: "pattern"; key: "pattern"; label: string };
+  | { kind: "color"; key: ColorKey; label: string; hint: string; when?: (params: Params) => boolean }
+  | { kind: "pattern"; key: "pattern"; label: string }
+  /** Times e temas. Escolher um troca as cores, que continuam livres, e o escudo do desenho. */
+  | { kind: "palettes"; key: string; label: string; hint?: string; options: { label: string; colors: Partial<Record<ColorKey, string>>; crest: CrestRecipe }[] };
 
 export interface StudioModel {
   label: string;
@@ -158,6 +183,14 @@ export interface StudioModel {
    * pé sozinho e ganha a faixa de corte no editor.
    */
   bottom?: (design: Design, params: Params) => number | null;
+  /** Nos modelos prontos do editor: a largura do arranjo e o que do desenho atual continua. */
+  presets?: { size: number; /** Centro do arranjo. Também é onde um objeto novo aparece. */ x?: number; keep: (object: DesignObject, params: Params) => boolean };
+  /** Onde vai o escudo do time, nos modelos que têm um. */
+  crest?: CrestSpot;
+  /** Lado da mesa do editor, quando o desenho aberto passa da mesa de impressão. */
+  canvas?: number;
+  /** Quantos nomes cabem num arquivo só, quando a peça é pesada demais para os 20 de sempre. */
+  maxNames?: number;
   /** Arrumações prontas do desenho. */
   layouts?: { label: string; apply: (design: Design, params: Params) => Design }[];
   /** O que o QR code deste modelo costuma levar: é com ele que a tela de QR code abre. */

@@ -342,6 +342,43 @@
   cursor: pointer;
 }
 
+.st-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+.st-teams button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.5rem 0.2rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 0.7rem;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+}
+.st-teams button:hover,
+.st-teams button.active {
+  border-color: var(--purple-light);
+}
+.st-teams button.active {
+  box-shadow: 0 0 0 1px var(--purple-light);
+}
+.st-teams svg {
+  width: 42px;
+  height: 46px;
+}
+.st-team-crest {
+  margin-top: 0.7rem;
+}
+
 /* ---- Editor de desenho ---- */
 .st-editor {
   position: fixed;

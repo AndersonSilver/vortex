@@ -22,6 +22,8 @@ export interface MfPart {
 export interface MfObject {
   name: string;
   parts: MfPart[];
+  /** O objeto tem parte no ar e já vai com suporte em árvore ligado, só para ele. */
+  support?: boolean;
 }
 
 /**
@@ -144,6 +146,7 @@ function modelSettings(numbered: Numbered[], plates: Plate[]): string {
       `<object id="${id}">`,
       meta("name", object.name),
       meta("extruder", parts[0].filament),
+      ...(object.support ? [meta("enable_support", 1), meta("support_type", "tree(auto)"), meta("support_on_build_plate_only", 1)] : []),
       ...parts.flatMap(({ id: partId, part, filament }) => [
         `<part id="${partId}" subtype="normal_part">`,
         meta("name", part.name),
