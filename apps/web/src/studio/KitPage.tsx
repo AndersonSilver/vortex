@@ -15,7 +15,7 @@ import { MaterialSelect, useMaterial } from "./MaterialSelect";
 import { buildPreviewGroup, buildStudioFile, type PrintItem } from "./mesh";
 import { buildPiece, MODELS } from "./models";
 import { TEAMS } from "./models-mug";
-import { QueuedThumb, useDesignFonts } from "./parts";
+import { QueuedThumb, requireFonts, useDesignFonts } from "./parts";
 import { PhotoDialog } from "./PhotoDialog";
 import { PricePanel } from "./PricePanel";
 import { ShareButton } from "./ShareButton";
@@ -222,6 +222,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
     if (!items.length || downloading) return;
     setDownloading(true);
     try {
+      chosen.forEach(({ project }) => requireFonts(project.design));
       await Promise.all(items.flatMap((item) => item.built.objects.flatMap((object) => object.slabs.map((slab) => slab.ready?.()))));
       const title = `${kit.name} ${name.trim()}`.trim();
       const file = buildStudioFile(title, items, DEFAULT_BED, material);

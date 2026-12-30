@@ -20,16 +20,29 @@ export function useDesignFonts(design: Design | null): number {
   useEffect(() => {
     let cancelled = false;
     if (missing.length === 0) return;
-    Promise.allSettled(missing.map(ensureFont)).then(() => {
-      if (!cancelled) setTick((value) => value + 1);
-    });
+    let timer = 0;
+    // Fonte que falhou é pedida de novo, com espera cada vez maior: sem ela a peça sai sem o nome.
+    const load = (wait: number) =>
+      Promise.allSettled(urls.filter((url) => !fontReady(url)).map(ensureFont)).then(() => {
+        if (cancelled) return;
+        setTick((value) => value + 1);
+        if (!urls.every(fontReady)) timer = window.setTimeout(() => load(Math.min(60_000, wait * 2)), wait);
+      });
+    load(2000);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
     // missing sai de urls: o que vale é o que faltava no desenho em que a lista de fontes mudou.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urls]);
   return tick;
+}
+
+/** Barra o arquivo enquanto falta a fonte de algum texto: a peça sairia sem ele, e sem aviso. */
+export function requireFonts(design: Design) {
+  if (design.objects.every((object) => object.kind !== "text" || fontReady(object.fontUrl))) return;
+  throw new Error("A letra do texto ainda não carregou. Espere um instante e baixe de novo, ou escolha outra letra.");
 }
 
 const queue: (() => void)[] = [];

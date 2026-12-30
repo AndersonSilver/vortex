@@ -22,7 +22,7 @@ import { ShareButton } from "./ShareButton";
 import { projectOf, useIncoming } from "./share";
 import { isSculpting, onSculpted, sculptProgress, sculptVersion } from "./sculptor";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
-import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
+import { ModelThumb, StudioDialog, requireFonts, useDesignFonts } from "./parts";
 import "./studio.css";
 
 interface Project {
@@ -236,6 +236,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
     if (!project || !built || built.objects.length === 0 || downloading) return;
     setDownloading(true);
     try {
+      requireFonts(project.design);
       const batch = hasText && names.total > 0;
       const title = batch ? `${product.name} ${names.total} nomes` : titleOf(product.name, project.design);
       const groups = batch
