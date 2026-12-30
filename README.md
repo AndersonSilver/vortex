@@ -34,7 +34,8 @@ usuário admin: `pnpm seed`, com as mesmas variáveis.
 
 ## Estúdio 3D
 
-Ferramenta do admin para gerar arquivo de impressão (`.3mf`). Só quem entra como admin vê.
+Ferramenta para personalizar um modelo e baixar o arquivo de impressão (`.3mf`). Aberta a todos,
+sem login; só o cadastro em `/admin/personalizados` exige admin.
 
 - `/personalizados`: lista de modelos. Cada um abre a bancada.
 - `/personalizados/<slug>`: a **bancada**, com a peça em 3D e os ajustes de impressão em

@@ -60,25 +60,21 @@ export function App() {
         <Route element={<StorefrontLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/produtos/:slug" element={<ProductDetailPage />} />
-          {/* Estúdio: ferramenta do dono para gerar arquivo de impressão. Só admin entra. */}
+          {/* Estúdio: aberto a todos, sem login. O cadastro dos modelos segue só no admin. */}
           <Route
             path="/personalizados"
             element={
-              <RequireAdmin>
-                <Suspense fallback={<p className="pz-empty">Carregando modelos...</p>}>
-                  <PersonalizedShowcasePage />
-                </Suspense>
-              </RequireAdmin>
+              <Suspense fallback={<p className="pz-empty">Carregando modelos...</p>}>
+                <PersonalizedShowcasePage />
+              </Suspense>
             }
           />
           <Route
             path="/personalizados/:slug"
             element={
-              <RequireAdmin>
-                <Suspense fallback={<p className="pz-empty">Abrindo o estúdio...</p>}>
-                  <StudioPage />
-                </Suspense>
-              </RequireAdmin>
+              <Suspense fallback={<p className="pz-empty">Abrindo o estúdio...</p>}>
+                <StudioPage />
+              </Suspense>
             }
           />
           <Route path="/carrinho" element={<CartPage />} />

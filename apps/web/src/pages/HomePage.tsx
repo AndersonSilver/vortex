@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useProducts } from "../hooks/useProducts";
 import { useProductCategories } from "../hooks/useProductCategories";
@@ -223,6 +224,7 @@ export function HomePage() {
               </a>
             ))}
             <a href="#custom">Personalizado</a>
+            <Link to="/personalizados">Estúdio 3D</Link>
           </div>
         </div>
         <div className="footer-bottom">© 2026 Vórtex 3D · Todos os direitos reservados</div>
