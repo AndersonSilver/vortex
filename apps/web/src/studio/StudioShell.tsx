@@ -2,6 +2,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useStudioAccount } from "./account";
+import { Currents } from "./Currents";
 import "./shell.css";
 
 const icon = (children: ReactNode) => (
@@ -27,6 +28,7 @@ export function StudioShell() {
   const at = ITEMS.findIndex(({ to }) => pathname.startsWith(to));
   return (
     <div className={`sh${BENCH.test(pathname) ? " sh-bench" : ""}`}>
+      {!BENCH.test(pathname) && <Currents />}
       <nav className="sh-dock" aria-label="Estúdio">
         <div className="sh-tabs" style={{ "--at": at } as CSSProperties}>
           {ITEMS.map(({ to, label, art }) => (

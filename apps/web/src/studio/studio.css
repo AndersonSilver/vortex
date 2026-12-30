@@ -73,7 +73,7 @@
 .st-sculpting i {
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #6d3bff, #a855f7);
+  background: var(--purple);
   transform-origin: left;
   transition: transform 0.4s ease-out;
 }
@@ -153,6 +153,8 @@
 }
 .st-panel-head h1 {
   font-family: "Unbounded", "Inter", sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   font-size: 1.1rem;
   line-height: 1.35;
 }
@@ -449,6 +451,8 @@
 .st-editor-title strong {
   display: block;
   font-family: "Unbounded", "Inter", sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   font-size: 0.95rem;
 }
 .st-editor-title span {
@@ -962,6 +966,8 @@
 }
 .st-dialog h2 {
   font-family: "Unbounded", "Inter", sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   font-size: 1.05rem;
   margin-bottom: 0.8rem;
 }
@@ -1038,6 +1044,8 @@
 }
 .st-import h2 {
   font-family: "Unbounded", "Inter", sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   font-size: 1.05rem;
 }
 .st-import-close {
@@ -1492,6 +1500,8 @@ span.st-import-swatch {
 .st-fonts > header h2 {
   flex: 1;
   font-family: "Unbounded", "Inter", sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   font-size: 1.05rem;
 }
 .st-fonts > header button {

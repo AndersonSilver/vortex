@@ -83,16 +83,16 @@ function PackBench({ pack }: { pack: ReadyPack }) {
   const count = pieceCount(pack);
   const notes = [...new Set(built.flatMap(({ model, built: one }) => [...(one.notes ?? []), ...model.printNotes]))];
   return (
-    <div className={`st-page tone-${pack.tone}`}>
+    <div className="st-page">
       <Link to="/colecoes" className="st-back">
         ← Coleções
       </Link>
       <div className="st-stage" ref={stageRef}>
-        <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D de ${pack.name}`} />
+        <canvas ref={canvasRef} className={waiting ? "" : "cl-landing"} role="img" aria-label={`Prévia 3D de ${pack.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
         {waiting && (
           <p className="cl-waiting" role="status" aria-label="Montando as peças">
-            <img src={cutoutOf(pack.slug)} alt="" />
+            <img className="cl-landing" src={cutoutOf(pack.slug)} alt="" />
           </p>
         )}
         <span className="st-chip st-chip-hint">Arraste para girar</span>

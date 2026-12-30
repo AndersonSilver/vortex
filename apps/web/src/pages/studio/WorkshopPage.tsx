@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "../../components/Toast";
 import { downloadBlob } from "../../lib/three-mf";
@@ -12,7 +12,7 @@ import { isPicture } from "./ToolSvgPage";
 /** Um coração em quadradinhos que vira contorno: o que o conversor faz. */
 const PIXELS = ["01100110", "11111111", "11111111", "11111111", "01111110", "00111100", "00011000"];
 
-function VectorTile() {
+function VectorBay() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [over, setOver] = useState(false);
@@ -23,7 +23,7 @@ function VectorTile() {
   }
   return (
     <label
-      className={`tile tile-svg tone-violet${over ? " over" : ""}`}
+      className={`bay-body bay-svg${over ? " over" : ""}`}
       onDragOver={(event) => {
         event.preventDefault();
         setOver(true);
@@ -36,14 +36,15 @@ function VectorTile() {
       }}
     >
       <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => take(event.target.files?.[0])} />
-      <h2>Imagem vira vetor</h2>
-      <p>Solte aqui um logo ou desenho e receba o SVG separado por cor.</p>
-      <span className="key">Escolher imagem</span>
-      <svg viewBox="0 0 176 88" aria-hidden="true">
-        {PIXELS.flatMap((row, y) => [...row].map((on, x) => on === "1" && <rect key={`${x}-${y}`} className="px" x={8 + x * 9} y={12 + y * 9} width="9" height="9" style={{ animationDelay: `${(x + y) * 35}ms` }} />))}
-        <path className="vec" d="M132 76C106 58 100 44 100 32c0-11 8-19 17-19 7 0 12 4 15 10 3-6 8-10 15-10 9 0 17 8 17 19 0 12-6 26-32 44z" />
-        {[[132, 23], [100, 32], [164, 32], [132, 76]].map(([x, y]) => (
-          <rect key={`${x}-${y}`} className="node" x={x - 2.6} y={y - 2.6} width="5.2" height="5.2" />
+      <span className="bay-say">
+        <span className="bay-lead">Solte aqui um logo ou desenho e receba o SVG separado por cor.</span>
+        <span className="key">Escolher imagem</span>
+      </span>
+      <svg className="bay-art" viewBox="0 0 88 84" aria-hidden="true">
+        {PIXELS.flatMap((row, y) => [...row].map((on, x) => on === "1" && <rect key={`${x}-${y}`} className="px" x={8.3 + x * 9} y={11.3 + y * 9} width="8.4" height="8.4" style={{ animationDelay: `${(x + y) * 45}ms` }} />))}
+        <path className="vec" pathLength="1" d="M44 74C18 56 8 43 8 30c0-12 8-20 18-20 8 0 14 5 18 12 4-7 10-12 18-12 10 0 18 8 18 20 0 13-10 26-36 44z" />
+        {[[44, 22], [8, 30], [80, 30], [44, 74]].map(([x, y], index) => (
+          <rect key={index} className="node" x={x - 1.8} y={y - 1.8} width="3.6" height="3.6" style={{ animationDelay: `${index * 90}ms` }} />
         ))}
       </svg>
     </label>
@@ -51,9 +52,9 @@ function VectorTile() {
 }
 
 const SAMPLE = "https://vortex3d.com.br";
-const [DARK, PAPER] = ["#1b0b45", "#ffffff"];
+const [DARK, PAPER] = ["#0b0a10", "#ffffff"];
 
-function QrTile() {
+function QrBay() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [text, setText] = useState("");
@@ -71,11 +72,10 @@ function QrTile() {
     else showToast("Não consegui gerar a imagem.", "error");
   }
   return (
-    <section className="tile tile-qr tone-lilac">
-      <div>
-        <h2>QR code na hora</h2>
+    <div className="bay-body bay-qr">
+      <div className="bay-say">
         <input value={text} maxLength={300} placeholder="Cole um link ou escreva" aria-label="Link ou texto do QR code" onChange={(event) => setText(event.target.value)} />
-        <div className="tile-acts">
+        <div className="bay-acts">
           <button type="button" className="key" disabled={!ready} onClick={() => void png()}>
             Baixar PNG
           </button>
@@ -85,58 +85,91 @@ function QrTile() {
         </div>
       </div>
       {code ? (
-        <svg className={ready ? "" : "sample"} viewBox={`0 0 ${code.side} ${code.side}`} shapeRendering="crispEdges" role="img" aria-label={ready ? "QR code do seu texto" : "QR code de exemplo"}>
+        <svg className={`bay-art${ready ? "" : " sample"}`} viewBox={`0 0 ${code.side} ${code.side}`} shapeRendering="crispEdges" role="img" aria-label={ready ? "QR code do seu texto" : "QR code de exemplo"}>
           <rect width={code.side} height={code.side} fill={PAPER} />
-          <path fill={DARK} d={code.path} />
+          <path key={code.path} className="scan" fill={DARK} d={code.path} />
         </svg>
       ) : (
         <p role="alert">É texto demais para um QR code.</p>
       )}
-    </section>
+    </div>
   );
 }
 
-const PAGE = { width: 148, height: 210, margin: 10, binding: 0, color: "#6c3bff", pages: 1, heading: false };
+const PAGE = { width: 148, height: 210, margin: 10, binding: 0, color: "#5a4a8a", pages: 1, heading: false };
 const LOOK: Record<Ruling, { spacing: number; weight: number }> = { grid: { spacing: 7, weight: 0.5 }, dots: { spacing: 7, weight: 1.5 }, lines: { spacing: 10, weight: 0.6 }, blank: { spacing: 7, weight: 0.5 } };
 
-function NotebookTile() {
+function NotebookBay() {
   const [ruling, setRuling] = useState<Ruling>("grid");
   const { lines, dots } = useMemo(() => ruled({ ...PAGE, ruling, ...LOOK[ruling] }), [ruling]);
   return (
-    <section className="tile tile-book tone-orchid">
-      <h2>Folhas de caderno</h2>
-      <p>PDF em escala exata para miolo, planner e fichário.</p>
-      <div className="book-kinds">
-        {(Object.keys(RULINGS) as Ruling[]).map((key) => (
-          <Link key={key} to={`/oficina/caderno?folha=${key}`} onPointerEnter={() => setRuling(key)} onFocus={() => setRuling(key)} className={ruling === key ? "on" : ""}>
-            {RULINGS[key]}
-          </Link>
-        ))}
+    <div className="bay-body bay-book">
+      <div className="bay-say">
+        <p className="bay-lead">PDF em escala exata para miolo, planner e fichário.</p>
+        <div className="book-kinds">
+          {(Object.keys(RULINGS) as Ruling[]).map((key) => (
+            <Link key={key} to={`/oficina/caderno?folha=${key}`} onPointerEnter={() => setRuling(key)} onFocus={() => setRuling(key)} className={ruling === key ? "on" : ""}>
+              {RULINGS[key]}
+            </Link>
+          ))}
+        </div>
       </div>
-      <svg viewBox="0 0 148 210" aria-hidden="true">
-        <rect width="148" height="210" rx="2" fill="#fff" />
-        <path d={lines.map(([x1, y1, x2, y2]) => `M${x1} ${y1}L${x2} ${y2}`).join("")} stroke={PAGE.color} strokeOpacity=".6" strokeWidth={LOOK[ruling].weight} fill="none" />
-        {dots.length > 0 && <path d={dots.map(([x, y]) => `M${x} ${y}h0`).join("")} stroke={PAGE.color} strokeWidth={LOOK.dots.weight} strokeLinecap="round" />}
+      <svg className="bay-art" viewBox="0 0 148 210" aria-hidden="true">
+        <rect width="148" height="210" rx="1.5" fill="#f4f1fa" />
+        <path key={ruling} className="draw" pathLength="1" d={lines.map(([x1, y1, x2, y2]) => `M${x1} ${y1}L${x2} ${y2}`).join("")} stroke={PAGE.color} strokeOpacity=".6" strokeWidth={LOOK[ruling].weight} fill="none" />
+        {dots.length > 0 && <path className="scan" d={dots.map(([x, y]) => `M${x} ${y}h0`).join("")} stroke={PAGE.color} strokeWidth={LOOK.dots.weight} strokeLinecap="round" />}
       </svg>
-    </section>
+    </div>
   );
 }
 
-/** Oficina: as ferramentas já funcionam aqui; a tela de cada uma guarda os ajustes finos. */
+const BAYS: { title: string; body: ReactNode }[] = [
+  { title: "Imagem vira vetor", body: <VectorBay /> },
+  { title: "QR code na hora", body: <QrBay /> },
+  { title: "Folhas de caderno", body: <NotebookBay /> },
+  {
+    title: "Peças de teste",
+    body: (
+      <div className="bay-body bay-tests">
+        <div className="bay-say">
+          <p className="bay-lead">{TESTS.length} arquivos para acertar folga, medida, cores e primeira camada antes da peça de verdade.</p>
+          <Link to="/oficina/testes" className="key">
+            Ver os testes
+          </Link>
+        </div>
+        <img className="bay-art" src={cutoutOf("testes")} alt="" />
+      </div>
+    ),
+  },
+];
+
+/** Oficina: quatro ferramentas lado a lado. A que recebe o cursor se abre, já funcionando. */
 export default function WorkshopPage() {
+  const [open, setOpen] = useState(0);
+  const timer = useRef(0);
   return (
-    <div className="shop tone-ink">
+    <div className="shop">
       <Masthead title="Oficina" lead="Ferramentas grátis para quem imprime. Use aqui mesmo, sem conta e sem gastar crédito." />
-      <div className="shop-bench">
-        <VectorTile />
-        <QrTile />
-        <NotebookTile />
-        <Link to="/oficina/testes" className="tile tile-tests tone-grape">
-          <h2>Peças de teste</h2>
-          <p>{TESTS.length} arquivos para acertar folga, medida, cores e primeira camada antes da peça de verdade.</p>
-          <span className="key">Ver os testes</span>
-          <img src={cutoutOf("testes")} alt="" />
-        </Link>
+      <div className="bays">
+        {BAYS.map(({ title, body }, index) => (
+          <section
+            key={title}
+            className={`bay${open === index ? " open" : ""}`}
+            onPointerEnter={(event) => {
+              if (event.pointerType === "mouse") timer.current = window.setTimeout(() => setOpen(index), 110);
+            }}
+            onPointerLeave={() => clearTimeout(timer.current)}
+          >
+            <h2>
+              <button type="button" aria-expanded={open === index} onClick={() => setOpen(index)}>
+                {title}
+              </button>
+            </h2>
+            <div className="bay-in" {...(open === index ? {} : { inert: "" })}>
+              {body}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   );

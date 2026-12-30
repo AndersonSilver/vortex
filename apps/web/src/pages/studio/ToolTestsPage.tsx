@@ -16,10 +16,7 @@ const itemOf = async (test: TestFile) => {
   return { title: `Teste ${test.name}`, built: test.build!(), params: test.params };
 };
 
-/** Fundo de cada cartaz, na ordem dos testes. */
-const TONES = ["grape", "violet", "lilac", "ink", "milk", "lilac", "orchid"];
-
-function TestCard({ test, tone, busy, onDownload }: { test: TestFile; tone: string; busy: boolean; onDownload: () => void }) {
+function TestCard({ test, busy, onDownload }: { test: TestFile; busy: boolean; onDownload: () => void }) {
   const [image, setImage] = useState<string | null | undefined>(cutoutOf(`teste-${test.key}`));
   useEffect(() => {
     if (image || !test.build) return;
@@ -33,7 +30,7 @@ function TestCard({ test, tone, busy, onDownload }: { test: TestFile; tone: stri
     };
   }, [image, test]);
   return (
-    <article className={`test tone-${tone}`}>
+    <article className="test">
       <div className="test-art">{image && <img src={image} alt="" />}</div>
       <h2>{test.name}</h2>
       <p>{test.description}</p>
@@ -80,8 +77,8 @@ export default function ToolTestsPage() {
         <MaterialSelect value={material} onChange={setMaterial} />
       </div>
       <div className="tests">
-        {TESTS.map((test, index) => (
-          <TestCard key={test.key} test={test} tone={TONES[index % TONES.length]} busy={busy === test.key} onDownload={() => void download(test)} />
+        {TESTS.map((test) => (
+          <TestCard key={test.key} test={test} busy={busy === test.key} onDownload={() => void download(test)} />
         ))}
       </div>
     </ToolFrame>

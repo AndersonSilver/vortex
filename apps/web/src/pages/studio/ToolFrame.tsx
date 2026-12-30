@@ -4,7 +4,7 @@ import "../../studio/studio.css";
 
 export function ToolFrame({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
   return (
-    <div className="tool tone-ink">
+    <div className="tool">
       <header className="tool-head">
         <Link to="/oficina">← Oficina</Link>
         <h1>{title}</h1>

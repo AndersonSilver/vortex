@@ -42,11 +42,7 @@ export interface ReadyPack {
   pieces: ReadyPiece[];
   /** Lado da mesa, quando não cabe na de 180 mm. */
   bed?: number;
-  /** Cor de fundo do cartaz: a que mais destaca as peças. */
-  tone: Tone;
 }
-
-export type Tone = "violet" | "lilac" | "grape" | "orchid" | "milk" | "ink";
 
 // ---- Mudanças no desenho de abertura ----
 
@@ -138,7 +134,6 @@ const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 export const READY: ReadyPack[] = [
   {
     slug: "topos-de-aniversario",
-    tone: "ink",
     name: "Topos de aniversário",
     groups: ["festa", "confeitaria"],
     description: "Quatro topos de bolo para ter sempre à mão: Parabéns, Feliz aniversário, Viva! e Mais um ano.",
@@ -151,7 +146,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "topos-de-numero",
-    tone: "violet",
     name: "Topos de número",
     groups: ["festa", "confeitaria"],
     description: "Os números de 0 a 9 em topo de bolo. Junte dois para qualquer idade.",
@@ -159,7 +153,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "topos-de-celebracao",
-    tone: "orchid",
     name: "Topos de celebração",
     groups: ["festa", "confeitaria"],
     description: "Topos para casamento, bodas, batizado, formatura e chá de bebê.",
@@ -173,7 +166,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "varal-feliz-aniversario",
-    tone: "ink",
     name: "Varal Feliz Aniversário",
     groups: ["festa"],
     description: "Bandeirinhas com as letras de FELIZ ANIVERSÁRIO, prontas para passar no barbante.",
@@ -181,7 +173,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "numeros-de-mesa",
-    tone: "violet",
     name: "Números de mesa",
     groups: ["festa"],
     description: "Números de 1 a 10 em pé sobre base, para casamento, buffet ou restaurante.",
@@ -189,7 +180,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "podio-de-medalhas",
-    tone: "orchid",
     name: "Medalhas de pódio",
     groups: ["festa", "presentes"],
     description: "Ouro, prata e bronze com fita, para campeonato, gincana ou torneio da escola.",
@@ -201,7 +191,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "arraial-de-mesa",
-    tone: "violet",
     name: "Arraial de mesa",
     groups: ["festa"],
     description: "Mastro com bandeirinhas, fogueira e milho para enfeitar a mesa de festa junina.",
@@ -210,7 +199,6 @@ export const READY: ReadyPack[] = [
 
   {
     slug: "enfeites-de-natal",
-    tone: "orchid",
     name: "Enfeites com palavras",
     groups: ["natal"],
     description: "Seis enfeites de árvore com Paz, Amor, Fé, Luz, Alegria e Esperança.",
@@ -218,7 +206,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "flocos-de-neve",
-    tone: "violet",
     name: "Flocos de neve",
     groups: ["natal"],
     description: "Três flocos com moldura para pendurar na árvore ou na janela.",
@@ -230,7 +217,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "etiquetas-de-natal",
-    tone: "orchid",
     name: "Etiquetas de Natal",
     groups: ["natal", "presentes"],
     description: "Doze etiquetas para amarrar nos presentes, em seis formatos.",
@@ -244,7 +230,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "arvore-de-encaixe",
-    tone: "violet",
     name: "Árvore de Natal de encaixe",
     groups: ["natal"],
     description: "Árvore de mesa em duas peças que se cruzam, com base. Desmonta e guarda deitada.",
@@ -252,7 +237,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "varal-boas-festas",
-    tone: "orchid",
     name: "Varal Boas Festas",
     groups: ["natal", "festa"],
     description: "Bandeirinhas em forma de bola de Natal com BOAS FESTAS.",
@@ -261,7 +245,6 @@ export const READY: ReadyPack[] = [
 
   {
     slug: "cortadores-de-festa",
-    tone: "violet",
     name: "Cortadores de biscoito",
     groups: ["confeitaria"],
     description: "Quatro cortadores com marcador: coração, nuvem, plaquinha e hexágono.",
@@ -274,7 +257,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "carimbos-de-doce",
-    tone: "grape",
     name: "Carimbos para doces",
     groups: ["confeitaria"],
     description: "Quatro carimbos com cabo para biscoito e pasta americana: Com amor, Feito à mão, flor e coração.",
@@ -288,7 +270,6 @@ export const READY: ReadyPack[] = [
 
   {
     slug: "placas-de-porta",
-    tone: "violet",
     name: "Placas para os cômodos",
     groups: ["casa"],
     description: "Letreiros de três camadas para Banheiro, Cozinha, Lavanderia e Escritório.",
@@ -296,7 +277,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "cantinho-do-cafe",
-    tone: "orchid",
     name: "Cantinho do café",
     groups: ["casa"],
     description: "Placa em pé para a bancada e quatro porta-copos que combinam.",
@@ -310,7 +290,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "lar-doce-lar",
-    tone: "violet",
     name: "Lar doce lar",
     groups: ["casa"],
     description: "Letreiro de duas palavras sobrepostas para a entrada de casa.",
@@ -318,7 +297,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "molduras-de-palavra",
-    tone: "orchid",
     name: "Molduras com palavras",
     groups: ["casa", "presentes"],
     description: "Fé, Amor e Paz suspensos por fios em molduras de coração, círculo e hexágono, com base.",
@@ -330,7 +308,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "avisos-de-macaneta",
-    tone: "violet",
     name: "Avisos de maçaneta",
     groups: ["casa", "trabalho"],
     description: "Três avisos para pendurar na porta: Dormindo, Estudando e Em reunião.",
@@ -342,7 +319,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "trio-de-vasos",
-    tone: "orchid",
     name: "Trio de vasos",
     groups: ["casa"],
     description: "Dunas, Origami e Redemoinho, três vasos que ficam bem juntos na estante.",
@@ -355,7 +331,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "imas-dos-dias",
-    tone: "violet",
     name: "Ímãs dos dias da semana",
     groups: ["casa", "trabalho"],
     description: "Sete ímãs para montar o cardápio ou a rotina na geladeira. Usa ímã redondo de 10 × 2 mm.",
@@ -364,7 +339,6 @@ export const READY: ReadyPack[] = [
 
   {
     slug: "trofeus-de-familia",
-    tone: "milk",
     name: "Troféus da família",
     groups: ["presentes"],
     description: "Melhor pai, Melhor mãe e Melhores avós do mundo.",
@@ -376,7 +350,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "caixinhas-de-presente",
-    tone: "ink",
     name: "Caixinhas de lembrança",
     groups: ["presentes", "festa"],
     description: "Três caixas que saem planas da impressora e dobram: Obrigado, Com carinho e Para você.",
@@ -388,7 +361,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "marcadores-de-leitura",
-    tone: "orchid",
     name: "Marcadores para quem lê",
     groups: ["presentes", "trabalho"],
     description: "Quatro marcadores de página com ícone: livro, café, gato e lua.",
@@ -402,7 +374,6 @@ export const READY: ReadyPack[] = [
 
   {
     slug: "aberto-e-fechado",
-    tone: "violet",
     name: "Placa Aberto e Fechado",
     groups: ["trabalho"],
     description: "Placa dupla face para a porta da loja: um lado avisa que está aberto, o outro que já volta.",
@@ -410,7 +381,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "clipes-de-papel",
-    tone: "orchid",
     name: "Clipes com ícone",
     groups: ["trabalho"],
     description: "Oito clipes para agenda e papelada.",
@@ -424,7 +394,6 @@ export const READY: ReadyPack[] = [
 
   {
     slug: "chaveiros-do-alfabeto",
-    tone: "ink",
     name: "Alfabeto em chaveiros",
     groups: ["chaveiros"],
     description: "As 26 letras em chaveiro, para vender por inicial ou marcar mochila e mala.",
@@ -432,7 +401,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "chaveiros-de-profissao",
-    tone: "violet",
     name: "Chaveiros de profissão",
     groups: ["chaveiros", "trabalho"],
     description: "Oito profissões com o ícone de cada uma.",
@@ -451,7 +419,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "pingentes",
-    tone: "orchid",
     name: "Pingentes",
     groups: ["chaveiros", "presentes"],
     description: "Nove pingentes pequenos para pulseira, zíper e bolsa.",
@@ -465,7 +432,6 @@ export const READY: ReadyPack[] = [
 
   {
     slug: "jogo-da-velha",
-    tone: "milk",
     name: "Jogo da velha",
     groups: ["jogos", "presentes"],
     description: "Tabuleiro com caixa e peças de coração e estrela.",
@@ -473,7 +439,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "damas",
-    tone: "lilac",
     name: "Damas",
     groups: ["jogos", "presentes"],
     description: "Tabuleiro de damas completo, com as pedras.",
@@ -481,7 +446,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "piao-e-labirinto",
-    tone: "ink",
     name: "Pião e labirinto",
     groups: ["jogos"],
     description: "Pião com lançador e labirinto de bolinha redondo, bons para sacolinha de festa.",
@@ -492,7 +456,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "torre-de-dados-castelo",
-    tone: "violet",
     name: "Torre de dados Castelo",
     groups: ["jogos"],
     description: "Torre com tijolos, bandeja e dados para a mesa de RPG.",
@@ -501,7 +464,6 @@ export const READY: ReadyPack[] = [
 
   {
     slug: "safari-e-dinossauros",
-    tone: "orchid",
     name: "Safári e dinossauros para colorir",
     groups: ["colorir", "jogos"],
     description: "Duas coleções em relevo para pintar com canetinha ou tinta.",
@@ -512,7 +474,6 @@ export const READY: ReadyPack[] = [
   },
   {
     slug: "mar-e-espaco",
-    tone: "violet",
     name: "Fundo do mar e espaço para colorir",
     groups: ["colorir", "jogos"],
     description: "Bichos do mar, foguete e planetas em relevo para pintar.",

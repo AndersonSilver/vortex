@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { StudioAccountDTO, StudioDownloadDTO } from "@vortex/shared";
 import { useToast } from "../../components/Toast";
@@ -74,7 +74,7 @@ function Drawer({ item, busy, onClose, onAgain, onReopen, onDelete }: { item: St
   const picture = pictureOf(item);
   return (
     <div className="drawer-back" onPointerDown={(event) => event.target === event.currentTarget && onClose()} onKeyDown={(event) => event.key === "Escape" && onClose()}>
-      <div ref={panel} tabIndex={-1} className="drawer tone-lilac" role="dialog" aria-modal="true" aria-label={item.title}>
+      <div ref={panel} tabIndex={-1} className="drawer" role="dialog" aria-modal="true" aria-label={item.title}>
         <button type="button" className="drawer-close" aria-label="Fechar" onClick={onClose}>
           ×
         </button>
@@ -229,7 +229,7 @@ export default function ShelfPage() {
   for (const item of data?.items ?? []) months.set(monthOf(item.createdAt), [...(months.get(monthOf(item.createdAt)) ?? []), item]);
 
   return (
-    <div className="shelves tone-grape">
+    <div className="shelves">
       <Masthead title="Estante" lead="Cada arquivo que você baixa vira uma peça aqui. Pegue uma para baixar de novo ou partir dela para outra.">
         {account && <Balance account={account} />}
       </Masthead>
@@ -247,10 +247,10 @@ export default function ShelfPage() {
             <section key={month}>
               <h2 className="shelf-month">{month}</h2>
               <ul className="shelf">
-                {items.map((item) => {
+                {items.map((item, index) => {
                   const picture = pictureOf(item);
                   return (
-                    <li key={item.id}>
+                    <li key={item.id} style={{ "--i": index } as CSSProperties}>
                       <button type="button" className="shelf-piece" onClick={() => setShown(item)}>
                         {picture && <img src={picture} alt="" loading="lazy" />}
                         <span>{item.title}</span>
