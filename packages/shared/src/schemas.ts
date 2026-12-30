@@ -194,6 +194,8 @@ export const storeSettingsSchema = z.object({
   overheadCostPerHour: z.number().min(0),
   overheadHoursPerMonth: z.number().int().min(1).max(744),
   autoCostRates: z.boolean(),
+  /** Aba do site aberta antes desta opção existir não a manda: sem ela, nada muda. */
+  creditsEnabled: z.boolean().optional(),
   whatsappNumber: z
     .string()
     .regex(/^\d{10,15}$/, "WhatsApp: só dígitos, com DDI e DDD (ex.: 5535999523630)."),

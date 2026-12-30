@@ -3,6 +3,7 @@ import { execFileSync } from "child_process";
 import { randomUUID } from "crypto";
 import type { Server } from "http";
 import type { AddressInfo } from "net";
+import { deflateRawSync } from "zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
 import { installDataScope, runInScope } from "../../config/data-scope";
@@ -266,5 +267,77 @@ describe.skipIf(!url)("painel próprio", () => {
     expect(reply.body.role).toBe("customer");
     expect((await call("cliente", "GET", "/painel/suppliers")).body).toEqual([]);
     expect((await call("loja", "POST", `/admin/access/${randomUUID()}/panel`)).status).toBe(404);
+  });
+
+  describe("downloads e créditos do estúdio", () => {
+    const recipe = (value: unknown) => deflateRawSync(JSON.stringify(value)).toString("base64url");
+    const file = (text: string, more: object = {}) => ({
+      slug: "topo-de-bolo",
+      title: `Topo ${text}`,
+      modelName: "Topo de bolo",
+      summary: "1 objeto, 2 cores",
+      sizeBytes: 1000,
+      data: recipe({ design: { text }, ...more }),
+      thumb: null,
+    });
+    const charge = async (creditsEnabled: boolean) => {
+      const { body } = await call("loja", "GET", "/settings");
+      expect((await call("loja", "PUT", "/settings", { ...body, creditsEnabled })).status).toBe(200);
+    };
+    const balance = async (who: string) => (await call(who, "GET", "/studio/me")).body.balance;
+
+    it("sem login não entra, e receita que não é um desenho é recusada", async () => {
+      expect((await call(null, "GET", "/studio/downloads")).status).toBe(401);
+      expect((await call(null, "POST", "/studio/downloads", file("x"))).status).toBe(401);
+      expect((await call("ana", "POST", "/studio/downloads", { ...file("x"), data: "lixo" })).status).toBe(400);
+      expect((await call("ana", "POST", "/studio/downloads", { ...file("x"), thumb: "javascript:alert(1)" })).status).toBe(400);
+    });
+
+    it("com a cobrança desligada, registra sem cobrar", async () => {
+      const done = await call("ana", "POST", "/studio/downloads", file("livre"));
+      expect(done).toMatchObject({ status: 201, body: { charged: 0, balance: 0 } });
+      const list = (await call("ana", "GET", "/studio/downloads")).body;
+      expect(list).toMatchObject({ total: 1, items: [{ title: "Topo livre", credits: 0 }] });
+      expect(list.items[0].data).toBeUndefined();
+      expect((await call("ana", "GET", `/studio/downloads/${done.body.id}`)).body.data).toBe(file("livre").data);
+    });
+
+    it("cada conta só vê e apaga o que é dela", async () => {
+      const mine = (await call("ana", "GET", "/studio/downloads")).body.items[0].id;
+      expect((await call("bia", "GET", "/studio/downloads")).body.total).toBe(0);
+      expect((await call("bia", "GET", `/studio/downloads/${mine}`)).status).toBe(404);
+      expect((await call("bia", "DELETE", `/studio/downloads/${mine}`)).status).toBe(404);
+      expect((await call("ana", "GET", "/studio/downloads/nao-e-id")).status).toBe(404);
+      expect((await call("ana", "DELETE", `/studio/downloads/${mine}`)).status).toBe(204);
+    });
+
+    it("só o admin dá créditos, e o saldo não fica negativo", async () => {
+      expect((await call("ana", "POST", `/studio/credits/${id.ana}`, { amount: 5 })).status).toBe(403);
+      expect((await call("loja", "POST", `/studio/credits/${id.ana}`, { amount: 5 })).body.balance).toBe(5);
+      expect((await call("loja", "POST", `/studio/credits/${id.ana}`, { amount: -6 })).status).toBe(400);
+      expect((await call("loja", "POST", `/studio/credits/${id.ana}`, { amount: 0 })).status).toBe(400);
+      expect(await balance("ana")).toBe(5);
+      expect(await balance("bia")).toBe(0);
+    });
+
+    it("ligada, cobra 1 por arquivo e 3 por lista; o mesmo arquivo de novo não custa", async () => {
+      await charge(true);
+      expect((await call("ana", "POST", "/studio/downloads", file("um"))).body).toMatchObject({ charged: 1, balance: 4 });
+      expect((await call("ana", "POST", "/studio/downloads", file("um"))).body).toMatchObject({ charged: 0, balance: 4 });
+      expect((await call("ana", "POST", "/studio/downloads", file("lista", { names: "Ana\nBia" }))).body).toMatchObject({ charged: 3, balance: 1 });
+      expect((await call("ana", "POST", "/studio/downloads", file("planilha", { names: "Ana;Rosa;Palmeiras" }))).body).toMatchObject({ charged: 1, balance: 0 });
+      const broke = await call("ana", "POST", "/studio/downloads", file("dois"));
+      expect(broke.status).toBe(402);
+      expect(broke.body.message).toContain("1 crédito");
+      expect((await call("loja", "POST", "/studio/downloads", file("admin"))).body.charged).toBe(0);
+    });
+
+    it("dois pedidos ao mesmo tempo não gastam o mesmo crédito", async () => {
+      await call("loja", "POST", `/studio/credits/${id.bia}`, { amount: 2 });
+      const replies = await Promise.all(["a", "b", "c", "d", "e"].map((text) => call("bia", "POST", "/studio/downloads", file(text))));
+      expect(replies.map((reply) => reply.status).sort()).toEqual([201, 201, 402, 402, 402]);
+      expect(await balance("bia")).toBe(0);
+      await charge(false);
+    });
   });
 });

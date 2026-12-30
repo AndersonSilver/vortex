@@ -1,0 +1,117 @@
+import { Router } from "express";
+import {
+  creditGrantSchema,
+  studioDownloadSchema,
+  type CreditGrantInput,
+  type StudioAccountDTO,
+  type StudioDownloadDTO,
+  type StudioDownloadInput,
+} from "@vortex/shared";
+import { AppDataSource } from "../../config/data-source";
+import { CreditEntry, StudioDownload } from "../../entities";
+import { requireAuth, requireRole } from "../../middleware/auth";
+import { rateLimit } from "../../middleware/rate-limit";
+import { validateBody } from "../../middleware/validate";
+import { asyncHandler, HttpError } from "../../utils/async-handler";
+import { getSettingsEntity } from "../settings/settings.service";
+import { balanceOf, grantCredits, registerDownload } from "./studio.service";
+
+/** A conta da pessoa no estúdio: o que ela baixou e os créditos dela. */
+export const studioRouter = Router();
+studioRouter.use(requireAuth);
+
+const PAGE = 24;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const downloads = () => AppDataSource.getRepository(StudioDownload);
+
+const toDTO = (item: StudioDownload): StudioDownloadDTO => ({
+  id: item.id,
+  slug: item.slug,
+  title: item.title,
+  modelName: item.modelName,
+  summary: item.summary,
+  sizeBytes: item.sizeBytes,
+  thumb: item.thumb,
+  credits: item.credits,
+  createdAt: item.createdAt.toISOString(),
+});
+
+/** Só o que é da própria conta. Id de outra pessoa responde igual a id que não existe. */
+async function findMine(id: string, userId: string, withData = false): Promise<StudioDownload> {
+  const query = downloads().createQueryBuilder("item").where("item.id = :id AND item.user_id = :userId", { id, userId });
+  if (withData) query.addSelect("item.data");
+  const found = UUID.test(id) ? await query.getOne() : null;
+  if (!found) throw new HttpError(404, "Arquivo não encontrado.");
+  return found;
+}
+
+studioRouter.get(
+  "/me",
+  asyncHandler(async (req, res) => {
+    const { userId, role } = req.auth!;
+    const [settings, balance, entries] = await Promise.all([
+      getSettingsEntity(),
+      balanceOf(userId),
+      AppDataSource.getRepository(CreditEntry).find({ where: { userId }, order: { createdAt: "DESC" }, take: 50 }),
+    ]);
+    const account: StudioAccountDTO = {
+      charging: settings.creditsEnabled,
+      exempt: role === "admin",
+      balance,
+      entries: entries.map(({ id, amount, kind, note, createdAt }) => ({ id, amount, kind, note, createdAt: createdAt.toISOString() })),
+    };
+    res.json(account);
+  }),
+);
+
+studioRouter.get(
+  "/downloads",
+  asyncHandler(async (req, res) => {
+    const page = Math.max(0, Math.trunc(Number(req.query.page) || 0));
+    const [items, total] = await downloads().findAndCount({
+      where: { userId: req.auth!.userId },
+      order: { createdAt: "DESC", id: "ASC" },
+      skip: page * PAGE,
+      take: PAGE,
+    });
+    res.json({ items: items.map(toDTO), total, pageSize: PAGE });
+  }),
+);
+
+studioRouter.post(
+  "/downloads",
+  rateLimit({ windowMs: 10 * 60 * 1000, max: 120, message: "Muitos arquivos em pouco tempo. Espere alguns minutos e tente de novo." }),
+  validateBody(studioDownloadSchema),
+  asyncHandler(async (req, res) => {
+    const { userId, role } = req.auth!;
+    const { download, charged, balance } = await registerDownload(userId, role === "admin", req.body as StudioDownloadInput);
+    res.status(201).json({ id: download.id, charged, balance });
+  }),
+);
+
+studioRouter.get(
+  "/downloads/:id",
+  asyncHandler(async (req, res) => {
+    const found = await findMine(req.params.id, req.auth!.userId, true);
+    res.json({ ...toDTO(found), data: found.data });
+  }),
+);
+
+studioRouter.delete(
+  "/downloads/:id",
+  asyncHandler(async (req, res) => {
+    await downloads().remove(await findMine(req.params.id, req.auth!.userId));
+    res.status(204).send();
+  }),
+);
+
+studioRouter.post(
+  "/credits/:userId",
+  requireRole("admin"),
+  validateBody(creditGrantSchema),
+  asyncHandler(async (req, res) => {
+    if (!UUID.test(req.params.userId)) throw new HttpError(404, "Conta não encontrada.");
+    const { amount, note } = req.body as CreditGrantInput;
+    res.status(201).json({ balance: await grantCredits(req.params.userId, amount, note, req.auth!.userId) });
+  }),
+);

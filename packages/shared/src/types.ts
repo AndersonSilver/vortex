@@ -261,6 +261,8 @@ export interface StoreSettingsDTO {
   overheadCostPerHour: number;
   overheadHoursPerMonth: number;
   autoCostRates: boolean;
+  /** Cobrar créditos por arquivo baixado no estúdio. */
+  creditsEnabled: boolean;
   /** WhatsApp da loja só com dígitos e DDI (ex.: 5535999523630). Vai no link wa.me. */
   whatsappNumber: string;
 }

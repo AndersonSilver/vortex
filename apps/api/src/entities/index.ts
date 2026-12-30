@@ -35,3 +35,5 @@ export * from "./PersonalizationColor";
 export * from "./PersonalizedProduct";
 export * from "./PersonalizedOrder";
 export * from "./SharedDesign";
+export * from "./StudioDownload";
+export * from "./CreditEntry";

@@ -26,6 +26,7 @@ export function toStoreSettingsDTO(settings: StoreSettings): StoreSettingsDTO {
     overheadCostPerHour: Number(settings.overheadCostPerHour),
     overheadHoursPerMonth: settings.overheadHoursPerMonth,
     autoCostRates: settings.autoCostRates,
+    creditsEnabled: settings.creditsEnabled,
     whatsappNumber: settings.whatsappNumber,
   };
 }
