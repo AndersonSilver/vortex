@@ -205,10 +205,11 @@ function isClosed(geometry: BufferGeometry): boolean {
   return true;
 }
 
-function fromShell({ points, faces }: Shell): BufferGeometry {
+function fromShell({ points, faces, normals }: Shell): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(points), 3));
-  geometry.setIndex(faces);
+  geometry.setIndex(new BufferAttribute(new Uint32Array(faces), 1));
+  if (normals) geometry.setAttribute("normal", new BufferAttribute(normals.slice(), 3));
   return geometry;
 }
 
@@ -258,8 +259,9 @@ function solid(poly: Poly, slab: Slab): BufferGeometry {
 /** As geometrias da fatia para a prévia. A plana sai num sólido só; a enrolada, um por ilha. */
 function previewGeometries(slab: Slab): BufferGeometry[] {
   if (slab.shell) {
-    const geometry = fromShell(slab.shell(false));
-    geometry.computeVertexNormals();
+    const shell = slab.shell(false);
+    const geometry = fromShell(shell);
+    if (!shell.normals) geometry.computeVertexNormals();
     return [geometry];
   }
   if (!slab.wrap && !slab.thread) return [turnOver(extrude(slab.region.map(toShape), slab), slab)];

@@ -15,3 +15,5 @@ magick out/endereco-do-modelo.png -resize 640x480^ -gravity center -extent 640x4
 `pintar.js` põe cor nas peças de colorir, só na capa, para mostrar como ficam pintadas.
 `ajustes.json` guarda o que foge da regra: posição, cor do papel, tema do cenário e ângulo. O render usa a
 placa de vídeo (OptiX). Uma foto real enviada no cadastro do modelo substitui a capa.
+
+Vaso sai com ramos de eucalipto, feitos no próprio `render.py`: o exportador mede onde fica a boca de cada um.

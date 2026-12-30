@@ -46,12 +46,12 @@ def plastic(color,axis,size,kind):
         b.inputs["Roughness"].default_value=.42;b.inputs["Specular IOR Level"].default_value=.45;b.inputs["Subsurface Weight"].default_value=.06;b.inputs["Subsurface Radius"].default_value=(.01,.01,.01)
         c=N(t,"ShaderNodeTexCoord");x=N(t,"ShaderNodeSeparateXYZ");l.new(c.outputs["Object"],x.inputs[0]);nx=N(t,"ShaderNodeSeparateXYZ");l.new(c.outputs["Normal"],nx.inputs[0])
         o=x.outputs;ax,p,q=(o[1],o[0],o[2]) if axis=="y" else (o[2],o[0],o[1]);na=nx.outputs[1 if axis=="y" else 2]
-        per=size/150
+        fine=kind=="fine";per=size/(320 if fine else 150)
         side=math_(t,"SINE",math_(t,"MULTIPLY",ax,2*math.pi/per))
         diag=math_(t,"SINE",math_(t,"MULTIPLY",math_(t,"ADD",p,q),2*math.pi/(per*1.5)))
         top=math_(t,"POWER",math_(t,"ABSOLUTE",na),8)
         h=math_(t,"ADD",math_(t,"MULTIPLY",side,math_(t,"SUBTRACT",1,top)),math_(t,"MULTIPLY",math_(t,"MULTIPLY",diag,top),.55))
-        bp=N(t,"ShaderNodeBump");bp.inputs["Strength"].default_value=.22;bp.inputs["Distance"].default_value=.0022;l.new(h,bp.inputs["Height"]);l.new(bp.outputs[0],b.inputs["Normal"])
+        bp=N(t,"ShaderNodeBump");bp.inputs["Strength"].default_value=.1 if fine else .22;bp.inputs["Distance"].default_value=.0022;l.new(h,bp.inputs["Height"]);l.new(bp.outputs[0],b.inputs["Normal"])
     MATS[key]=m;return m
 def wood(name,scale,tint=None):
     m,t,b=mat(name);l=t.links;c=N(t,"ShaderNodeTexCoord");mp=N(t,"ShaderNodeMapping");mp.inputs["Scale"].default_value=(scale,)*3;l.new(c.outputs["Object"],mp.inputs[0])
@@ -120,11 +120,50 @@ def area(loc,to,size,power,color):
 W=bpy.data.worlds.new("w");S.world=W;W.use_nodes=True;wt=W.node_tree;env=wt.nodes.new("ShaderNodeTexEnvironment");wt.links.new(env.outputs[0],wt.nodes["Background"].inputs[0])
 cam=bpy.data.objects.new("cam",bpy.data.cameras.new("cam"));S.collection.objects.link(cam);S.camera=cam;cam.data.lens=70;cam.data.dof.use_dof=True
 WM={}
+# Os ramos entram no quadro só até a metade: o assunto é o vaso.
+H0=lambda tips,h:h+(max(t.z for t in tips)-h)*.8
 def kind(m):
     p=(m["object"]+" "+m["part"]).lower()
     for w,k in(("espelho","mirror"),("foto","photo"),("resina","resin"),("tule","tulle"),("brilho","glitter"),("figurinha","photo")):
         if w in m["part"].lower():return k
     return "pla"
+def branches(slug,P,mo,lo,hi):
+    """Ramos de eucalipto saindo da boca do vaso. Devolve os pontos mais altos, para o enquadramento."""
+    # A boca vem medida no tamanho de desenho; `k` leva para o tamanho da peça.
+    rnd=random.Random(slug+"ramo");s=mo["k"];c=Vector((mo["x"]*s,mo["y"]*s));r=min(mo["r"]*s,26);top=float(hi[2]);H=float(hi[2]-lo[2]);L=max(48,min(74,H*.52))
+    m,t,b=mat("folha");b.inputs["Roughness"].default_value=.55;b.inputs["Subsurface Weight"].default_value=.15;b.inputs["Subsurface Radius"].default_value=(.02,.03,.01)
+    inf=N(t,"ShaderNodeVertexColor",layer_name="cor");t.links.new(inf.outputs[0],b.inputs["Base Color"])
+    vs,fs,cs=[],[],[];tips=[]
+    def tint(h,k):a=lin(h);return tuple(min(1,v*k) for v in a[:3])+(1,)
+    n=7
+    for i in range(n):
+        a=i/n*math.tau+rnd.uniform(-.3,.3);out=Vector((math.cos(a),math.sin(a)));lean=rnd.uniform(.3,.75) if i else .08;ln=L*rnd.uniform(.72,1.05)
+        base=c-out*r*.35;mouth=c+out*r*.5;pts=[]
+        for j in range(25):
+            u=j/24;zz=lo[2]+H*.45+(top-lo[2]-H*.45+ln)*u;q=max(0,(zz-top)/ln)
+            xy=base.lerp(mouth,min(1,u*2.2))+out*ln*lean*q**1.6;pts.append(Vector((xy.x,xy.y,zz-ln*.22*lean*q**3)))
+        tips.append(pts[-1])
+        rings=[]
+        for j,p in enumerate(pts):
+            d=(pts[min(j+1,24)]-pts[max(j-1,0)]).normalized();x=d.cross(Vector((.3,.8,.1))).normalized();y=d.cross(x);w=1.15*(1-.65*j/24);k=len(vs)
+            for q in range(6):vs.append(p+(x*math.cos(q*math.tau/6)+y*math.sin(q*math.tau/6))*w);cs.append(tint("#8a6f55",1))
+            rings.append(k)
+            if j:fs.extend((rings[j-1]+q,rings[j-1]+(q+1)%6,k+(q+1)%6,k+q) for q in range(6))
+        # Folhas redondas aos pares, menores na ponta.
+        for j in range(4,25):
+            p=pts[j]
+            if p.z<top-6:continue
+            d=(pts[min(j+1,24)]-pts[max(j-1,0)]).normalized();q=(p.z-top)/ln;turn=j*1.571+rnd.uniform(-.3,.3)
+            x=d.cross(Vector((.3,.8,.1))).normalized();y=d.cross(x);kk=rnd.uniform(.75,1.2)
+            for sgn in(1,-1):
+                o=(x*math.cos(turn)+y*math.sin(turn))*sgn;up=(o*.8+d*rnd.uniform(.35,.75)).normalized();sd=up.cross(d).normalized();nn=up.cross(sd);R=(9.2-5*max(0,q))*rnd.uniform(.85,1.12);k=len(vs)
+                vs.append(p+up*R*.95-nn*R*.1);cs.append(tint("#7f9c86",kk))
+                for g in range(14):
+                    e=g*math.tau/14;vs.append(p+up*(R*.95-R*.95*math.cos(e))+sd*R*.8*math.sin(e)+nn*R*.16*abs(math.sin(e)));cs.append(tint("#93ad98",kk))
+                fs.extend((k,k+1+g,k+1+(g+1)%14) for g in range(14))
+    me=bpy.data.meshes.new("ramo");me.from_pydata(vs,[],fs);me.update();ca=me.color_attributes.new("cor","FLOAT_COLOR","POINT");ca.data.foreach_set("color",[v for q in cs for v in q]);me.materials.append(m)
+    me.polygons.foreach_set("use_smooth",np.ones(len(me.polygons),bool));o=bpy.data.objects.new("ramo",me);S.collection.objects.link(o);o.matrix_world=P
+    return tips
 def run(slug,tpl):
     ov=OV.get(slug,{})
     for o in list(S.collection.objects):
@@ -138,13 +177,18 @@ def run(slug,tpl):
     P=R@Matrix.Scale(k,4)@C.to_4x4()
     groups={};at=0
     for m in J["meta"]:
-        n=m["n"]//3;groups.setdefault((ov.get("cor",{}).get(m["color"],m["color"]),"y" if m["y"] else "z","glow" if ov.get("acende") and sum(lin(m["color"])[:3])>2.1 else kind(m),m["smooth"]),[]).append(V[at:at+n]);at+=n
+        n=m["n"]//3;groups.setdefault((ov.get("cor",{}).get(m["color"],m["color"]),"y" if m["y"] else "z","glow" if ov.get("acende") and sum(lin(m["color"])[:3])>2.1 else "fine" if J.get("mouth") else kind(m),m["smooth"]),[]).append(V[at:at+n]);at+=n
     for(c,ax,kd,sm),vs in groups.items():
         v=np.concatenate(vs);u,ix=np.unique(v.round(4),axis=0,return_inverse=True);f=ix.reshape(-1,3);f=f[(f[:,0]!=f[:,1])&(f[:,1]!=f[:,2])&(f[:,0]!=f[:,2])]
         me=bpy.data.meshes.new("x");me.vertices.add(len(u));me.vertices.foreach_set("co",u.ravel());me.loops.add(len(f)*3);me.loops.foreach_set("vertex_index",f.ravel().astype("i4"));me.polygons.add(len(f));me.polygons.foreach_set("loop_start",np.arange(0,len(f)*3,3,dtype="i4"));me.update();me.validate()
         me.materials.append(plastic(c,ax,size,kd))
         me.polygons.foreach_set("use_smooth",np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=math.radians(50 if sm else 32))
         o=bpy.data.objects.new("x",me);S.collection.objects.link(o);o.matrix_world=P
+    tips=[]
+    if J.get("mouth"):
+        # Na mesa do estúdio a peça de pé tem o z para cima; aqui ela chega deitada para trás.
+        up=Matrix.Rotation(math.radians(-90),4,"X");J["mouth"]["k"]=float(hi[1]-lo[1])/J["mouth"]["tall"]
+        tips=[P@up@p for p in branches(slug,P@up,J["mouth"],(lo[0],-hi[2],lo[1]),(hi[0],-lo[2],hi[1]))]
     th=theme(slug,tpl);wd,sc,tint,wall,props=TH[th]
     if th not in WM:WM[th]=(wood(wd,sc,tint),plaster(wall))
     table,wm=WM[th]
@@ -166,10 +210,11 @@ def run(slug,tpl):
     cam.rotation_euler=(tg-cam.location).to_track_quat("-Z","Y").to_euler()
     # enquadra a peça: menor zoom que a deixa inteira, com folga
     pts=[P@Vector((x,y,z)) for x in(lo[0],hi[0]) for y in(lo[1],hi[1]) for z in(lo[2],hi[2])]
+    if tips:pts+=[Vector((0,0,H0(tips,h*k)))]
     bpy.context.view_layer.update();I=cam.matrix_world.inverted();q=[I@p for p in pts];xs=[-p.x/p.z for p in q];ys=[-p.y/p.z for p in q]
-    fill=ov.get("zoom",.7 if lie else .72);half=max((max(xs)-min(xs))/2,(max(ys)-min(ys))/2*880/660)/fill
+    fill=ov.get("zoom",.7 if lie else .88 if tips else .72);half=max((max(xs)-min(xs))/2,(max(ys)-min(ys))/2*880/660)/fill
     cam.data.sensor_width=36;cam.data.lens=18/half;cam.data.shift_x=(max(xs)+min(xs))/2/(2*half);cam.data.shift_y=((max(ys)+min(ys))/2)/(2*half)+(.0 if lie else .02)
-    cam.data.dof.focus_distance=dist-(0 if lie else Dp*.3);cam.data.dof.aperture_fstop=.9*cam.data.lens/70 if lie else .55*cam.data.lens/70
+    cam.data.dof.focus_distance=dist-(0 if lie else Dp*.3);cam.data.dof.aperture_fstop=.9*cam.data.lens/70 if lie else (1.1 if tips else .55)*cam.data.lens/70
     cd=lambda x,y,z:tuple(Matrix.Rotation(az,3,"Z")@Vector((x,y,z)))
     plane(14,Matrix.Translation((0,0,table_z))@Matrix.Rotation(math.radians(90 if lie else 0),4,"Z"),table)
     cx,cy=(max(xs)+min(xs))/2,(max(ys)+min(ys))/2

@@ -310,7 +310,7 @@ export const seamOf = (key: string): ((theta: number) => number) => (SEAMS[key a
 // ---- Desenho plano ----
 
 /** As regiões de uma grade em que `value` passa de zero, com a borda no lugar exato do zero. */
-function contours(value: (x: number, z: number) => number, [left, right]: [number, number], [low, high]: [number, number], cell: number): Poly[] {
+export function contours(value: (x: number, z: number) => number, [left, right]: [number, number], [low, high]: [number, number], cell: number): Poly[] {
   const [columns, rows] = [Math.ceil((right - left) / cell) + 1, Math.ceil((high - low) / cell) + 1];
   // Uma volta de casas negativas fecha as regiões que chegam na beirada.
   const at = Array.from({ length: rows }, (_, j) =>

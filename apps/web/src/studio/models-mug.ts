@@ -80,7 +80,7 @@ function shellOf(piece: MugPiece, move: (x: number, y: number, z: number) => Poi
   for (const shell of piece.shells) {
     const first = points.length / 3;
     for (let i = 0; i < shell.points.length; i += 3) points.push(...move(shell.points[i], shell.points[i + 1], shell.points[i + 2]));
-    for (const index of shell.faces) faces.push(index + first);
+    for (let i = 0; i < shell.faces.length; i++) faces.push(shell.faces[i] + first);
   }
   return { points, faces };
 }
@@ -229,7 +229,7 @@ export function mugGhost(params: Params, { width, height }: { width: number; hei
 
 // ---- Desenho plano ----
 
-const shade = (hex: string, factor: number): SlabColor => {
+export const shade = (hex: string, factor: number): SlabColor => {
   const value = parseInt(hex.slice(1), 16);
   // Cor quase preta não escurece mais: aí o detalhe aparece clareando.
   const dark = ((value >> 16) & 255) + ((value >> 8) & 255) + (value & 255) < 150;

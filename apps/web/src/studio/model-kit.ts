@@ -73,6 +73,12 @@ export interface Slab {
    * arquivo; sem ele, uma mais leve, para a prévia.
    */
   shell?: (fine: boolean) => Shell;
+  /** Malha que demora: resolve quando a do arquivo está pronta. Quem baixa espera por ela. */
+  ready?: () => Promise<void>;
+  /** A malha boa ainda não veio: a tela espera por ela em vez de mostrar um esboço. */
+  pending?: () => boolean;
+  /** Encomenda a malha para a tela, no lugar do que ela tiver pedido antes. */
+  order?: () => void;
   /** Impresso de cabeça para baixo: a fatia, montada em pé, gira meia volta e o topo, nesta altura, vai para a mesa. */
   flip?: number;
   /** Fatia em pé, colada numa parede: o y da região vira altura e o z sai da parede, que fica a `distance` do centro e olha para a frente girada de `turn` graus. */

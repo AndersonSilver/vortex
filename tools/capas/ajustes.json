@@ -145,5 +145,68 @@
  "carimbo-circular-de-imagem": {
   "tema": "trabalho",
   "zoom": 0.86
+ },
+ "vaso-nautilo": {
+  "tema": "casa"
+ },
+ "vaso-dunas": {
+  "tema": "casa"
+ },
+ "vaso-alcachofra": {
+  "tema": "casa"
+ },
+ "vaso-tartaruga": {
+  "tema": "casa"
+ },
+ "vaso-elefante": {
+  "tema": "casa"
+ },
+ "vaso-capivara": {
+  "tema": "casa"
+ },
+ "vaso-cadeado": {
+  "tema": "casa"
+ },
+ "vaso-babado": {
+  "tema": "escuro"
+ },
+ "vaso-seixos": {
+  "tema": "escuro"
+ },
+ "vaso-bule": {
+  "tema": "escuro"
+ },
+ "vaso-escafandro": {
+  "tema": "escuro"
+ },
+ "vaso-cobra": {
+  "tema": "escuro"
+ },
+ "vaso-camera": {
+  "tema": "escuro"
+ },
+ "vaso-basalto": {
+  "tema": "escuro"
+ },
+ "vaso-robo": {
+  "tema": "trabalho"
+ },
+ "vaso-castelo": {
+  "tema": "trabalho"
+ },
+ "vaso-rocha-partida": {
+  "tema": "trabalho"
+ },
+ "vaso-coruja": {
+  "tema": "trabalho"
+ },
+ "vaso-baleia": {
+  "tema": "trabalho"
+ },
+ "vaso-abacaxi": {
+  "tema": "festa"
+ },
+ "vaso-gato": {
+  "tema": "festa"
  }
 }

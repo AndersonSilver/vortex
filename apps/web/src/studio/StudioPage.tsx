@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import type { PersonalizedProductDetailDTO } from "@vortex/shared";
 import { usePersonalizedProduct } from "../hooks/usePersonalization";
@@ -7,12 +7,13 @@ import { useToast } from "../components/Toast";
 import { MATERIALS, type MaterialKey } from "../lib/bambu-project";
 import { downloadBlob, fileNameFor } from "../lib/three-mf";
 import { DEFAULT_BED, renameFirstText, type Design } from "./design";
-import { rememberDownload } from "./catalog";
+import { coverOf, rememberDownload } from "./catalog";
 import { initialProject } from "./looks";
 import { isDesignField, ParamField } from "./ParamField";
 import { placeCrest, refreshCrests, type Crest } from "./crests";
 import { DesignEditor } from "./DesignEditor";
 import { buildPreviewGroup, buildStudioFile, type PrintItem } from "./mesh";
+import { isSculpting, onSculpted, sculptProgress, sculptVersion } from "./sculptor";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
 import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
@@ -22,6 +23,18 @@ interface Project {
   params: Params;
   /** Nomes para gerar várias peças num arquivo só, separados por vírgula ou linha. */
   names?: string;
+}
+
+/** O que se vê enquanto a primeira malha não chega: a foto do modelo e o andamento da conta. */
+function Sculpting({ cover }: { cover?: string }) {
+  const progress = useSyncExternalStore(onSculpted, sculptProgress);
+  return (
+    <div className="st-sculpting" role="status">
+      {cover && <img src={cover} alt="" />}
+      <span>Esculpindo a peça…</span>
+      <i style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />
+    </div>
+  );
 }
 
 /** O projeto em andamento de cada produto fica guardado no navegador: fechar a aba não perde o trabalho. */
@@ -93,16 +106,21 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const design = project?.design ?? null;
   const params = project?.params ?? model.defaults;
   const fontTick = useDesignFonts(design);
+  const sculptTick = useSyncExternalStore(onSculpted, sculptVersion);
+  const sculpting = useSyncExternalStore(onSculpted, isSculpting);
 
   // Arrastar uma régua dispara dezenas de mudanças; a conta da peça acompanha no ritmo que der.
   const deferred = useDeferredValue(project);
   const built = useMemo(
     () => (deferred ? buildPiece(model, deferred.design, deferred.params) : null),
-    // fontTick: os contornos de texto só existem depois que a fonte chega.
+    // fontTick: os contornos de texto só existem depois que a fonte chega. sculptTick: chegou malha melhor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [deferred, model, fontTick],
+    [deferred, model, fontTick, sculptTick],
   );
-  const size = built ? pieceSize(built) : null;
+  // Peça esculpida leva uns segundos. Até lá fica na tela a anterior ou, na primeira vez, a foto do modelo.
+  const sculpted = built?.objects.flatMap((object) => object.slabs) ?? [];
+  const waiting = sculpted.some((slab) => slab.pending?.());
+  const size = built && !sculpted[0]?.pending?.() ? pieceSize(built) : null;
   const bed = design?.bed ?? DEFAULT_BED;
   const tooBig = size !== null && (size.width > bed || size.height > bed);
   const maxNames = model.maxNames ?? MAX_NAMES;
@@ -113,6 +131,8 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PreviewEngine | null>(null);
   const [engineReady, setEngineReady] = useState(false);
+  /** O produto cuja peça está na tela. */
+  const [onStage, setOnStage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!stageRef.current || !canvasRef.current) return;
@@ -134,9 +154,14 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
 
   useEffect(() => {
     if (!engineReady || !engineRef.current) return;
+    for (const slab of sculpted) slab.order?.();
+    if (waiting && onStage === product.slug) return;
     const hasPiece = built && deferred && built.objects.length > 0;
-    engineRef.current.show(hasPiece ? buildPreviewGroup(built, deferred.params) : null, product.slug, model.elevation ?? 0.16, model.azimuth);
-  }, [engineReady, built, deferred, product.slug, model]);
+    engineRef.current.show(hasPiece && !waiting ? buildPreviewGroup(built, deferred.params) : null, product.slug, model.elevation ?? 0.16, model.azimuth);
+    setOnStage(hasPiece && !waiting ? product.slug : null);
+    // `sculpted` e `waiting` saem de `built`, que muda a cada malha pronta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineReady, built, waiting, deferred, product.slug, model]);
 
   const setTeam = (changes: Params, crest: Crest | null, force: boolean) =>
     setProject((prev) => prev && { ...prev, params: { ...prev.params, ...changes }, design: model.crest ? placeCrest(prev.design, model.crest, crest, force) : prev.design });
@@ -152,8 +177,11 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
     }))
     .filter((group) => group.fields.length > 0);
 
-  function handleDownload() {
-    if (!project || !built || built.objects.length === 0) return;
+  const [downloading, setDownloading] = useState(false);
+
+  async function handleDownload() {
+    if (!project || !built || built.objects.length === 0 || downloading) return;
+    setDownloading(true);
     try {
       const batch = hasText && names.length > 0;
       const title = batch ? `${product.name} ${names.length} nomes` : titleOf(product.name, project.design);
@@ -163,6 +191,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
             return { title: name, built: model.build(named, project.params)! };
           })
         : [{ title, built }];
+      await Promise.all(items.flatMap((item) => item.built.objects.flatMap((object) => object.slabs.map((slab) => slab.ready?.()))));
       const file = buildStudioFile(title, items, project.params, bed, material);
       downloadBlob(file.blob, fileNameFor(title));
       rememberDownload(product.slug);
@@ -179,6 +208,8 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
       showToast(`Arquivo gerado: ${summary}.${caution}`, caution ? "info" : "success");
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Não foi possível gerar o arquivo.", "error");
+    } finally {
+      setDownloading(false);
     }
   }
 
@@ -194,6 +225,12 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
       <div className="st-stage" ref={stageRef}>
         <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D de ${product.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
+        {waiting && onStage !== product.slug && !webglFailed && <Sculpting cover={product.imageUrl ?? coverOf(product.slug)} />}
+        {sculpting && onStage === product.slug && (
+          <span className="st-chip st-chip-busy" role="status">
+            Esculpindo os detalhes…
+          </span>
+        )}
         {size && (
           <span className="st-chip st-chip-size">
             📏 {mm(size.width)} × {mm(size.height)} × {mm(size.depth)} mm
@@ -301,8 +338,8 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
               ))}
             </select>
           </label>
-          <button type="button" className="st-download" disabled={!built || built.objects.length === 0} onClick={handleDownload}>
-            {hasText && names.length > 1 ? `⬇ Baixar .3mf com ${names.length} nomes` : "⬇ Baixar .3mf"}
+          <button type="button" className="st-download" disabled={!built || built.objects.length === 0 || downloading} onClick={() => void handleDownload()}>
+            {downloading ? "Gerando o arquivo…" : hasText && names.length > 1 ? `⬇ Baixar .3mf com ${names.length} nomes` : "⬇ Baixar .3mf"}
           </button>
         </footer>
       </aside>

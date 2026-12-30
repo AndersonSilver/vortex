@@ -12,9 +12,11 @@ import { AROUND, seamOf, skinOf, trimOf, type Relief } from "./skins";
 
 export interface Shell {
   /** x, y, z de cada ponto, em sequência. */
-  points: number[];
+  points: ArrayLike<number>;
   /** Três índices por triângulo, com a face para fora. */
-  faces: number[];
+  faces: ArrayLike<number>;
+  /** Para onde a superfície olha em cada ponto, quando se sabe; senão sai da média das faces. */
+  normals?: Float32Array;
 }
 
 type P3 = [number, number, number];

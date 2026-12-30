@@ -66,7 +66,7 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   grande encosta pouco na mesa ou tende a tombar.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 135 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
+São 162 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
 confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
 
@@ -95,6 +95,10 @@ confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 - `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.
   Fatia com `hole` vira parte negativa no arquivo: é assim que os conectores (pinos na base e no aro, furos
   no corpo) ficam abertos. `print` num objeto leva ajustes só dele, como a camada de 0,28 mm do corpo da caixa.
+- `vases.ts`: os 27 vasos, cada um escrito como função de distância (`field.ts`). `sculpt.ts` tira a malha fina,
+  com quina viva; `relief.ts` põe o nome por cima. A conta leva alguns segundos: `sculptor.ts` divide a peça em
+  andares e manda para os Web Workers (`vase-worker.ts`), com um esboço na tela até ficar pronta. A malha da tela
+  e a do arquivo são a mesma.
 - `crests.ts` e `TeamPicker.tsx`: os times da caneca e da caixa. `crests-clubs.json` tem o escudo dos 20
   clubes em contornos, usado com a licença que o dono do site informou ter; os temas usam um genérico.
   Imagem enviada (Ctrl+V, um arquivo ou vários com o nome do time) troca o escudo e fica no navegador (IndexedDB).
