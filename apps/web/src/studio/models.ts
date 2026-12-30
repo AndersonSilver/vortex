@@ -65,6 +65,13 @@ import { teamCoaster, teamOpener } from "./models-teams";
 import { jersey, perpetualCalendar, routineBoard, starMap } from "./models-keepsakes";
 import { sceneLamp } from "./models-scene";
 import { canHolder } from "./models-figures";
+import { proposalBox } from "./models-proposal";
+import { familyTopper } from "./models-topper";
+import { babyRattle, candyNumber, photoBook } from "./models-party";
+import { bookends, cloudShelf, paperHolder, remoteHolder, spiceRack } from "./models-home";
+import { ballMaze, cardHolder, diceTower, gearName, spinTop } from "./models-play";
+import { cardStand, clinicHook, earringStand, jobTrophy, openSign } from "./models-shop";
+import { dadCaddy, easterBunny, flowerBouquet, juneParty, pumpkinLamp } from "./models-dates";
 import { VASE_MODELS } from "./models-vase";
 import {
   birthLetter,
@@ -942,6 +949,31 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   routine_board: routineBoard,
   scene_lamp: sceneLamp,
   can_holder: canHolder,
+  proposal_box: proposalBox,
+  family_topper: familyTopper,
+  candy_number: candyNumber,
+  baby_rattle: babyRattle,
+  photo_book: photoBook,
+  bookends: bookends,
+  remote_holder: remoteHolder,
+  spice_rack: spiceRack,
+  cloud_shelf: cloudShelf,
+  paper_holder: paperHolder,
+  gear_name: gearName,
+  spin_top: spinTop,
+  dice_tower: diceTower,
+  card_holder: cardHolder,
+  ball_maze: ballMaze,
+  earring_stand: earringStand,
+  card_stand: cardStand,
+  open_sign: openSign,
+  clinic_hook: clinicHook,
+  job_trophy: jobTrophy,
+  easter_bunny: easterBunny,
+  flower_bouquet: flowerBouquet,
+  dad_caddy: dadCaddy,
+  pumpkin_lamp: pumpkinLamp,
+  june_party: juneParty,
   team_opener: teamOpener,
 };
 

@@ -1,6 +1,6 @@
 /** Pedacinhos que os modelos de casa, festa e loja usam: retângulo macio, palavra que cabe, chapa com quina quebrada. */
 import { objectOutline, type Design } from "./design";
-import { boundsOf, normalize, offset, rect, subtract, transform, type Point, type Poly } from "./geometry";
+import { boundsOf, normalize, offset, rect, subtract, transform, unite, type Point, type Poly } from "./geometry";
 import { textAt, type Slab, type SlabColor } from "./model-kit";
 
 /** Retângulo de cantos redondos, centrado em (x, y). */
@@ -38,3 +38,47 @@ export function sheet(part: string, color: SlabColor, region: Poly[], z0: number
 export const picked = (design: Design, keep: (object: Design["objects"][number]) => boolean): Design => ({ ...design, objects: design.objects.filter(keep) });
 /** Um contorno em volta da região, vazado por dentro. */
 export const ringOf = (polys: Poly[], out: number, into: number) => subtract(offset(polys, out), offset(polys, -into));
+
+/** Curva fechada e macia pelos pontos dados (Catmull-Rom). Um ponto repetido vira quina. */
+export function blob(points: Point[], steps = 8): Poly {
+  const n = points.length;
+  const at = (i: number) => points[(i + n) % n];
+  const same = (a: Point, b: Point) => a[0] === b[0] && a[1] === b[1];
+  const out: Point[] = [];
+  for (let i = 0; i < n; i++) {
+    let [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    if (same(b, c)) continue;
+    if (same(a, b)) a = b;
+    if (same(c, d)) d = c;
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      out.push([0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3)) as Point);
+    }
+  }
+  return normalize(out);
+}
+/** O mesmo, só com o lado direito, de cima para baixo. */
+export const twin = (right: Point[], steps = 8): Poly => blob([...right, ...[...right].reverse().map(([x, y]): Point => [-x, y])], steps);
+
+/** Dobradiça de gomos com pino de filamento (1,75 mm), com o eixo ao longo do x. */
+export const HINGE = { barrel: 3.1, pin: 2.2, gap: 0.4, out: 3.45 } as const;
+/**
+ * Gomos de uma caixa de tampa: os do corpo nascem da parede em 45 graus, os da tampa encostam na mesa
+ * quando ela imprime virada. `back` é a face de trás, `shoulder` onde a tampa apoia, `total` o topo.
+ */
+export function hinge(span: number, back: number, shoulder: number, total: number, colors: { body: [string, SlabColor]; lid: [string, SlabColor] }): { body: Slab[]; lid: Slab[]; swing: (degrees: number) => { y: number; z: number; degrees: number } } {
+  const { barrel: r, pin, gap, out } = HINGE;
+  // O eixo fica na altura da emenda: é o que deixa a tampa abrir sem bater na parede.
+  const [axisY, axisZ] = [back + out, shoulder];
+  const disk = (d: number) => transform([dot(0.5, 0, 0, 40)], d, 0, axisY, axisZ);
+  const slope = r * Math.SQRT1_2;
+  const foot = normalize([[back - 0.6, axisZ - out - r * Math.SQRT2 - 0.6], [axisY + slope, axisZ - slope], [axisY, axisZ], [back - 0.6, axisZ]]);
+  const head = normalize([[back - 0.6, total - 0.01], [back - 0.6, axisZ], [axisY, axisZ], [axisY + r, axisZ], [axisY + r, total - 0.01]]);
+  const piece = span / 5;
+  const at = (region: Poly[], index: number, [part, color]: [string, SlabColor]): Slab => ({ part, color, region: subtract(region, disk(pin)), z0: 0, z1: piece - gap, upright: { distance: -span / 2 + index * piece + gap / 2, turn: 90 } });
+  return {
+    body: [0, 2, 4].map((i) => at(unite([foot], disk(r * 2)), i, colors.body)),
+    lid: [1, 3].map((i) => at(unite([head], disk(r * 2)), i, colors.lid)),
+    swing: (degrees) => ({ y: axisZ, z: -axisY, degrees }),
+  };
+}

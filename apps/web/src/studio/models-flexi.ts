@@ -96,7 +96,7 @@ function route(joints: number, pitch: number, scale: number, reach: { head: numb
 }
 
 /** As letras e figuras do desenho, uma por gomo, da esquerda para a direita. */
-function tokens(design: Design): { polys: Poly[]; color?: string }[] {
+export function tokens(design: Design): { polys: Poly[]; color?: string }[] {
   return [...design.objects]
     .sort((a, b) => a.x - b.x)
     .flatMap((object) => (object.kind === "text" ? letterOutlines({ ...object, x: 0, y: 0, rotation: 0 }).map(({ polys }) => polys) : [objectOutline({ ...object, x: 0, y: 0 })]))
