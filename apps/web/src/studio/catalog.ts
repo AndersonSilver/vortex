@@ -173,3 +173,7 @@ export function rememberDownload(slug: string) {
     // Sem espaço no navegador: o arquivo já foi baixado, só não entra na lista de recentes.
   }
 }
+
+/** Capas prontas, uma por endereço de modelo. Foram feitas no Blender com a própria peça (`tools/capas`). */
+const COVERS = import.meta.glob<string>("../assets/capas/*.webp", { eager: true, query: "?url", import: "default" });
+export const coverOf = (slug: string): string | undefined => COVERS[`../assets/capas/${slug}.webp`];

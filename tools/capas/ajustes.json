@@ -1,0 +1,76 @@
+{
+ "carimbo": {
+  "deita": true,
+  "alto": 38,
+  "papel": "#efe6d8"
+ },
+ "ejetor-de-doce": {
+  "deita": true,
+  "alto": 35,
+  "tema": "casa"
+ },
+ "ejetor-de-doce-arredondado": {
+  "deita": true,
+  "alto": 35,
+  "tema": "casa"
+ },
+ "cortador-de-biscoito": {
+  "papel": "#3f6f68"
+ },
+ "topo-de-bolo": {
+  "papel": "#3f6f68"
+ },
+ "topo-de-bolo-com-brilho": {
+  "papel": "#33506b"
+ },
+ "suporte-de-bolo": {
+  "tema": "casa"
+ },
+ "cortador-em-grade": {
+  "tema": "casa"
+ },
+ "suporte-de-palito": {
+  "tema": "casa"
+ },
+ "molde-de-termoformagem": {
+  "tema": "casa"
+ },
+ "desenho-para-colorir": {
+  "papel": "#3f6f68"
+ },
+ "colorir-em-duas-partes": {
+  "papel": "#3f6f68"
+ },
+ "pingente-da-familia": {
+  "papel": "#3f6f68"
+ },
+ "marcador-com-tule": {
+  "papel": "#efe6d8"
+ },
+ "letreiro-com-nome": {
+  "deita": false
+ },
+ "caneca-com-alca": {
+  "az": 0.84
+ },
+ "porta-guardanapo": {
+  "papel": "#efe6d8"
+ },
+ "caixa-que-dobra": {
+  "papel": "#3f6f68"
+ },
+ "bandeirinhas-com-letras": {
+  "papel": "#3f6f68"
+ },
+ "flor-com-nome": {
+  "papel": "#3f6f68"
+ },
+ "luminaria-de-led": {
+  "tema": "escuro",
+  "acende": true
+ },
+ "letra-luminaria": {
+  "tema": "escuro",
+  "acende": true
+ }
+}

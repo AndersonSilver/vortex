@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { PREVIEW_TEMPLATE_LABELS, type PersonalizationFontDTO, type PersonalizedProductDTO } from "@vortex/shared";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../hooks/usePersonalization";
-import { GROUP_KEYS, GROUPS, isGroup, newestFirst, recentDownloads, TEMPLATE_GROUPS } from "../studio/catalog";
+import { coverOf, GROUP_KEYS, GROUPS, isGroup, newestFirst, recentDownloads, TEMPLATE_GROUPS } from "../studio/catalog";
 import { initialProject } from "../studio/looks";
 import { MODELS } from "../studio/models";
 import { QueuedThumb } from "../studio/parts";
@@ -49,10 +49,12 @@ function PieceThumb({ product, fonts }: { product: PersonalizedProductDTO; fonts
 
 function ModelCard({ product, fonts }: { product: PersonalizedProductDTO; fonts: PersonalizationFontDTO[] }) {
   const { search } = useLocation();
+  // A foto enviada no cadastro vem primeiro; sem ela, a capa pronta; modelo novo, sem as duas, mostra a miniatura.
+  const image = product.imageUrl ?? coverOf(product.slug);
   return (
     <Link to={`/personalizados/${product.slug}`} state={{ from: search }} className="pz-tile" title={product.description}>
       <div className="pz-tile-img">
-        {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <PieceThumb product={product} fonts={fonts} />}
+        {image ? <img src={image} alt="" loading="lazy" decoding="async" /> : <PieceThumb product={product} fonts={fonts} />}
       </div>
       <div className="pz-tile-name">{product.name}</div>
       <div className="pz-tile-sub">

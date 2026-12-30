@@ -69,6 +69,7 @@ confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
   que cada modelo abre.
 - `apps/web/src/lib/bambu-project.ts`: impressora, filamentos, placas e torre de limpeza do projeto.
 - `catalog.ts`: os grupos da lista de modelos e em quais cada tipo de peça aparece.
+- `apps/web/src/assets/capas`: a imagem de cada modelo na lista, feita no Blender com a própria peça. Como refazer: `tools/capas`.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
 - `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.
   Fatia com `hole` vira parte negativa no arquivo: é assim que os conectores (pinos na base e no aro, furos
