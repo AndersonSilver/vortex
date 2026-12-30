@@ -48,6 +48,8 @@ export function createApp() {
       credentials: true,
     }),
   );
+  // O desenho de um link pode levar a foto da litofania, que passa do limite comum de 100 KB.
+  app.use("/personalization/shared", express.json({ limit: "1mb" }));
   app.use(
     express.json({
       // Bling's webhook signature is HMAC'd over the exact request bytes — stash them before

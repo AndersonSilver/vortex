@@ -46,6 +46,7 @@ import { ConsignadoHistoryPage } from "./pages/consignado/ConsignadoHistoryPage"
 // O estúdio traz o three.js e a biblioteca de polígonos; só baixa para quem abre a tela.
 const PersonalizedShowcasePage = lazy(() => import("./pages/PersonalizedShowcasePage"));
 const StudioPage = lazy(() => import("./studio/StudioPage"));
+const KitPage = lazy(() => import("./studio/KitPage"));
 
 function StorefrontLayout() {
   return (
@@ -69,6 +70,14 @@ export function App() {
             element={
               <Suspense fallback={<p className="pz-empty">Carregando modelos...</p>}>
                 <PersonalizedShowcasePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/personalizados/kit/:kit"
+            element={
+              <Suspense fallback={<p className="pz-empty">Abrindo o kit...</p>}>
+                <KitPage />
               </Suspense>
             }
           />

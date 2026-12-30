@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { Router } from "express";
-import { In } from "typeorm";
+import { In, LessThan, MoreThan } from "typeorm";
 import {
   PERSONALIZED_ORDER_STATUSES,
   personalizationColorSchema,
@@ -9,6 +10,7 @@ import {
   personalizedOrderCreateSchema,
   personalizedOrderUpdateSchema,
   personalizedProductSchema,
+  sharedDesignSchema,
   type PersonalizationColorDTO,
   type PersonalizationColorInput,
   type PersonalizationFontDTO,
@@ -20,6 +22,7 @@ import {
   type PersonalizedProductDetailDTO,
   type PersonalizedProductDTO,
   type PersonalizedProductInput,
+  type SharedDesignInput,
 } from "@vortex/shared";
 import { AppDataSource } from "../../config/data-source";
 import {
@@ -27,6 +30,7 @@ import {
   PersonalizationFont,
   PersonalizedOrder,
   PersonalizedProduct,
+  SharedDesign,
 } from "../../entities";
 import { optionalAuth, requireAuth, requireRole } from "../../middleware/auth";
 import { rateLimit } from "../../middleware/rate-limit";
@@ -40,6 +44,7 @@ export const personalizationRouter = Router();
 const fontRepo = () => AppDataSource.getRepository(PersonalizationFont);
 const colorRepo = () => AppDataSource.getRepository(PersonalizationColor);
 const productRepo = () => AppDataSource.getRepository(PersonalizedProduct);
+const sharedRepo = () => AppDataSource.getRepository(SharedDesign);
 const orderRepo = () => AppDataSource.getRepository(PersonalizedOrder);
 
 const adminOnly = [requireAuth, requireRole("admin")];
@@ -326,6 +331,34 @@ personalizationRouter.delete(
     // As encomendas guardam cópia do nome e das escolhas; a FK só fica vazia.
     await productRepo().remove(product);
     res.status(204).send();
+  }),
+);
+
+// ---- Desenhos por link ----
+
+/** Quanto tempo o link de um desenho vale depois da última vez que foi criado. */
+const SHARED_DAYS = 180;
+
+personalizationRouter.post(
+  "/shared",
+  rateLimit({ windowMs: 10 * 60 * 1000, max: 20, message: "Muitos links em pouco tempo. Espere alguns minutos e tente de novo." }),
+  validateBody(sharedDesignSchema),
+  asyncHandler(async (req, res) => {
+    const { slug, data } = req.body as SharedDesignInput;
+    const id = createHash("sha256").update(`${slug}\n${data}`).digest("base64url").replace(/[-_]/g, "").slice(0, 14);
+    const expiresAt = new Date(Date.now() + SHARED_DAYS * 24 * 60 * 60 * 1000);
+    await sharedRepo().delete({ expiresAt: LessThan(new Date()) });
+    await sharedRepo().upsert({ id, slug, data, expiresAt }, ["id"]);
+    res.status(201).json({ id });
+  }),
+);
+
+personalizationRouter.get(
+  "/shared/:id",
+  asyncHandler(async (req, res) => {
+    const found = await sharedRepo().findOneBy({ id: req.params.id, expiresAt: MoreThan(new Date()) });
+    if (!found) throw new HttpError(404, "Este link venceu ou não existe.");
+    res.json({ slug: found.slug, data: found.data });
   }),
 );
 

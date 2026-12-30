@@ -6,9 +6,7 @@ import { useStoreSettings } from "../hooks/useSettings";
 import { MATERIALS, type MaterialKey } from "../lib/bambu-project";
 import { brl } from "../lib/format";
 import { estimate, type Estimate } from "./estimate";
-import { layOut } from "./mesh";
-import type { Built } from "./model-kit";
-import type { Params } from "./models";
+import { layOut, type PrintItem } from "./mesh";
 
 /** Preço do quilo quando não há filamento desse material no estoque. */
 const FALLBACK_KG = 110;
@@ -36,22 +34,22 @@ const hours = (value: number) => {
 };
 
 /**
- * Custo e preço da peça que está na tela. Só aparece para o administrador: usa o preço dos rolos, a
+ * Custo e preço do que está na tela, seja uma peça ou um kit. Só aparece para o administrador: usa o preço dos rolos, a
  * energia e a margem cadastrados no painel.
  */
-export function PricePanel({ built, params, bed, material, busy }: { built: Built | null; params: Params; bed: number; material: MaterialKey; busy: boolean }) {
+export function PricePanel({ items, bed, material, busy }: { items: PrintItem[]; bed: number; material: MaterialKey; busy: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="st-group st-price" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
         Custo e preço <small>só você vê</small>
       </summary>
-      {open && <Price built={built} params={params} bed={bed} material={material} busy={busy} />}
+      {open && <Price items={items} bed={bed} material={material} busy={busy} />}
     </details>
   );
 }
 
-function Price({ built, params, bed, material, busy }: { built: Built | null; params: Params; bed: number; material: MaterialKey; busy: boolean }) {
+function Price({ items, bed, material, busy }: { items: PrintItem[]; bed: number; material: MaterialKey; busy: boolean }) {
   const { data: settings } = useStoreSettings();
   const { data: rates } = useCostRates();
   const { data: filaments = [] } = useFilaments();
@@ -62,13 +60,13 @@ function Price({ built, params, bed, material, busy }: { built: Built | null; pa
 
   // Medir as malhas leva até um segundo: espera a pessoa parar de mexer.
   useEffect(() => {
-    if (!built || built.objects.length === 0 || busy) return;
+    if (items.length === 0 || busy) return;
     let alive = true;
     const timer = window.setTimeout(async () => {
       try {
-        await Promise.all(built.objects.flatMap((object) => object.slabs.map((slab) => slab.ready?.())));
+        await Promise.all(items.flatMap((item) => item.built.objects.flatMap((object) => object.slabs.map((slab) => slab.ready?.()))));
         if (!alive) return;
-        const { objects, packing } = layOut([{ title: "", built, params }], bed);
+        const { objects, packing } = layOut(items, bed);
         setWork(estimate(objects, packing, material));
         setFailed(false);
       } catch {
@@ -79,7 +77,7 @@ function Price({ built, params, bed, material, busy }: { built: Built | null; pa
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [built, params, bed, material, busy]);
+  }, [items, bed, material, busy]);
 
   const change = (next: Partial<Choices>) =>
     setChoices((current) => {

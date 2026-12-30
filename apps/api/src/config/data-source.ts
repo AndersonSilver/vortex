@@ -24,6 +24,7 @@ import {
   PersonalizationColor,
   PersonalizationFont,
   PersonalizedOrder,
+  SharedDesign,
   PersonalizedProduct,
   PrintJob,
   Printer,
@@ -82,6 +83,7 @@ export const AppDataSource = new DataSource({
     PersonalizationColor,
     PersonalizedProduct,
     PersonalizedOrder,
+    SharedDesign,
   ],
   migrations: [__dirname + "/../migrations/*.{ts,js}"],
 });

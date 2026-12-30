@@ -614,6 +614,13 @@ export const personalizedProductSchema = z.object({
 });
 export type PersonalizedProductInput = z.infer<typeof personalizedProductSchema>;
 
+/** Desenho do estúdio para abrir por link. `data` é o projeto comprimido, em base64 de endereço. */
+export const sharedDesignSchema = z.object({
+  slug: z.string().regex(/^(kit\/)?[a-z0-9-]{1,100}$/, "Modelo inválido."),
+  data: z.string().min(8).max(900_000, "O desenho é grande demais para um link.").regex(/^[A-Za-z0-9_-]+$/, "Desenho inválido."),
+});
+export type SharedDesignInput = z.infer<typeof sharedDesignSchema>;
+
 /** O que o personalizador manda. Preço não entra: a API calcula de novo. */
 export const personalizedOrderCreateSchema = z.object({
   productId: z.string().uuid(),

@@ -114,6 +114,7 @@ export class PreviewEngine {
   private swaying: boolean;
   private swayStart = performance.now();
   private framedFor = "";
+  private closeness = 1;
 
   constructor(
     private container: HTMLElement,
@@ -181,7 +182,7 @@ export class PreviewEngine {
     const sphere = new Box3().setFromObject(this.piece).getBoundingSphere(new Sphere());
     const vertical = (this.camera.fov * Math.PI) / 180;
     const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
-    const distance = (sphere.radius / Math.sin(Math.min(vertical, horizontal) / 2)) * 1.1;
+    const distance = (sphere.radius / Math.sin(Math.min(vertical, horizontal) / 2)) * 1.1 * this.closeness;
 
     this.controls.target.copy(sphere.center);
     this.controls.minDistance = distance * 0.55;
@@ -206,9 +207,9 @@ export class PreviewEngine {
   /**
    * Troca a peça em cena. `viewKey` diz de que "tipo" de peça se trata: quando muda, a câmera
    * volta para o ângulo de apresentação; quando é o mesmo, o ângulo que a pessoa escolheu fica.
-   * O motor passa a ser dono do grupo e o descarta na próxima troca.
+   * `closeness` abaixo de 1 aproxima a câmera, para conjunto largo e baixo. O motor passa a ser dono do grupo e o descarta na próxima troca.
    */
-  show(group: Group | null, viewKey: string, elevation = 0.12, azimuth = 0): void {
+  show(group: Group | null, viewKey: string, elevation = 0.12, azimuth = 0, closeness = 1): void {
     if (this.disposed) {
       if (group) disposeGroup(group);
       return;
@@ -224,6 +225,7 @@ export class PreviewEngine {
       const resetAngle = this.framedFor !== viewKey;
       this.framedFor = viewKey;
       this.pivot.rotation.y = 0;
+      this.closeness = closeness;
       this.frameCamera(resetAngle, elevation, azimuth);
     }
     this.shadow.visible = !!group;

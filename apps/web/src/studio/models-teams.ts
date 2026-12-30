@@ -28,7 +28,7 @@ function faceColors({ colorA, colorB, colorC, colorD, colorE }: Record<string, s
   const marks = [colorE, colorC].find((hex) => hex !== field && Math.abs(luminance(hex) - luminance(letters)) > 40) ?? shade(field);
   return { colorA: field, colorB: letters, colorC: band, colorD, colorE: marks };
 }
-const FACES = TEAMS.map((team) => ({ ...team, colors: { ...team.colors, ...faceColors(team.colors as Record<string, string>) } }));
+export const FACES = TEAMS.map((team) => ({ ...team, colors: { ...team.colors, ...faceColors(team.colors as Record<string, string>) } }));
 const teamField = { kind: "palettes" as const, key: "team", label: "Time ou tema", hint: "Troca as cores e o escudo. Depois mude a cor que quiser.", options: FACES };
 
 // ---- Fundo atrás do escudo ----

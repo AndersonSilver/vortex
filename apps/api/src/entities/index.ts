@@ -34,3 +34,4 @@ export * from "./PersonalizationFont";
 export * from "./PersonalizationColor";
 export * from "./PersonalizedProduct";
 export * from "./PersonalizedOrder";
+export * from "./SharedDesign";

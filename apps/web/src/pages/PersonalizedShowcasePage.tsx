@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { PREVIEW_TEMPLATE_LABELS, type PersonalizationFontDTO, type PersonalizedProductDTO } from "@vortex/shared";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../hooks/usePersonalization";
 import { coverOf, GROUP_KEYS, GROUPS, isGroup, newestFirst, recentDownloads, TEMPLATE_GROUPS } from "../studio/catalog";
+import { KITS, type Kit } from "../studio/kits";
 import { initialProject } from "../studio/looks";
 import { MODELS } from "../studio/models";
 import { QueuedThumb } from "../studio/parts";
@@ -65,8 +66,22 @@ function ModelCard({ product, fonts }: { product: PersonalizedProductDTO; fonts:
   );
 }
 
+/** Card de um kit. Sem capa própria, mostra as capas das peças dele juntas. */
+function KitCard({ kit }: { kit: Kit }) {
+  const cover = coverOf(`kit-${kit.key}`);
+  return (
+    <Link to={`/personalizados/kit/${kit.key}`} className="pz-tile" title={kit.description}>
+      <div className={`pz-tile-img${cover ? "" : " pz-tile-four"}`}>
+        {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : kit.pieces.slice(0, 4).map((piece) => <img key={piece.slug} src={coverOf(piece.slug)} alt="" loading="lazy" decoding="async" />)}
+      </div>
+      <div className="pz-tile-name">{kit.name}</div>
+      <div className="pz-tile-sub">{kit.pieces.filter((piece) => !piece.extra).length} peças que combinam</div>
+    </Link>
+  );
+}
+
 /** Fileira que corre de lado: setas no computador, dedo no celular. */
-function Row({ title, more, children }: { title: string; more: string; children: ReactNode }) {
+function Row({ title, more, children }: { title: string; more?: string; children: ReactNode }) {
   const track = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: true });
 
@@ -97,9 +112,11 @@ function Row({ title, more, children }: { title: string; more: string; children:
     <section className="pz-shelf" aria-label={title}>
       <div className="pz-shelf-head">
         <h2>{title}</h2>
-        <Link to={{ search: `?ver=${more}` }} className="pz-more" aria-label={`Ver mais: ${title}`}>
-          Ver mais →
-        </Link>
+        {more && (
+          <Link to={{ search: `?ver=${more}` }} className="pz-more" aria-label={`Ver mais: ${title}`}>
+            Ver mais →
+          </Link>
+        )}
         <button type="button" className="pz-arrow" aria-label={`Voltar em ${title}`} disabled={edges.start} onClick={() => slide(-1)}>
           ‹
         </button>
@@ -213,6 +230,11 @@ export default function PersonalizedShowcasePage() {
               <>
                 <Row title="Lançamentos" more="todos">
                   {newest.slice(0, ROW_LIMIT).map(card)}
+                </Row>
+                <Row title="Kits prontos">
+                  {KITS.map((kit) => (
+                    <KitCard key={kit.key} kit={kit} />
+                  ))}
                 </Row>
                 {recent.length > 0 && (
                   <Row title="Baixados recentemente" more="baixados">

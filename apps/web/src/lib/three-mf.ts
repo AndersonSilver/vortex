@@ -222,6 +222,12 @@ export function fileNameFor(title: string): string {
   return `${slug || "peca"}.3mf`;
 }
 
+/** Junta vários arquivos de impressão num .zip. Eles já saem comprimidos. */
+export async function bundle(files: { name: string; blob: Blob }[]): Promise<Blob> {
+  const entries = await Promise.all(files.map(async ({ name, blob }) => [name, new Uint8Array(await blob.arrayBuffer())] as const));
+  return new Blob([zipSync(Object.fromEntries(entries), { level: 0 })], { type: "application/zip" });
+}
+
 /** Entrega o arquivo ao navegador como download. */
 export function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
