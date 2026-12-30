@@ -1,12 +1,12 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "product_categories" })
-export class ProductCategory {
+export class ProductCategory extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
   /** Chave gravada em products.category. Gerada do nome na criação e imutável depois. */
-  @Index({ unique: true })
   @Column({ type: "varchar" })
   slug!: string;
 

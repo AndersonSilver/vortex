@@ -32,6 +32,22 @@ A API lê as variáveis do ambiente, não do `.env` da raiz; por isso o `source 
 qual for o valor gravado no `.env`. A API aplica as migrations sozinha ao subir. Para criar o
 usuário admin: `pnpm seed`, com as mesmas variáveis.
 
+## Painel próprio
+
+O admin libera em `/admin/acessos` um painel em `/painel` para quem já tem conta no site. A pessoa
+cuida do estoque, da produção, das despesas e da precificação dela; pedidos, clientes e o resto da
+loja não existem ali.
+
+- O isolamento é do Postgres (RLS), não de filtro no código. As tabelas de gestão têm `owner_id`
+  (nulo é da loja) e a API roda como o papel `vortex_app`, com o dono em `app.owner`. Ver
+  `apps/api/src/config/data-scope.ts` e a migration `OwnPanels`.
+- **Tabela nova** precisa de `GRANT` para `vortex_app`, RLS e política. Sem isso a API recebe
+  `permission denied`, de propósito.
+- Código que usa o banco fora de uma requisição (script, tarefa) precisa de `runInScope`.
+- Ao restaurar um backup em outro servidor, crie antes o papel: `CREATE ROLE vortex_app NOLOGIN;`.
+- Prova de isolamento, num banco descartável com `test` no nome (o conteúdo é apagado):
+  `TEST_DATABASE_URL=postgres://vortex:vortex@localhost:5433/vortex_test pnpm --filter @vortex/api test`
+
 ## Estúdio 3D
 
 Ferramenta para personalizar um modelo e baixar o arquivo de impressão (`.3mf`). Aberta a todos,

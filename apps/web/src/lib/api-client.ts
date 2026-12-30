@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useAuthStore } from "../state/auth-store";
+import { PANEL_BASE, panelUrl } from "./panel";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3333";
 
@@ -10,6 +11,8 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  // Na repetição depois do refresh a URL já vem com o prefixo.
+  if (config.url && !config.url.startsWith(PANEL_BASE)) config.url = panelUrl(config.url);
   return config;
 });
 
@@ -20,7 +23,8 @@ async function refreshAccessToken(): Promise<string | null> {
   if (!refreshToken) return null;
   try {
     const { data } = await axios.post(`${API_URL}/auth/refresh`, { refreshToken });
-    useAuthStore.getState().setTokens(data.accessToken, data.refreshToken);
+    // Vem com o usuário atual: acesso liberado ou tirado pelo admin aparece sem sair e entrar.
+    useAuthStore.getState().setSession(data.user, data.accessToken, data.refreshToken);
     return data.accessToken as string;
   } catch {
     useAuthStore.getState().logout();

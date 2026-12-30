@@ -5,9 +5,10 @@ import { ExpenseCategory } from "./ExpenseCategory";
 import { Filament } from "./Filament";
 import { PurchaseOrder } from "./PurchaseOrder";
 import { Supply } from "./Supply";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "purchase_order_items" })
-export class PurchaseOrderItem {
+export class PurchaseOrderItem extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

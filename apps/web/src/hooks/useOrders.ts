@@ -7,6 +7,7 @@ import type {
   UpdateManualOrderDiscountInput,
 } from "@vortex/shared";
 import { api } from "../lib/api-client";
+import { useInPanel } from "../lib/panel";
 import { useAuthStore } from "../state/auth-store";
 
 export function useMyOrders() {
@@ -22,6 +23,8 @@ export function useMyOrders() {
 }
 
 export function useAdminOrders(status?: OrderStatus | "all") {
+  // Pedido é da loja: a tela de produção também abre no painel próprio, onde ele não existe.
+  const inPanel = useInPanel();
   return useQuery({
     queryKey: ["admin", "orders", status],
     queryFn: async () => {
@@ -30,6 +33,7 @@ export function useAdminOrders(status?: OrderStatus | "all") {
       });
       return data;
     },
+    enabled: !inPanel,
   });
 }
 

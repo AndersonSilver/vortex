@@ -16,6 +16,7 @@ export function toUserDTO(user: User): UserDTO {
     phone: user.phone ?? null,
     role: user.role,
     consignmentStoreId: user.consignmentStoreId ?? null,
+    panelAccess: !!user.panelEnabledAt,
     createdAt: user.createdAt.toISOString(),
   };
 }

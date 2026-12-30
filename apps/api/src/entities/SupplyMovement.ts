@@ -1,9 +1,10 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 import type { SupplyMovementType } from "@vortex/shared";
 import { Supply } from "./Supply";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "supply_movements" })
-export class SupplyMovement {
+export class SupplyMovement extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import type { UserRole } from "@vortex/shared";
 import { verifyAccessToken } from "../utils/jwt";
+import { currentPanelOwner } from "../config/data-scope";
 import { HttpError } from "../utils/async-handler";
 
 declare global {
@@ -12,6 +13,11 @@ declare global {
   }
 }
 
+/** Dentro do próprio painel a pessoa manda em tudo: o banco já garante que só os dados dela aparecem. */
+function effectiveRole(role: UserRole): UserRole {
+  return currentPanelOwner() ? "admin" : role;
+}
+
 export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
   const header = req.headers.authorization;
   if (!header?.startsWith("Bearer ")) {
@@ -20,7 +26,7 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
   const token = header.slice("Bearer ".length);
   try {
     const payload = verifyAccessToken(token);
-    req.auth = { userId: payload.sub, role: payload.role };
+    req.auth = { userId: payload.sub, role: effectiveRole(payload.role) };
     next();
   } catch {
     throw new HttpError(401, "Token de autenticação inválido ou expirado.");
@@ -32,7 +38,7 @@ export function optionalAuth(req: Request, _res: Response, next: NextFunction): 
   if (header?.startsWith("Bearer ")) {
     try {
       const payload = verifyAccessToken(header.slice("Bearer ".length));
-      req.auth = { userId: payload.sub, role: payload.role };
+      req.auth = { userId: payload.sub, role: effectiveRole(payload.role) };
     } catch {
       // ignore invalid token for optional auth
     }

@@ -5,13 +5,14 @@ import { ExpenseCategory } from "./ExpenseCategory";
 import { PurchaseOrder } from "./PurchaseOrder";
 import { RecurringExpense } from "./RecurringExpense";
 import { Supplier } from "./Supplier";
+import { OwnedEntity } from "./OwnedEntity";
 
 /**
  * Livro único de despesas. Compra recebida, despesa fixa do mês, depreciação e
  * lançamento manual todos caem aqui, para o relatório não precisar unir tabelas.
  */
 @Entity({ name: "expense_entries" })
-export class ExpenseEntry {
+export class ExpenseEntry extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

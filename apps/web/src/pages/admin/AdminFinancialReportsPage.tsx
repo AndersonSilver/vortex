@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useProductProfitReport, useProfitLossReport, useSalesReport } from "../../hooks/useReports";
 import { brl } from "../../lib/format";
+import { useInPanel } from "../../lib/panel";
 
 function toISODate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -19,6 +20,8 @@ const PRESETS = [
 ];
 
 export function AdminFinancialReportsPage() {
+  // O painel próprio não tem pedidos, então mostra só os gastos.
+  const inPanel = useInPanel();
   const [from, setFrom] = useState(daysAgo(29));
   const [to, setTo] = useState(toISODate(new Date()));
 
@@ -63,7 +66,7 @@ export function AdminFinancialReportsPage() {
         </div>
       </div>
 
-      {loadingSales || !sales ? (
+      {inPanel ? null : loadingSales || !sales ? (
         <p style={{ color: "var(--text-muted)" }}>Carregando relatório...</p>
       ) : (
         <>
@@ -132,106 +135,125 @@ export function AdminFinancialReportsPage() {
       {profitLoss && (
         <div className="admin-table-wrap" style={{ marginBottom: "1.5rem" }}>
           <div className="admin-table-header">
-            <h3>Resultado do período</h3>
+            <h3>{inPanel ? "Gastos do período" : "Resultado do período"}</h3>
           </div>
           <table className="admin-table">
             <tbody>
+              {!inPanel && (
+                <>
+                  <tr>
+                    <td>Receita</td>
+                    <td style={{ textAlign: "right" }}>{brl(profitLoss.revenue)}</td>
+                  </tr>
+                  <tr>
+                    <td>(−) Custo dos produtos vendidos</td>
+                    <td style={{ textAlign: "right" }}>{brl(profitLoss.productCost)}</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>= Lucro bruto</strong>
+                    </td>
+                    <td style={{ textAlign: "right" }}>
+                      <strong>{brl(profitLoss.grossProfit)}</strong>
+                    </td>
+                  </tr>
+                </>
+              )}
               <tr>
-                <td>Receita</td>
-                <td style={{ textAlign: "right" }}>{brl(profitLoss.revenue)}</td>
-              </tr>
-              <tr>
-                <td>(−) Custo dos produtos vendidos</td>
-                <td style={{ textAlign: "right" }}>{brl(profitLoss.productCost)}</td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>= Lucro bruto</strong>
-                </td>
-                <td style={{ textAlign: "right" }}>
-                  <strong>{brl(profitLoss.grossProfit)}</strong>
-                </td>
-              </tr>
-              <tr>
-                <td>(−) Custos variáveis lançados</td>
+                <td>{inPanel ? "" : "(−) "}Custos variáveis lançados</td>
                 <td style={{ textAlign: "right" }}>{brl(profitLoss.variableExpenses)}</td>
               </tr>
               <tr>
-                <td>(−) Custos fixos</td>
+                <td>{inPanel ? "" : "(−) "}Custos fixos</td>
                 <td style={{ textAlign: "right" }}>{brl(profitLoss.fixedExpenses)}</td>
               </tr>
               <tr>
-                <td>(−) Depreciação</td>
+                <td>{inPanel ? "" : "(−) "}Depreciação</td>
                 <td style={{ textAlign: "right" }}>{brl(profitLoss.depreciation)}</td>
               </tr>
-              <tr>
-                <td>
-                  <strong>= Lucro líquido</strong>
-                </td>
-                <td style={{ textAlign: "right" }}>
-                  <strong style={{ color: profitLoss.netProfit < 0 ? "var(--danger)" : undefined }}>
-                    {brl(profitLoss.netProfit)} ({profitLoss.netMarginPercent.toFixed(1)}%)
-                  </strong>
-                </td>
-              </tr>
+              {inPanel ? (
+                <tr>
+                  <td>
+                    <strong>Total de gastos</strong>
+                  </td>
+                  <td style={{ textAlign: "right" }}>
+                    <strong>{brl(profitLoss.totalExpenses)}</strong>
+                  </td>
+                </tr>
+              ) : (
+                <tr>
+                  <td>
+                    <strong>= Lucro líquido</strong>
+                  </td>
+                  <td style={{ textAlign: "right" }}>
+                    <strong style={{ color: profitLoss.netProfit < 0 ? "var(--danger)" : undefined }}>
+                      {brl(profitLoss.netProfit)} ({profitLoss.netMarginPercent.toFixed(1)}%)
+                    </strong>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
           <p style={{ color: "var(--text-muted)", fontSize: ".8rem", padding: ".6rem 1rem" }}>
-            Compra de equipamento não entra como despesa aqui: o que pesa no resultado é a depreciação do mês. Os
+            Compra de equipamento não entra como despesa aqui: o que pesa é a depreciação do mês. Os
             custos fixos e a depreciação só aparecem depois de lançar o mês na aba Despesas.
           </p>
         </div>
       )}
 
-      <div className="admin-table-wrap">
-        <div className="admin-table-header">
-          <h3>Lucro por Produto</h3>
-        </div>
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>Produto</th>
-              <th>Unidades</th>
-              <th>Receita</th>
-              <th>Custo</th>
-              <th>Lucro</th>
-              <th>Margem</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loadingProducts ? (
-              <tr>
-                <td colSpan={6} style={{ color: "var(--text-muted)" }}>
-                  Carregando...
-                </td>
-              </tr>
-            ) : products.length === 0 ? (
-              <tr>
-                <td colSpan={6} style={{ color: "var(--text-muted)" }}>
-                  Nenhuma venda no período.
-                </td>
-              </tr>
-            ) : (
-              products.map((p) => (
-                <tr key={p.productId}>
-                  <td>{p.name}</td>
-                  <td style={{ color: "var(--text-muted)" }}>{p.unitsSold}</td>
-                  <td>{brl(p.revenue)}</td>
-                  <td style={{ color: "var(--text-muted)" }}>{brl(p.cost)}</td>
-                  <td style={{ color: p.profit >= 0 ? "var(--success)" : "var(--danger)" }}>
-                    {brl(p.profit)}
-                  </td>
-                  <td>{p.marginPercent.toFixed(0)}%</td>
+      {!inPanel && (
+        <>
+          <div className="admin-table-wrap">
+            <div className="admin-table-header">
+              <h3>Lucro por Produto</h3>
+            </div>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Produto</th>
+                  <th>Unidades</th>
+                  <th>Receita</th>
+                  <th>Custo</th>
+                  <th>Lucro</th>
+                  <th>Margem</th>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-      <p style={{ color: "var(--text-muted)", fontSize: ".78rem", marginTop: ".8rem" }}>
-        Margem estimada com base no custo registrado no momento da venda; para pedidos sem esse registro, usa o custo
-        atual cadastrado do produto.
-      </p>
+              </thead>
+              <tbody>
+                {loadingProducts ? (
+                  <tr>
+                    <td colSpan={6} style={{ color: "var(--text-muted)" }}>
+                      Carregando...
+                    </td>
+                  </tr>
+                ) : products.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ color: "var(--text-muted)" }}>
+                      Nenhuma venda no período.
+                    </td>
+                  </tr>
+                ) : (
+                  products.map((p) => (
+                    <tr key={p.productId}>
+                      <td>{p.name}</td>
+                      <td style={{ color: "var(--text-muted)" }}>{p.unitsSold}</td>
+                      <td>{brl(p.revenue)}</td>
+                      <td style={{ color: "var(--text-muted)" }}>{brl(p.cost)}</td>
+                      <td style={{ color: p.profit >= 0 ? "var(--success)" : "var(--danger)" }}>
+                        {brl(p.profit)}
+                      </td>
+                      <td>{p.marginPercent.toFixed(0)}%</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p style={{ color: "var(--text-muted)", fontSize: ".78rem", marginTop: ".8rem" }}>
+            Margem estimada com base no custo registrado no momento da venda; para pedidos sem esse registro, usa o custo
+            atual cadastrado do produto.
+          </p>
+        </>
+      )}
     </div>
   );
 }

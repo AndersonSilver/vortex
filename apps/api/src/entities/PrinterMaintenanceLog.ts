@@ -1,8 +1,9 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 import { Printer } from "./Printer";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "printer_maintenance_logs" })
-export class PrinterMaintenanceLog {
+export class PrinterMaintenanceLog extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

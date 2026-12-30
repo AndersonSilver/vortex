@@ -1,5 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
-import { useAuthStore, useIsAdmin, useIsConsignado } from "../state/auth-store";
+import { useAuthStore, useHasPanel, useIsAdmin, useIsConsignado } from "../state/auth-store";
+import { useMe } from "../hooks/useAuth";
+import { PANEL_BASE } from "../lib/panel";
 import { useCartCount } from "../hooks/useCart";
 
 export function Navbar() {
@@ -8,6 +10,8 @@ export function Navbar() {
   const logout = useAuthStore((s) => s.logout);
   const isAdmin = useIsAdmin();
   const isConsignado = useIsConsignado();
+  const hasPanel = useHasPanel();
+  useMe();
   const cartCount = useCartCount();
 
   return (
@@ -53,6 +57,11 @@ export function Navbar() {
         {isAdmin && (
           <button className="btn-admin" onClick={() => navigate("/admin")}>
             ⚡ <span className="nav-text">Admin</span>
+          </button>
+        )}
+        {hasPanel && !isAdmin && (
+          <button className="btn-admin" onClick={() => navigate(PANEL_BASE)}>
+            ⚡ <span className="nav-text">Meu painel</span>
           </button>
         )}
         {isConsignado && (

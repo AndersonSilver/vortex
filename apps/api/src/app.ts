@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import { runInScope } from "./config/data-scope";
 import { env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler";
 import { authRouter } from "./modules/auth/auth.routes";
@@ -29,6 +30,7 @@ import { suppliesRouter } from "./modules/supplies/supplies.routes";
 import { assetsRouter } from "./modules/assets/assets.routes";
 import { recurringExpensesRouter } from "./modules/recurring-expenses/recurring-expenses.routes";
 import { expensesRouter } from "./modules/expenses/expenses.routes";
+import { panelRouter } from "./modules/panel/panel.routes";
 import { personalizationRouter } from "./modules/personalization/personalization.routes";
 
 export function createApp() {
@@ -58,6 +60,10 @@ export function createApp() {
 
   app.get("/health", (_req, res) => res.json({ status: "ok" }));
 
+  // Tudo é da loja, menos o que entra por /painel, que troca para o escopo da pessoa.
+  app.use((_req, _res, next) => runInScope(null, next));
+
+  app.use("/painel", panelRouter);
   app.use("/auth", authRouter);
   app.use("/addresses", addressesRouter);
   app.use("/products", productsRouter);

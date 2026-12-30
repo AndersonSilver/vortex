@@ -39,17 +39,21 @@ export function useRegister() {
   });
 }
 
+/** Atualiza o usuário guardado no navegador, para o menu refletir o que o admin liberou ou tirou. */
 export function useMe() {
+  const userId = useAuthStore((s) => s.user?.id);
   const accessToken = useAuthStore((s) => s.accessToken);
-  const setUser = useAuthStore((s) => s.setUser);
   return useQuery({
-    queryKey: ["me"],
+    queryKey: ["me", userId],
     queryFn: async () => {
       const { data } = await api.get<UserDTO>("/auth/me");
-      setUser(data);
+      const { user, setUser } = useAuthStore.getState();
+      // Pode ter saído ou trocado de conta enquanto a resposta vinha.
+      if (user?.id === data.id) setUser(data);
       return data;
     },
-    enabled: !!accessToken,
+    enabled: !!accessToken && !!userId,
+    staleTime: 60_000,
     retry: false,
   });
 }

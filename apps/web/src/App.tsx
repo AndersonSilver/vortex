@@ -11,9 +11,10 @@ import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { GoogleCallbackPage } from "./pages/GoogleCallbackPage";
 import { AccountPage } from "./pages/AccountPage";
-import { RequireAdmin, RequireRole, RequireAuth } from "./components/ProtectedRoute";
+import { RequireAdmin, RequirePanel, RequireRole, RequireAuth } from "./components/ProtectedRoute";
 import { AdminLayout } from "./pages/admin/AdminLayout";
 import { AdminDashboardPage } from "./pages/admin/AdminDashboardPage";
+import { AdminAccessPage } from "./pages/admin/AdminAccessPage";
 import { AdminOrdersPage } from "./pages/admin/AdminOrdersPage";
 import { AdminProductsPage } from "./pages/admin/AdminProductsPage";
 import { AdminCouponsPage } from "./pages/admin/AdminCouponsPage";
@@ -33,6 +34,8 @@ import { AdminConsignmentStoresPage } from "./pages/admin/AdminConsignmentStores
 import { AdminConsignmentStorePage } from "./pages/admin/AdminConsignmentStorePage";
 import { AdminConsignmentRequestsPage } from "./pages/admin/AdminConsignmentRequestsPage";
 import { AdminPersonalizedPage } from "./pages/admin/AdminPersonalizedPage";
+import { PanelLayout } from "./pages/painel/PanelLayout";
+import { PanelHomePage } from "./pages/painel/PanelHomePage";
 import { ConsignadoLayout } from "./pages/consignado/ConsignadoLayout";
 import { ConsignadoDashboardPage } from "./pages/consignado/ConsignadoDashboardPage";
 import { ConsignadoProductsPage } from "./pages/consignado/ConsignadoProductsPage";
@@ -128,6 +131,7 @@ export function App() {
           <Route path="produtos" element={<AdminProductsPage />} />
           <Route path="cupons" element={<AdminCouponsPage />} />
           <Route path="clientes" element={<AdminCustomersPage />} />
+          <Route path="acessos" element={<AdminAccessPage />} />
           <Route path="personalizados" element={<AdminPersonalizedPage />} />
           <Route path="orcamentos" element={<AdminQuotesPage />} />
           <Route path="estoque" element={<AdminFilamentsPage />} />
@@ -143,6 +147,29 @@ export function App() {
           <Route path="consignados" element={<AdminConsignmentStoresPage />} />
           <Route path="consignados/reposicoes" element={<AdminConsignmentRequestsPage />} />
           <Route path="consignados/:id" element={<AdminConsignmentStorePage />} />
+        </Route>
+
+        {/* Painel próprio: as telas de gestão do admin, com os dados de quem está logado. */}
+        <Route
+          path="/painel"
+          element={
+            <RequirePanel>
+              <PanelLayout />
+            </RequirePanel>
+          }
+        >
+          <Route index element={<PanelHomePage />} />
+          <Route path="produtos" element={<AdminProductsPage />} />
+          <Route path="estoque" element={<AdminFilamentsPage />} />
+          <Route path="fornecedores" element={<AdminSuppliersPage />} />
+          <Route path="compras" element={<AdminPurchaseOrdersPage />} />
+          <Route path="insumos" element={<AdminSuppliesPage />} />
+          <Route path="ativos" element={<AdminAssetsPage />} />
+          <Route path="despesas" element={<AdminExpensesPage />} />
+          <Route path="producao" element={<AdminProductionPage />} />
+          <Route path="precificacao" element={<AdminPricingCalculatorPage />} />
+          <Route path="financeiro" element={<AdminFinancialReportsPage />} />
+          <Route path="configuracoes" element={<AdminSettingsPage />} />
         </Route>
 
         <Route

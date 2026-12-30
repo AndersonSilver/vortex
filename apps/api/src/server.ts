@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { createApp } from "./app";
 import { env } from "./config/env";
 import { AppDataSource } from "./config/data-source";
+import { installDataScope } from "./config/data-scope";
 import { ensureBucketExists } from "./config/storage";
 
 async function main() {
@@ -14,6 +15,8 @@ async function main() {
     await AppDataSource.runMigrations();
     console.log("[api] Migrations aplicadas.");
   }
+
+  installDataScope(AppDataSource);
 
   await ensureBucketExists();
   console.log("[api] Bucket MinIO verificado.");

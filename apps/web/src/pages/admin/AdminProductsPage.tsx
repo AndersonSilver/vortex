@@ -19,6 +19,7 @@ import { useUploadProductImage, useUploadProductVideo } from "../../hooks/useMed
 import { Modal } from "../../components/Modal";
 import { useToast } from "../../components/Toast";
 import { ProductThumb } from "../../components/consignment";
+import { PANEL_BASE, useInPanel } from "../../lib/panel";
 import { brl } from "../../lib/format";
 
 const MATERIAL_OPTIONS = ["PLA", "PETG", "ABS", "Resina", "Nylon", "TPU", "Conforme projeto"];
@@ -81,6 +82,7 @@ const EMPTY_FORM: ProductFormState = {
 
 export function AdminProductsPage() {
   const navigate = useNavigate();
+  const inPanel = useInPanel();
   const { data: products = [], isLoading } = useProducts("all", true);
   const { data: categories = [] } = useProductCategories(true);
   const { data: filaments = [] } = useFilaments();
@@ -242,7 +244,7 @@ export function AdminProductsPage() {
       onSuccess: () =>
         showToast(
           category.productsCount > 0
-            ? "Categoria em uso: foi desativada e sai da vitrine, mas os produtos continuam com ela."
+            ? "Categoria em uso: foi desativada, mas os produtos continuam com ela."
             : "Categoria excluída.",
           "info",
         ),
@@ -312,7 +314,7 @@ export function AdminProductsPage() {
         <button className="action-btn" onClick={() => openEdit(p)}>
           ✏️ Editar
         </button>
-        <button className="action-btn" onClick={() => navigate(`/admin/precificacao?productId=${p.id}`)}>
+        <button className="action-btn" onClick={() => navigate(`${inPanel ? PANEL_BASE : "/admin"}/precificacao?productId=${p.id}`)}>
           🧮 Calcular preço
         </button>
         {p.active ? (
@@ -598,27 +600,29 @@ export function AdminProductsPage() {
             />
           </div>
           <div className="form-group">
-            <label>SKU (para vincular pedidos importados do Bling)</label>
+            <label>{inPanel ? "SKU" : "SKU (para vincular pedidos importados do Bling)"}</label>
             <input
               className="admin-input"
               value={form.sku}
               onChange={(e) => setForm({ ...form, sku: e.target.value })}
-              placeholder="Opcional — precisa bater com o código do produto cadastrado no Bling"
+              placeholder={inPanel ? "Opcional" : "Opcional — precisa bater com o código do produto cadastrado no Bling"}
             />
           </div>
-          <div className="form-group" style={{ gridColumn: "1 / -1" }}>
-            <label>Outros identificadores do marketplace (um por linha)</label>
-            <textarea
-              className="admin-input"
-              rows={3}
-              value={form.marketplaceAliases}
-              onChange={(e) => setForm({ ...form, marketplaceAliases: e.target.value })}
-              placeholder={
-                "Outros SKUs de variantes/anúncios diferentes, ou o texto exato do nome do item\n" +
-                "que aparece no pedido quando o marketplace não manda SKU nenhum."
-              }
-            />
-          </div>
+          {!inPanel && (
+            <div className="form-group" style={{ gridColumn: "1 / -1" }}>
+              <label>Outros identificadores do marketplace (um por linha)</label>
+              <textarea
+                className="admin-input"
+                rows={3}
+                value={form.marketplaceAliases}
+                onChange={(e) => setForm({ ...form, marketplaceAliases: e.target.value })}
+                placeholder={
+                  "Outros SKUs de variantes/anúncios diferentes, ou o texto exato do nome do item\n" +
+                  "que aparece no pedido quando o marketplace não manda SKU nenhum."
+                }
+              />
+            </div>
+          )}
           <div className="form-group">
             <label>Material de impressão</label>
             <select
@@ -836,7 +840,7 @@ export function AdminProductsPage() {
             />
           </div>
           <div className="form-group">
-            <label>Ordem na vitrine</label>
+            <label>{inPanel ? "Ordem na lista" : "Ordem na vitrine"}</label>
             <input
               className="admin-input"
               type="number"

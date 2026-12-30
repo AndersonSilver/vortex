@@ -17,6 +17,15 @@ export function RequireRole({ roles, children }: { roles: UserRole[]; children: 
   return <>{children}</>;
 }
 
+/** Painel próprio, liberado pelo admin na tela Acessos. Quem decide de verdade é a API. */
+export function RequirePanel({ children }: { children: ReactNode }) {
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const allowed = useAuthStore((s) => !!s.user?.panelAccess);
+  if (!accessToken) return <Navigate to="/entrar" replace />;
+  if (!allowed) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
 export function RequireAdmin({ children }: { children: ReactNode }) {
   return <RequireRole roles={["admin"]}>{children}</RequireRole>;
 }

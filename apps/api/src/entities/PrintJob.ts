@@ -12,9 +12,10 @@ import { CustomQuoteRequest } from "./CustomQuoteRequest";
 import { Filament } from "./Filament";
 import { OrderItem } from "./OrderItem";
 import { Printer } from "./Printer";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "print_jobs" })
-export class PrintJob {
+export class PrintJob extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

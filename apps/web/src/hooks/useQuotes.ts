@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CustomQuoteDTO } from "@vortex/shared";
 import { api } from "../lib/api-client";
+import { useInPanel } from "../lib/panel";
 import { useIsAdmin } from "../state/auth-store";
 
 export interface CreateQuoteInput {
@@ -31,6 +32,7 @@ export function useCreateQuote() {
 }
 
 export function useAdminQuotes() {
+  const inPanel = useInPanel();
   const isAdmin = useIsAdmin();
   return useQuery({
     queryKey: ["admin", "quotes"],
@@ -38,7 +40,7 @@ export function useAdminQuotes() {
       const { data } = await api.get<CustomQuoteDTO[]>("/quotes");
       return data;
     },
-    enabled: isAdmin,
+    enabled: isAdmin && !inPanel,
   });
 }
 

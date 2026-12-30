@@ -1,9 +1,10 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 import type { FilamentMovementType } from "@vortex/shared";
 import { Filament } from "./Filament";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "filament_movements" })
-export class FilamentMovement {
+export class FilamentMovement extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

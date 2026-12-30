@@ -1,8 +1,9 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
 import type { ExpenseCategoryKind, ExpenseCategoryTarget } from "@vortex/shared";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "expense_categories" })
-export class ExpenseCategory {
+export class ExpenseCategory extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

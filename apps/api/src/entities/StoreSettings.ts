@@ -1,7 +1,8 @@
 import { Column, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "store_settings" })
-export class StoreSettings {
+export class StoreSettings extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

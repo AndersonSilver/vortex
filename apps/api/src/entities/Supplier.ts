@@ -5,9 +5,10 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from "typeorm";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "suppliers" })
-export class Supplier {
+export class Supplier extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
