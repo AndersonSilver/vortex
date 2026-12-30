@@ -17,3 +17,16 @@ magick out/endereco-do-modelo.png -resize 640x480^ -gravity center -extent 640x4
 placa de vídeo (OptiX). Uma foto real enviada no cadastro do modelo substitui a capa.
 
 Vaso sai com ramos de eucalipto, feitos no próprio `render.py`: o exportador mede onde fica a boca de cada um.
+
+## Recortes das coleções e dos testes
+
+`apps/web/src/assets/recortes/<endereço>.webp` é a peça sem fundo, usada nas telas Coleções, Oficina e
+Estante. Os testes de impressora têm o prefixo `teste-`, e `testes` é o conjunto que aparece na Oficina.
+
+```bash
+PLAYWRIGHT=/caminho/do/playwright-core node exportar-colecoes.cjs 0 1 lar-doce-lar    # sem o último: todas
+blender -b -P recortes.py -- lar-doce-lar                                             # vários: por vírgula; todos: 0/1
+magick recortes/lar-doce-lar.png -trim +repage -quality 84 ../../apps/web/src/assets/recortes/lar-doce-lar.webp
+```
+
+Coleção nova sem recorte funciona: a tela retrata a peça na hora. O recorte deixa a abertura imediata.

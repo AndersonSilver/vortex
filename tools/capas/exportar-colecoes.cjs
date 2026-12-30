@@ -1,0 +1,16 @@
+// node exportar-colecoes.cjs k n [slug,slug] : exporta as peças de cada coleção e os testes de impressora, uma por uma, para `recortes.py`
+const fs=require("fs");(async()=>{const [,,k="0",n="1",only]=process.argv;const { chromium } = require(process.env.PLAYWRIGHT || "playwright-core");
+const b=await chromium.launch({args:["--use-gl=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]}),p=await b.newPage();p.setDefaultTimeout(60000);
+await p.addInitScript(()=>performance.setResourceTimingBufferSize(9000));await p.goto("http://localhost:5173/colecoes",{waitUntil:"networkidle"});fs.mkdirSync("colecoes",{recursive:true});
+const list=await p.evaluate(async()=>{/* Depois de uma edição o Vite serve o módulo com ?t=; importar sem isso traz outra cópia. */const live=f=>import(performance.getEntriesByType("resource").map(e=>e.name).filter(n=>n.includes(f)).pop()??f);
+window.M={ready:await live("/src/studio/ready.ts"),produce:await live("/src/studio/produce.ts"),mesh:await live("/src/studio/mesh.ts"),tests:await import("/src/studio/tests.ts"),kit:await live("/src/studio/model-kit.ts"),design:await live("/src/studio/design.ts")};window.T=M.tests.TESTS.filter(t=>t.build);window.OWN={"teste-encaixe-e-rosca":"fit_test","teste-botton":"button_test"};return [...M.ready.READY.map(x=>x.slug),...T.map(t=>"teste-"+t.key),...Object.keys(OWN),"testes"]});
+for(const slug of list.filter((s,i)=>only?only.split(",").includes(s):i%n==k)){try{const r=await p.evaluate(async slug=>{const pack=OWN[slug]?{pieces:[{template:OWN[slug],title:slug,text:""}]}:M.ready.READY.find(x=>x.slug===slug);
+await M.design.ensureFont(M.kit.NUMBER_FONT.url);
+const items=pack?await M.produce.buildReady({...pack,pieces:pack.pieces.map(q=>({...q,count:1}))}):[...(slug==="testes"?await M.produce.buildReady({pieces:[{template:"fit_test",title:"",text:""}]}):[]),...T.filter(t=>slug==="testes"?t.key!=="primeira-camada":slug==="teste-"+t.key).map(t=>({title:t.name,built:t.build(),params:t.params}))];const out=[],bufs=[];
+const enc=a=>{const u=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+for(const item of items){await Promise.all(item.built.objects.flatMap(q=>q.slabs.map(s=>s.ready?.())));const meta=[];
+const add=(ob,ghost)=>{if(ob.hidden)return;for(const s of ob.slabs){if(s.hole)continue;const g=M.mesh.buildPreviewGroup({...item.built,objects:[{...ob,slabs:[s]}],ghosts:[]},item.params);
+for(const c of g.children){const q=c.geometry.index?c.geometry.toNonIndexed():c.geometry;const a=new Float32Array(q.getAttribute("position").array);meta.push({part:s.part,color:"#"+c.material.color.getHexString(),ghost,y:!!(ob.lay||ob.lid||s.wrap||s.shell||s.thread),smooth:!!(s.wrap||s.shell||s.thread),n:a.length});bufs.push(enc(a))}}};
+item.built.objects.forEach(q=>add(q,false));(item.built.ghosts??[]).forEach(q=>add(q,true));out.push({title:item.title,meta})}return {out,bufs}},slug);
+fs.writeFileSync(`colecoes/${slug}.json`,JSON.stringify(r.out));fs.writeFileSync(`colecoes/${slug}.bin`,Buffer.concat(r.bufs.map(x=>Buffer.from(x,"base64"))));console.log(slug,r.out.length)}catch(e){console.log("ERRO",slug,e.message.split("\n")[0])}}
+await b.close()})();
