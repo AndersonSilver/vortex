@@ -1,23 +1,23 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box3, Group } from "three";
 import type { PersonalizationFontDTO, PersonalizedProductDTO } from "@vortex/shared";
 import { PreviewEngine } from "../components/personalizer/engine";
-import { useToast } from "../components/Toast";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../hooks/usePersonalization";
-import { downloadBlob, fileNameFor } from "../lib/three-mf";
 import { useIsAdmin } from "../state/auth-store";
-import { teamCrest, useOwnCrests } from "./crests";
+import { THUMB, useDelivery, usePrice } from "./account";
+import { onFloor, shelf } from "./arrange";
+import { ownCrestOf, teamCrest, useOwnCrests } from "./crests";
 import { DEFAULT_BED, type Design } from "./design";
-import { freshChoice, KITS, kitColors, kitProject, type Kit, type KitChoice, type KitPiece } from "./kits";
+import { choiceOf, freshChoice, KITS, kitColors, kitParts, MAX_COUNT, MAX_NAME, type Kit, type KitChoice } from "./kits";
 import { LOOKS } from "./looks";
 import { MaterialSelect, useMaterial } from "./MaterialSelect";
-import { buildPreviewGroup, buildStudioFile, type PrintItem } from "./mesh";
+import { buildPreviewGroup, type PrintItem } from "./mesh";
 import { buildPiece, MODELS } from "./models";
 import { TEAMS } from "./models-mug";
 import { QueuedThumb, requireFonts, useDesignFonts } from "./parts";
 import { PhotoDialog } from "./PhotoDialog";
 import { PricePanel } from "./PricePanel";
+import { pack } from "./produce";
 import { ShareButton } from "./ShareButton";
 import { useIncoming } from "./share";
 import type { Built } from "./model-kit";
@@ -25,24 +25,7 @@ import { onSculpted, sculptVersion } from "./sculptor";
 import { TeamPicker } from "./TeamPicker";
 import "./studio.css";
 
-const MAX_COUNT = 30;
-const MAX_NAME = 24;
 const storageKey = (kit: Kit) => `vortex-studio:kit:${kit.key}`;
-
-/** Confere uma escolha guardada ou recebida por link: só entra o que o kit conhece. */
-function choiceOf(kit: Kit, value: unknown): KitChoice | null {
-  const saved = value as Partial<KitChoice> | null;
-  if (typeof saved?.name !== "string" || typeof saved.theme !== "string" || typeof saved.counts !== "object") return null;
-  const fresh = freshChoice(kit);
-  const themes = kit.by === "team" ? TEAMS.map((team) => team.label) : LOOKS.map((look) => look.key);
-  const counts = saved.counts as Record<string, unknown>;
-  return {
-    name: saved.name.slice(0, MAX_NAME),
-    theme: themes.includes(saved.theme) ? saved.theme : fresh.theme,
-    colors: Object.fromEntries(Object.entries(saved.colors ?? {}).filter(([key, hex]) => /^color[ABC]$/.test(key) && /^#[0-9a-f]{6}$/i.test(String(hex)))),
-    counts: Object.fromEntries(Object.entries(fresh.counts).map(([slug, count]) => [slug, Number.isInteger(counts[slug]) ? Math.min(MAX_COUNT, Math.max(0, Number(counts[slug]))) : count])),
-  };
-}
 
 function loadChoice(kit: Kit): KitChoice {
   try {
@@ -52,83 +35,11 @@ function loadChoice(kit: Kit): KitChoice {
   }
 }
 
-/** Proporção do palco: as fileiras se arrumam para a foto do kit ocupar a tela. */
-const STAGE_RATIO = 1.35;
-
-/** As peças em fileiras, como numa vitrine: as que têm corpo embaixo e as chapas penduradas em cima. */
-function shelf(groups: Group[]): Group {
-  const gap = 0.55;
-  const sized = groups
-    .map((group) => {
-      const box = new Box3().setFromObject(group);
-      return { group, box, width: box.max.x - box.min.x, height: box.max.y - box.min.y, deep: box.max.z - box.min.z };
-    })
-    .sort((one, other) => other.deep - one.deep);
-  type Row = typeof sized;
-  const widthOf = (row: Row) => row.reduce((sum, item) => sum + item.width, 0) + gap * (row.length - 1);
-  const heightOf = (row: Row) => Math.max(...row.map((item) => item.height));
-  const splits = (rest: Row): Row[][] => (rest.length === 0 ? [[]] : rest.flatMap((_, i) => splits(rest.slice(i + 1)).map((tail) => [rest.slice(0, i + 1), ...tail])));
-  const bulk = (rows: Row[]) => Math.max(Math.max(...rows.map(widthOf)) / STAGE_RATIO, rows.reduce((sum, row) => sum + heightOf(row), 0) + gap * (rows.length - 1));
-  const rows = splits(sized).reduce((best, next) => (bulk(next) < bulk(best) * 0.98 ? next : best));
-  const all = new Group();
-  let y = 0;
-  for (const row of rows) {
-    let x = -widthOf(row) / 2;
-    for (const { group, box, width } of row) {
-      group.position.x += x - box.min.x;
-      group.position.y += y - box.min.y;
-      group.position.z -= (box.min.z + box.max.z) / 2;
-      x += width + gap;
-      all.add(group);
-    }
-    y += heightOf(row) + gap;
-  }
-  return all;
-}
-
-/** Para a foto: todas as peças no chão, as altas atrás e as baixas na frente. */
-function onFloor(groups: Group[]): Group {
-  const gap = 0.4;
-  const sized = groups
-    .map((group) => ({ group, box: new Box3().setFromObject(group) }))
-    .map(({ group, box }) => ({ group, box, width: box.max.x - box.min.x, height: box.max.y - box.min.y, deep: box.max.z - box.min.z }))
-    .sort((one, other) => other.height - one.height);
-  const total = sized.reduce((sum, item) => sum + item.width + gap, 0);
-  const tallest = sized[0]?.height ?? 0;
-  const rows: (typeof sized)[] = [[]];
-  let used = 0;
-  for (const item of sized) {
-    // Só vai para a frente o que é bem mais baixo e não tapa a peça de trás.
-    if (rows.length === 1 && rows[0].length && item.height < tallest * 0.55 && used > total * 0.45) rows.push([]);
-    rows[rows.length - 1].push(item);
-    used += item.width + gap;
-  }
-  const all = new Group();
-  let z = 0;
-  for (const row of rows) {
-    let x = -(row.reduce((sum, item) => sum + item.width, 0) + gap * (row.length - 1)) / 2;
-    const deep = Math.max(0, ...row.map((item) => item.deep));
-    for (const { group, box, width } of row) {
-      group.position.x += x - box.min.x;
-      group.position.y -= box.min.y;
-      group.position.z += z + deep / 2 - (box.min.z + box.max.z) / 2;
-      x += width + gap;
-      all.add(group);
-    }
-    z += deep + gap;
-  }
-  return all;
-}
-
-interface Made {
-  piece: KitPiece;
-  product: PersonalizedProductDTO;
-  project: ReturnType<typeof kitProject>;
-}
-
 function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unknown; products: PersonalizedProductDTO[]; fonts: PersonalizationFontDTO[] }) {
-  const { showToast } = useToast();
   const isAdmin = useIsAdmin();
+  const slug = `kit/${kit.key}`;
+  const deliver = useDelivery();
+  const price = usePrice(slug);
   const own = useOwnCrests();
   const [choice, setChoice] = useState(() => choiceOf(kit, incoming) ?? loadChoice(kit));
   const [material, setMaterial] = useMaterial();
@@ -148,15 +59,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
   const { name, theme, colors } = settled;
 
   // Todas as peças, marcadas ou não: a lista mostra a miniatura das que estão de fora também.
-  const made = useMemo<Made[]>(
-    () =>
-      kit.pieces.flatMap((piece) => {
-        const product = products.find((item) => item.slug === piece.slug);
-        const font = product && fonts.find((item) => product.fontIds.includes(item.id));
-        return product && font ? [{ piece, product, project: kitProject(kit, piece, product, font, { name: name.trim() || kit.example, theme, colors, counts: {} }, crest) }] : [];
-      }),
-    [kit, products, fonts, name, theme, colors, crest],
-  );
+  const made = useMemo(() => kitParts(kit, { name, theme, colors }, crest, products, fonts), [kit, products, fonts, name, theme, colors, crest]);
   const inside = (slug: string) => (settled.counts[slug] ?? 0) > 0;
   const chosen = made.filter(({ piece }) => inside(piece.slug));
   const chosenKey = chosen.map(({ piece }) => piece.slug).join();
@@ -222,14 +125,17 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
     if (!items.length || downloading) return;
     setDownloading(true);
     try {
-      chosen.forEach(({ project }) => requireFonts(project.design));
-      await Promise.all(items.flatMap((item) => item.built.objects.flatMap((object) => object.slabs.map((slab) => slab.ready?.()))));
-      const title = `${kit.name} ${name.trim()}`.trim();
-      const file = buildStudioFile(title, items, DEFAULT_BED, material);
-      downloadBlob(file.blob, fileNameFor(title));
-      showToast(`Kit gerado: ${file.objects} objetos em ${file.plates} ${file.plates === 1 ? "placa" : "placas"}.`, "success");
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Não foi possível gerar o arquivo.", "error");
+      const own = kit.by === "team" ? ownCrestOf(team.label) : undefined;
+      await deliver({
+        slug,
+        modelName: kit.name,
+        recipe: { name: settled.name.trim(), theme, colors, counts: settled.counts, ...(own ? { crest: own } : {}) },
+        thumb: () => engine?.snapshot(...THUMB) ?? null,
+        make: () => {
+          chosen.forEach(({ project }) => requireFonts(project.design));
+          return pack(`${kit.name} ${name.trim()}`.trim(), [() => items], DEFAULT_BED, material);
+        },
+      });
     } finally {
       setDownloading(false);
     }
@@ -337,10 +243,10 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
             <button type="button" className="st-second" disabled={waiting || !built.length || !engine} onClick={() => setPhoto(engine!.view())}>
               📷 Foto do kit
             </button>
-            <ShareButton slug={`kit/${kit.key}`} title={kit.name} value={() => choice} />
+            <ShareButton slug={slug} title={kit.name} value={() => choice} />
           </div>
           <button type="button" className="st-download" disabled={!total || downloading} onClick={() => void handleDownload()}>
-            {downloading ? "Gerando o arquivo…" : `⬇ Baixar kit (${total} ${total === 1 ? "peça" : "peças"})`}
+            {downloading ? "Gerando o arquivo…" : `⬇ Baixar kit (${total} ${total === 1 ? "peça" : "peças"})${price}`}
           </button>
         </footer>
       </aside>

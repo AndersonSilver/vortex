@@ -7,6 +7,7 @@ import { KITS, type Kit } from "../studio/kits";
 import { initialProject } from "../studio/looks";
 import { MODELS } from "../studio/models";
 import { QueuedThumb } from "../studio/parts";
+import { Masthead } from "./studio/Masthead";
 import "../studio/studio.css";
 
 const searchable = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/-/g, " ").toLowerCase();
@@ -183,77 +184,77 @@ export default function PersonalizedShowcasePage() {
     );
 
   return (
-    <div className="section pz-showcase">
-      <div className="pz-wide">
-        <div className="pz-head">
-          <h1 className="section-title">{browsing ? "Todos os modelos" : "Escolha o modelo"}</h1>
-          <p className="section-sub">Abra um modelo, crie o desenho e baixe o .3mf para imprimir.</p>
-        </div>
-        {isLoading ? (
-          <p className="pz-empty">Carregando modelos...</p>
-        ) : isError ? (
-          <p className="pz-empty">Não foi possível carregar os modelos. Confira se a API está no ar.</p>
-        ) : products.length === 0 ? (
-          <p className="pz-empty">Nenhum modelo ativo. Ative ou cadastre um em Modelos do estúdio, no painel.</p>
-        ) : (
-          <>
-            <input
-              className="pz-search"
-              type="search"
-              value={search}
-              placeholder={`Buscar em ${products.length} modelos...`}
-              aria-label="Buscar modelo"
-              onChange={(event) => change("busca", event.target.value, true)}
-            />
-            {browsing ? (
-              <>
-                <div className="pz-chips pz-groups">
-                  {chips.map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      className={`pz-chip${active === key ? " active" : ""}`}
-                      aria-pressed={active === key}
-                      onClick={() => change("ver", key, false)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <div className="pz-count">
-                  <Link to="/personalizados">← Início do estúdio</Link>
-                  <span aria-live="polite">{found.length === 1 ? "1 modelo" : `${found.length} modelos`}</span>
-                </div>
-                {found.length === 0 ? <p className="pz-empty">Nenhum modelo com esse filtro.</p> : <div className="pz-grid">{found.map(card)}</div>}
-              </>
-            ) : (
-              <>
-                <Row title="Lançamentos" more="todos">
-                  {newest.slice(0, ROW_LIMIT).map(card)}
-                </Row>
-                <Row title="Kits prontos">
-                  {KITS.map((kit) => (
-                    <KitCard key={kit.key} kit={kit} />
-                  ))}
-                </Row>
-                {recent.length > 0 && (
-                  <Row title="Baixados recentemente" more="baixados">
-                    {recent.slice(0, ROW_LIMIT).map(card)}
+    <>
+      <Masthead title="Modelos" lead="Abra um modelo, crie o seu desenho e baixe o .3mf para imprimir.">
+        <input
+          className="mast-search"
+          type="search"
+          value={search}
+          placeholder={products.length ? `Buscar em ${products.length} modelos` : "Buscar modelo"}
+          aria-label="Buscar modelo"
+          onChange={(event) => change("busca", event.target.value, true)}
+        />
+      </Masthead>
+      <div className="section pz-showcase">
+        <div className="pz-wide">
+          {isLoading ? (
+            <p className="pz-empty">Carregando modelos...</p>
+          ) : isError ? (
+            <p className="pz-empty">Não foi possível carregar os modelos. Confira se a API está no ar.</p>
+          ) : products.length === 0 ? (
+            <p className="pz-empty">Nenhum modelo ativo. Ative ou cadastre um em Modelos do estúdio, no painel.</p>
+          ) : (
+            <>
+              {browsing ? (
+                <>
+                  <div className="pz-chips pz-groups">
+                    {chips.map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`pz-chip${active === key ? " active" : ""}`}
+                        aria-pressed={active === key}
+                        onClick={() => change("ver", key, false)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="pz-count">
+                    <Link to="/personalizados">← Início do estúdio</Link>
+                    <span aria-live="polite">{found.length === 1 ? "1 modelo" : `${found.length} modelos`}</span>
+                  </div>
+                  {found.length === 0 ? <p className="pz-empty">Nenhum modelo com esse filtro.</p> : <div className="pz-grid">{found.map(card)}</div>}
+                </>
+              ) : (
+                <>
+                  <Row title="Lançamentos" more="todos">
+                    {newest.slice(0, ROW_LIMIT).map(card)}
                   </Row>
-                )}
-                {GROUP_KEYS.map((key) => {
-                  const items = inGroup(key);
-                  return items.length === 0 ? null : (
-                    <Row key={key} title={GROUPS[key]} more={key}>
-                      {items.slice(0, ROW_LIMIT).map(card)}
+                  <Row title="Kits prontos">
+                    {KITS.map((kit) => (
+                      <KitCard key={kit.key} kit={kit} />
+                    ))}
+                  </Row>
+                  {recent.length > 0 && (
+                    <Row title="Baixados recentemente" more="baixados">
+                      {recent.slice(0, ROW_LIMIT).map(card)}
                     </Row>
-                  );
-                })}
-              </>
-            )}
-          </>
-        )}
+                  )}
+                  {GROUP_KEYS.map((key) => {
+                    const items = inGroup(key);
+                    return items.length === 0 ? null : (
+                      <Row key={key} title={GROUPS[key]} more={key}>
+                        {items.slice(0, ROW_LIMIT).map(card)}
+                      </Row>
+                    );
+                  })}
+                </>
+              )}
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

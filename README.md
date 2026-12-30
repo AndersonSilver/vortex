@@ -64,6 +64,10 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   Na letra grande e no letreiro recortado, a faixa "Corte da base" apara a peça embaixo para ela
   ficar em pé: arraste na mesa ou use o ajuste em milímetros. A bancada avisa quando a letra
   grande encosta pouco na mesa ou tende a tombar.
+- `/colecoes` e `/colecoes/<slug>`: conjuntos prontos (`studio/ready.ts`), baixados de uma vez.
+- `/oficina`: ferramentas grátis, sem conta: imagem para SVG, QR code, folhas de caderno em PDF e
+  arquivos de teste da impressora.
+- `/estante`: o que a conta já baixou. Guarda o desenho, não o arquivo, que é gerado de novo.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
 São 207 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
@@ -124,6 +128,13 @@ Para conferir um arquivo sem abrir a tela do fatiador:
 ```bash
 flatpak run --filesystem="$PWD" com.bambulab.BambuStudio --info "$PWD/arquivo.3mf"
 ```
+
+### Créditos
+
+Em **Configurações > Créditos do estúdio** (desligado de fábrica). Ligado, baixar pede login e gasta
+1 crédito por arquivo, ou 3 com lista de nomes e kit. O mesmo arquivo de novo e os testes não custam.
+O admin dá créditos em **Clientes**; não há venda pelo site. O `.3mf` ainda é gerado no navegador,
+então a cobrança pode ser contornada: antes de vender, a geração precisa ir para o servidor.
 
 ## Deploy
 

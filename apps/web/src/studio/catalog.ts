@@ -269,3 +269,7 @@ export function rememberDownload(slug: string) {
 /** Capas prontas, uma por endereço de modelo. Foram feitas no Blender com a própria peça (`tools/capas`). */
 const COVERS = import.meta.glob<string>("../assets/capas/*.webp", { eager: true, query: "?url", import: "default" });
 export const coverOf = (slug: string): string | undefined => COVERS[`../assets/capas/${slug}.webp`];
+
+/** Peças recortadas, sem fundo, para as coleções e a oficina (`tools/capas/recortes.py`). */
+const CUTOUTS = import.meta.glob<string>("../assets/recortes/*.webp", { eager: true, query: "?url", import: "default" });
+export const cutoutOf = (slug: string): string | undefined => CUTOUTS[`../assets/recortes/${slug}.webp`];

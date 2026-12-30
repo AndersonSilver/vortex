@@ -98,6 +98,25 @@ function disposeGroup(group: Group) {
   for (const material of materials) material.dispose();
 }
 
+/** Onde há desenho no quadro. Sem a sobra em volta, a peça encosta na tábua da estante. */
+function filled(context: CanvasRenderingContext2D, width: number, height: number) {
+  const { data } = context.getImageData(0, 0, width, height);
+  let [left, top, right, bottom] = [width, height, -1, -1];
+  for (let row = 0; row < height; row++) {
+    for (let column = 0; column < width; column++) {
+      if (data[(row * width + column) * 4 + 3] < 24) continue;
+      left = Math.min(left, column);
+      right = Math.max(right, column);
+      top = Math.min(top, row);
+      bottom = row;
+    }
+  }
+  return right < 0 ? { x: 0, y: 0, w: width, h: height } : { x: left, y: top, w: right - left + 1, h: bottom - top + 1 };
+}
+
+/** O que a API aceita guardar de retrato, em letras. */
+const SNAPSHOT_LIMIT = 90_000;
+
 export class PreviewEngine {
   private renderer: WebGLRenderer;
   private scene = new Scene();
@@ -141,6 +160,7 @@ export class PreviewEngine {
     );
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.y = -0.01;
+    this.shadow.visible = false;
     this.scene.add(this.shadow, this.pivot);
 
     this.controls = new OrbitControls(this.camera, canvas);
@@ -236,6 +256,44 @@ export class PreviewEngine {
   view(): { turn: number; height: number } {
     const away = new Vector3().subVectors(this.camera.position, this.controls.target);
     return { turn: (Math.atan2(-away.x, away.z) * 180) / Math.PI, height: (Math.atan2(away.y, Math.hypot(away.x, away.z)) * 180) / Math.PI };
+  }
+
+  /** Retrato da peça como está na tela, sem fundo, para a estante. */
+  snapshot(width: number, height: number): string | null {
+    if (!this.piece || this.disposed) return null;
+    const { width: oldWidth, height: oldHeight } = this.renderer.getSize(new Vector2());
+    const ratio = this.renderer.getPixelRatio();
+    const turn = this.pivot.rotation.y;
+    this.pivot.rotation.y = 0;
+    this.shadow.visible = false;
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.render(this.scene, this.camera);
+    // Copiado antes de o navegador limpar o quadro, que não fica guardado.
+    const full = document.createElement("canvas");
+    [full.width, full.height] = [width, height];
+    const context = full.getContext("2d", { willReadFrequently: true })!;
+    context.drawImage(this.canvas, 0, 0);
+    const { x, y, w, h } = filled(context, width, height);
+    const copy = (scale: number) => {
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))];
+      canvas.getContext("2d")!.drawImage(full, x, y, w, h, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/webp", 0.86);
+    };
+    // Navegador que não grava WebP devolve PNG, bem maior: aí o retrato encolhe até caber.
+    let image = copy(1);
+    for (const scale of [0.7, 0.5, 0.35]) if (image.length > SNAPSHOT_LIMIT) image = copy(scale);
+    this.pivot.rotation.y = turn;
+    this.shadow.visible = true;
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(oldWidth, oldHeight, false);
+    this.camera.aspect = oldWidth / Math.max(1, oldHeight);
+    this.camera.updateProjectionMatrix();
+    this.dirty = true;
+    return image.length > SNAPSHOT_LIMIT ? null : image;
   }
 
   private tick = (now: number) => {

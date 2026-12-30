@@ -8,6 +8,7 @@ import type { Design } from "./design";
 import { renameFirstText } from "./design";
 import { initialProject, LOOKS, lookParams, restyle } from "./looks";
 import { MODELS, type Params, type StudioModel } from "./models";
+import { TEAMS } from "./models-mug";
 import { FACES } from "./models-teams";
 
 export interface KitPiece {
@@ -191,4 +192,38 @@ export function kitProject(kit: Kit, piece: KitPiece, product: PersonalizedProdu
   design = (model.rename ?? renameFirstText)(design, choice.name);
   const colors = Object.fromEntries(Object.entries(choice.colors).filter(([key]) => key in model.defaults));
   return { design, params: { ...params, ...colors } };
+}
+
+export const MAX_COUNT = 30;
+export const MAX_NAME = 24;
+
+/** Confere uma escolha guardada ou recebida por link: só entra o que o kit conhece. */
+export function choiceOf(kit: Kit, value: unknown): KitChoice | null {
+  const saved = value as Partial<KitChoice> | null;
+  if (typeof saved?.name !== "string" || typeof saved.theme !== "string" || typeof saved.counts !== "object") return null;
+  const fresh = freshChoice(kit);
+  const themes = kit.by === "team" ? TEAMS.map((team) => team.label) : LOOKS.map((look) => look.key);
+  const counts = saved.counts as Record<string, unknown>;
+  return {
+    name: saved.name.slice(0, MAX_NAME),
+    theme: themes.includes(saved.theme) ? saved.theme : fresh.theme,
+    colors: Object.fromEntries(Object.entries(saved.colors ?? {}).filter(([key, hex]) => /^color[ABC]$/.test(key) && /^#[0-9a-f]{6}$/i.test(String(hex)))),
+    counts: Object.fromEntries(Object.entries(fresh.counts).map(([slug, count]) => [slug, Number.isInteger(counts[slug]) ? Math.min(MAX_COUNT, Math.max(0, Number(counts[slug]))) : count])),
+  };
+}
+
+export interface KitPart {
+  piece: KitPiece;
+  product: PersonalizedProductDTO;
+  project: { design: Design; params: Params };
+}
+
+/** As peças do kit que a loja tem no cadastro, cada uma com o projeto montado. */
+export function kitParts(kit: Kit, { name, theme, colors }: Omit<KitChoice, "counts">, crest: Crest | null, products: PersonalizedProductDTO[], fonts: PersonalizationFontDTO[]): KitPart[] {
+  const choice: KitChoice = { name: name.trim() || kit.example, theme, colors, counts: {} };
+  return kit.pieces.flatMap((piece) => {
+    const product = products.find((item) => item.slug === piece.slug);
+    const font = product && fonts.find((item) => product.fontIds.includes(item.id));
+    return product && font ? [{ piece, product, project: kitProject(kit, piece, product, font, choice, crest) }] : [];
+  });
 }

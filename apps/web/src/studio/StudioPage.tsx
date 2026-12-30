@@ -4,33 +4,26 @@ import type { PersonalizedProductDetailDTO } from "@vortex/shared";
 import { usePersonalizedProduct } from "../hooks/usePersonalization";
 import { PreviewEngine } from "../components/personalizer/engine";
 import { useToast } from "../components/Toast";
-import { useIsAdmin } from "../state/auth-store";
-import { bundle, downloadBlob, fileNameFor } from "../lib/three-mf";
-import { DEFAULT_BED, renameFirstText, type Design } from "./design";
+import { useAuthStore, useIsAdmin } from "../state/auth-store";
+import { THUMB, useDelivery, usePrice } from "./account";
+import { DEFAULT_BED } from "./design";
 import { coverOf, rememberDownload } from "./catalog";
 import { initialProject } from "./looks";
 import { isDesignField, ParamField } from "./ParamField";
-import { ownCrestOf, placeCrest, refreshCrests, teamCrest, type Crest } from "./crests";
+import { placeCrest, refreshCrests, type Crest } from "./crests";
 import { DesignEditor } from "./DesignEditor";
-import { buildPreviewGroup, buildStudioFile, type PrintItem, type StudioPrintFile } from "./mesh";
+import { buildPreviewGroup, type PrintItem } from "./mesh";
 import { MaterialSelect, useMaterial } from "./MaterialSelect";
-import { batches, readNames, type NameRow } from "./names";
 import { NamesPanel } from "./NamesPanel";
 import { PhotoDialog } from "./PhotoDialog";
 import { PricePanel } from "./PricePanel";
+import { hasText, listOf, perFileOf, produceProject, teamsOf, titleOf, type Project } from "./produce";
 import { ShareButton } from "./ShareButton";
 import { projectOf, useIncoming } from "./share";
 import { isSculpting, onSculpted, sculptProgress, sculptVersion } from "./sculptor";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
-import { ModelThumb, StudioDialog, requireFonts, useDesignFonts } from "./parts";
+import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
-
-interface Project {
-  design: Design;
-  params: Params;
-  /** Nomes para gerar várias peças num arquivo só, separados por vírgula ou linha. */
-  names?: string;
-}
 
 /** O que se vê enquanto a primeira malha não chega: a foto do modelo e o andamento da conta. */
 function Sculpting({ cover }: { cover?: string }) {
@@ -59,16 +52,7 @@ function loadProject(slug: string, model: StudioModel): Project | null {
   }
 }
 
-/** Quantas peças de uma lista de nomes vão em cada arquivo sem pesar no navegador. */
-const PER_FILE = 20;
-
 const mm = (value: number) => (Math.round(value * 10) / 10).toString().replace(".", ",");
-
-/** Nome do arquivo: o produto mais o primeiro texto do desenho, que quase sempre é o nome de quem recebe. */
-function titleOf(productName: string, design: Design): string {
-  const text = design.objects.find((object) => object.kind === "text");
-  return `${productName} ${text?.kind === "text" ? text.text : ""}`.trim();
-}
 
 /** O desenho da pessoa que saiu da bancada para dar lugar a um que chegou por link ou por um kit. */
 const beforeKey = (slug: string) => `${projectKey(slug)}:antes`;
@@ -153,18 +137,11 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   const bed = design?.bed ?? DEFAULT_BED;
   const largest = built?.largest ?? size;
   const tooBig = size !== null && largest !== null && (largest.width > bed || largest.height > bed);
-  const perFile = model.maxNames ?? PER_FILE;
-  const teams = useMemo(() => model.groups.flatMap((group) => group.fields).flatMap((field) => (field.kind === "palettes" ? field.options : [])), [model]);
-  const names = useMemo(
-    () =>
-      readNames(
-        project?.names ?? "",
-        product.colors,
-        teams.map((team) => team.label),
-      ),
-    [project?.names, product.colors, teams],
-  );
-  const hasText = design?.objects.some((object) => object.kind === "text") ?? false;
+  const perFile = perFileOf(model);
+  const names = useMemo(() => listOf(project?.names ?? "", product, model), [project?.names, product, model]);
+  const named = design !== null && hasText(design);
+  /** A lista de nomes que vale para o arquivo. */
+  const batch = named && names.total > 0 ? project?.names?.trim() : undefined;
 
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -219,69 +196,25 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState("");
 
-  /** A peça de uma linha da lista: o nome dela e, se vieram na planilha, a cor e o time. */
-  function pieceOf({ name, color, team }: NameRow, { design: base, params: current }: Project): PrintItem {
-    let named = (model.rename ?? renameFirstText)(base, name);
-    let own = current;
-    const option = teams.find((item) => item.label === team);
-    if (option) {
-      own = { ...own, ...option.colors, team: option.label };
-      if (model.crest) named = placeCrest(named, model.crest, ownCrestOf(option.label) ?? teamCrest(option.label, option.crest), false);
-    }
-    if (color && "colorA" in own) own = { ...own, colorA: color };
-    return { title: name, built: model.build(named, own)!, params: own };
-  }
+  const deliver = useDelivery();
+  const price = usePrice(product.slug, { names: batch, template: product.previewTemplate });
 
   async function handleDownload() {
     if (!project || !built || built.objects.length === 0 || downloading) return;
     setDownloading(true);
     try {
-      requireFonts(project.design);
-      const batch = hasText && names.total > 0;
-      const title = batch ? `${product.name} ${names.total} nomes` : titleOf(product.name, project.design);
-      const groups = batch
-        ? batches(
-            names.rows.flatMap((row) => Array<NameRow>(row.count).fill(row)),
-            perFile,
-          )
-        : [null];
-      const files: { name: string; file: StudioPrintFile }[] = [];
-      for (const [index, rows] of groups.entries()) {
-        if (groups.length > 1) {
-          setProgress(`Gerando ${index + 1} de ${groups.length}…`);
-          // Um instante para o aviso aparecer antes da conta, que trava a página.
-          await new Promise((resolve) => setTimeout(resolve, 30));
-        }
-        const ready = new Map<NameRow, PrintItem>();
-        const items: PrintItem[] = rows
-          ? rows.map((row) => {
-              if (!ready.has(row)) ready.set(row, pieceOf(row, project));
-              return ready.get(row)!;
-            })
-          : [{ title, built, params: project.params }];
-        await Promise.all(items.flatMap((item) => item.built.objects.flatMap((object) => object.slabs.map((slab) => slab.ready?.()))));
-        const label = groups.length > 1 ? `${title} parte ${index + 1}` : title;
-        files.push({ name: fileNameFor(label), file: buildStudioFile(label, items, bed, material) });
-      }
-      if (files.length === 1) downloadBlob(files[0].file.blob, files[0].name);
-      else downloadBlob(await bundle(files.map(({ name, file }) => ({ name, blob: file.blob }))), fileNameFor(title).replace(/3mf$/, "zip"));
-      rememberDownload(product.slug);
-      const sum = (key: "objects" | "plates") => files.reduce((total, { file }) => total + file[key], 0);
-      const [objects, plates, colors] = [sum("objects"), sum("plates"), Math.max(...files.map(({ file }) => file.colors))];
-      const summary = [
-        objects === 1 ? "1 objeto" : `${objects} objetos`,
-        colors === 1 ? "1 cor" : `${colors} cores`,
-        ...(plates > 1 ? [`${plates} placas`] : []),
-        ...(files.length > 1 ? [`${files.length} arquivos num .zip`] : []),
-      ].join(", ");
-      const caution = files.some(({ file }) => !file.fits)
-        ? ` Há peça maior que a mesa de ${bed} mm.`
-        : files.some(({ file }) => !file.tower)
-          ? " Não sobrou lugar para a torre de limpeza, então ela vai desligada."
-          : "";
-      showToast(`Arquivo gerado: ${summary}.${caution}`, caution ? "info" : "success");
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Não foi possível gerar o arquivo.", "error");
+      await deliver({
+        slug: product.slug,
+        modelName: product.name,
+        template: product.previewTemplate,
+        recipe: { design: project.design, params: project.params, names: batch },
+        thumb: () => engineRef.current?.snapshot(...THUMB) ?? null,
+        make: async () => {
+          const made = await produceProject(product, model, project, material, { built: deferred === project ? built : undefined, onProgress: setProgress });
+          rememberDownload(product.slug);
+          return made;
+        },
+      });
     } finally {
       setDownloading(false);
       setProgress("");
@@ -289,12 +222,12 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   }
 
   const isAdmin = useIsAdmin();
+  const signedIn = useAuthStore((auth) => auth.user !== null);
   const priced = useMemo<PrintItem[]>(() => (built && deferred && built.objects.length ? [{ title: "", built, params: deferred.params }] : []), [built, deferred]);
   /** Aberta, guarda de onde a pessoa estava olhando a peça. */
   const [photo, setPhoto] = useState<{ turn: number; height: number } | null>(null);
   const photoPiece = useCallback(() => buildPreviewGroup(priced[0].built, priced[0].params), [priced]);
   const [confirmingReset, setConfirmingReset] = useState(false);
-
 
   return (
     <div className="st-page">
@@ -374,13 +307,13 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
                 </details>
               ))}
 
-              {hasText && (
+              {named && (
                 <NamesPanel
                   text={project?.names ?? ""}
                   list={names}
                   perFile={perFile}
                   hasColor={"colorA" in model.defaults}
-                  hasTeam={teams.length > 0}
+                  hasTeam={teamsOf(model).length > 0}
                   onChange={(text) => setProject((prev) => (prev ? { ...prev, names: text } : prev))}
                 />
               )}
@@ -408,6 +341,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
         </div>
 
         <footer className="st-panel-foot">
+          {signedIn && Boolean(params.photo) && <p className="st-muted">A foto fica guardada com o desenho na sua estante. Dá para excluir por lá.</p>}
           <MaterialSelect value={material} onChange={setMaterial} />
           <div className="st-seconds">
             <button type="button" className="st-second" disabled={waiting || priced.length === 0 || !engineReady} onClick={() => setPhoto(engineRef.current!.view())}>
@@ -416,7 +350,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
             <ShareButton slug={product.slug} title={product.name} photo={Boolean(params.photo)} value={() => ({ design: project?.design, params: project?.params })} />
           </div>
           <button type="button" className="st-download" disabled={!built || built.objects.length === 0 || downloading} onClick={() => void handleDownload()}>
-            {downloading ? progress || "Gerando o arquivo…" : hasText && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome` : "⬇ Baixar .3mf"}
+            {downloading ? progress || "Gerando o arquivo…" : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
           </button>
         </footer>
       </aside>

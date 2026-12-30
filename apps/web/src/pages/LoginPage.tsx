@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useLogin } from "../hooks/useAuth";
-import { homePathFor } from "../state/auth-store";
 import { useToast } from "../components/Toast";
 import { API_URL, extractErrorMessage } from "../lib/api-client";
+import { keepReturn, takeReturn } from "../lib/return-to";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -14,6 +14,7 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
 
   useEffect(() => {
+    keepReturn(searchParams);
     if (searchParams.get("googleError")) {
       showToast("Não foi possível entrar com o Google. Tente novamente.", "error");
     }
@@ -29,7 +30,7 @@ export function LoginPage() {
     login.mutate(
       { email, password },
       {
-        onSuccess: (data) => navigate(homePathFor(data.user)),
+        onSuccess: (data) => navigate(takeReturn(data.user)),
         onError: (error) => showToast(extractErrorMessage(error, "E-mail ou senha inválidos."), "error"),
       },
     );

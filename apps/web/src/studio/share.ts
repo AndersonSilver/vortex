@@ -13,7 +13,7 @@ import { NUMBER_FONT, type Params, type StudioModel } from "./model-kit";
 /** Desenho descomprimido maior que isto não é de uso normal. */
 const MAX_BYTES = 12_000_000;
 
-async function squeeze(value: unknown): Promise<string> {
+export async function squeeze(value: unknown): Promise<string> {
   // Três casas bastam: é um milésimo de milímetro.
   const text = JSON.stringify(value, (_, item: unknown) => (typeof item === "number" ? Math.round(item * 1000) / 1000 : item));
   const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
@@ -22,7 +22,7 @@ async function squeeze(value: unknown): Promise<string> {
   return btoa(raw).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function expand(data: string): Promise<unknown> {
+export async function expand(data: string): Promise<unknown> {
   const raw = atob(data.replace(/-/g, "+").replace(/_/g, "/"));
   const bytes = Uint8Array.from(raw, (char) => char.charCodeAt(0));
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
@@ -131,12 +131,14 @@ function paramsOf(value: unknown, { defaults, groups }: StudioModel): Params {
 export interface SharedProject {
   design: Design;
   params: Params;
+  /** Lista de nomes. Só vem dos downloads da própria pessoa. */
+  names?: string;
 }
 
 export function projectOf(value: unknown, model: StudioModel, fontUrls: string[]): SharedProject | null {
   if (!isObject(value)) return null;
   const design = designOf(value.design, new Set(fontUrls));
-  return design && { design, params: paramsOf(value.params, model) };
+  return design && { design, params: paramsOf(value.params, model), ...(value.names ? { names: words(value.names, 20_000) } : {}) };
 }
 
 export type Incoming = { status: "none" } | { status: "loading" } | { status: "failed" } | { status: "ready"; key: string; value: unknown };

@@ -152,7 +152,7 @@
   margin-bottom: 0.3rem;
 }
 .st-panel-head h1 {
-  font-family: "Orbitron", monospace;
+  font-family: "Unbounded", "Inter", sans-serif;
   font-size: 1.1rem;
   line-height: 1.35;
 }
@@ -448,7 +448,7 @@
 }
 .st-editor-title strong {
   display: block;
-  font-family: "Orbitron", monospace;
+  font-family: "Unbounded", "Inter", sans-serif;
   font-size: 0.95rem;
 }
 .st-editor-title span {
@@ -961,7 +961,7 @@
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
 }
 .st-dialog h2 {
-  font-family: "Orbitron", monospace;
+  font-family: "Unbounded", "Inter", sans-serif;
   font-size: 1.05rem;
   margin-bottom: 0.8rem;
 }
@@ -1037,7 +1037,7 @@
   padding: 0.7rem 1.4rem;
 }
 .st-import h2 {
-  font-family: "Orbitron", monospace;
+  font-family: "Unbounded", "Inter", sans-serif;
   font-size: 1.05rem;
 }
 .st-import-close {
@@ -1491,7 +1491,7 @@ span.st-import-swatch {
 }
 .st-fonts > header h2 {
   flex: 1;
-  font-family: "Orbitron", monospace;
+  font-family: "Unbounded", "Inter", sans-serif;
   font-size: 1.05rem;
 }
 .st-fonts > header button {
