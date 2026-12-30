@@ -4,7 +4,7 @@
  */
 import { ball, block, clamp, disc, egg, flow, hoop, join, meet, noise, smooth, spin, TAU, tube, type Box, type Field, type Knot } from "./field";
 import { flexi } from "./flexi";
-import { canSleeve, headVase, petFigure, plantForm } from "./forms-figures";
+import { canSleeve } from "./forms-figures";
 import { AROUND, skinOf } from "./skins";
 import { hollow, VASES, type Vase, type VaseKey } from "./vases";
 
@@ -620,9 +620,6 @@ export const FORMS = {
   feeder,
   buddy,
   can: canSleeve,
-  head: headVase,
-  pet: petFigure,
-  plant: plantForm,
 } satisfies Record<string, (spec: Spec) => Form>;
 export type FormKey = keyof typeof FORMS;
 

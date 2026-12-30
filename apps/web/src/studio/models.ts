@@ -64,7 +64,7 @@ import { houseNumber, keyHolder, wallClock } from "./models-wall";
 import { teamCoaster, teamOpener } from "./models-teams";
 import { jersey, perpetualCalendar, routineBoard, starMap } from "./models-keepsakes";
 import { sceneLamp } from "./models-scene";
-import { canHolder, headVaseModel, petFigureModel } from "./models-figures";
+import { canHolder } from "./models-figures";
 import { VASE_MODELS } from "./models-vase";
 import {
   birthLetter,
@@ -942,8 +942,6 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   routine_board: routineBoard,
   scene_lamp: sceneLamp,
   can_holder: canHolder,
-  head_vase: headVaseModel,
-  pet_figure: petFigureModel,
   team_opener: teamOpener,
 };
 

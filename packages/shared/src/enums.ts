@@ -461,8 +461,6 @@ export const PREVIEW_TEMPLATES = [
   "routine_board",
   "scene_lamp",
   "can_holder",
-  "head_vase",
-  "pet_figure",
 ] as const;
 export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
 
@@ -649,8 +647,6 @@ export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
   routine_board: "Quadro de rotina",
   scene_lamp: "Luminária de cena",
   can_holder: "Porta-lata",
-  head_vase: "Vaso de rosto",
-  pet_figure: "Miniatura de pet",
 };
 
 

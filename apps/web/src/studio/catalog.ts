@@ -213,8 +213,6 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   routine_board: ["casa", "colorir"],
   scene_lamp: ["luminarias", "casa"],
   can_holder: ["times", "casa", "lembrancinhas"],
-  head_vase: ["vasos", "casa"],
-  pet_figure: ["pets", "lembrancinhas", "casa"],
 };
 
 /** Os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o começo. */

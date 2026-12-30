@@ -8,11 +8,9 @@ const PRODUCTS: [string, string, string, string, string, number][] = [
   ["quadro-de-rotina", "Quadro de rotina infantil", "Nome e tarefas do dia, com pecinhas que deslizam de falta fazer para já fiz.", "routine_board", "Helena", 191],
   ["luminaria-de-cena", "Luminária de cena em camadas", "Floresta, cidade, fundo do mar, espaço e mais: quatro camadas com LED atrás e o nome na frente.", "scene_lamp", "Miguel", 192],
   ["porta-lata", "Porta-lata personalizado", "Luva para lata ou long neck com escudo, nome, as texturas da caneca e alça se quiser.", "can_holder", "Marcelo", 193],
-  ["vaso-de-rosto", "Vaso de rosto", "A planta vira o cabelo: rosto dormindo, sorrindo, barbudo, zen ou caveira, com nome na base.", "head_vase", "Frida", 194],
-  ["miniatura-de-pet", "Miniatura de pet", "Monte o seu cachorro ou gato com raça, manchas, coleira e nome na base.", "pet_figure", "Thor", 195],
 ];
 
-/** Mapa das estrelas, calendário, camisa, quadro de rotina, luminária de cena, porta-lata, vaso de rosto e miniatura de pet. */
+/** Mapa das estrelas, calendário, camisa, quadro de rotina, luminária de cena e porta-lata. */
 export class StudioKeepsakes1785520000000 implements MigrationInterface {
   name = "StudioKeepsakes1785520000000";
 
