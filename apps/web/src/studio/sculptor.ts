@@ -27,6 +27,8 @@ export type TaskResult = { type: "storey"; part: Storey } | { type: "shell"; she
 const BODY = { cell: 0.95, error: 0.025 };
 const RELIEF = { cell: 0.5, error: 0.015 };
 const STOREYS = 8;
+/** Quantas malhas ficam guardadas. O bichinho articulado usa umas doze de uma vez. */
+const KEEP = 36;
 /** Vasos cuja função salta em algum ponto: a conta rápida deixaria buraco, então já começam pela cuidadosa. */
 const JUMPY = new Set<VaseKey>(["vase_capybara", "vase_padlock", "vase_rock", "vase_turtle"]);
 
@@ -180,9 +182,9 @@ function start(id: string, order: Order, held: boolean): Job | null {
     mine.promise = make(order, mine)
       .then((result) => {
         const { shell, shown } = result;
-        remember(made, id, { shell, shown }, 12);
+        remember(made, id, { shell, shown }, KEEP);
         broken.delete(id);
-        if (order.kind !== "relief") remember(latest, familyOf(order), { shell, shown }, 12);
+        if (order.kind !== "relief") remember(latest, familyOf(order), { shell, shown }, KEEP);
         version++;
       })
       .catch((error) => {
@@ -224,7 +226,7 @@ export function sculpture(order: Order, mark = ""): Sculpture {
   const best = () => (kept ??= made.get(id));
   const good = () => best()?.shown ?? (order.kind === "relief" ? undefined : latest.get(familyOf(order))?.shown);
   // O esboço só aparece onde não há trabalhador, ou se ele falhar.
-  const draft = (): Shell => good() ?? drafts.get(id) ?? remember(drafts, id, lit(quick(order, false)), 12);
+  const draft = (): Shell => good() ?? drafts.get(id) ?? remember(drafts, id, lit(quick(order, false)), KEEP);
   return {
     pending: () => canWork && !broken.has(id) && !good(),
     order: () => {

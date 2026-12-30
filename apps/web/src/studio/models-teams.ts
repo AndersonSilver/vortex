@@ -29,11 +29,11 @@ function faceColors({ colorA, colorB, colorC, colorD, colorE }: Record<string, s
   return { colorA: field, colorB: letters, colorC: band, colorD, colorE: marks };
 }
 export const FACES = TEAMS.map((team) => ({ ...team, colors: { ...team.colors, ...faceColors(team.colors as Record<string, string>) } }));
-const teamField = { kind: "palettes" as const, key: "team", label: "Time ou tema", hint: "Troca as cores e o escudo. Depois mude a cor que quiser.", options: FACES };
+export const teamField = { kind: "palettes" as const, key: "team", label: "Time ou tema", hint: "Troca as cores e o escudo. Depois mude a cor que quiser.", options: FACES };
 
 // ---- Fundo atrás do escudo ----
 
-const FIELDS = {
+export const FIELDS = {
   plain: "Liso",
   rays: "Raios",
   rows: "Listras deitadas",
@@ -43,10 +43,10 @@ const FIELDS = {
   checks: "Xadrez",
   rings: "Anéis",
 } as const;
-type FieldKind = keyof typeof FIELDS;
+export type FieldKind = keyof typeof FIELDS;
 
 /** A segunda cor do fundo, numa área de `size` mm em volta de (0, 0). */
-function fieldMarks(kind: FieldKind, size: number): Poly[] {
+export function fieldMarks(kind: FieldKind, size: number): Poly[] {
   // Um pouco além da área: o contorno com ponta passa dela.
   const half = size * 0.62;
   if (kind === "rays") {
@@ -70,7 +70,7 @@ function fieldMarks(kind: FieldKind, size: number): Poly[] {
   }
   return [];
 }
-const fieldChoice = (key: string, label: string) =>
+export const fieldChoice = (key: string, label: string) =>
   choice(key, label, Object.fromEntries(Object.entries(FIELDS).map(([kind, name]) => [kind, [name, () => (kind === "plain" ? circle(1) : intersect(fieldMarks(kind as FieldKind, 1), circle(1)))]])) as Record<string, [string, () => Poly[]]>);
 
 // ---- Porta-copo ----
@@ -80,7 +80,7 @@ const DRAWN = 100;
 /** Altura do nome na base, na mesa do editor. */
 const SIGN_Y = -72;
 
-const OUTLINES = {
+export const OUTLINES = {
   round: "Redondo",
   cap: "Tampinha",
   flutes: "Gomos",
@@ -92,7 +92,7 @@ const OUTLINES = {
 /** Raio do maior círculo que cabe no contorno: é nele que o escudo e a frase se arrumam, em qualquer formato. */
 const FREE = 49;
 const outlines = new Map<string, Poly[]>();
-function coasterOutline(kind: string): Poly[] {
+export function coasterOutline(kind: string): Poly[] {
   if (!outlines.has(kind)) outlines.set(kind, drawOutline(kind));
   return outlines.get(kind)!;
 }

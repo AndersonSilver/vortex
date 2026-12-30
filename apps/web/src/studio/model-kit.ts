@@ -150,6 +150,10 @@ export interface Built {
   thumb?: Slab[];
   /** Largura, altura e profundidade da peça montada, quando não dá para tirar do 1º objeto. */
   size?: { width: number; height: number; depth: number };
+  /** A maior parte que vai para a mesa, quando a peça montada passa dela mas imprime em pedaços. */
+  largest?: { width: number; height: number };
+  /** Ângulo da câmera próprio desta variação. Trocar de `key` abre a peça de novo nele. */
+  view?: { key: string; elevation: number; azimuth: number };
   /** Só na tela: o que vai na peça e não é impresso (foto, espelho, botton). */
   ghosts?: BuiltObject[];
 }
@@ -164,7 +168,7 @@ export type Field =
   | { kind: "color"; key: ColorKey; label: string; hint: string; when?: (params: Params) => boolean }
   | { kind: "pattern"; key: "pattern"; label: string }
   /** Textura em relevo da parede. `on` é a cor em que a amostra aparece. */
-  | { kind: "skin"; key: string; label: string; hint?: string; on: ColorKey; scale: number; options: { key: string; label: string; relief: (x: number, z: number) => number }[] }
+  | { kind: "skin"; key: string; label: string; hint?: string; on: ColorKey; scale: number; options: { key: string; label: string; relief: (x: number, z: number) => number }[]; when?: (params: Params) => boolean }
   /** Desenho do encontro das duas partes da caneca. */
   | { kind: "seam"; key: string; label: string; hint?: string }
   /** Times e temas. Escolher um troca as cores, que continuam livres, e o escudo do desenho. */

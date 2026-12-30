@@ -18,6 +18,7 @@ export const GROUPS = {
   fios: "Moldura com fios",
   escritorio: "Escritório",
   marcadores: "Marcadores de página",
+  gamer: "Gamer e jogos",
   colorir: "Colorir e brincar",
   botton: "Botton e testes",
 } as const;
@@ -198,6 +199,14 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   team_opener: ["times", "chaveiros"],
   pet_feeder: ["pets", "casa"],
   piggy_bank: ["casa", "lembrancinhas"],
+  house_number: ["letreiros", "casa"],
+  key_holder: ["casa", "times"],
+  wall_clock: ["casa", "times"],
+  gamer_stand: ["gamer", "escritorio", "times"],
+  board_game: ["gamer", "colorir", "lembrancinhas"],
+  medal: ["lembrancinhas", "times", "aniversario"],
+  jewelry_box: ["casa", "lembrancinhas"],
+  flexi_pet: ["colorir", "lembrancinhas"],
 };
 
 /** Os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o começo. */

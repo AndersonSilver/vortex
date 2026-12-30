@@ -447,6 +447,14 @@ export const PREVIEW_TEMPLATES = [
   "team_opener",
   "pet_feeder",
   "piggy_bank",
+  "house_number",
+  "key_holder",
+  "wall_clock",
+  "gamer_stand",
+  "board_game",
+  "medal",
+  "jewelry_box",
+  "flexi_pet",
 ] as const;
 export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
 
@@ -619,6 +627,14 @@ export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
   team_opener: "Abridor de garrafa de time",
   pet_feeder: "Comedouro de pet",
   piggy_bank: "Cofrinho",
+  house_number: "Número de casa",
+  key_holder: "Porta-chaves de parede",
+  wall_clock: "Relógio de parede",
+  gamer_stand: "Suporte de controle e headset",
+  board_game: "Jogo com caixinha",
+  medal: "Medalha",
+  jewelry_box: "Porta-joias",
+  flexi_pet: "Bichinho articulado",
 };
 
 

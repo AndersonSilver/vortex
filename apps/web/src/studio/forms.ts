@@ -3,6 +3,7 @@
  * função dos ajustes da bancada, em mm de verdade. Quem faz a malha é o sculpt.ts.
  */
 import { ball, block, clamp, disc, egg, flow, hoop, join, meet, noise, smooth, spin, TAU, tube, type Box, type Field, type Knot } from "./field";
+import { flexi } from "./flexi";
 import { AROUND, skinOf } from "./skins";
 import { hollow, VASES, type Vase, type VaseKey } from "./vases";
 
@@ -560,8 +561,61 @@ function buddy(spec: Spec): Form {
   };
 }
 
+// ---- Caixinha de joias ----
+
+export const TRINKET_PLANS = { round: "Redonda", oval: "Oval", soft: "Quadrada", petals: "Gomos", flower: "Flor", cloud: "Nuvem", facet: "Lapidada", heart: "Coração" } as const;
+/** Contorno da caixinha visto de cima: o raio em cada direção, com a frente em 0. */
+export function trinketPlan(kind: string, width: number): (theta: number) => number {
+  const w = width / 2;
+  const rounded = (d: number, power: number, t: number) => (abs(sin(t) / w) ** power + abs(cos(t) / d) ** power) ** (-1 / power);
+  if (kind === "oval") return (t) => rounded(w * 0.74, 2.3, t);
+  if (kind === "soft") return (t) => rounded(w, 5, t);
+  if (kind === "petals") return (t) => w - 1.8 + 1.8 * sqrt(sin(9 * t) ** 2 + 0.02);
+  if (kind === "flower") return (t) => w * (0.86 + 0.14 * sqrt(cos(3 * t) ** 2 + 0.03));
+  if (kind === "cloud") return (t) => rounded(w * 0.76, 2.8, t) - w * 0.11 + w * 0.11 * sqrt(sin(4.5 * (t + PI)) ** 2 + 0.015);
+  if (kind === "facet") {
+    const side = TAU / 10;
+    return (t) => (w * cos(side / 2)) / cos(((((t + side / 2) % side) + side) % side) - side / 2);
+  }
+  // Coração de pontas macias: a ponta de baixo fica na frente.
+  if (kind === "heart")
+    return (t) => {
+      const a = abs(t);
+      return w * (0.99 - 0.3 * exp(-(((PI - a) / 0.5) ** 2)) + 0.14 * exp(-((a / 0.4) ** 2)) - 0.1 * (exp(-(((a - 0.85) / 0.45) ** 2)) + exp(-(((a + 0.85) / 0.45) ** 2))));
+    };
+  return () => w;
+}
+
+function trinket(spec: Spec): Form {
+  const [width, tall, thick, floor] = [n(spec, "width"), n(spec, "height"), n(spec, "wall"), n(spec, "floor")];
+  const wall = plan(trinketPlan(String(spec.plan), width));
+  const skin = skinned(String(spec.skin), wall);
+  const inside = String(spec.inside);
+  const body: Field = (x, y, z) => {
+    const away = wall.away(x, y);
+    let side = away;
+    if (abs(side) < 4) side -= skin(x, y, z) * smooth(0.8, 3.4, z) * smooth(0.6, 3.4, tall - z);
+    let d = meet(meet(side, z - tall, 0.8), -z, 1.6);
+    if (d > 3) return d;
+    const room = max(away + thick, floor - z);
+    d = meet(d, -room, 1);
+    // As divisórias param antes da borda, para a tampa entrar.
+    const low = max(away + thick - 0.6, z - tall + 7, 0.2 - z);
+    if (inside === "cross") d = min(d, max(min(abs(x), abs(y)) - 0.9, low));
+    if (inside === "half") d = min(d, max(abs(x) - 0.9, low));
+    // Rolinhos: o anel entra em pé no vão entre dois deles.
+    if (inside === "rings") d = min(d, max(disc(((y / 8.4 + 100.5) % 1 - 0.5) * 8.4, z - floor - 8, 0, 3, 1, 0.5), away + thick - 0.6), max(abs(((y / 8.4 + 100.5) % 1 - 0.5) * 8.4) - 3, z - floor - 8, away + thick - 0.6, 0.2 - z));
+    return max(d, -z);
+  };
+  // A ponta do coração passa do raio.
+  const reach = (width / 2) * (spec.plan === "heart" ? 1.15 : 1) + 5;
+  return { body, box: { x: [-reach, reach], y: [-reach, reach], z: [0, tall + 2] } };
+}
+
 export const FORMS = {
   phone_base: phoneBase,
+  trinket,
+  flexi,
   feeder,
   buddy,
 } satisfies Record<string, (spec: Spec) => Form>;
@@ -578,7 +632,7 @@ const formOf = (key: FormKey, spec: Spec): Form => {
   let form = forms.get(id);
   if (!form) {
     form = FORMS[key](spec);
-    if (forms.size > 8) forms.delete(forms.keys().next().value!);
+    if (forms.size > 32) forms.delete(forms.keys().next().value!);
     forms.set(id, form);
   }
   return form;

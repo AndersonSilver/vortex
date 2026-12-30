@@ -111,7 +111,8 @@ export function TeamPicker({
             type="button"
             className={option === chosen ? "active" : ""}
             aria-pressed={option === chosen}
-            onClick={() => onPick({ ...option.colors, [field.key]: option.label }, crestOf(option), false)}
+            // Peça que abriu sem time ganha o escudo já na primeira escolha.
+            onClick={() => onPick({ ...option.colors, [field.key]: option.label }, crestOf(option), !chosen)}
           >
             <CrestThumb crest={crestOf(option)} />
             {option.label}

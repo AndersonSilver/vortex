@@ -55,6 +55,12 @@ import { overlapKeychain, roundStamp } from "./models-overlap";
 import { piggyBank } from "./models-bank";
 import { petFeeder } from "./models-pets";
 import { phoneStand } from "./models-phone";
+import { flexiPet } from "./models-flexi";
+import { jewelryBox } from "./models-jewel";
+import { gamerStand } from "./models-gamer";
+import { boardGame } from "./models-games";
+import { medal } from "./models-medal";
+import { houseNumber, keyHolder, wallClock } from "./models-wall";
 import { teamCoaster, teamOpener } from "./models-teams";
 import { VASE_MODELS } from "./models-vase";
 import {
@@ -919,6 +925,14 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   phone_stand: phoneStand,
   pet_feeder: petFeeder,
   piggy_bank: piggyBank,
+  house_number: houseNumber,
+  key_holder: keyHolder,
+  wall_clock: wallClock,
+  gamer_stand: gamerStand,
+  board_game: boardGame,
+  medal,
+  jewelry_box: jewelryBox,
+  flexi_pet: flexiPet,
   team_opener: teamOpener,
 };
 

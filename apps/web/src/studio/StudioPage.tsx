@@ -151,7 +151,8 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   const waiting = sculpted.some((slab) => slab.pending?.());
   const size = built && !sculpted[0]?.pending?.() ? pieceSize(built) : null;
   const bed = design?.bed ?? DEFAULT_BED;
-  const tooBig = size !== null && (size.width > bed || size.height > bed);
+  const largest = built?.largest ?? size;
+  const tooBig = size !== null && largest !== null && (largest.width > bed || largest.height > bed);
   const perFile = model.maxNames ?? PER_FILE;
   const teams = useMemo(() => model.groups.flatMap((group) => group.fields).flatMap((field) => (field.kind === "palettes" ? field.options : [])), [model]);
   const names = useMemo(
@@ -195,7 +196,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
     for (const slab of sculpted) slab.order?.();
     if (waiting && onStage === product.slug) return;
     const hasPiece = built && deferred && built.objects.length > 0;
-    engineRef.current.show(hasPiece && !waiting ? buildPreviewGroup(built, deferred.params) : null, product.slug, model.elevation ?? 0.16, model.azimuth);
+    engineRef.current.show(hasPiece && !waiting ? buildPreviewGroup(built, deferred.params) : null, product.slug + (built?.view?.key ?? ""), built?.view?.elevation ?? model.elevation ?? 0.16, built?.view?.azimuth ?? model.azimuth);
     setOnStage(hasPiece && !waiting ? product.slug : null);
     // `sculpted` e `waiting` saem de `built`, que muda a cada malha pronta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
