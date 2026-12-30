@@ -1,17 +1,17 @@
 // node exp.cjs k n [slug,slug] : exporta as peças montadas, em mm, com cor e eixo de impressão
 const fs=require("fs");(async()=>{const [,,k,n,only]=process.argv;const { chromium } = require(process.env.PLAYWRIGHT || "playwright-core");
 const b=await chromium.launch(),p=await b.newPage();
-await p.goto("http://localhost:5173/entrar",{waitUntil:"networkidle"});await p.fill('input[type="email"]',process.env.ADMIN_EMAIL);await p.fill('input[type="password"]',process.env.ADMIN_PASSWORD);await p.click('button[type="submit"]');await p.waitForTimeout(1200);
+await p.addInitScript(()=>performance.setResourceTimingBufferSize(9000));await p.goto("http://localhost:5173/entrar",{waitUntil:"networkidle"});await p.fill('input[type="email"]',process.env.ADMIN_EMAIL);await p.fill('input[type="password"]',process.env.ADMIN_PASSWORD);await p.click('button[type="submit"]');await p.waitForTimeout(1200);
 fs.mkdirSync("mesh",{recursive:true});p.setDefaultTimeout(60000);
 await p.goto("http://localhost:5173/personalizados",{waitUntil:"networkidle"});
 await p.addScriptTag({path:__dirname+"/pintar.js"});
-const list=await p.evaluate(async()=>{const {api}=await import("/src/lib/api-client.ts");window.api=api;window.M={mesh:await import("/src/studio/mesh.ts"),looks:await import("/src/studio/looks.ts"),models:await import("/src/studio/models.ts"),design:await import("/src/studio/design.ts"),kit:await import("/src/studio/model-kit.ts"),geometry:await import("/src/studio/geometry.ts"),vases:await import("/src/studio/vases.ts")};
+const list=await p.evaluate(async()=>{const {api}=await import("/src/lib/api-client.ts");window.api=api;/* Depois de uma edição o Vite serve o módulo com ?t=; importar sem isso traz outra cópia, sem as fontes. */const live=f=>import(performance.getEntriesByType("resource").map(e=>e.name).filter(n=>n.includes(f)).pop()??f);window.M={mesh:await live("/src/studio/mesh.ts"),looks:await live("/src/studio/looks.ts"),models:await live("/src/studio/models.ts"),design:await live("/src/studio/design.ts"),kit:await live("/src/studio/model-kit.ts"),geometry:await live("/src/studio/geometry.ts"),vases:await live("/src/studio/vases.ts")};
 return (await api.get("/personalization/products")).data.map(x=>[x.slug,x.previewTemplate,x.name])});
 if(k==0)fs.writeFileSync("list.json",JSON.stringify(list));
 for(const [slug,tpl] of list.filter(([s],i)=>only?only.split(",").includes(s):i%n==k)){try{
 const r=await p.evaluate(async slug=>{const x=(await api.get("/personalization/products/"+slug)).data;const t=x.previewTemplate,m=M.models.MODELS[t],f=x.fonts[0];
 const o=M.looks.initialProject(t,m,{url:f.fileUrl,name:f.name},x.textFields[0]?.placeholder||"Maria");
-await Promise.allSettled([M.kit.NUMBER_FONT.url,...o.design.objects.filter(q=>q.kind==="text").map(q=>q.fontUrl)].map(M.design.ensureFont));
+for(const u of [M.kit.NUMBER_FONT.url,...o.design.objects.filter(q=>q.kind==="text").map(q=>q.fontUrl)])await M.design.ensureFont(u).catch(()=>new Promise(r=>setTimeout(r,3000)).then(()=>M.design.ensureFont(u)));
 let made=M.models.buildPiece(m,o.design,o.params);await Promise.all(made.objects.flatMap(q=>q.slabs.map(s=>s.ready?.())));const built={...made,objects:made.objects.map(q=>({...q,slabs:[...q.slabs]}))};paintCover(t,built,o.design,M.geometry);const meta=[],bufs=[];
 const enc=a=>{const u=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
 // Foto acesa: a cor muda de ponto a ponto e vai num arquivo à parte.
