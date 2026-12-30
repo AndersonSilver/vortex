@@ -634,7 +634,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
 
   const tabs = (Object.keys(TAB_LABELS) as Tab[]).filter((key) => model.styled || (key !== "looks" && key !== "pattern"));
   const fields = model.groups.flatMap((group) => group.fields);
-  const tabFields = tab === "pattern" ? fields.filter(isDesignField) : tab === "colors" ? fields.filter((field) => field.kind === "color" || field.kind === "palettes") : [];
+  const tabFields = tab === "pattern" ? fields.filter(isDesignField) : tab === "colors" ? fields.filter((field) => field.kind === "color" || field.kind === "palettes" || field.kind === "skin" || field.kind === "seam") : [];
 
   const gridLines = [];
   if (showGrid) {

@@ -1331,6 +1331,14 @@ span.st-import-swatch {
   border-radius: 6px;
   display: block;
 }
+.st-skins img {
+  width: 100%;
+  border-radius: 6px;
+  display: block;
+}
+.st-skins {
+  grid-template-columns: repeat(3, 1fr);
+}
 .st-looks span,
 .st-patterns span {
   overflow: hidden;

@@ -11,7 +11,8 @@ import { crestObjects, teamCrest, type CrestRecipe, type CrestSpot, type CrestSt
 import { newId, designRegion, objectOutline, type Design, type DesignObject, type TextObject } from "./design";
 import { area, boundsOf, intersect, lighten, mapPoints, offset, rect, shape, strokeLines, subtract, transform, union, type Point, type Poly } from "./geometry";
 import { circle, clean, field, fillHoles, fitText, iconAt, num, on, paint, plural, textAt, type BuiltObject, type ColorKey, type Params, type Slab, type SlabColor, type StudioModel } from "./model-kit";
-import { BAND, HANDLE, HANDLE_SPLIT, MUG, mugBody, mugEnds, padRadius, seam, type MugPiece, type Pad, type Shell } from "./mug";
+import { BAND, HANDLE, FINISH, HANDLE_SPLIT, MUG, mugBody, mugEnds, padRadius, type Finish, type MugPiece, type Pad, type Shell } from "./mug";
+import { seamOf, skinInk, SKINS, TRIMS } from "./skins";
 
 /** Raio em que o desenho da parede é medido: a volta inteira tem 2π disto. */
 const WALL = 46;
@@ -137,9 +138,17 @@ function padOf(region: Poly[], cup: Cup): Pad {
 type Shells = Record<"upper" | "lower" | "ring" | "base", Shell>;
 const drafts = new Map<string, Shells>();
 
-function makeShells(cup: Cup, region: Poly[], detail: number): Shells {
-  const body = mugBody(detail, region.length ? padOf(region, cup) : undefined);
-  const ends = mugEnds(detail);
+/** O acabamento pedido. Projeto salvo antes de haver escolha fica com o de sempre. */
+const finishOf = (params: Params): Finish => ({
+  upper: String(params.skinUpper ?? FINISH.upper),
+  lower: String(params.skinLower ?? FINISH.lower),
+  seam: String(params.skinSeam ?? FINISH.seam),
+  trim: String(params.skinTrim ?? FINISH.trim),
+});
+
+function makeShells(cup: Cup, region: Poly[], detail: number, finish: Finish): Shells {
+  const body = mugBody(detail, region.length ? padOf(region, cup) : undefined, finish);
+  const ends = mugEnds(detail, finish);
   const drop = (by: number) => (x: number, y: number, z: number): Point3 => {
     const [mx, my, mz] = cup.move(x, y, z);
     return [mx, my, mz - by];
@@ -161,14 +170,14 @@ function makeShells(cup: Cup, region: Poly[], detail: number): Shells {
 }
 
 /** A da prévia fica guardada: trocar uma cor não pode refazer 200 mil triângulos. */
-function shellsFor(cup: Cup, region: Poly[]): (piece: keyof Shells, fine: boolean) => Shell {
+function shellsFor(cup: Cup, region: Poly[], finish: Finish): (piece: keyof Shells, fine: boolean) => Shell {
   let exact: Shells | null = null;
-  const key = `${cup.key}|${region.map((poly) => poly.outer.map(([x, y]) => `${Math.round(x * 5)},${Math.round(y * 5)}`).join(" ")).join("|")}`;
+  const key = `${cup.key}|${Object.values(finish).join("|")}|${region.map((poly) => poly.outer.map(([x, y]) => `${Math.round(x * 5)},${Math.round(y * 5)}`).join(" ")).join("|")}`;
   return (piece, fine) => {
-    if (fine) return (exact ??= makeShells(cup, region, 0.55))[piece];
+    if (fine) return (exact ??= makeShells(cup, region, 0.55, finish))[piece];
     let draft = drafts.get(key);
     if (!draft) {
-      draft = makeShells(cup, region, 0.8);
+      draft = makeShells(cup, region, 0.8, finish);
       if (drafts.size > 3) drafts.delete(drafts.keys().next().value!);
       drafts.set(key, draft);
     }
@@ -204,7 +213,7 @@ const pegHoles = (color: SlabColor, places: Poly[]): Slab => ({ part: "Furos dos
 export function mugGhost(params: Params, { width, height }: { width: number; height: number }, y: number, z: number): BuiltObject[] {
   const wider = width - 99;
   const cup = cupOf({ ...params, mouth: 85.1 + wider, foot: 78 + wider, depth: 141.6 + height - 152 });
-  const shells = shellsFor(cup, []);
+  const shells = shellsFor(cup, [], finishOf(params));
   const piece = (color: SlabColor, key: keyof Shells, place: Partial<BuiltObject>): BuiltObject => ({
     name: "Caneca",
     slabs: [{ part: "Caneca", color, region: [], z0: 0, z1: 1, shell: (fine) => shells(key, fine) }],
@@ -231,36 +240,53 @@ const shade = (hex: string, factor: number): SlabColor => {
   return `#${channel(16)}${channel(8)}${channel(0)}`;
 };
 
-const seamAt = (x: number) => seam(Math.PI - x / WALL);
+/** A altura da emenda no `x` da mesa do editor. */
+const seamLine = (finish: Finish) => {
+  const seam = seamOf(finish.seam);
+  return (x: number) => seam(Math.PI - x / WALL);
+};
 
-/** A parede aberta na mesa, com os furinhos e as dobras só riscados. `reach` é o meio da largura. */
+const inks = new Map<string, Poly[]>();
+/** O traço de uma textura na frente inteira. Fica guardado: arrastar um texto não pode refazê-lo. */
+function inkOf(finish: Finish, piece: "upper" | "lower"): Poly[] {
+  const key = `${piece}|${finish[piece]}|${finish.seam}`;
+  let ink = inks.get(key);
+  if (!ink) {
+    const seamAt = seamLine(finish);
+    const turn = Math.PI * WALL;
+    ink = lighten(
+      piece === "upper"
+        ? skinInk(finish.upper, [-turn, turn], (x) => seamAt(x) + 2.4, () => 135, [40, 137])
+        : skinInk(finish.lower, [-turn, turn], () => 30, (x) => seamAt(x) - 3, [28, 92]),
+      0.06,
+    );
+    if (inks.size > 7) inks.delete(inks.keys().next().value!);
+    inks.set(key, ink);
+  }
+  return ink;
+}
+
+/** A parede aberta na mesa, com a textura e as dobras só riscadas. `reach` é o meio da largura. */
 function wallArt(params: Params, [from, to]: [number, number], put: (x: number, z: number) => Point): Slab[] {
-  const xs = Array.from({ length: 61 }, (_, i) => mix(from, to, i / 60));
+  const xs = Array.from({ length: 181 }, (_, i) => mix(from, to, i / 180));
   const strip = (low: (x: number) => number, high: (x: number) => number): Poly[] =>
     union([{ outer: [...xs.map((x) => put(x, low(x))), ...[...xs].reverse().map((x) => put(x, high(x)))], holes: [] }]);
   const line = (at: (x: number) => number, width: number) => strokeLines([xs.map((x) => put(x, at(x)))], width);
   const [top, height] = [MUG.bodyTop, MUG.height];
-  const holes: Poly[] = [];
-  const pitch = (2 * Math.PI * WALL) / 62;
-  for (let row = 0; row < 24; row++) {
-    const z = 47.4 + row * 3.7;
-    for (let i = -31; i <= 31; i++) {
-      const x = (i + (row % 2 ? 0.5 : 0)) * pitch;
-      if (x < from + 2 || x > to - 2 || z < seamAt(x) + 3 || z > top - 4) continue;
-      const [cx, cy] = put(x, z);
-      const squash = Math.abs(put(x + 1, z)[0] - put(x - 1, z)[0]) / 2;
-      holes.push({ outer: Array.from({ length: 8 }, (_, k): Point => [cx + Math.cos((k * Math.PI) / 4) * 0.75 * squash, cy + Math.sin((k * Math.PI) / 4) * 0.9]), holes: [] });
-    }
-  }
-  const [cloth, jersey, ends] = [String(params.colorC), String(params.colorA), String(params.colorD)];
+  const finish = finishOf(params);
+  const seamAt = seamLine(finish);
+  const cloth = finish.lower === "cloth";
+  const inside = [rect(from + 1, 0, to - 1, height)];
+  const ink = (piece: "upper" | "lower") => mapPoints(intersect(inkOf(finish, piece), inside), ([x, z]) => put(x, z));
+  const [fabric, jersey, ends] = [String(params.colorC), String(params.colorA), String(params.colorD)];
   const fold = (t: number) => (x: number) => mix(28, seamAt(x), t + 0.04 * Math.sin(x / 11 + t * 9));
   return [
     { part: "Base", color: "d", region: strip(() => 0, () => MUG.baseTop), z0: 0, z1: 1 },
     { part: "Friso", color: shade(ends, 0.8), region: [...line(() => BAND.low - 0.4, 0.5), ...line(() => BAND.high + 0.4, 0.5)], z0: 1, z1: 1.05 },
     { part: "Tecido", color: "c", region: strip(() => MUG.baseTop, seamAt), z0: 0, z1: 1 },
-    { part: "Dobras", color: shade(cloth, 0.8), region: [...line(() => 27.2, 0.6), ...[0.3, 0.55, 0.8].flatMap((t) => line(fold(t), 0.7)), ...line((x) => seamAt(x) - 1.6, 0.5)], z0: 1, z1: 1.05 },
+    { part: "Dobras", color: shade(fabric, 0.8), region: [...line(() => 27.2, 0.6), ...(cloth ? [0.3, 0.55, 0.8].flatMap((t) => line(fold(t), 0.7)) : ink("lower")), ...line((x) => seamAt(x) - 1.6, 0.5)], z0: 1, z1: 1.05 },
     { part: "Corpo", color: "a", region: strip(seamAt, () => top), z0: 0, z1: 1 },
-    { part: "Furinhos", color: shade(jersey, 0.72), region: holes, z0: 1, z1: 1.05 },
+    { part: "Textura", color: shade(jersey, 0.72), region: ink("upper"), z0: 1, z1: 1.05 },
     { part: "Aro", color: "d", region: strip(() => top, () => height), z0: 0, z1: 1 },
     { part: "Friso do aro", color: shade(ends, 0.8), region: [...line(() => top + 2.6, 0.5), ...line(() => height - 2.6, 0.5)], z0: 1, z1: 1.05 },
   ];
@@ -368,6 +394,10 @@ const fitLogo = (logo: DesignObject, x: number, y: number, width: number, height
 };
 const bothSides = (logo: DesignObject, y: number) => [-SIDE, SIDE].map((x) => fitLogo(logo, x, y, CREST.width, CREST.height));
 
+const listed = (table: Record<string, { label: string; relief: (x: number, z: number) => number }>) => Object.entries(table).map(([key, { label, relief }]) => ({ key, label, relief }));
+/** Amostra do tecido dobrado: três pregas soltas. Só para o botão. */
+const draped = (x: number, z: number) => [66, 74, 81].reduce((sum, at, i) => sum + 1.6 * Math.exp(-(((z - at - 3 * Math.sin(x / 9 + i)) / (z > at + 3 * Math.sin(x / 9 + i) ? 1.4 : 3.2)) ** 2)), 0);
+
 export const mug: StudioModel = {
   label: "Caneca com alça",
   summary: "Caneca que veste um copo de inox: nome, frase, escudo ou foto, nas cores do time.",
@@ -390,6 +420,10 @@ export const mug: StudioModel = {
     phraseHeight: 1,
     stars: true,
     team: TEAMS[0].label,
+    skinUpper: FINISH.upper,
+    skinLower: FINISH.lower,
+    skinSeam: FINISH.seam,
+    skinTrim: FINISH.trim,
     ...TEAMS[0].colors,
   } as Params,
   groups: [
@@ -398,11 +432,21 @@ export const mug: StudioModel = {
       open: true,
       fields: [
         { kind: "palettes", key: "team", label: "Time ou tema", hint: "Troca as cores e o escudo.", options: TEAMS },
-        { kind: "color", key: "colorA", label: "Corpo de cima", hint: "A parte furadinha e o alto da alça." },
-        { kind: "color", key: "colorC", label: "Tecido", hint: "A parte de baixo e o resto da alça." },
+        { kind: "color", key: "colorA", label: "Corpo de cima", hint: "A parede de cima e o alto da alça." },
+        { kind: "color", key: "colorC", label: "Parte de baixo", hint: "O tecido ou a textura de baixo e o resto da alça." },
         { kind: "color", key: "colorD", label: "Base e aro", hint: "As duas pontas da caneca." },
         { kind: "color", key: "colorB", label: "Letras e desenho", hint: "O nome, a frase da base e o escudo sem cor própria." },
         { kind: "color", key: "colorE", label: "Contorno dos apliques", hint: "A chapinha que aparece em volta do escudo e do nome." },
+      ],
+    },
+    {
+      label: "Textura da caneca",
+      open: true,
+      fields: [
+        { kind: "skin", key: "skinUpper", label: "Corpo de cima", hint: "Onde vai o escudo ou o nome, a parede fica lisa.", on: "colorA", scale: 4, options: listed(SKINS) },
+        { kind: "skin", key: "skinLower", label: "Parte de baixo", on: "colorC", scale: 4, options: [{ key: "cloth", label: "Tecido dobrado", relief: draped }, ...listed(SKINS)] },
+        { kind: "seam", key: "skinSeam", label: "Encontro das duas partes" },
+        { kind: "skin", key: "skinTrim", label: "Aro e barra", on: "colorD", scale: 6, options: listed(TRIMS) },
       ],
     },
     {
@@ -503,6 +547,8 @@ export const mug: StudioModel = {
   build(design, params) {
     const cup = cupOf(params);
     const half = HALF;
+    const finish = finishOf(params);
+    const seamAt = seamLine(finish);
     const [low, high] = [WALL_LOW, WALL_HIGH].map((z) => cup.move(0, 0, z)[2] - half);
     const wall = [rect(-REACH, low, REACH, high)];
     const warnings: string[] = [];
@@ -570,7 +616,7 @@ export const mug: StudioModel = {
     const pieces: Applique[] = appliques.map((item) => ({ ...item, top: clean(item.top) }));
     const backs = union(pieces.flatMap((item) => item.back));
 
-    const shells = shellsFor(cup, lighten(backs, 0.1));
+    const shells = shellsFor(cup, lighten(backs, 0.1), finish);
     const mesh = (partName: string, color: SlabColor, piece: keyof Shells): Slab => ({ part: partName, color, region: [], z0: 0, z1: 1, shell: (fine) => shells(piece, fine) });
     /** O raio da parede sob o aplique, na altura da mesa do editor mais `lift`. */
     const profile = (lift: number) => (y: number) => {
@@ -593,7 +639,7 @@ export const mug: StudioModel = {
     const ghosts: BuiltObject[] = [];
     if (direct && pieces.length) {
       // A divisa entre as duas metades corta o relevo: cada uma leva a sua parte.
-      const xs = Array.from({ length: 121 }, (_, i) => mix(-REACH - 5, REACH + 5, i / 120));
+      const xs = Array.from({ length: 361 }, (_, i) => mix(-REACH - 5, REACH + 5, i / 360));
       const border = xs.map((x): Point => [x, cup.move(0, 0, seamAt(x))[2] - half]);
       const above: Poly[] = [{ outer: [...border.map(([x, y]): Point => [x, y + 0.15]), [REACH + 5, cup.height], [-REACH - 5, cup.height]], holes: [] }];
       const slabs = pieces.flatMap((item) => curved(item, -0.5));

@@ -153,6 +153,10 @@ export type Field =
   | { kind: "toggle"; key: string; label: string; hint?: string }
   | { kind: "color"; key: ColorKey; label: string; hint: string; when?: (params: Params) => boolean }
   | { kind: "pattern"; key: "pattern"; label: string }
+  /** Textura em relevo da parede. `on` é a cor em que a amostra aparece. */
+  | { kind: "skin"; key: string; label: string; hint?: string; on: ColorKey; scale: number; options: { key: string; label: string; relief: (x: number, z: number) => number }[] }
+  /** Desenho do encontro das duas partes da caneca. */
+  | { kind: "seam"; key: string; label: string; hint?: string }
   /** Times e temas. Escolher um troca as cores, que continuam livres, e o escudo do desenho. */
   | { kind: "palettes"; key: string; label: string; hint?: string; options: { label: string; colors: Partial<Record<ColorKey, string>>; crest: CrestRecipe }[] };
 
