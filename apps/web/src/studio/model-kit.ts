@@ -172,7 +172,9 @@ export type Field =
   /** Desenho do encontro das duas partes da caneca. */
   | { kind: "seam"; key: string; label: string; hint?: string }
   /** Times e temas. Escolher um troca as cores, que continuam livres, e o escudo do desenho. */
-  | { kind: "palettes"; key: string; label: string; hint?: string; options: { label: string; colors: Partial<Record<ColorKey, string>>; crest: CrestRecipe }[] };
+  | { kind: "palettes"; key: string; label: string; hint?: string; options: { label: string; colors: Partial<Record<ColorKey, string>>; crest: CrestRecipe }[] }
+  /** Combinações prontas de cores e ajustes. Escolher uma troca tudo de uma vez, e cada coisa continua livre. */
+  | { kind: "mood"; key: string; label: string; hint?: string; options: { key: string; label: string; set: Params }[]; when?: (params: Params) => boolean };
 
 export interface StudioModel {
   label: string;
@@ -284,6 +286,15 @@ export const NUMBER_FONT = { name: "Titan One", url: "/fonts/personalizados/Tita
 
 export const EMPTY = "O desenho está vazio. Abra o editor e coloque um texto, uma forma ou uma imagem.";
 export const NO_SUPPORT = "Não precisa de suporte.";
+
+/** Combinações de cores prontas: nome e as cores, na ordem das chaves dadas. */
+export const moods = (keys: ColorKey[], options: Record<string, string[]>, hint = "Troca todas de uma vez. Depois mude a que quiser."): Field => ({
+  kind: "mood",
+  key: "mood",
+  label: "Combinações prontas",
+  hint,
+  options: Object.entries(options).map(([label, hexes]) => ({ key: label, label, set: Object.fromEntries(keys.map((key, i) => [key, hexes[i]])) })),
+});
 
 export const plural = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`);
 

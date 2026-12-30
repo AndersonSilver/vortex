@@ -56,6 +56,31 @@ export function ParamField({
     );
   }
   if (field.kind === "choice") return <ChoiceField field={field} value={String(params[field.key])} onChange={(key) => onChange({ [field.key]: key })} />;
+  if (field.kind === "mood") {
+    return (
+      <div className="st-color">
+        <span className="st-color-label">{field.label}</span>
+        {field.hint && <p>{field.hint}</p>}
+        <div className="st-choice st-moods" role="radiogroup" aria-label={field.label}>
+          {field.options.map((option) => {
+            const active = Object.entries(option.set).every(([key, value]) => String(params[key]).toUpperCase() === String(value).toUpperCase());
+            return (
+              <button key={option.key} type="button" role="radio" aria-checked={active} className={active ? "active" : ""} onClick={() => onChange({ ...option.set })}>
+                <i aria-hidden="true">
+                  {Object.values(option.set)
+                    .filter((value) => String(value).startsWith("#"))
+                    .map((hex, index) => (
+                      <b key={index} style={{ background: String(hex) }} />
+                    ))}
+                </i>
+                <span>{option.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
   if (field.kind === "photo") return <PhotoField field={field} params={params} onChange={onChange} />;
   if (field.kind === "palettes") return <TeamPicker field={field} params={params} onPick={(changes, crest, force) => onTeam?.(changes, crest, force)} />;
   if (field.kind === "skin") {

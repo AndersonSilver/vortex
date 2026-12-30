@@ -66,7 +66,7 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   grande encosta pouco na mesa ou tende a tombar.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 176 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
+São 184 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
 confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
 

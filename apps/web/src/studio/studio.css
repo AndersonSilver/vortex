@@ -1685,6 +1685,19 @@ span.st-import-swatch {
 .st-choice button.active {
   box-shadow: 0 0 0 1px var(--purple-light);
 }
+.st-moods button {
+  display: grid;
+  gap: 5px;
+}
+.st-moods i {
+  display: flex;
+  height: 14px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.st-moods b {
+  flex: 1;
+}
 .st-choice-art {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

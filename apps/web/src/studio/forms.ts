@@ -4,6 +4,7 @@
  */
 import { ball, block, clamp, disc, egg, flow, hoop, join, meet, noise, smooth, spin, TAU, tube, type Box, type Field, type Knot } from "./field";
 import { flexi } from "./flexi";
+import { canSleeve, headVase, petFigure, plantForm } from "./forms-figures";
 import { AROUND, skinOf } from "./skins";
 import { hollow, VASES, type Vase, type VaseKey } from "./vases";
 
@@ -24,7 +25,7 @@ const n = (spec: Spec, key: string) => Number(spec[key]);
 // ---- Paredes com textura ----
 
 /** Contorno visto de cima, dado pelo raio em cada direção (0 na frente), e a distância andada em volta dele. */
-function plan(radius: (theta: number) => number) {
+export function plan(radius: (theta: number) => number) {
   const STEPS = 1440;
   const run = new Float64Array(STEPS + 1);
   const at = (i: number): [number, number] => {
@@ -56,7 +57,7 @@ function plan(radius: (theta: number) => number) {
 type Plan = ReturnType<typeof plan>;
 
 /** As texturas da caneca em qualquer parede: a volta é ajustada para o desenho emendar nas costas. */
-function skinned(key: string, wall: Plan): (x: number, y: number, z: number) => number {
+export function skinned(key: string, wall: Plan): (x: number, y: number, z: number) => number {
   if (key === "smooth") return () => 0;
   const { relief } = skinOf(key);
   const turns = max(1, round(wall.total / AROUND));
@@ -618,6 +619,10 @@ export const FORMS = {
   flexi,
   feeder,
   buddy,
+  can: canSleeve,
+  head: headVase,
+  pet: petFigure,
+  plant: plantForm,
 } satisfies Record<string, (spec: Spec) => Form>;
 export type FormKey = keyof typeof FORMS;
 

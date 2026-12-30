@@ -207,6 +207,14 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   medal: ["lembrancinhas", "times", "aniversario"],
   jewelry_box: ["casa", "lembrancinhas"],
   flexi_pet: ["colorir", "lembrancinhas"],
+  star_map: ["casa", "lembrancinhas"],
+  perpetual_calendar: ["escritorio", "casa", "times"],
+  jersey: ["times", "lembrancinhas"],
+  routine_board: ["casa", "colorir"],
+  scene_lamp: ["luminarias", "casa"],
+  can_holder: ["times", "casa", "lembrancinhas"],
+  head_vase: ["vasos", "casa"],
+  pet_figure: ["pets", "lembrancinhas", "casa"],
 };
 
 /** Os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o começo. */

@@ -455,6 +455,14 @@ export const PREVIEW_TEMPLATES = [
   "medal",
   "jewelry_box",
   "flexi_pet",
+  "star_map",
+  "perpetual_calendar",
+  "jersey",
+  "routine_board",
+  "scene_lamp",
+  "can_holder",
+  "head_vase",
+  "pet_figure",
 ] as const;
 export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
 
@@ -635,6 +643,14 @@ export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
   medal: "Medalha",
   jewelry_box: "Porta-joias",
   flexi_pet: "Bichinho articulado",
+  star_map: "Mapa das estrelas",
+  perpetual_calendar: "Calendário eterno",
+  jersey: "Camisa de time",
+  routine_board: "Quadro de rotina",
+  scene_lamp: "Luminária de cena",
+  can_holder: "Porta-lata",
+  head_vase: "Vaso de rosto",
+  pet_figure: "Miniatura de pet",
 };
 
 
