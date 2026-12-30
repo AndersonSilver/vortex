@@ -38,6 +38,8 @@ const NOTCH = 13;
 const POCKET = 0.4;
 const PRINT = 0.6;
 
+const mm = (value: number) => (Math.round(value * 10) / 10).toString().replace(".", ",");
+
 const rounded = (width: number, depth: number, corner: number, y = 0): Poly[] =>
   offset([rect(-width / 2 + corner, -depth / 2 + corner + y, width / 2 - corner, depth / 2 - corner + y)], corner);
 
@@ -47,12 +49,19 @@ const onLid = (object: DesignObject) => object.x > 0;
 /** A borda de cima, da cor da tampa. */
 const RIM = 9;
 
+/** Folga de fábrica: o que a caixa tem por dentro a mais que a caneca, somando os dois lados. */
+const ROOM = { width: 10, depth: 10, height: 6 };
+/** Menos que isto de cada lado e a caneca entra raspando. */
+const TIGHT = 2;
+
+/** `boxDepth` é o vão livre para a caneca com a alça; o espaço da aba da tampa vai por fora dele. */
 const sizesOf = (params: Params) => {
-  const [mugWidth, mugDepth, mugHeight, gap] = ["mugWidth", "mugDepth", "mugHeight", "gap"].map((key) => num(params, key));
-  const [innerW, innerD, innerH] = [mugWidth + gap * 2, mugDepth + gap * 2 + FLAP + FLAP_GAP, mugHeight + 2];
+  const [mugWidth, mugDepth, mugHeight, boxWidth, boxDepth, boxHeight] = ["mugWidth", "mugDepth", "mugHeight", "boxWidth", "boxDepth", "boxHeight"].map((key) => num(params, key));
+  const [innerW, innerD] = [boxWidth, boxDepth + FLAP + FLAP_GAP];
   // Onde o corpo acaba e a tampa se apoia.
-  const shoulder = FLOOR + innerH;
-  return { mugWidth, gap, innerW, innerD, width: innerW + WALL * 2, depth: innerD + WALL * 2, shoulder, total: shoulder + LID };
+  const shoulder = FLOOR + boxHeight;
+  const room = { width: (boxWidth - mugWidth) / 2, depth: (boxDepth - mugDepth) / 2, height: boxHeight - mugHeight };
+  return { mugWidth, mugDepth, mugHeight, room, innerW, innerD, width: innerW + WALL * 2, depth: innerD + WALL * 2, shoulder, total: shoulder + LID };
 };
 
 /** Rearruma a frente; a tampa fica como está. */
@@ -81,7 +90,9 @@ export const giftBox: StudioModel = {
     mugWidth: 99,
     mugDepth: 134,
     mugHeight: 152,
-    gap: 1.5,
+    boxWidth: 99 + ROOM.width,
+    boxDepth: 134 + ROOM.depth,
+    boxHeight: 152 + ROOM.height,
     cradle: true,
     open: false,
     plain: false,
@@ -109,6 +120,15 @@ export const giftBox: StudioModel = {
       ],
     },
     {
+      label: "Tamanho da caixa",
+      open: true,
+      fields: [
+        field("boxWidth", "Largura por dentro", [60, 120, 1], "De lado a lado."),
+        field("boxDepth", "Profundidade por dentro", [60, 163, 1], "Da frente até atrás, onde vai a alça."),
+        field("boxHeight", "Altura por dentro", [60, 172, 1]),
+      ],
+    },
+    {
       label: "Caixa",
       open: true,
       fields: [
@@ -129,16 +149,25 @@ export const giftBox: StudioModel = {
       ],
     },
     {
-      label: "Medidas da caneca",
+      label: "Caneca que vai dentro",
       fields: [
-        field("mugWidth", "Largura", [70, 120, 0.5], "De lado a lado, sem a alça."),
-        field("mugDepth", "Largura com a alça", [70, 165, 0.5], "Da frente até o fim da alça."),
-        field("mugHeight", "Altura", [80, 172, 0.5]),
-        field("gap", "Folga em volta", [0.5, 5, 0.5]),
+        field("mugWidth", "Largura da caneca", [70, 118, 0.5], "De lado a lado, sem a alça. Estas três não mudam a caixa: servem para o berço e para avisar se a caneca não couber."),
+        field("mugDepth", "Largura com a alça", [70, 161, 0.5], "Da frente até o fim da alça."),
+        field("mugHeight", "Altura da caneca", [80, 171, 0.5]),
         { kind: "toggle", key: "cradle", label: "Berço para a caneca", hint: "Anel no fundo para a base e duas guias para a alça. Desligue para guardar outra coisa." },
       ],
     },
   ],
+  // Antes a caixa saía das medidas da caneca mais uma folga pequena. Projeto salvo assim ganha a folga de hoje.
+  upgrade: (design, params) => {
+    if (!("gap" in params)) return { design, params };
+    const { gap: _gap, ...rest } = params;
+    const size = (key: string, extra: number, most: number) => Math.min(most, Math.ceil(num(params, key) + extra));
+    return {
+      design,
+      params: { ...rest, boxWidth: size("mugWidth", ROOM.width, 120), boxDepth: size("mugDepth", ROOM.depth, 163), boxHeight: size("mugHeight", ROOM.height, 172) } as Params,
+    };
+  },
   defaultDesign: (_font, text) => ({
     format: { kind: "square", size: 100 },
     objects: [
@@ -164,13 +193,22 @@ export const giftBox: StudioModel = {
     "Dobradiça: encaixe os gomos da tampa entre os do corpo e atravesse um pedaço de filamento de 1,75 mm. Derreta as pontas com um isqueiro ou o ferro para não escapar.",
     "A aba da tampa entra por dentro da frente e estala num rasgo. Se ficar dura, lixe o ressalto da aba.",
     "Dobradiça e estalo ainda não foram testados impressos.",
-    "As medidas de fábrica são as da Caneca com alça do estúdio. Se mudar o copo lá, copie aqui as medidas que aparecem embaixo da prévia dela (largura, altura e largura com a alça), arredondando para cima.",
+    "De fábrica a caixa serve na Caneca com alça do estúdio, com 5 mm livres de cada lado. Se mudar o copo lá, copie em “Caneca que vai dentro” as medidas que aparecem embaixo da prévia dela e aumente a caixa se aparecer o aviso.",
     "A meia-lua da frente é para o polegar puxar a aba.",
     "Não precisa de suporte.",
   ],
   build(design, params) {
-    const { mugWidth, gap, innerW, innerD, width, depth, shoulder, total } = sizesOf(params);
+    const { mugWidth, mugDepth, mugHeight, room, innerW, innerD, width, depth, shoulder, total } = sizesOf(params);
     const warnings: string[] = [];
+    const cradle = on(params, "cradle");
+    if (cradle) {
+      const short = [
+        room.width < TIGHT && `largura para ${Math.ceil(mugWidth + TIGHT * 2)}`,
+        room.depth < TIGHT && `profundidade para ${Math.ceil(mugDepth + TIGHT * 2)}`,
+        room.height < TIGHT && `altura para ${Math.ceil(mugHeight + TIGHT)}`,
+      ].filter(Boolean);
+      if (short.length) warnings.push(`A caneca não cabe ou entra apertada. Aumente por dentro: ${short.join(", ")} mm.`);
+    }
     const outline = rounded(width, depth, CORNER);
     const inside = rounded(innerW, innerD, Math.max(0.6, CORNER - WALL));
     const half = total / 2;
@@ -281,14 +319,16 @@ export const giftBox: StudioModel = {
     }
 
     // ---- Berço ----
-    const mugY = -innerD / 2 + gap + FLAP + FLAP_GAP + mugWidth / 2;
-    if (on(params, "cradle")) {
-      const seat = subtract(circle(mugWidth + 1 + 3.2, 0, mugY), circle(mugWidth + 1, 0, mugY));
+    // A caneca fica no meio do vão livre, com a mesma sobra na frente e atrás da alça.
+    const mugY = -innerD / 2 + FLAP + FLAP_GAP + room.depth + mugWidth / 2;
+    if (cradle) {
+      const seat = subtract(circle(mugWidth + 3 + 3.2, 0, mugY), circle(mugWidth + 3, 0, mugY));
       body.push(...column(intersect(seat, offset(inside, 0.1)), FLOOR, FLOOR + 6));
-      const guide = Math.min(16, Math.max(0, innerD - gap * 2 - FLAP - FLAP_GAP - mugWidth - 6));
-      if (guide > 4) {
+      const hold = Math.min(16, mugDepth - mugWidth - 6);
+      const guide = hold + room.depth;
+      if (hold > 4 && room.depth >= 0) {
         const rails = [-1, 1].map((side) => rect(side * 16.6 - 0.9, innerD / 2 - guide, side * 16.6 + 0.9, innerD / 2 + 0.1));
-        body.push(...column(rails, FLOOR, Math.min(high, num(params, "mugHeight") * 0.72)));
+        body.push(...column(rails, FLOOR, Math.min(high, mugHeight * 0.72)));
       }
     }
 
@@ -347,7 +387,7 @@ export const giftBox: StudioModel = {
         ghosts.push({ name: `Aplique ${i + 1}`, slabs: raised(face, POCKET), lay: { y: 0, z: 0 } });
       });
     }
-    if (open && on(params, "cradle")) ghosts.push(...mugGhost(params, { width: mugWidth, height: num(params, "mugHeight") }, FLOOR + 70, -mugY));
+    if (open && cradle) ghosts.push(...mugGhost(params, { width: mugWidth, height: mugHeight }, FLOOR + 40, -mugY));
 
     // ---- Tela ----
     const show = (polys: Poly[]) => transform(polys, 1, 0, FRONT_X, -half);
@@ -384,7 +424,10 @@ export const giftBox: StudioModel = {
       size: { width, height: total, depth: depth + AXIS_OUT + BARREL },
       flat: [...front, ...lidTop],
       thumb: [...front, ...lidTop.map((slab) => ({ ...slab, region: tilt(slab.region) }))].filter((slab) => boundsOf(union(slab.region))),
-      notes: !direct && backs.length ? ["Os apliques da frente saem deitados. Cole cada um no rebaixo que já vem na parede."] : undefined,
+      notes: [
+        ...(cradle && Math.min(room.width, room.depth, room.height) >= TIGHT ? [`Sobra para a caneca: ${mm(room.width)} mm de cada lado, ${mm(room.depth)} mm na frente e atrás da alça, ${mm(room.height)} mm em cima.`] : []),
+        ...(!direct && backs.length ? ["Os apliques da frente saem deitados. Cole cada um no rebaixo que já vem na parede."] : []),
+      ],
     };
   },
 };
