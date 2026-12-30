@@ -1730,3 +1730,92 @@ span.st-import-swatch {
   flex-wrap: wrap;
   gap: 0.4rem;
 }
+
+/* Custo e preço, só para o administrador */
+.st-price summary small {
+  margin-left: 0.4rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.st-price > .st-muted,
+.st-price-body {
+  padding: 0.9rem 1rem 1rem;
+}
+.st-price-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+}
+.st-price-top span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.st-price-top strong {
+  font-size: 1.7rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.st-price-top p {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  text-align: right;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.st-price-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem 1rem;
+  margin: 0.9rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.st-price-facts b {
+  color: var(--text);
+}
+.st-price-tip {
+  margin-bottom: 0.9rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(124, 58, 237, 0.14);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.st-price-fields {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  align-items: end;
+}
+.st-price-fields label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.st-price-fields input {
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg2);
+  color: var(--text);
+}
+.st-price-rows {
+  margin: 0.9rem 0;
+  font-size: 0.82rem;
+}
+.st-price-rows div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.22rem 0;
+  color: var(--text-muted);
+}
+.st-price-rows dd {
+  margin: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}

@@ -4,6 +4,7 @@ import type { PersonalizedProductDetailDTO } from "@vortex/shared";
 import { usePersonalizedProduct } from "../hooks/usePersonalization";
 import { PreviewEngine } from "../components/personalizer/engine";
 import { useToast } from "../components/Toast";
+import { useIsAdmin } from "../state/auth-store";
 import { MATERIALS, type MaterialKey } from "../lib/bambu-project";
 import { downloadBlob, fileNameFor } from "../lib/three-mf";
 import { DEFAULT_BED, renameFirstText, type Design } from "./design";
@@ -13,6 +14,7 @@ import { isDesignField, ParamField } from "./ParamField";
 import { placeCrest, refreshCrests, type Crest } from "./crests";
 import { DesignEditor } from "./DesignEditor";
 import { buildPreviewGroup, buildStudioFile, type PrintItem } from "./mesh";
+import { PricePanel } from "./PricePanel";
 import { isSculpting, onSculpted, sculptProgress, sculptVersion } from "./sculptor";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
 import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
@@ -188,11 +190,11 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
       const items: PrintItem[] = batch
         ? names.map((name) => {
             const named = (model.rename ?? renameFirstText)(project.design, name);
-            return { title: name, built: model.build(named, project.params)! };
+            return { title: name, built: model.build(named, project.params)!, params: project.params };
           })
-        : [{ title, built }];
+        : [{ title, built, params: project.params }];
       await Promise.all(items.flatMap((item) => item.built.objects.flatMap((object) => object.slabs.map((slab) => slab.ready?.()))));
-      const file = buildStudioFile(title, items, project.params, bed, material);
+      const file = buildStudioFile(title, items, bed, material);
       downloadBlob(file.blob, fileNameFor(title));
       rememberDownload(product.slug);
       const summary = [
@@ -213,6 +215,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
     }
   }
 
+  const isAdmin = useIsAdmin();
   const [confirmingReset, setConfirmingReset] = useState(false);
 
 
@@ -299,6 +302,8 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
                   </p>
                 </details>
               )}
+
+              {isAdmin && <PricePanel built={built} params={deferred?.params ?? params} bed={bed} material={material} busy={waiting || sculpting} />}
 
               <details className="st-group">
                 <summary>Como imprimir</summary>

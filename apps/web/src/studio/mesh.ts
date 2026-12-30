@@ -3,7 +3,7 @@
  * de impressão (cada objeto na posição de imprimir, em fileiras).
  */
 import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, Vector2 } from "three";
-import { packPlates, type MaterialKey, type Size } from "../lib/bambu-project";
+import { packPlates, type MaterialKey, type Packing, type Size } from "../lib/bambu-project";
 import { appendGeometry, build3mf, weld, type MfObject, type MfPart } from "../lib/three-mf";
 import { intersect, offset, rect, union, type Point, type Poly, type Ring } from "./geometry";
 import { footprint as areaOf } from "./model-kit";
@@ -323,6 +323,8 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
 export interface PrintItem {
   title: string;
   built: Built;
+  /** As cores da peça. Num kit, cada uma tem as suas. */
+  params: Params;
 }
 
 export interface StudioPrintFile {
@@ -340,14 +342,14 @@ export interface StudioPrintFile {
 }
 
 /**
- * Arquivo de impressão: cada objeto na posição de imprimir, já distribuído nas placas. Dentro de
+ * As malhas de impressão: cada objeto na posição de imprimir, já distribuído nas placas. Dentro de
  * cada objeto há uma parte por nome de fatia, e cada cor é um filamento do projeto.
  */
-export function buildStudioFile(title: string, items: PrintItem[], params: Params, bed: number, material: MaterialKey): StudioPrintFile {
-  const used = new Set<string>();
+export function layOut(items: PrintItem[], bed: number): { objects: MfObject[]; packing: Packing } {
   const objects: MfObject[] = [];
   const sizes: Size[] = [];
   for (const item of items) {
+    const { params } = item;
     item.built.objects.forEach((object, index) => {
       const byName = new Map<string, MfPart>();
       for (const slab of object.slabs) {
@@ -375,8 +377,7 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
         }
       }
       if (minX > maxX) return;
-      for (const { vertices, colorHex } of parts) {
-        used.add(colorHex.toUpperCase());
+      for (const { vertices } of parts) {
         for (let i = 0; i < vertices.length; i += 3) {
           vertices[i] -= minX;
           vertices[i + 1] -= minY;
@@ -396,11 +397,15 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
       });
     });
   }
-  const packing = packPlates(sizes, bed);
+  return { objects, packing: packPlates(sizes, bed) };
+}
+
+export function buildStudioFile(title: string, items: PrintItem[], bed: number, material: MaterialKey): StudioPrintFile {
+  const { objects, packing } = layOut(items, bed);
   return {
     blob: build3mf(title, objects, packing, bed, material),
     objects: objects.length,
-    colors: used.size,
+    colors: new Set(objects.flatMap((object) => object.parts.map((part) => part.colorHex.toUpperCase()))).size,
     plates: packing.plates.length,
     fits: packing.fits,
     tower: packing.tower,

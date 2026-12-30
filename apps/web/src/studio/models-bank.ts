@@ -125,12 +125,13 @@ export const piggyBank: StudioModel = {
     const names = paint("Nome", kept, 0, 1, design).filter((slab) => area(slab.region) > 0.5);
     slabs.push(...names.map((slab) => embossed(slab.part, slab.color, "buddy", body, transform(slab.region, grow, 0, 0, middle), num(params, "raise"))));
 
-    const objects: BuiltObject[] = [{ name: `Cofrinho ${BUDDIES[params.buddy as keyof typeof BUDDIES] ?? ""}`.trim(), slabs, lay: { y: 0, z: 0 } }];
+    const objects: BuiltObject[] = [{ name: `Cofrinho ${BUDDIES[params.buddy as keyof typeof BUDDIES] ?? ""}`.trim(), slabs, lay: { y: 0, z: 0 }, print: { layerHeight: 0.24 } }];
     if (on(params, "plug")) {
       const high = THREAD.high - num(params, "clearance");
       objects.push({
         name: "Tampa de rosca",
         hidden: true,
+        print: { layerHeight: 0.24 },
         slabs: [
           { part: "Tampa", color: "a", region: circle(high * 2), z0: 0, z1: BANK.neck - 0.4, thread: { side: "outer", wall: 0, low: high - THREAD.depth, high, pitch: THREAD.pitch, starts: THREAD.starts } },
           { part: "Rasgo para a moeda", color: "a", region: [rect(-12.5, -1.5, 12.5, 1.5)], z0: -0.1, z1: 2.2, hole: true },

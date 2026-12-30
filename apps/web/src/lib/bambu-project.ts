@@ -166,7 +166,7 @@ function luminance(hex: string): number {
 }
 
 /** Purga, em mm³, de uma cor para outra. Do escuro para o claro gasta mais, senão a cor mancha. */
-function purge(from: string, to: string): number {
+export function purge(from: string, to: string): number {
   return from === to ? 0 : Math.round(160 + 300 * Math.sqrt(Math.max(0, luminance(to) - luminance(from))));
 }
 

@@ -318,16 +318,22 @@ function buddy(spec: Spec): Form {
   // Orelha do cachorro: cai do alto da cabeça, colada no lado.
   const hang = both((x, y, z) => {
     // O lugar dela acompanha o lado da cabeça.
-    const a = x - bw * sqrt(max(0.06, 1 - ((z - 50) / bh) ** 2)) - 1.5;
+    // A ponta entra na cabeça, para a primeira camada dela não nascer no ar.
+    const a = x - bw * sqrt(max(0.06, 1 - ((z - 50) / bh) ** 2)) - 1.5 + max(0, 63 - z) * 0.45;
     return egg(a * 0.8, y + 8, z - 77, 6.5, 14.5 - 0.1 * (z - 77), 27) * 0.85;
   });
   const bulbs = both((x, y, z) => ball(x - 24, y + 13, z - 97, 15));
+  // Toda cauda sobe da parede em rampa: o que nasce solto no ar imprime como fio pendurado.
+  const curl = tube(flow([[0, 44, 34, 3.2], [3, 50, 32, 3], [7, 53, 37, 2.8], [3, 54, 43, 2.7], [-4, 53, 41, 2.6], [-5, 53, 35, 2.3]], 7));
+  const cone = (from: Knot, to: Knot) => tube([from, to]);
+  const seat = cone([0, 37, 22, 5], [0, 46.5, 36, 7.5]);
+  const tuft = cone([0, 35, 9, 8], [0, 45, 21, 11]);
   const tail: Field = {
-    pig: tube(flow([[0, 44, 34, 3.2], [3, 50, 32, 3], [7, 53, 37, 2.8], [3, 54, 43, 2.7], [-4, 53, 41, 2.6], [-5, 53, 35, 2.3]], 7)),
+    pig: ((x, y, z) => join(curl(x, y, z), seat(x, y, z), 1.2)) as Field,
     cat: tube(flow([[0, 38, 9, 7], [22, 39, 7.5, 7.5], [38, 26, 7, 7.5], [46, 7, 7, 7], [45, -11, 8, 6], [40, -20, 10, 4.4]], 12)),
     dog: tube(flow([[0, 40, 20, 6], [2, 50, 26, 6], [5, 55, 36, 5], [8, 55, 45, 3.4]], 7)),
-    rabbit: ((x, y, z) => ball(x, y - 45, z - 20, 11) - 0.5 * noise(x * 0.45, y * 0.45, z * 0.45)) as Field,
-    bear: ((x, y, z) => ball(x, y - 45, z - 20, 9)) as Field,
+    rabbit: ((x, y, z) => tuft(x, y, z) - 0.5 * noise(x * 0.45, y * 0.45, z * 0.45)) as Field,
+    bear: cone([0, 35, 9, 7], [0, 44, 20, 9]),
     frog: (() => 30) as Field,
   }[kind];
   const shape: Field = (x, y, z) => {

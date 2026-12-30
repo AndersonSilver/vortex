@@ -182,7 +182,7 @@ export const petFeeder: StudioModel = {
       });
     }
 
-    const objects: BuiltObject[] = [{ name: "Comedouro", slabs, lay: { y: 0, z: 0 } }];
+    const objects: BuiltObject[] = [{ name: "Comedouro", slabs, lay: { y: 0, z: 0 }, print: { layerHeight: 0.28 } }];
     const inside = bowl / 2 - 0.4;
     const deep = num(params, "depth");
     const steel: Slab = {
