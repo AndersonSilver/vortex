@@ -20,7 +20,7 @@ export function Navbar() {
         <a href="/#catalog">Catálogo</a>
         <a href="/#custom">Personalizado</a>
         <a href="/#how">Como funciona</a>
-        {isAdmin && <Link to="/personalizados">Estúdio 3D</Link>}
+        <Link to="/personalizados">Estúdio 3D</Link>
       </div>
       <div className="nav-actions">
         {user ? (
