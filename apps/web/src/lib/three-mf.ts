@@ -27,7 +27,7 @@ export interface MfObject {
   /** O objeto tem parte no ar e já vai com suporte em árvore ligado, só para ele. */
   support?: boolean;
   /** Altura de camada e tipo de parede só deste objeto. */
-  print?: { layerHeight?: number; thinWalls?: boolean };
+  print?: { layerHeight?: number; thinWalls?: boolean; /** Sem miolo oco: peça que a luz atravessa. */ solid?: boolean; /** Aba na mesa, para peça alta e fina não soltar. */ brim?: boolean };
 }
 
 /**
@@ -154,6 +154,8 @@ function modelSettings(numbered: Numbered[], plates: Plate[]): string {
       ...(object.print?.layerHeight ? [meta("layer_height", object.print.layerHeight)] : []),
       // Parede fina sai em linhas inteiras, sem remendo no meio.
       ...(object.print?.thinWalls ? [meta("wall_generator", "arachne")] : []),
+      ...(object.print?.solid ? [meta("sparse_infill_density", "100%"), meta("sparse_infill_pattern", "zig-zag")] : []),
+      ...(object.print?.brim ? [meta("brim_type", "outer_only"), meta("brim_width", 6)] : []),
       ...parts.flatMap(({ id: partId, part, filament }) => [
         `<part id="${partId}" subtype="${part.hole ? "negative_part" : "normal_part"}">`,
         meta("name", part.name),

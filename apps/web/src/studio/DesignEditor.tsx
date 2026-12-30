@@ -615,7 +615,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
     const bedSize = base.bed ?? DEFAULT_BED;
     // Sobre a letra grande o nome é o destaque e pode passar dela; os arranjos vão maiores.
     const s = model.presets ? model.presets.size : model.formats ? base.format.size : Math.round(bedSize * (kept.length ? 1.25 : 0.66));
-    return PRESETS.map((preset) => {
+    return (model.presets?.own ?? PRESETS).map((preset) => {
       const placed = preset.objects({ font, text: name?.kind === "text" ? name.text : "Maria", s });
       const objects = [...kept, ...placed.map((object) => ({ ...object, x: object.x + (model.presets?.x ?? 0) }))];
       return { preset, objects, design: { ...base, objects } as Design };

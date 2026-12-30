@@ -17,6 +17,8 @@ export interface Shell {
   faces: ArrayLike<number>;
   /** Para onde a superfície olha em cada ponto, quando se sabe; senão sai da média das faces. */
   normals?: Float32Array;
+  /** Só para a tela: a luz que atravessa cada ponto (r, g, b de 0 a 1), em peça mostrada acesa. */
+  glow?: Float32Array;
 }
 
 type P3 = [number, number, number];
@@ -82,7 +84,7 @@ export type Pad = (theta: number, z: number) => number;
 const NO_PAD: Pad = () => 0;
 
 /** Costura os anéis em sequência. `loop` liga o último ao primeiro; senão, as pontas são tampadas. */
-function stitch(rings: P3[][], loop: boolean): Shell {
+export function stitch(rings: P3[][], loop: boolean): Shell {
   const count = rings[0].length;
   const points = rings.flat(2);
   const faces: number[] = [];

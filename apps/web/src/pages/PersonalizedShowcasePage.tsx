@@ -119,7 +119,9 @@ function Row({ title, more, children }: { title: string; more: string; children:
  * O filtro fica no endereço: o botão de voltar do navegador funciona e dá para guardar o link.
  */
 export default function PersonalizedShowcasePage() {
-  const { data: products = [], isLoading, isError } = usePersonalizedProducts();
+  const { data: listed, isLoading, isError } = usePersonalizedProducts();
+  // Produto de um modelo que esta versão do site ainda não conhece fica de fora, em vez de derrubar a página.
+  const products = useMemo(() => (listed ?? []).filter((product) => product.previewTemplate in MODELS), [listed]);
   const { data: fonts = [] } = usePersonalizationFonts();
   const [query, setQuery] = useSearchParams();
   const view = query.get("ver");

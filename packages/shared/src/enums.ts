@@ -441,6 +441,12 @@ export const PREVIEW_TEMPLATES = [
   "vase_helmet",
   "vase_teapot",
   "vase_robot",
+  "lithophane",
+  "phone_stand",
+  "team_coaster",
+  "team_opener",
+  "pet_feeder",
+  "piggy_bank",
 ] as const;
 export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
 
@@ -607,6 +613,12 @@ export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
   vase_helmet: "Vaso escafandro",
   vase_teapot: "Vaso bule",
   vase_robot: "Vaso robô",
+  lithophane: "Litofania com foto",
+  phone_stand: "Suporte de celular",
+  team_coaster: "Porta-copo de time",
+  team_opener: "Abridor de garrafa de time",
+  pet_feeder: "Comedouro de pet",
+  piggy_bank: "Cofrinho",
 };
 
 

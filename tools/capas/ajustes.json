@@ -208,5 +208,28 @@
  },
  "vaso-gato": {
   "tema": "festa"
+ },
+ "litofania-com-foto": {
+  "tema": "escuro"
+ },
+ "suporte-de-celular": {
+  "tema": "claro",
+  "zoom": 0.8,
+  "foco": 1.6
+ },
+ "porta-copo-de-time": {
+  "tema": "trabalho"
+ },
+ "abridor-de-time": {
+  "tema": "trabalho",
+  "giro": -24,
+  "papel": "#2f4858",
+  "zoom": 0.8
+ },
+ "comedouro-de-pet": {
+  "tema": "casa"
+ },
+ "cofrinho-com-nome": {
+  "tema": "claro"
  }
 }

@@ -5,6 +5,8 @@ import { PatternPicker } from "./PatternPicker";
 import { SeamPicker, SkinPicker } from "./SkinPicker";
 import { TeamPicker } from "./TeamPicker";
 import type { Crest } from "./crests";
+import { ChoiceField } from "./ChoiceField";
+import { PhotoField } from "./PhotoField";
 
 /** Ajustes que são do desenho, não da impressão: ficam no editor. */
 const DESIGN_FIELDS = new Set(["pattern", "patternScale", "colorP", "frame"]);
@@ -53,6 +55,8 @@ export function ParamField({
       />
     );
   }
+  if (field.kind === "choice") return <ChoiceField field={field} value={String(params[field.key])} onChange={(key) => onChange({ [field.key]: key })} />;
+  if (field.kind === "photo") return <PhotoField field={field} params={params} onChange={onChange} />;
   if (field.kind === "palettes") return <TeamPicker field={field} params={params} onPick={(changes, crest, force) => onTeam?.(changes, crest, force)} />;
   if (field.kind === "skin") {
     return (

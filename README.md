@@ -66,7 +66,7 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   grande encosta pouco na mesa ou tende a tombar.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 162 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
+São 168 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
 confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
 
@@ -99,7 +99,11 @@ confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
   com quina viva; `relief.ts` põe o nome por cima. A conta leva alguns segundos: `sculptor.ts` divide a peça em
   andares e manda para os Web Workers (`vase-worker.ts`), com um esboço na tela até ficar pronta. A malha da tela
   e a do arquivo são a mesma.
-- `crests.ts` e `TeamPicker.tsx`: os times da caneca e da caixa. `crests-clubs.json` tem o escudo dos 20
+- `forms.ts`: as peças esculpidas que mudam com as medidas da bancada (cofrinho, comedouro, base do suporte de
+  celular), no mesmo esquema dos vasos. `carved.ts` as transforma em fatias e cola nome e placa na superfície.
+- `models-litho.ts`, `litho.ts` e `photo.ts`: a litofania. A foto vira relevo no navegador e não é enviada a lugar nenhum.
+- `models-teams.ts`: porta-copo e abridor de time. `samples.ts`: os modelos prontos do editor para nome em faixa.
+- `crests.ts` e `TeamPicker.tsx`: os times da caneca, da caixa, do porta-copo e do abridor. `crests-clubs.json` tem o escudo dos 20
   clubes em contornos, usado com a licença que o dono do site informou ter; os temas usam um genérico.
   Imagem enviada (Ctrl+V, um arquivo ou vários com o nome do time) troca o escudo e fica no navegador (IndexedDB).
 
@@ -109,7 +113,8 @@ andamento de cada modelo e os desenhos salvos ficam no navegador (localStorage),
 A migration `Personalization` cria 12 fontes, 10 cores e 6 modelos; a `StringArtProduct`, o da
 moldura com fios; a `StudioCatalog` e a
 `StudioCatalogTwo`, mais 21; a `StudioCatalogThree`, os 39 de chaveiros, Natal, festa e placas; a
-`StudioCatalogFour`, os 50 de letras, peças de rosca, presentes e artesanato. Fonte nova: envie o TTF ou OTF na aba Fontes do cadastro.
+`StudioCatalogFour`, os 50 de letras, peças de rosca, presentes e artesanato; a `StudioGifts`, os 6 de foto, time,
+pet, celular e cofrinho. Fonte nova: envie o TTF ou OTF na aba Fontes do cadastro.
 
 As tabelas ainda têm colunas de quando os produtos eram encomendados pelo site (tamanhos,
 preços, `personalized_orders`, `store_settings.whatsapp_number`). O estúdio não usa nenhuma.

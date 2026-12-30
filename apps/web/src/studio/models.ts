@@ -48,9 +48,14 @@ import {
   coloringVillage,
 } from "./models-coloring";
 import { sculptVersion } from "./sculptor";
+import { lithophane } from "./models-litho";
 import { giftBox } from "./models-giftbox";
 import { mug } from "./models-mug";
 import { overlapKeychain, roundStamp } from "./models-overlap";
+import { piggyBank } from "./models-bank";
+import { petFeeder } from "./models-pets";
+import { phoneStand } from "./models-phone";
+import { teamCoaster, teamOpener } from "./models-teams";
 import { VASE_MODELS } from "./models-vase";
 import {
   birthLetter,
@@ -909,6 +914,12 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   coloring_village: coloringVillage,
   coloring_easter: coloringEaster,
   ...VASE_MODELS,
+  lithophane,
+  team_coaster: teamCoaster,
+  phone_stand: phoneStand,
+  pet_feeder: petFeeder,
+  piggy_bank: piggyBank,
+  team_opener: teamOpener,
 };
 
 /** Tamanho da peça principal deitada na mesa, em mm. */

@@ -35,10 +35,14 @@ def plastic(color,axis,size,kind):
     if key in MATS:return MATS[key]
     m,t,b=mat("p");l=t.links;b.inputs["Base Color"].default_value=lin(color)
     if kind=="mirror":b.inputs["Metallic"].default_value=1;b.inputs["Base Color"].default_value=(.9,.92,.95,1);b.inputs["Roughness"].default_value=.04
+    elif kind=="steel":b.inputs["Metallic"].default_value=1;b.inputs["Base Color"].default_value=(.78,.8,.83,1);b.inputs["Roughness"].default_value=.24
     elif kind=="photo":b.inputs["Roughness"].default_value=.18
     elif kind=="resin":b.inputs["Transmission Weight"].default_value=.55;b.inputs["Roughness"].default_value=.05;b.inputs["Coat Weight"].default_value=1
     elif kind=="tulle":b.inputs["Alpha"].default_value=.45;b.inputs["Roughness"].default_value=.7
     elif kind=="glow":b.inputs["Emission Color"].default_value=(1,.78,.5,1);b.inputs["Emission Strength"].default_value=1.25
+    elif kind=="lit":
+        # Litofania acesa: brilha com a cor de cada ponto e quase não reflete a sala.
+        v=N(t,"ShaderNodeVertexColor",layer_name="cor");l.new(v.outputs[0],b.inputs["Emission Color"]);b.inputs["Emission Strength"].default_value=1.7;b.inputs["Base Color"].default_value=(.08,.07,.06,1);b.inputs["Roughness"].default_value=.7
     elif kind=="glitter":
         v=N(t,"ShaderNodeTexVoronoi");c=N(t,"ShaderNodeTexCoord");l.new(c.outputs["Object"],v.inputs["Vector"]);v.inputs["Scale"].default_value=130/size;b.inputs["Metallic"].default_value=.85;b.inputs["Roughness"].default_value=.25
         nm=N(t,"ShaderNodeNormalMap",space="OBJECT");nm.inputs["Strength"].default_value=.35;l.new(v.outputs["Color"],nm.inputs["Color"]);l.new(nm.outputs[0],b.inputs["Normal"])
@@ -123,9 +127,9 @@ WM={}
 # Os ramos entram no quadro só até a metade: o assunto é o vaso.
 H0=lambda tips,h:h+(max(t.z for t in tips)-h)*.8
 def kind(m):
-    p=(m["object"]+" "+m["part"]).lower()
     for w,k in(("espelho","mirror"),("foto","photo"),("resina","resin"),("tule","tulle"),("brilho","glitter"),("figurinha","photo")):
         if w in m["part"].lower():return k
+    if m.get("ghost") and ("inox" in m["part"].lower() or m["object"]=="Celular"):return "steel" if "inox" in m["part"].lower() else "photo"
     return "pla"
 def branches(slug,P,mo,lo,hi):
     """Ramos de eucalipto saindo da boca do vaso. Devolve os pontos mais altos, para o enquadramento."""
@@ -175,12 +179,15 @@ def run(slug,tpl):
     C=Matrix.Translation((-(lo[0]+hi[0])/2,-(lo[1]+hi[1])/2 if lie else -lo[1],-lo[2] if lie else -(lo[2]+hi[2])/2))
     R=Matrix.Rotation(math.radians(ov.get("giro",-9)),4,"Z") if lie else Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
     P=R@Matrix.Scale(k,4)@C.to_4x4()
-    groups={};at=0
+    groups={};at=0;tones={};T=np.fromfile(f"{D}/mesh/{slug}.cor","<f4").reshape(-1,3) if any("tint" in m for m in J["meta"]) else None
     for m in J["meta"]:
-        n=m["n"]//3;groups.setdefault((ov.get("cor",{}).get(m["color"],m["color"]),"y" if m["y"] else "z","glow" if ov.get("acende") and sum(lin(m["color"])[:3])>2.1 else "fine" if J.get("mouth") else kind(m),m["smooth"]),[]).append(V[at:at+n]);at+=n
+        n=m["n"]//3;groups.setdefault((ov.get("cor",{}).get(m["color"],m["color"]),"y" if m["y"] else "z","lit" if "tint" in m else "glow" if ov.get("acende") and sum(lin(m["color"])[:3])>2.1 else "fine" if J.get("mouth") else kind(m),m["smooth"]),[]).append(V[at:at+n]);at+=n
+        if "tint" in m:tones.setdefault(m["color"],[]).append(T[m["tint"]//3:m["tint"]//3+n])
     for(c,ax,kd,sm),vs in groups.items():
         v=np.concatenate(vs);u,ix=np.unique(v.round(4),axis=0,return_inverse=True);f=ix.reshape(-1,3);f=f[(f[:,0]!=f[:,1])&(f[:,1]!=f[:,2])&(f[:,0]!=f[:,2])]
         me=bpy.data.meshes.new("x");me.vertices.add(len(u));me.vertices.foreach_set("co",u.ravel());me.loops.add(len(f)*3);me.loops.foreach_set("vertex_index",f.ravel().astype("i4"));me.polygons.add(len(f));me.polygons.foreach_set("loop_start",np.arange(0,len(f)*3,3,dtype="i4"));me.update();me.validate()
+        if kd=="lit":
+            tone=np.ones((len(u),4),"f4");tone[ix.reshape(-1),:3]=np.concatenate(tones[c]);me.color_attributes.new("cor","FLOAT_COLOR","POINT").data.foreach_set("color",tone.ravel())
         me.materials.append(plastic(c,ax,size,kd))
         me.polygons.foreach_set("use_smooth",np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=math.radians(50 if sm else 32))
         o=bpy.data.objects.new("x",me);S.collection.objects.link(o);o.matrix_world=P
@@ -214,7 +221,7 @@ def run(slug,tpl):
     bpy.context.view_layer.update();I=cam.matrix_world.inverted();q=[I@p for p in pts];xs=[-p.x/p.z for p in q];ys=[-p.y/p.z for p in q]
     fill=ov.get("zoom",.7 if lie else .88 if tips else .72);half=max((max(xs)-min(xs))/2,(max(ys)-min(ys))/2*880/660)/fill
     cam.data.sensor_width=36;cam.data.lens=18/half;cam.data.shift_x=(max(xs)+min(xs))/2/(2*half);cam.data.shift_y=((max(ys)+min(ys))/2)/(2*half)+(.0 if lie else .02)
-    cam.data.dof.focus_distance=dist-(0 if lie else Dp*.3);cam.data.dof.aperture_fstop=.9*cam.data.lens/70 if lie else (1.1 if tips else .55)*cam.data.lens/70
+    cam.data.dof.focus_distance=dist-(0 if lie else Dp*.3);cam.data.dof.aperture_fstop=.9*cam.data.lens/70 if lie else (1.1 if tips else ov.get("foco",.55))*cam.data.lens/70
     cd=lambda x,y,z:tuple(Matrix.Rotation(az,3,"Z")@Vector((x,y,z)))
     plane(14,Matrix.Translation((0,0,table_z))@Matrix.Rotation(math.radians(90 if lie else 0),4,"Z"),table)
     cx,cy=(max(xs)+min(xs))/2,(max(ys)+min(ys))/2

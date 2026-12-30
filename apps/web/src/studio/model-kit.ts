@@ -9,7 +9,7 @@
  * Toda peça é pensada para imprimir deitada, de frente para cima: z é a altura a partir da mesa
  * de impressão. Na prévia ela aparece em pé, como vai ficar na estante.
  */
-import { designRegion, designColors, formatOutline, newId, solidOutline, type Design, type DesignObject } from "./design";
+import { designRegion, designColors, formatOutline, newId, solidOutline, type Design, type DesignObject, type DesignPreset } from "./design";
 import { figureLines } from "./figures";
 import {
   boundsOf,
@@ -127,7 +127,7 @@ export interface BuiltObject {
   /** Tem parte no ar: vai para o arquivo com suporte ligado. */
   support?: boolean;
   /** Ajustes de impressão só deste objeto, com os nomes que o Bambu Studio usa. */
-  print?: { layerHeight?: number; thinWalls?: boolean };
+  print?: { layerHeight?: number; thinWalls?: boolean; solid?: boolean; brim?: boolean };
   /** Só para a prévia: vai para o arquivo, mas não aparece montado. */
   hidden?: boolean;
 }
@@ -156,7 +156,11 @@ export interface Built {
 
 export type Field =
   | { kind: "mm"; key: string; label: string; hint?: string; range: [number, number, number]; /** Padrão: mm. Vazio para contagem. */ unit?: string; when?: (params: Params) => boolean }
-  | { kind: "toggle"; key: string; label: string; hint?: string }
+  | { kind: "toggle"; key: string; label: string; hint?: string; when?: (params: Params) => boolean }
+  /** Uma opção entre poucas. Com `art`, o botão mostra o desenho dela. */
+  | { kind: "choice"; key: string; label: string; hint?: string; options: { key: string; label: string; art?: () => Poly[] }[]; when?: (params: Params) => boolean }
+  /** Foto da pessoa, guardada em tons de cinza. `frame` é o contorno que ela preenche. */
+  | { kind: "photo"; key: "photo"; label: string; hint?: string; frame: (params: Params) => Poly[] }
   | { kind: "color"; key: ColorKey; label: string; hint: string; when?: (params: Params) => boolean }
   | { kind: "pattern"; key: "pattern"; label: string }
   /** Textura em relevo da parede. `on` é a cor em que a amostra aparece. */
@@ -199,7 +203,7 @@ export interface StudioModel {
    */
   bottom?: (design: Design, params: Params) => number | null;
   /** Nos modelos prontos do editor: a largura do arranjo e o que do desenho atual continua. */
-  presets?: { size: number; /** Centro do arranjo. Também é onde um objeto novo aparece. */ x?: number; keep: (object: DesignObject, params: Params) => boolean };
+  presets?: { size: number; /** Centro do arranjo. Também é onde um objeto novo aparece. */ x?: number; keep: (object: DesignObject, params: Params) => boolean; /** Arranjos próprios, no lugar dos gerais. */ own?: DesignPreset[] };
   /** Onde vai o escudo do time, nos modelos que têm um. */
   crest?: CrestSpot;
   /** Lado da mesa do editor, quando o desenho aberto passa da mesa de impressão. */
@@ -244,6 +248,15 @@ export const field = (key: string, label: string, range: [number, number, number
 });
 /** A área que a fatia ocupa vista de cima, já com a inclinação das paredes. */
 export const footprint = (slab: Slab): Poly[] => (slab.taper && slab.taper > 1 ? transform(slab.region, slab.taper, 0, 0, 0) : slab.region);
+
+/** Campo de escolha, na forma curta. */
+export const choice = (key: string, label: string, options: Record<string, string | [string, () => Poly[]]>, more: { hint?: string; when?: (params: Params) => boolean } = {}): Field => ({
+  kind: "choice",
+  key,
+  label,
+  options: Object.entries(options).map(([value, item]) => (typeof item === "string" ? { key: value, label: item } : { key: value, label: item[0], art: item[1] })),
+  ...more,
+});
 
 /** Uma foto de mentira, para mostrar onde a de verdade entra. */
 export function samplePhoto(area: Poly[], shiftZ: number): BuiltObject {
