@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Box3, Group } from "three";
 import type { PersonalizationFontDTO, PersonalizedProductDTO } from "@vortex/shared";
@@ -16,6 +16,7 @@ import { buildPreviewGroup, buildStudioFile, type PrintItem } from "./mesh";
 import { buildPiece, MODELS } from "./models";
 import { TEAMS } from "./models-mug";
 import { QueuedThumb, useDesignFonts } from "./parts";
+import { PhotoDialog } from "./PhotoDialog";
 import { PricePanel } from "./PricePanel";
 import { ShareButton } from "./ShareButton";
 import { useIncoming } from "./share";
@@ -179,6 +180,9 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
     if (!waiting) full.current = chosenKey;
   }, [engine, built, waiting, kit.key, chosenKey]);
 
+  const [photo, setPhoto] = useState<{ turn: number; height: number } | null>(null);
+  const photoPiece = useCallback(() => shelf(built.map((item) => buildPreviewGroup(item.built, item.params))), [built]);
+
   const [downloading, setDownloading] = useState(false);
   async function handleDownload() {
     if (!items.length || downloading) return;
@@ -295,6 +299,9 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
         <footer className="st-panel-foot">
           <MaterialSelect value={material} onChange={setMaterial} />
           <div className="st-seconds">
+            <button type="button" className="st-second" disabled={waiting || !built.length || !engine} onClick={() => setPhoto(engine!.view())}>
+              📷 Foto do kit
+            </button>
             <ShareButton slug={`kit/${kit.key}`} title={kit.name} value={() => choice} />
           </div>
           <button type="button" className="st-download" disabled={!total || downloading} onClick={() => void handleDownload()}>
@@ -302,6 +309,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
           </button>
         </footer>
       </aside>
+      {photo && <PhotoDialog title={`${kit.name} ${name}`} piece={photoPiece} view={photo} onClose={() => setPhoto(null)} />}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import type { PersonalizedProductDetailDTO } from "@vortex/shared";
 import { usePersonalizedProduct } from "../hooks/usePersonalization";
@@ -16,6 +16,7 @@ import { buildPreviewGroup, buildStudioFile, type PrintItem, type StudioPrintFil
 import { MaterialSelect, useMaterial } from "./MaterialSelect";
 import { batches, readNames, type NameRow } from "./names";
 import { NamesPanel } from "./NamesPanel";
+import { PhotoDialog } from "./PhotoDialog";
 import { PricePanel } from "./PricePanel";
 import { ShareButton } from "./ShareButton";
 import { projectOf, useIncoming } from "./share";
@@ -287,6 +288,9 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
 
   const isAdmin = useIsAdmin();
   const priced = useMemo<PrintItem[]>(() => (built && deferred && built.objects.length ? [{ title: "", built, params: deferred.params }] : []), [built, deferred]);
+  /** Aberta, guarda de onde a pessoa estava olhando a peça. */
+  const [photo, setPhoto] = useState<{ turn: number; height: number } | null>(null);
+  const photoPiece = useCallback(() => buildPreviewGroup(priced[0].built, priced[0].params), [priced]);
   const [confirmingReset, setConfirmingReset] = useState(false);
 
 
@@ -404,6 +408,9 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
         <footer className="st-panel-foot">
           <MaterialSelect value={material} onChange={setMaterial} />
           <div className="st-seconds">
+            <button type="button" className="st-second" disabled={waiting || priced.length === 0 || !engineReady} onClick={() => setPhoto(engineRef.current!.view())}>
+              📷 Foto da peça
+            </button>
             <ShareButton slug={product.slug} title={product.name} photo={Boolean(params.photo)} value={() => ({ design: project?.design, params: project?.params })} />
           </div>
           <button type="button" className="st-download" disabled={!built || built.objects.length === 0 || downloading} onClick={() => void handleDownload()}>
@@ -411,6 +418,8 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
           </button>
         </footer>
       </aside>
+
+      {photo && <PhotoDialog title={titleOf(product.name, design!)} piece={photoPiece} view={photo} onClose={() => setPhoto(null)} />}
 
       {confirmingReset && (
         <StudioDialog

@@ -2044,3 +2044,120 @@ span.st-import-swatch {
   height: 100%;
   object-fit: cover;
 }
+
+/* Foto da peça */
+.st-photo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  width: min(1040px, 94vw);
+  max-height: 92dvh;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--bg2);
+}
+.st-photo-view {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 1rem;
+  background: #0b0b12;
+}
+.st-photo-view canvas {
+  max-width: 100%;
+  max-height: calc(92dvh - 2rem);
+  height: auto;
+  border-radius: 10px;
+}
+.st-photo-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--purple), var(--cyan));
+  transform-origin: left;
+}
+.st-photo-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.1rem 1.2rem 1.2rem;
+  overflow-y: auto;
+}
+.st-photo-side header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.st-photo-side h2 {
+  font-size: 1.05rem;
+}
+.st-photo-side header button {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.st-photo-picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+.st-photo-picks.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.st-photo-picks button {
+  padding: 0.55rem 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.st-photo-picks button.active,
+.st-photo-picks button:hover {
+  border-color: var(--purple-light);
+}
+.st-photo-picks button.active {
+  background: rgba(108, 59, 255, 0.22);
+}
+.st-photo-picks small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.64rem;
+}
+.st-photo-slider span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+}
+.st-photo-slider output {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.st-photo-slider input {
+  width: 100%;
+  accent-color: var(--purple-light);
+}
+.st-photo .st-download {
+  margin-top: auto;
+}
+@media (max-width: 760px) {
+  .st-photo {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .st-photo-view canvas {
+    max-height: 48dvh;
+  }
+  .st-photo-side {
+    overflow: visible;
+  }
+}

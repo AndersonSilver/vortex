@@ -232,6 +232,12 @@ export class PreviewEngine {
     this.dirty = true;
   }
 
+  /** De onde a pessoa está olhando, em graus: giro em volta da peça e altura acima do chão. */
+  view(): { turn: number; height: number } {
+    const away = new Vector3().subVectors(this.camera.position, this.controls.target);
+    return { turn: (Math.atan2(-away.x, away.z) * 180) / Math.PI, height: (Math.atan2(away.y, Math.hypot(away.x, away.z)) * 180) / Math.PI };
+  }
+
   private tick = (now: number) => {
     if (this.disposed) return;
     this.frame = requestAnimationFrame(this.tick);
