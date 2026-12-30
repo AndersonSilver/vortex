@@ -147,7 +147,11 @@ function makeShells(cup: Cup, region: Poly[], detail: number): Shells {
   return {
     base: shellOf(ends.base, drop(0)),
     lower: shellOf(body.lower, drop(MUG.baseTop)),
-    ring: shellOf(ends.ring, drop(cup.bodyTop)),
+    // Impresso de cabeça para baixo, para os pinos saírem para cima.
+    ring: shellOf(ends.ring, (x, y, z) => {
+      const [mx, my, mz] = cup.move(x, y, z);
+      return [-mx, my, cup.height - mz];
+    }),
     // Impressa de cabeça para baixo: o topo é reto e a parede só vai fechando.
     upper: shellOf(body.upper, (x, y, z) => {
       const [mx, my, mz] = cup.move(x, y, z);
@@ -172,6 +176,30 @@ function shellsFor(cup: Cup, region: Poly[]): (piece: keyof Shells, fine: boolea
   };
 }
 
+// ---- Conectores ----
+
+/** Pino que entra na parede: espessura, largura e altura. O furo tem folga em volta e no fundo. */
+const PEG = { thick: 1.9, wide: 3.2, tall: 3, gap: 0.14, spare: 0.4 };
+/** Ângulos a partir da alça. O último foge da simetria: a peça só entra na posição certa. */
+const PEG_TURNS = [45, 135, 225, 300];
+
+/** Os quatro lugares numa das emendas, no raio dado. `mirrored` é a peça impressa de cabeça para baixo. */
+const pegs = (radius: number, mirrored: boolean): Poly[] =>
+  PEG_TURNS.flatMap((degrees) => {
+    const turn = mirrored ? -degrees : degrees;
+    const angle = (turn * Math.PI) / 180;
+    return transform([rect(-PEG.wide / 2, -PEG.thick / 2, PEG.wide / 2, PEG.thick / 2)], 1, -turn, Math.sin(angle) * radius, Math.cos(angle) * radius);
+  });
+
+/** Pinos em pé sobre a face `z`, com a ponta mais fina para achar o furo. */
+const pegSlabs = (part: string, places: Poly[], z: number): Slab[] => [
+  { part, color: "d", region: places, z0: z - 0.6, z1: z + PEG.tall - 0.6 },
+  { part, color: "d", region: offset(places, -0.25), z0: z + PEG.tall - 0.6, z1: z + PEG.tall },
+];
+
+/** Os furos, na face que imprime encostada na mesa. */
+const pegHoles = (color: SlabColor, places: Poly[]): Slab => ({ part: "Furos dos conectores", color, region: offset(places, PEG.gap), z0: 0, z1: PEG.tall + PEG.spare, hole: true });
+
 /** A caneca lisa, só para a tela, na altura e na profundidade dadas. Mostra como ela fica na caixa. */
 export function mugGhost(params: Params, { width, height }: { width: number; height: number }, y: number, z: number): BuiltObject[] {
   const wider = width - 99;
@@ -186,7 +214,7 @@ export function mugGhost(params: Params, { width, height }: { width: number; hei
     piece("d", "base", { lay: { y, z } }),
     piece("c", "lower", { lay: { y: y + MUG.baseTop, z } }),
     piece("a", "upper", { lid: { y: y + cup.bodyTop }, shiftZ: z }),
-    piece("d", "ring", { lay: { y: y + cup.bodyTop, z } }),
+    piece("d", "ring", { lid: { y: y + cup.height }, shiftZ: z }),
   ];
 }
 
@@ -467,7 +495,7 @@ export const mug: StudioModel = {
   printNotes: [
     "O copo de inox entra por dentro e é nele que vai a bebida: o plástico não serve para contato com ela.",
     "Corpo de cima impresso de cabeça para baixo, corpo de baixo em pé. Os dois já vão com suporte em árvore ligado, por causa da alça.",
-    "Encaixe o corpo de cima no de baixo, com o pino da alça no furo, e cole. A base e o aro vão colados nas pontas, com o copo já dentro.",
+    "Encaixe o corpo de cima no de baixo, com o pino da alça no furo, e cole. A base e o aro têm quatro pinos cada, que entram nos furos do corpo. Um dos pinos é fora do esquadro: gire até os quatro entrarem. Ponha o copo antes de fechar.",
     "Os encaixes ainda não foram testados impressos. Comece pelo corpo de baixo e confira o copo nele.",
     "PLA amolece perto dos 60 °C: nada de máquina de lavar. PETG aguenta mais.",
     "No editor a frente aparece aberta e em tamanho real. O que fica sobre a faixa de baixo vira a frase da base.",
@@ -554,11 +582,13 @@ export const mug: StudioModel = {
       ...item.top,
     ];
 
+    // Meio da parede em cada emenda.
+    const [foot, mouth] = [43.1 + cup.grow(MUG.baseTop), 44.7 + cup.grow(MUG.bodyTop)];
     const objects: BuiltObject[] = [
-      { name: "Corpo de cima", slabs: [mesh("Corpo de cima", "a", "upper")], support: true, lid: { y: cup.bodyTop } },
-      { name: "Corpo de baixo", slabs: [mesh("Corpo de baixo", "c", "lower")], support: true, lay: { y: MUG.baseTop, z: 0 } },
-      { name: "Base", slabs: [mesh("Base", "d", "base"), ...phraseSlabs], lay: { y: 0, z: 0 } },
-      { name: "Aro", slabs: [mesh("Aro", "d", "ring")], lay: { y: cup.bodyTop, z: 0 } },
+      { name: "Corpo de cima", slabs: [mesh("Corpo de cima", "a", "upper"), pegHoles("a", pegs(mouth, true))], support: true, lid: { y: cup.bodyTop } },
+      { name: "Corpo de baixo", slabs: [mesh("Corpo de baixo", "c", "lower"), pegHoles("c", pegs(foot, false))], support: true, lay: { y: MUG.baseTop, z: 0 } },
+      { name: "Base", slabs: [mesh("Base", "d", "base"), ...pegSlabs("Base", pegs(foot, false), MUG.baseTop), ...phraseSlabs], lay: { y: 0, z: 0 } },
+      { name: "Aro", slabs: [mesh("Aro", "d", "ring"), ...pegSlabs("Aro", pegs(mouth, true), cup.height - cup.bodyTop)], lid: { y: cup.height } },
     ];
     const ghosts: BuiltObject[] = [];
     if (direct && pieces.length) {

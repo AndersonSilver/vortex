@@ -287,6 +287,7 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
   for (const object of [...built.objects, ...(built.ghosts ?? [])]) {
     if (object.hidden) continue;
     for (const slab of object.slabs) {
+      if (slab.hole) continue;
       for (const geometry of previewGeometries(slab)) {
         if (object.faceDown) geometry.rotateY(Math.PI);
         if (object.lay) {
@@ -346,7 +347,7 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
       for (const slab of object.slabs) {
         let part = byName.get(slab.part);
         if (!part) {
-          part = { name: slab.part, colorHex: hexOf(slab.color, params), vertices: [], triangles: [] };
+          part = { name: slab.part, colorHex: hexOf(slab.color, params), vertices: [], triangles: [], ...(slab.hole ? { hole: true } : {}) };
           byName.set(slab.part, part);
         }
         // Um sólido por ilha da fatia, soldado em separado. Duas ilhas que se tocam num ponto
@@ -375,7 +376,7 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
           vertices[i + 1] -= minY;
         }
       }
-      objects.push({ name: index === 0 ? item.title : `${object.name} - ${item.title}`, parts, support: object.support });
+      objects.push({ name: index === 0 ? item.title : `${object.name} - ${item.title}`, parts, support: object.support, print: object.print });
       // Relevo enrolado e malha pronta não têm contorno na mesa; aí vale o retângulo inteiro.
       const footprint = object.slabs.some((slab) => slab.wrap || slab.shell || slab.upright)
         ? null
@@ -383,6 +384,7 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
       sizes.push({
         width: maxX - minX,
         depth: maxY - minY,
+        layer: object.print?.layerHeight,
         colors: parts.map((part) => part.colorHex.toUpperCase()),
         touches: (x0, y0, x1, y1) => !footprint || intersect(footprint, [rect(x0 + minX, y0 + minY, x1 + minX, y1 + minY)]).length > 0,
       });

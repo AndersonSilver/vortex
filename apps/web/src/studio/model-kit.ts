@@ -76,6 +76,8 @@ export interface Slab {
   flip?: number;
   /** Fatia em pé, colada numa parede: o y da região vira altura e o z sai da parede, que fica a `distance` do centro e olha para a frente girada de `turn` graus. */
   upright?: { distance: number; turn: number };
+  /** Não é material: é o que sai do objeto. Vai para o arquivo como parte negativa e o fatiador abre o furo. */
+  hole?: boolean;
   /** A fatia é um cilindro com rosca. A região é o anel que ele ocupa, vista de cima. */
   thread?: Thread;
 }
@@ -117,6 +119,8 @@ export interface BuiltObject {
   lid?: { y: number };
   /** Tem parte no ar: vai para o arquivo com suporte ligado. */
   support?: boolean;
+  /** Ajustes de impressão só deste objeto, com os nomes que o Bambu Studio usa. */
+  print?: { layerHeight?: number; thinWalls?: boolean };
   /** Só para a prévia: vai para o arquivo, mas não aparece montado. */
   hidden?: boolean;
 }

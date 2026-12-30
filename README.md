@@ -71,6 +71,8 @@ confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 - `catalog.ts`: os grupos da lista de modelos e em quais cada tipo de peça aparece.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
 - `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.
+  Fatia com `hole` vira parte negativa no arquivo: é assim que os conectores (pinos na base e no aro, furos
+  no corpo) ficam abertos. `print` num objeto leva ajustes só dele, como a camada de 0,28 mm do corpo da caixa.
 - `crests.ts` e `TeamPicker.tsx`: os times da caneca e da caixa. `crests-clubs.json` tem o escudo dos 20
   clubes em contornos, usado com a licença que o dono do site informou ter; os temas usam um genérico.
   Imagem enviada (Ctrl+V, um arquivo ou vários com o nome do time) troca o escudo e fica no navegador (IndexedDB).

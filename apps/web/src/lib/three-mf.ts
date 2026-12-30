@@ -16,6 +16,8 @@ export interface MfPart {
   vertices: number[];
   /** Três índices de vértice por triângulo. */
   triangles: number[];
+  /** Parte negativa: o fatiador tira este volume do objeto, sem suporte dentro. */
+  hole?: boolean;
 }
 
 /** Um objeto da mesa. Com mais de uma parte, o fatiador deixa escolher o filamento de cada uma. */
@@ -24,6 +26,8 @@ export interface MfObject {
   parts: MfPart[];
   /** O objeto tem parte no ar e já vai com suporte em árvore ligado, só para ele. */
   support?: boolean;
+  /** Altura de camada e tipo de parede só deste objeto. */
+  print?: { layerHeight?: number; thinWalls?: boolean };
 }
 
 /**
@@ -147,8 +151,11 @@ function modelSettings(numbered: Numbered[], plates: Plate[]): string {
       meta("name", object.name),
       meta("extruder", parts[0].filament),
       ...(object.support ? [meta("enable_support", 1), meta("support_type", "tree(auto)"), meta("support_on_build_plate_only", 1)] : []),
+      ...(object.print?.layerHeight ? [meta("layer_height", object.print.layerHeight)] : []),
+      // Parede fina sai em linhas inteiras, sem remendo no meio.
+      ...(object.print?.thinWalls ? [meta("wall_generator", "arachne")] : []),
       ...parts.flatMap(({ id: partId, part, filament }) => [
-        `<part id="${partId}" subtype="normal_part">`,
+        `<part id="${partId}" subtype="${part.hole ? "negative_part" : "normal_part"}">`,
         meta("name", part.name),
         meta("extruder", filament),
         "</part>",

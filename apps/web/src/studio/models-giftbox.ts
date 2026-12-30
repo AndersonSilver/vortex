@@ -17,9 +17,8 @@ import { ANTON, LOBSTER, mugGhost, TEAMS } from "./models-mug";
 const FRONT_X = -64;
 const LID_X = 64;
 
-const WALL = 2.6;
-const FLOOR = 2;
-const LID = 2.4;
+const FLOOR = 1.2;
+const LID = 1.6;
 /** A aba da tampa: espessura, quanto desce e a folga até a parede da frente. */
 const FLAP = 1.6;
 const FLAP_DROP = 24;
@@ -36,6 +35,10 @@ const CORNER = 4;
 const NOTCH = 13;
 /** Rebaixo que marca o lugar de cada aplique. */
 const POCKET = 0.4;
+/** Friso que marca, na tampa, o lugar do aplique: quanto entra por baixo dele e quanto sobra em volta. */
+const GROOVE = { under: 0.5, around: 0.2 };
+/** Altura das guias da alça. */
+const RAIL = 62;
 const PRINT = 0.6;
 
 const mm = (value: number) => (Math.round(value * 10) / 10).toString().replace(".", ",");
@@ -57,11 +60,12 @@ const TIGHT = 2;
 /** `boxDepth` é o vão livre para a caneca com a alça; o espaço da aba da tampa vai por fora dele. */
 const sizesOf = (params: Params) => {
   const [mugWidth, mugDepth, mugHeight, boxWidth, boxDepth, boxHeight] = ["mugWidth", "mugDepth", "mugHeight", "boxWidth", "boxDepth", "boxHeight"].map((key) => num(params, key));
+  const wall = num(params, "wall");
   const [innerW, innerD] = [boxWidth, boxDepth + FLAP + FLAP_GAP];
   // Onde o corpo acaba e a tampa se apoia.
   const shoulder = FLOOR + boxHeight;
   const room = { width: (boxWidth - mugWidth) / 2, depth: (boxDepth - mugDepth) / 2, height: boxHeight - mugHeight };
-  return { mugWidth, mugDepth, mugHeight, room, innerW, innerD, width: innerW + WALL * 2, depth: innerD + WALL * 2, shoulder, total: shoulder + LID };
+  return { mugWidth, mugDepth, mugHeight, room, wall, innerW, innerD, width: innerW + wall * 2, depth: innerD + wall * 2, shoulder, total: shoulder + LID };
 };
 
 /** Rearruma a frente; a tampa fica como está. */
@@ -96,9 +100,12 @@ export const giftBox: StudioModel = {
     cradle: true,
     open: false,
     plain: false,
+    wall: 1.2,
+    fast: true,
     low: 26,
     high: 24,
     direct: false,
+    lidFlat: false,
     plate: 1.6,
     edge: 1.8,
     back: false,
@@ -116,7 +123,7 @@ export const giftBox: StudioModel = {
         { kind: "color", key: "colorC", label: "Faixas", hint: "Em cima e embaixo do corpo." },
         { kind: "color", key: "colorD", label: "Tampa e borda", hint: "A tampa inteira, com a aba, e a beirada de cima." },
         { kind: "color", key: "colorB", label: "Letras e desenho", hint: "Na frente e na tampa." },
-        { kind: "color", key: "colorE", label: "Contorno dos apliques", hint: "A chapinha que aparece em volta do desenho da frente." },
+        { kind: "color", key: "colorE", label: "Contorno dos apliques", hint: "A chapinha que aparece em volta do nome e do escudo." },
       ],
     },
     {
@@ -134,18 +141,21 @@ export const giftBox: StudioModel = {
       fields: [
         { kind: "toggle", key: "open", label: "Ver aberta, com a caneca", hint: "Só na tela. A caneca não vai no arquivo da caixa." },
         { kind: "toggle", key: "plain", label: "Caixa lisa", hint: "Sem escudo, nome nem nada na tampa. O desenho fica guardado." },
+        field("wall", "Espessura da parede", [1.2, 2.6, 0.2], "1,2 mm gasta menos da metade do filamento de 2,6 mm. Aumente se quiser a caixa mais dura."),
+        { kind: "toggle", key: "fast", label: "Impressão rápida", hint: "Camada de 0,28 mm só no corpo da caixa. Desligue para 0,20 mm, mais lisa e mais demorada." },
         field("low", "Faixa de baixo", [0, 60, 1]),
         field("high", "Faixa de cima", [0, 60, 1]),
       ],
     },
     {
-      label: "Desenho da frente",
+      label: "Nome e escudo",
       fields: [
         { kind: "toggle", key: "back", label: "Repetir atrás" },
         { kind: "toggle", key: "sides", label: "Repetir dos lados" },
         field("edge", "Contorno", [0, 5, 0.2], "Quanto a chapinha passa do desenho."),
-        { kind: "toggle", key: "direct", label: "Relevo direto na parede", hint: "Sem colar nada, mas a impressora troca de cor em quase toda camada do desenho." },
-        field("plate", "Espessura do aplique", [1, 3, 0.2], "Ele entra 0,4 mm num rebaixo da parede, que marca o lugar.", { when: (params) => !on(params, "direct") }),
+        { kind: "toggle", key: "direct", label: "Frente: relevo direto na parede", hint: "Sem colar nada, mas a impressora troca de cor em quase toda camada do desenho." },
+        field("plate", "Espessura do aplique", [1, 3, 0.2], "Na frente ele entra 0,4 mm num rebaixo da parede; na tampa, um friso marca o lugar.", { when: (params) => !on(params, "direct") || !on(params, "lidFlat") }),
+        { kind: "toggle", key: "lidFlat", label: "Tampa: desenho embutido", hint: "Sai liso na primeira camada da tampa, sem peça separada para colar." },
       ],
     },
     {
@@ -189,8 +199,8 @@ export const giftBox: StudioModel = {
     return { ...design, objects: design.objects.map((object) => (isText(object) && object.text === old ? { ...object, text: name } : object)) };
   },
   printNotes: [
-    "Corpo em pé e tampa de cabeça para baixo. O desenho da tampa sai liso, na primeira camada.",
-    "Dobradiça: encaixe os gomos da tampa entre os do corpo e atravesse um pedaço de filamento de 1,75 mm. Derreta as pontas com um isqueiro ou o ferro para não escapar.",
+    "Tudo sai separado: corpo em pé, tampa de cabeça para baixo e cada nome e escudo como uma peça própria, para colar.",
+    "Para pôr a tampa: 1) encaixe os dois gomos dela entre os três do corpo, atrás; 2) atravesse um pedaço de filamento de 1,75 mm pelos cinco furos; 3) corte rente e derreta as pontas com ferro de solda ou isqueiro, para não escapar.",
     "A aba da tampa entra por dentro da frente e estala num rasgo. Se ficar dura, lixe o ressalto da aba.",
     "Dobradiça e estalo ainda não foram testados impressos.",
     "De fábrica a caixa serve na Caneca com alça do estúdio, com 5 mm livres de cada lado. Se mudar o copo lá, copie em “Caneca que vai dentro” as medidas que aparecem embaixo da prévia dela e aumente a caixa se aparecer o aviso.",
@@ -198,7 +208,7 @@ export const giftBox: StudioModel = {
     "Não precisa de suporte.",
   ],
   build(design, params) {
-    const { mugWidth, mugDepth, mugHeight, room, innerW, innerD, width, depth, shoulder, total } = sizesOf(params);
+    const { mugWidth, mugDepth, mugHeight, room, wall: thick, innerW, innerD, width, depth, shoulder, total } = sizesOf(params);
     const warnings: string[] = [];
     const cradle = on(params, "cradle");
     if (cradle) {
@@ -210,7 +220,7 @@ export const giftBox: StudioModel = {
       if (short.length) warnings.push(`A caneca não cabe ou entra apertada. Aumente por dentro: ${short.join(", ")} mm.`);
     }
     const outline = rounded(width, depth, CORNER);
-    const inside = rounded(innerW, innerD, Math.max(0.6, CORNER - WALL));
+    const inside = rounded(innerW, innerD, Math.max(0.6, CORNER - thick));
     const half = total / 2;
 
     // Alturas em que a cor muda.
@@ -235,7 +245,8 @@ export const giftBox: StudioModel = {
     const drawn = intersect(all, free);
     if (area(subtract(all, drawn)) > 0.5) warnings.push("Parte do desenho da frente passa da parede ou cai na meia-lua e foi cortada.");
     const direct = on(params, "direct");
-    const plate = direct ? PRINT * 2 : num(params, "plate");
+    const glued = num(params, "plate");
+    const plate = direct ? PRINT * 2 : glued;
     const edge = Math.max(num(params, "edge"), 0.01);
     const backs = drawn.length ? intersect(fillHoles(offset(drawn, edge)), offset(free, 0.8)) : [];
     const colored: Design = { ...frontDesign, objects: frontDesign.objects.map((object) => ({ ...object, x: object.x - FRONT_X, y: object.y + half })) };
@@ -259,7 +270,8 @@ export const giftBox: StudioModel = {
     const core = subtract(outline, faces.flatMap((face) => strip(face, face.reach - POCKET, face.reach + 1)));
     const wall = subtract(core, inside);
     // Rasgo por dentro da frente, dos dois lados da meia-lua, onde o ressalto da aba estala.
-    const clicks = [-1, 1].map((side) => rect(side * (NOTCH + 14) - 8, -innerD / 2 - 0.7, side * (NOTCH + 14) + 8, -innerD / 2 + 0.1));
+    const slot = Math.min(0.7, thick - 0.85);
+    const clicks = [-1, 1].map((side) => rect(side * (NOTCH + 14) - 8, -innerD / 2 - slot, side * (NOTCH + 14) + 8, -innerD / 2 + 0.1));
     const [clickLow, clickHigh] = [shoulder - CLICK - 1.4, shoulder - CLICK + 1.4];
     // Onde fica a meia-lua, a parede da frente vira uma placa em pé, já com o recorte.
     const door = [rect(-NOTCH - 3, -depth / 2 - 1, NOTCH + 3, -innerD / 2 + 0.01)];
@@ -274,7 +286,7 @@ export const giftBox: StudioModel = {
         const z1 = levels[i + 1];
         const from = Math.max(z0, doorLow);
         return from < z1
-          ? [{ ...banded(z0), region: subtract([rect(-NOTCH - 3.1, from, NOTCH + 3.1, z1)], notch), z0: 0, z1: WALL - POCKET, upright: { distance: innerD / 2, turn: 0 } }]
+          ? [{ ...banded(z0), region: subtract([rect(-NOTCH - 3.1, from, NOTCH + 3.1, z1)], notch), z0: 0, z1: thick - POCKET, upright: { distance: innerD / 2, turn: 0 } }]
           : [];
       }),
       // A pele de cada face, com o lugar dos apliques vazado.
@@ -327,8 +339,8 @@ export const giftBox: StudioModel = {
       const hold = Math.min(16, mugDepth - mugWidth - 6);
       const guide = hold + room.depth;
       if (hold > 4 && room.depth >= 0) {
-        const rails = [-1, 1].map((side) => rect(side * 16.6 - 0.9, innerD / 2 - guide, side * 16.6 + 0.9, innerD / 2 + 0.1));
-        body.push(...column(rails, FLOOR, Math.min(high, mugHeight * 0.72)));
+        const rails = [-1, 1].map((side) => rect(side * 16.6 - 0.6, innerD / 2 - guide, side * 16.6 + 0.6, innerD / 2 + 0.1));
+        body.push(...column(rails, FLOOR, Math.min(high, RAIL)));
       }
     }
 
@@ -346,9 +358,17 @@ export const giftBox: StudioModel = {
     const lidColored: Design = { ...lidDesign, objects: lidDesign.objects.map((object) => ({ ...object, x: object.x - LID_X })) };
     // Montada: a chapa cobre a borda e a aba desce por dentro da frente. `flip` a vira para imprimir.
     const flat = (z: number) => total - z;
+    const lidFlat = on(params, "lidFlat");
+    const lidBacks = lidDrawn.length && !lidFlat ? intersect(fillHoles(offset(lidDrawn, edge)), offset(lidArea, 1.5)) : [];
+    const lidRelief: Slab[] = clean([{ part: "Contorno", color: "e", region: lidBacks, z0: 0, z1: glued - PRINT }, ...paint("Desenho", lidDrawn, glued - PRINT, glued, lidColored)]);
+    const top0 = offset(outline, -0.4);
     const lid: Slab[] = clean([
-      { part: "Tampa", color: "d", region: subtract(offset(outline, -0.4), lidDrawn), z0: flat(INLAY), z1: total },
-      ...paint("Desenho da tampa", lidDrawn, flat(INLAY), total, lidColored),
+      ...(lidFlat
+        ? [{ part: "Tampa", color: "d", region: subtract(top0, lidDrawn), z0: flat(INLAY), z1: total } as Slab, ...paint("Desenho da tampa", lidDrawn, flat(INLAY), total, lidColored)]
+        : [
+            { part: "Tampa", color: "d", region: subtract(top0, subtract(offset(lidBacks, GROOVE.around), offset(lidBacks, -GROOVE.under))), z0: flat(POCKET), z1: total } as Slab,
+            { part: "Tampa", color: "d", region: top0, z0: flat(INLAY), z1: flat(POCKET) } as Slab,
+          ]),
       { part: "Tampa", color: "d", region: outline, z0: shoulder, z1: flat(INLAY) },
     ]);
     // Ao abrir, a ponta da aba anda para a frente antes de subir. Por isso ela recua com a descida,
@@ -372,20 +392,31 @@ export const giftBox: StudioModel = {
     const lidPrint = lid.map((slab): Slab => ({ ...slab, flip: total }));
 
     const open = on(params, "open");
+    const swing = open ? { swing: { y: axisZ, z: -axisY, degrees: 105 } } : {};
     const objects: BuiltObject[] = [
-      { name: "Caixa", slabs: clean(body), lay: { y: 0, z: 0 } },
-      { name: "Tampa", slabs: lidPrint, lid: { y: total }, ...(open ? { swing: { y: axisZ, z: -axisY, degrees: 105 } } : {}) },
+      { name: "Caixa", slabs: clean(body), lay: { y: 0, z: 0 }, print: { layerHeight: on(params, "fast") ? 0.28 : 0.2, thinWalls: true } },
+      { name: "Tampa", slabs: lidPrint, lid: { y: total }, ...swing },
     ];
     const ghosts: BuiltObject[] = [];
+    /** Um aplique por ilha do contorno, com o nome do que ele traz. */
+    const cut = (slabs: Slab[], islands: Poly[], art: Design, where: string) => {
+      const texts = designRegion({ ...art, objects: art.objects.filter(isText) });
+      const icons = designRegion({ ...art, objects: art.objects.filter((object) => !isText(object)) });
+      for (const island of islands) {
+        const own = slabs.map((slab) => ({ ...slab, region: intersect(slab.region, [island]) })).filter((slab) => slab.region.length > 0);
+        const what = intersect(icons, [island]).length ? "Escudo" : intersect(texts, [island]).length ? "Nome" : "Aplique";
+        objects.push({ name: `${what} ${where}`, slabs: own, hidden: true });
+      }
+    };
     if (!direct && backs.length) {
       artFaces.forEach((face, i) => {
-        // Um aplique por ilha do contorno.
-        backs.forEach((back, k) => {
-          const own = clean(relief).map((slab) => ({ ...slab, region: intersect(slab.region, [back]) })).filter((slab) => slab.region.length > 0);
-          objects.push({ name: `Aplique ${i * backs.length + k + 1}`, slabs: own, hidden: true });
-        });
+        cut(clean(relief), backs, colored, { 0: "da frente", 180: "de trás", 90: "do lado direito", 270: "do lado esquerdo" }[face.turn]!);
         ghosts.push({ name: `Aplique ${i + 1}`, slabs: raised(face, POCKET), lay: { y: 0, z: 0 } });
       });
+    }
+    if (lidBacks.length) {
+      cut(lidRelief, lidBacks, lidColored, "da tampa");
+      ghosts.push({ name: "Aplique da tampa", slabs: lidRelief.map((slab) => ({ ...slab, z0: slab.z0 + total, z1: slab.z1 + total })), lay: { y: 0, z: 0 }, ...swing });
     }
     if (open && cradle) ghosts.push(...mugGhost(params, { width: mugWidth, height: mugHeight }, FLOOR + 40, -mugY));
 
@@ -414,7 +445,8 @@ export const giftBox: StudioModel = {
       });
     const lidTop: Slab[] = [
       { part: "Tampa", color: "d", region: lidFace, z0: 0, z1: 1 },
-      ...paint("Desenho da tampa", transform(lidDrawn, 1, 0, LID_X, 0), 1, 2, lidDesign),
+      { part: "Contorno da tampa", color: "e", region: transform(lidBacks, 1, 0, LID_X, 0), z0: 1, z1: 1.2 },
+      ...paint("Desenho da tampa", transform(lidDrawn, 1, 0, LID_X, 0), 1.2, 2, lidDesign),
     ];
     return {
       objects,
@@ -426,7 +458,8 @@ export const giftBox: StudioModel = {
       thumb: [...front, ...lidTop.map((slab) => ({ ...slab, region: tilt(slab.region) }))].filter((slab) => boundsOf(union(slab.region))),
       notes: [
         ...(cradle && Math.min(room.width, room.depth, room.height) >= TIGHT ? [`Sobra para a caneca: ${mm(room.width)} mm de cada lado, ${mm(room.depth)} mm na frente e atrás da alça, ${mm(room.height)} mm em cima.`] : []),
-        ...(!direct && backs.length ? ["Os apliques da frente saem deitados. Cole cada um no rebaixo que já vem na parede."] : []),
+        ...(!direct && backs.length ? ["Nome e escudo da frente saem deitados. Cole cada um no rebaixo que já vem na parede."] : []),
+        ...(lidBacks.length ? ["O nome da tampa sai deitado. Cole por cima do friso, que fica aparecendo como um fio em volta."] : []),
       ],
     };
   },
