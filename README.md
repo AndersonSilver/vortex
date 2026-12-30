@@ -66,7 +66,7 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   grande encosta pouco na mesa ou tende a tombar.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 119 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
+São 135 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
 confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
 
@@ -88,6 +88,10 @@ confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 - `catalog.ts`: os grupos da lista de modelos e em quais cada tipo de peça aparece.
 - `apps/web/src/assets/capas`: a imagem de cada modelo na lista, feita no Blender com a própria peça. Como refazer: `tools/capas`.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
+- `figures.ts`: as figuras para colorir, desenhadas em partes de trás para a frente. As linhas saem na hora, na
+  largura pedida em mm. No editor ficam no botão Figuras; fora dos modelos de colorir entram cheias, com as linhas vazadas.
+- `models-coloring.ts`: jogos de figuras soltas, tabuleiro, quebra-cabeça, mandala, nome e cenas para pintar.
+- `models-overlap.ts`: o chaveiro com sobreposição e o carimbo circular de imagem.
 - `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.
   Fatia com `hole` vira parte negativa no arquivo: é assim que os conectores (pinos na base e no aro, furos
   no corpo) ficam abertos. `print` num objeto leva ajustes só dele, como a camada de 0,28 mm do corpo da caixa.

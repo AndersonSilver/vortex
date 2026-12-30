@@ -3,7 +3,7 @@
  * quebra-cabeça, abridor, chaveiros de nome e de NFC, letreiro de três camadas e rolo.
  */
 import { designColors, designRegion, formatOutline, newId, type Design } from "./design";
-import { area, boundsOf, intersect, offset, rect, shape, strokeLines, subtract, transform, union, unite, type Point, type Poly } from "./geometry";
+import { area, boundsOf, intersect, offset, rect, shape, strokeLines, subtract, transform, union, unite, type Bounds, type Point, type Poly } from "./geometry";
 import {
   clean,
   colorFields,
@@ -493,6 +493,27 @@ function knobLine(length: number, radius: number, side: 1 | -1): Point[] {
   return points.map(([x, y]) => [x, y * side]);
 }
 
+/** Os cortes entre as peças de um quebra-cabeça. */
+export function jigsawCuts(bounds: Bounds, columns: number, rows: number, gap: number): Poly[] {
+  const width = (bounds.maxX - bounds.minX) / columns;
+  const height = (bounds.maxY - bounds.minY) / rows;
+  const radius = Math.min(width, height) * 0.14;
+  const lines: Point[][] = [];
+  for (let i = 1; i < columns; i++) {
+    for (let j = 0; j < rows; j++) {
+      const x = bounds.minX + i * width;
+      lines.push(knobLine(height, radius, (i + j) % 2 ? 1 : -1).map(([along, out]) => [x + out, bounds.minY + j * height + along]));
+    }
+  }
+  for (let j = 1; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      const y = bounds.minY + j * height;
+      lines.push(knobLine(width, radius, (i + j) % 2 ? 1 : -1).map(([along, out]) => [bounds.minX + i * width + along, y + out]));
+    }
+  }
+  return strokeLines(lines, gap);
+}
+
 export const puzzle: StudioModel = {
   label: "Quebra-cabeça",
   summary: "Placa com o desenho, cortada em peças de encaixe, com bandeja para montar.",
@@ -534,20 +555,7 @@ export const puzzle: StudioModel = {
     const width = (bounds.maxX - bounds.minX) / columns;
     const height = (bounds.maxY - bounds.minY) / rows;
     const radius = Math.min(width, height) * 0.14;
-    const lines: Point[][] = [];
-    for (let i = 1; i < columns; i++) {
-      for (let j = 0; j < rows; j++) {
-        const x = bounds.minX + i * width;
-        lines.push(knobLine(height, radius, (i + j) % 2 ? 1 : -1).map(([along, out]) => [x + out, bounds.minY + j * height + along]));
-      }
-    }
-    for (let j = 1; j < rows; j++) {
-      for (let i = 0; i < columns; i++) {
-        const y = bounds.minY + j * height;
-        lines.push(knobLine(width, radius, (i + j) % 2 ? 1 : -1).map(([along, out]) => [bounds.minX + i * width + along, y + out]));
-      }
-    }
-    const cuts = strokeLines(lines, num(params, "gap"));
+    const cuts = jigsawCuts(bounds, columns, rows, num(params, "gap"));
     const pieces = subtract(outline, cuts);
     const depth = num(params, "depth");
     const relief = subtract(intersect(designRegion(design), outline), cuts);

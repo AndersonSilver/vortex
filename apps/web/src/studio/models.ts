@@ -31,8 +31,25 @@ import {
   type StudioModel,
   NUMBER_FONT,
 } from "./model-kit";
+import {
+  coloringBoard,
+  coloringDinos,
+  coloringEaster,
+  coloringFarm,
+  coloringFruits,
+  coloringKingdom,
+  coloringMandala,
+  coloringName,
+  coloringPuzzle,
+  coloringSafari,
+  coloringSea,
+  coloringSpace,
+  coloringVehicles,
+  coloringVillage,
+} from "./models-coloring";
 import { giftBox } from "./models-giftbox";
 import { mug } from "./models-mug";
+import { overlapKeychain, roundStamp } from "./models-overlap";
 import {
   birthLetter,
   domeEjector,
@@ -873,6 +890,22 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   button_test: buttonTest,
   mug,
   gift_box: giftBox,
+  overlap_keychain: overlapKeychain,
+  round_stamp: roundStamp,
+  coloring_safari: coloringSafari,
+  coloring_dinos: coloringDinos,
+  coloring_farm: coloringFarm,
+  coloring_sea: coloringSea,
+  coloring_fruits: coloringFruits,
+  coloring_space: coloringSpace,
+  coloring_vehicles: coloringVehicles,
+  coloring_kingdom: coloringKingdom,
+  coloring_board: coloringBoard,
+  coloring_puzzle: coloringPuzzle,
+  coloring_mandala: coloringMandala,
+  coloring_name: coloringName,
+  coloring_village: coloringVillage,
+  coloring_easter: coloringEaster,
 };
 
 /** Tamanho da peça principal deitada na mesa, em mm. */

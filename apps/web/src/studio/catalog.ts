@@ -146,6 +146,22 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   button_test: ["botton"],
   mug: ["casa", "lembrancinhas"],
   gift_box: ["lembrancinhas", "aniversario"],
+  overlap_keychain: ["chaveiros"],
+  round_stamp: ["confeitaria", "lembrancinhas"],
+  coloring_safari: ["colorir"],
+  coloring_dinos: ["colorir"],
+  coloring_farm: ["colorir"],
+  coloring_sea: ["colorir"],
+  coloring_fruits: ["colorir"],
+  coloring_space: ["colorir"],
+  coloring_vehicles: ["colorir"],
+  coloring_kingdom: ["colorir"],
+  coloring_board: ["colorir"],
+  coloring_puzzle: ["colorir"],
+  coloring_mandala: ["colorir"],
+  coloring_name: ["colorir"],
+  coloring_village: ["colorir"],
+  coloring_easter: ["colorir", "lembrancinhas"],
 };
 
 /** Os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o começo. */

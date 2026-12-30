@@ -2,7 +2,7 @@
  * Modelos que marcam, cortam ou vão para colorir: cortador, carimbo, ejetor, desenho para
  * colorir, marcador de página e letra grande.
  */
-import { designColors, designRegion, formatOutline, newId, objectOutline, type Design } from "./design";
+import { designColors, designRegion, formatOutline, newId, objectOutline, solidRegion, type Design } from "./design";
 import { area, boundsOf, intersect, offset, shape, subtract, transform, unite } from "./geometry";
 import {
   balanceWarnings,
@@ -279,7 +279,7 @@ export const coloring: StudioModel = {
     if (!bounds) return null;
     const width = num(params, "lineWidth");
     const depth = num(params, "plateDepth");
-    const drawn = intersect(designRegion(design), outline);
+    const drawn = intersect(solidRegion(design), outline);
     let lines = intersect(lineArt(design, drawn, width), outline);
     if (on(params, "frame")) lines = unite(lines, subtract(outline, offset(outline, -width * 1.5)));
     const slabs: Slab[] = [

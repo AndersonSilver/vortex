@@ -7,6 +7,7 @@ import qrcode from "qrcode-generator";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import type { Font } from "three/examples/jsm/loaders/FontLoader.js";
 import { cleanRing, loadFont } from "../components/personalizer/engine";
+import { figureCarved, figureLabel, figureSilhouette } from "./figures";
 import { ICONS } from "./icons";
 import {
   boundsOf,
@@ -62,6 +63,12 @@ export interface IconObject extends BaseObject {
   icon: string;
 }
 
+/** Figura do estúdio (figures.ts). Nos modelos de colorir sai em linhas; nos outros, cheia e com as linhas vazadas. */
+export interface FigureObject extends BaseObject {
+  kind: "figure";
+  figure: string;
+}
+
 /** Desenho vetorial enviado pelo usuário, já convertido para polígonos de largura 1. */
 export interface SvgObject extends BaseObject {
   kind: "svg";
@@ -101,7 +108,7 @@ export interface FillObject extends BaseObject {
   polys: Poly[];
 }
 
-export type DesignObject = TextObject | ShapeObject | IconObject | SvgObject | QrObject | ImageObject | FillObject;
+export type DesignObject = TextObject | ShapeObject | IconObject | FigureObject | SvgObject | QrObject | ImageObject | FillObject;
 
 export const FORMAT_KINDS: ShapeKind[] = ["heart", "circle", "diamond", "square", "hexagon"];
 
@@ -332,6 +339,8 @@ export function localOutline(object: DesignObject): Poly[] {
       return shape(object.shape);
     case "icon":
       return iconOutline(object.icon);
+    case "figure":
+      return figureCarved(object.figure);
     case "svg":
     case "qr":
     case "image":
@@ -343,6 +352,11 @@ export function localOutline(object: DesignObject): Poly[] {
 /** Contorno do objeto na mesa, em mm. Texto cuja fonte ainda não chegou devolve vazio. */
 export function objectOutline(object: DesignObject): Poly[] {
   return transform(localOutline(object), object.size, object.rotation, object.x, object.y);
+}
+
+/** O mesmo contorno, mas com a figura cheia, sem as linhas vazadas: é a área que se pinta. */
+export function solidOutline(object: DesignObject): Poly[] {
+  return object.kind === "figure" ? transform(figureSilhouette(object.figure), object.size, object.rotation, object.x, object.y) : objectOutline(object);
 }
 
 /** Caixa do objeto antes de girar, já no tamanho final: é a moldura de seleção do editor. */
@@ -371,6 +385,9 @@ export function designRegion(design: Design): Poly[] {
   }
   return region;
 }
+
+/** Todos os objetos fundidos numa região só, com as figuras cheias. */
+export const solidRegion = (design: Design): Poly[] => (design.objects.some((object) => object.kind === "figure") ? union(design.objects.flatMap(solidOutline)) : designRegion(design));
 
 /**
  * Áreas do desenho que têm cor própria (as camadas das imagens importadas), em mm, uma entrada
@@ -412,6 +429,8 @@ export function describeObject(object: DesignObject): string {
       return "Forma";
     case "icon":
       return ICONS.find((icon) => icon.key === object.icon)?.label ?? "Ícone";
+    case "figure":
+      return figureLabel(object.figure);
     case "svg":
     case "image":
       return object.name;

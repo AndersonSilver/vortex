@@ -530,6 +530,16 @@
   border-radius: 12px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
+.st-popover:has(h4) {
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+}
+.st-popover h4 {
+  grid-column: 1 / -1;
+  margin: 0.4rem 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
 .st-popover button,
 .st-formats button {
   width: 44px;
