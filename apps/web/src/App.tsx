@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Outlet, Route, Routes } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { HomePage } from "./pages/HomePage";
@@ -31,12 +32,17 @@ import { AdminExpensesPage } from "./pages/admin/AdminExpensesPage";
 import { AdminConsignmentStoresPage } from "./pages/admin/AdminConsignmentStoresPage";
 import { AdminConsignmentStorePage } from "./pages/admin/AdminConsignmentStorePage";
 import { AdminConsignmentRequestsPage } from "./pages/admin/AdminConsignmentRequestsPage";
+import { AdminPersonalizedPage } from "./pages/admin/AdminPersonalizedPage";
 import { ConsignadoLayout } from "./pages/consignado/ConsignadoLayout";
 import { ConsignadoDashboardPage } from "./pages/consignado/ConsignadoDashboardPage";
 import { ConsignadoProductsPage } from "./pages/consignado/ConsignadoProductsPage";
 import { ConsignadoRequestsPage } from "./pages/consignado/ConsignadoRequestsPage";
 import { ConsignadoFinancialPage } from "./pages/consignado/ConsignadoFinancialPage";
 import { ConsignadoHistoryPage } from "./pages/consignado/ConsignadoHistoryPage";
+
+// O estúdio traz o three.js e a biblioteca de polígonos; só baixa para quem abre a tela.
+const PersonalizedShowcasePage = lazy(() => import("./pages/PersonalizedShowcasePage"));
+const StudioPage = lazy(() => import("./studio/StudioPage"));
 
 function StorefrontLayout() {
   return (
@@ -54,6 +60,27 @@ export function App() {
         <Route element={<StorefrontLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/produtos/:slug" element={<ProductDetailPage />} />
+          {/* Estúdio: ferramenta do dono para gerar arquivo de impressão. Só admin entra. */}
+          <Route
+            path="/personalizados"
+            element={
+              <RequireAdmin>
+                <Suspense fallback={<p className="pz-empty">Carregando modelos...</p>}>
+                  <PersonalizedShowcasePage />
+                </Suspense>
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/personalizados/:slug"
+            element={
+              <RequireAdmin>
+                <Suspense fallback={<p className="pz-empty">Abrindo o estúdio...</p>}>
+                  <StudioPage />
+                </Suspense>
+              </RequireAdmin>
+            }
+          />
           <Route path="/carrinho" element={<CartPage />} />
           <Route
             path="/checkout"
@@ -105,6 +132,7 @@ export function App() {
           <Route path="produtos" element={<AdminProductsPage />} />
           <Route path="cupons" element={<AdminCouponsPage />} />
           <Route path="clientes" element={<AdminCustomersPage />} />
+          <Route path="personalizados" element={<AdminPersonalizedPage />} />
           <Route path="orcamentos" element={<AdminQuotesPage />} />
           <Route path="estoque" element={<AdminFilamentsPage />} />
           <Route path="fornecedores" element={<AdminSuppliersPage />} />

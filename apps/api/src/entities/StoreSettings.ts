@@ -68,6 +68,10 @@ export class StoreSettings {
   @Column({ name: "auto_cost_rates", type: "boolean", default: false })
   autoCostRates!: boolean;
 
+  /** WhatsApp da loja só com dígitos e DDI. É o destino do botão "Encomendar no WhatsApp". */
+  @Column({ name: "whatsapp_number", type: "varchar", default: "5535999523630" })
+  whatsappNumber!: string;
+
   @UpdateDateColumn({ name: "updated_at" })
   updatedAt!: Date;
 }

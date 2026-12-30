@@ -19,6 +19,10 @@ import type {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  PersonalizationColorFinish,
+  PersonalizationFontStyle,
+  PersonalizedOrderStatus,
+  PreviewTemplate,
   PrinterStatus,
   PrintJobStatus,
   ProductBadge,
@@ -245,6 +249,8 @@ export interface StoreSettingsDTO {
   overheadCostPerHour: number;
   overheadHoursPerMonth: number;
   autoCostRates: boolean;
+  /** WhatsApp da loja só com dígitos e DDI (ex.: 5535999523630). Vai no link wa.me. */
+  whatsappNumber: string;
 }
 
 export interface FilamentDTO {
@@ -674,4 +680,105 @@ export interface ConsignmentCatalogItemDTO {
   /** Repasse atual, quando a loja já trabalha com o produto. */
   transferPrice: number | null;
   quantityOnHand: number;
+}
+
+// ---- Personalizados ----
+
+export interface PersonalizationFontDTO {
+  id: string;
+  name: string;
+  style: PersonalizationFontStyle;
+  /** TTF/OTF. Caminho do próprio site ("/fonts/...") ou URL completa de arquivo enviado. */
+  fileUrl: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface PersonalizationColorDTO {
+  id: string;
+  name: string;
+  hex: string;
+  finish: PersonalizationColorFinish;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface PersonalizedSize {
+  label: string;
+  price: number;
+  /**
+   * Largura real da peça pronta, em milímetros. É o que dá escala ao arquivo de impressão.
+   * Sem isso, a largura sai do número escrito no rótulo ("15 cm" vira 150).
+   */
+  widthMm?: number;
+}
+
+export interface PersonalizedTextField {
+  label: string;
+  maxLength: number;
+  placeholder: string;
+}
+
+export interface PersonalizedOption {
+  label: string;
+  price: number;
+}
+
+export interface PersonalizedProductDTO {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  imageUrl: string | null;
+  previewTemplate: PreviewTemplate;
+  /** Preço quando o produto não tem tamanhos. Com tamanhos, vale o preço de cada tamanho. */
+  basePrice: number;
+  sizes: PersonalizedSize[];
+  textFields: PersonalizedTextField[];
+  options: PersonalizedOption[];
+  fontIds: string[];
+  colorIds: string[];
+  active: boolean;
+  sortOrder: number;
+  /** Menor preço possível: o "a partir de" da vitrine. */
+  fromPrice: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Produto pronto para o personalizador: já traz as fontes e cores permitidas e ativas. */
+export interface PersonalizedProductDetailDTO extends PersonalizedProductDTO {
+  fonts: PersonalizationFontDTO[];
+  colors: PersonalizationColorDTO[];
+}
+
+export interface PersonalizedOrderText {
+  label: string;
+  value: string;
+}
+
+/**
+ * Encomenda gerada no personalizador. Guarda cópia de tudo que o cliente viu (nome do produto,
+ * fonte, cor, preço), então editar ou excluir o produto depois não muda o que foi pedido.
+ */
+export interface PersonalizedOrderDTO {
+  id: string;
+  /** Código que vai na mensagem do WhatsApp, ex.: "P-0042". */
+  code: string;
+  productId: string | null;
+  productName: string;
+  previewTemplate: PreviewTemplate;
+  texts: PersonalizedOrderText[];
+  fontName: string;
+  fontFileUrl: string | null;
+  colorName: string;
+  colorHex: string;
+  colorFinish: PersonalizationColorFinish;
+  sizeLabel: string | null;
+  options: PersonalizedOption[];
+  price: number;
+  status: PersonalizedOrderStatus;
+  notes: string | null;
+  viewedAt: string | null;
+  createdAt: string;
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { StoreSettingsDTO } from "@vortex/shared";
 import { useStoreSettings, useUpdateSettings } from "../../hooks/useSettings";
 import { useToast } from "../../components/Toast";
+import { extractErrorMessage } from "../../lib/api-client";
 
 export function AdminSettingsPage() {
   const { data: settings } = useStoreSettings();
@@ -21,7 +22,7 @@ export function AdminSettingsPage() {
     if (!form) return;
     updateSettings.mutate(form, {
       onSuccess: () => showToast("Configurações salvas!", "success"),
-      onError: () => showToast("Não foi possível salvar as configurações.", "error"),
+      onError: (error) => showToast(extractErrorMessage(error, "Não foi possível salvar as configurações."), "error"),
     });
   }
 

@@ -13,6 +13,10 @@ import {
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
+  PERSONALIZATION_COLOR_FINISHES,
+  PERSONALIZATION_FONT_STYLES,
+  PERSONALIZED_ORDER_STATUSES,
+  PREVIEW_TEMPLATES,
   PRINT_JOB_STATUSES,
   PRODUCT_BADGES,
   MEASUREMENT_UNITS,
@@ -190,6 +194,9 @@ export const storeSettingsSchema = z.object({
   overheadCostPerHour: z.number().min(0),
   overheadHoursPerMonth: z.number().int().min(1).max(744),
   autoCostRates: z.boolean(),
+  whatsappNumber: z
+    .string()
+    .regex(/^\d{10,15}$/, "WhatsApp: só dígitos, com DDI e DDD (ex.: 5535999523630)."),
 });
 export type StoreSettingsInput = z.infer<typeof storeSettingsSchema>;
 
@@ -546,3 +553,81 @@ export const consignmentRequestRejectSchema = z.object({
   adminNote: z.string().trim().min(1, "Explique o motivo da recusa.").max(1000),
 });
 export type ConsignmentRequestRejectInput = z.infer<typeof consignmentRequestRejectSchema>;
+
+// ---- Personalizados ----
+
+export const personalizationFontSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  style: z.enum(PERSONALIZATION_FONT_STYLES),
+  fileUrl: z.string().trim().min(1).max(500),
+  active: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(999).default(0),
+});
+export type PersonalizationFontInput = z.infer<typeof personalizationFontSchema>;
+
+export const personalizationColorSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  hex: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor em hexadecimal, ex.: #FFD700."),
+  finish: z.enum(PERSONALIZATION_COLOR_FINISHES).default("solid"),
+  active: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(999).default(0),
+});
+export type PersonalizationColorInput = z.infer<typeof personalizationColorSchema>;
+
+const uniqueLabels = (items: { label: string }[]) =>
+  new Set(items.map((item) => item.label.toLowerCase())).size === items.length;
+
+export const personalizedProductSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(2000).default(""),
+  imageUrl: z.string().max(500).nullable().optional(),
+  previewTemplate: z.enum(PREVIEW_TEMPLATES),
+  basePrice: z.number().min(0),
+  sizes: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(40),
+        price: z.number().min(0),
+        widthMm: z.number().positive().max(2000).optional(),
+      }),
+    )
+    .max(12)
+    .refine(uniqueLabels, "Dois tamanhos com o mesmo nome."),
+  textFields: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(40),
+        maxLength: z.number().int().min(1).max(60),
+        placeholder: z.string().trim().max(60).default(""),
+      }),
+    )
+    .min(1, "O produto precisa de pelo menos um campo de texto.")
+    .max(3),
+  options: z
+    .array(z.object({ label: z.string().trim().min(1).max(60), price: z.number().min(0) }))
+    .max(10)
+    .refine(uniqueLabels, "Dois adicionais com o mesmo nome."),
+  fontIds: z.array(z.string().uuid()).min(1, "Escolha ao menos uma fonte."),
+  colorIds: z.array(z.string().uuid()).min(1, "Escolha ao menos uma cor."),
+  active: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(999).default(0),
+});
+export type PersonalizedProductInput = z.infer<typeof personalizedProductSchema>;
+
+/** O que o personalizador manda. Preço não entra: a API calcula de novo. */
+export const personalizedOrderCreateSchema = z.object({
+  productId: z.string().uuid(),
+  texts: z.array(z.string().max(60)).min(1).max(3),
+  fontId: z.string().uuid(),
+  colorId: z.string().uuid(),
+  sizeLabel: z.string().max(40).nullable().optional(),
+  optionLabels: z.array(z.string().max(60)).max(10).default([]),
+});
+export type PersonalizedOrderCreateInput = z.infer<typeof personalizedOrderCreateSchema>;
+
+export const personalizedOrderUpdateSchema = z.object({
+  status: z.enum(PERSONALIZED_ORDER_STATUSES).optional(),
+  notes: z.string().max(2000).nullable().optional(),
+  viewed: z.literal(true).optional(),
+});
+export type PersonalizedOrderUpdateInput = z.infer<typeof personalizedOrderUpdateSchema>;

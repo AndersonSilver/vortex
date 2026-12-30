@@ -30,3 +30,7 @@ export * from "./ConsignmentMovement";
 export * from "./ConsignmentPayment";
 export * from "./ConsignmentRequest";
 export * from "./ConsignmentRequestItem";
+export * from "./PersonalizationFont";
+export * from "./PersonalizationColor";
+export * from "./PersonalizedProduct";
+export * from "./PersonalizedOrder";

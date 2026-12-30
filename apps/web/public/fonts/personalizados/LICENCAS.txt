@@ -1,0 +1,13 @@
+Fontes da prévia dos produtos personalizados. Vieram do repositório Google Fonts
+(github.com/google/fonts) e estão aqui sem alteração.
+
+SIL Open Font License 1.1 (https://openfontlicense.org):
+  Pacifico, Lobster, Cookie, Parisienne, Abril Fatface, Yeseva One, Anton, Bebas Neue,
+  Righteous, Titan One, Bubblegum Sans, Alfa Slab One, Leckerli One, Grand Hotel,
+  Oleo Script, Kaushan Script, Shrikhand, Chango, Bowlby One
+
+Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
+  Chewy
+
+Fonte nova não precisa entrar nesta pasta: o admin envia o arquivo TTF em
+Personalizados > Fontes e ele fica guardado no MinIO.

@@ -1,1 +1,105 @@
-# vortex
+# Vórtex 3D
+
+Loja de impressão 3D: site (`apps/web`), API (`apps/api`) e tipos em comum (`packages/shared`).
+
+## Rodar no computador
+
+Na raiz do projeto, uma vez:
+
+```bash
+pnpm install
+docker compose up -d postgres minio
+pnpm --filter @vortex/shared build
+```
+
+Postgres sobe na 5433 e o MinIO na 9010. Depois, a API (porta 3333) num terminal:
+
+```bash
+set -a && source .env && set +a
+cd apps/api
+DATABASE_URL="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5433/$POSTGRES_DB" TZ=UTC pnpm dev
+```
+
+E o site (porta 5173) em outro:
+
+```bash
+cd apps/web
+pnpm dev
+```
+
+A API lê as variáveis do ambiente, não do `.env` da raiz; por isso o `source .env` antes. O
+`DATABASE_URL` vai montado na linha de comando para apontar sempre para o Postgres local, seja
+qual for o valor gravado no `.env`. A API aplica as migrations sozinha ao subir. Para criar o
+usuário admin: `pnpm seed`, com as mesmas variáveis.
+
+## Estúdio 3D
+
+Ferramenta do admin para gerar arquivo de impressão (`.3mf`). Só quem entra como admin vê.
+
+- `/personalizados`: lista de modelos. Cada um abre a bancada.
+- `/personalizados/<slug>`: a **bancada**, com a peça em 3D e os ajustes de impressão em
+  milímetros. O botão Baixar .3mf entrega um projeto do Bambu Studio: cada objeto deitado, de
+  frente para cima, distribuído nas placas, com um filamento por cor e a impressora da mesa
+  escolhida (180 mm, A1 mini; 256 mm, A1). Abre sem perguntar cor nem filamento.
+- Botão "Criar seu design": o **editor**, uma mesa 2D (180 ou 256 mm) com texto (reto ou em arco), imagem (PNG,
+  JPG ou SVG), QR code, ícones, formas, balde, régua, camadas, borda do desenho, aviso de linha
+  fina e modelos prontos. "Usar no modelo" devolve o desenho para a bancada.
+  Na letra grande e no letreiro recortado, a faixa "Corte da base" apara a peça embaixo para ela
+  ficar em pé: arraste na mesa ou use o ajuste em milímetros. A bancada avisa quando a letra
+  grande encosta pouco na mesa ou tende a tombar.
+- `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
+
+São 119 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
+confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
+"Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
+
+- `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
+- `design.ts`: o desenho que o editor produz. `trace.ts`: separa PNG/JPG em cores chapadas e
+  contorna cada uma; `ImportImageDialog.tsx` é a tela onde isso é ajustado.
+- `models.ts` e os `models-*.ts` (`tools`, `goods`, `keychains`, `xmas`, `more`, `letters`, `screw`, `gifts`, `craft`, `mug`, `giftbox`): os tipos de peça;
+  `model-kit.ts`, o que eles têm em comum. Cada um devolve fatias (uma região e o intervalo de altura).
+  Fatia tem cor "a" ou "b" (as duas da bancada) ou uma cor fixa, vinda de imagem importada.
+- `packages/shared/src/qr-content.ts`: o conteúdo do QR code de Pix, Wi-Fi e WhatsApp, com testes.
+- `DesignEditor.tsx`: o editor, dono da aparência (estilos, estampa, cores, posição do nome).
+  `StudioPage.tsx`: a bancada, só com as medidas de impressão e as cores.
+- `FontPicker.tsx`: a janela "Escolha uma fonte" (prévia, busca, categorias e favoritas).
+  `font-library.ts`: as 256 fontes livres que vão com o site, em `public/fonts/biblioteca`.
+  Fonte enviada em Personalizados > Fontes aparece na seção "Enviadas por você".
+- `patterns.ts`: as estampas. `looks.ts`: os estilos prontos (cores, estampa e fonte) e o estilo com
+  que cada modelo abre.
+- `apps/web/src/lib/bambu-project.ts`: impressora, filamentos, placas e torre de limpeza do projeto.
+- `catalog.ts`: os grupos da lista de modelos e em quais cada tipo de peça aparece.
+- `apps/web/src/assets/capas`: a imagem de cada modelo na lista, feita no Blender com a própria peça. Como refazer: `tools/capas`.
+- `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
+- `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.
+  Fatia com `hole` vira parte negativa no arquivo: é assim que os conectores (pinos na base e no aro, furos
+  no corpo) ficam abertos. `print` num objeto leva ajustes só dele, como a camada de 0,28 mm do corpo da caixa.
+- `crests.ts` e `TeamPicker.tsx`: os times da caneca e da caixa. `crests-clubs.json` tem o escudo dos 20
+  clubes em contornos, usado com a licença que o dono do site informou ter; os temas usam um genérico.
+  Imagem enviada (Ctrl+V, um arquivo ou vários com o nome do time) troca o escudo e fica no navegador (IndexedDB).
+
+Tipo de peça novo é uma entrada em `models.ts`, um valor em `PREVIEW_TEMPLATES` e os grupos em `catalog.ts`. O projeto em
+andamento de cada modelo e os desenhos salvos ficam no navegador (localStorage), não no banco.
+
+A migration `Personalization` cria 12 fontes, 10 cores e 6 modelos; a `StringArtProduct`, o da
+moldura com fios; a `StudioCatalog` e a
+`StudioCatalogTwo`, mais 21; a `StudioCatalogThree`, os 39 de chaveiros, Natal, festa e placas; a
+`StudioCatalogFour`, os 50 de letras, peças de rosca, presentes e artesanato. Fonte nova: envie o TTF ou OTF na aba Fontes do cadastro.
+
+As tabelas ainda têm colunas de quando os produtos eram encomendados pelo site (tamanhos,
+preços, `personalized_orders`, `store_settings.whatsapp_number`). O estúdio não usa nenhuma.
+
+Para conferir um arquivo sem abrir a tela do fatiador:
+
+```bash
+flatpak run --filesystem="$PWD" com.bambulab.BambuStudio --info "$PWD/arquivo.3mf"
+```
+
+## Deploy
+
+Push na `main` dispara o workflow `Deploy`: copia o projeto para o servidor, constrói as imagens,
+roda as migrations e só então troca os containers. Não há passo manual para o estúdio: as
+tabelas e os dados iniciais entram pelas migrations, e as fontes vão dentro da imagem do site.
+
+Em servidor novo, o `.env.production` precisa existir na pasta do projeto antes do primeiro deploy
+(modelo em `.env.example`).

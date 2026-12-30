@@ -3205,3 +3205,363 @@ footer {
     font-size: 1rem;
   }
 }
+
+/* ESTÚDIO: lista de modelos e cadastro no admin. A bancada e o editor têm folha própria (studio/studio.css). */
+.pz-showcase {
+  padding-top: 3rem;
+}
+.pz-empty {
+  color: var(--text-muted);
+  text-align: center;
+  padding: 3rem 1rem;
+  line-height: 1.7;
+}
+.pz-empty a {
+  color: var(--purple-light);
+}
+
+/* Lista de modelos: fileiras que correm de lado e a grade do "Ver mais". */
+.pz-wide {
+  max-width: 1680px;
+  margin: 0 auto;
+}
+.pz-head {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+.pz-search {
+  display: block;
+  width: min(100%, 560px);
+  margin: 0 auto 2.5rem;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 14px;
+  padding: 0.95rem 1.3rem;
+  font-size: 1rem;
+  font-family: "Inter", sans-serif;
+}
+.pz-search:focus-visible {
+  outline: 2px solid var(--purple-light);
+  outline-offset: 2px;
+}
+.pz-shelf {
+  margin-bottom: 2.4rem;
+}
+.pz-shelf-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+.pz-shelf-head h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.pz-more {
+  color: var(--purple-light);
+  text-decoration: none;
+  font-size: 0.92rem;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-right: 0.3rem;
+}
+.pz-more:hover {
+  text-decoration: underline;
+}
+.pz-arrow {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.pz-arrow:hover:not(:disabled) {
+  background: var(--purple);
+  border-color: var(--purple);
+}
+.pz-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.pz-track {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  /* Folga para o card subir e o contorno de foco aparecer sem corte. */
+  padding: 6px 4px 8px;
+  margin: 0 -4px;
+  scroll-padding: 4px;
+}
+.pz-track::-webkit-scrollbar {
+  display: none;
+}
+.pz-track .pz-tile {
+  flex: 0 0 212px;
+  scroll-snap-align: start;
+}
+.pz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 1.6rem 1rem;
+}
+.pz-tile {
+  display: block;
+  min-width: 0;
+  text-decoration: none;
+  border-radius: 14px;
+}
+.pz-tile:focus-visible,
+.pz-more:focus-visible,
+.pz-arrow:focus-visible {
+  outline: 2px solid var(--purple-light);
+  outline-offset: 2px;
+}
+.pz-tile-img {
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #f6f7fc, #d9deec);
+  transition: 0.2s;
+}
+.pz-tile:hover .pz-tile-img {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 2px var(--purple), 0 10px 26px rgba(108, 59, 255, 0.3);
+}
+.pz-tile-img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pz-tile-piece {
+  height: 100%;
+  padding: 0.8rem;
+}
+.pz-tile-name {
+  margin-top: 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.pz-tile-sub {
+  margin-top: 0.15rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.pz-groups {
+  justify-content: center;
+  max-width: 1100px;
+  margin: 0 auto 1.8rem;
+}
+.pz-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+.pz-count a {
+  color: var(--purple-light);
+  text-decoration: none;
+}
+@media (max-width: 768px) {
+  .pz-track .pz-tile {
+    flex-basis: 156px;
+  }
+  .pz-grid {
+    grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  }
+  .pz-arrow {
+    display: none;
+  }
+  /* No celular os filtros ocupariam meia tela: correm de lado, como as fileiras. */
+  .pz-chips.pz-groups {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -2rem 1.4rem;
+    padding: 3px 2rem;
+  }
+  .pz-groups .pz-chip {
+    flex: none;
+  }
+}
+
+/* Bolinha de cor e amostra de fonte, usadas no cadastro de modelos do estúdio. */
+.pz-swatch {
+  position: relative;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.pz-swatch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.pz-swatch-metallic::after {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.65), transparent 45%, rgba(0, 0, 0, 0.28));
+}
+.pz-swatch-translucent::after {
+  background: repeating-conic-gradient(rgba(0, 0, 0, 0.14) 0 25%, transparent 0 50%) 0 0 / 10px 10px;
+}
+.pz-font-sample {
+  font-size: 1.35rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pz-chip:focus-visible {
+  outline: 2px solid var(--purple-light);
+  outline-offset: 2px;
+}
+
+/* Cadastro dos modelos do estúdio, no admin */
+.pz-tab-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.pz-tab-head p {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  max-width: 62ch;
+}
+.pz-color-name,
+.pz-product-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.pz-product-cell img,
+.pz-thumb-empty {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--bg3);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.pz-color-input {
+  display: flex;
+  gap: 0.5rem;
+}
+.pz-color-input input[type="color"] {
+  width: 52px;
+  padding: 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.pz-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  cursor: pointer;
+  padding: 0.6rem 0;
+}
+.pz-upload-preview {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 0.5rem;
+}
+.pz-form-block {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+  margin: 1rem 0;
+}
+.pz-form-block h3 {
+  font-size: 0.95rem;
+  margin-bottom: 0.25rem;
+}
+.pz-form-block > p {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  margin-bottom: 0.75rem;
+}
+.pz-block-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+.pz-block-title h3 {
+  margin-bottom: 0;
+}
+.pz-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px auto;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  align-items: center;
+}
+.pz-row-text {
+  grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr) auto;
+}
+.pz-row .action-btn {
+  margin-right: 0;
+  padding: 0.6rem 0.75rem;
+}
+.pz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.pz-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: 0.2s;
+}
+.pz-chip.active {
+  border-color: var(--purple);
+  background: rgba(108, 59, 255, 0.18);
+  color: var(--text);
+}
+
+@media (max-width: 768px) {
+  .pz-row,
+  .pz-row-text {
+    grid-template-columns: minmax(0, 1fr) 84px auto;
+  }
+  .pz-row-text input:nth-child(3) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
