@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import type { DashboardStatsDTO } from "@vortex/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AccountAccessDTO, DashboardStatsDTO } from "@vortex/shared";
 import { api } from "../lib/api-client";
 import { useIsAdmin } from "../state/auth-store";
 
@@ -33,5 +33,29 @@ export function useAdminCustomers() {
       return data;
     },
     enabled: isAdmin,
+  });
+}
+
+const ACCESS_KEY = ["admin", "access"];
+
+export function useAccountAccess() {
+  const isAdmin = useIsAdmin();
+  return useQuery({
+    queryKey: ACCESS_KEY,
+    queryFn: async () => (await api.get<AccountAccessDTO[]>("/admin/access")).data,
+    enabled: isAdmin,
+  });
+}
+
+export type AccessChange = "grant-panel" | "revoke-panel" | "admin-to-panel";
+
+export function useChangeAccess() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, change }: { id: string; change: AccessChange }) => {
+      if (change === "grant-panel") return api.post(`/admin/access/${id}/panel`);
+      return api.delete(`/admin/access/${id}/${change === "revoke-panel" ? "panel" : "admin"}`);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin"] }),
   });
 }

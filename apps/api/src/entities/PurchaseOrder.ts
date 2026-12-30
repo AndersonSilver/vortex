@@ -11,9 +11,10 @@ import {
 import type { ExpensePaymentMethod, PurchaseOrderStatus } from "@vortex/shared";
 import { PurchaseOrderItem } from "./PurchaseOrderItem";
 import { Supplier } from "./Supplier";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "purchase_orders" })
-export class PurchaseOrder {
+export class PurchaseOrder extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { PersonalizationColorDTO, PersonalizationFontDTO } from "@vortex/shared";
 import { useToast } from "../components/Toast";
 import {
@@ -33,6 +33,7 @@ import {
   type Poly,
   type ShapeKind,
 } from "./geometry";
+import { FIGURES, FIGURE_THEMES, type FigureTheme } from "./figures";
 import { ICONS } from "./icons";
 import { buildPiece, flatSlabs, hexOf, type Params, type StudioModel } from "./models";
 import { LOOKS, lookParams, restyle } from "./looks";
@@ -115,7 +116,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   const [showGrid, setShowGrid] = useState(true);
   const [bedColor, setBedColor] = useState(BED_COLORS[0]);
   const [showThin, setShowThin] = useState(true);
-  const [popover, setPopover] = useState<"shapes" | "icons" | "bed" | null>(null);
+  const [popover, setPopover] = useState<"shapes" | "icons" | "figures" | "bed" | null>(null);
   const [tab, setTab] = useState<Tab>(model.styled ? "looks" : "presets");
   const [saved, setSaved] = useState<SavedDesign[]>(loadSavedDesigns);
   const [busy, setBusy] = useState(false);
@@ -513,6 +514,9 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
       case "icon":
         key = `i|${object.icon}`;
         break;
+      case "figure":
+        key = `f|${object.figure}`;
+        break;
       case "qr":
         key = `q|${object.id}|${object.text}`;
         break;
@@ -630,7 +634,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
 
   const tabs = (Object.keys(TAB_LABELS) as Tab[]).filter((key) => model.styled || (key !== "looks" && key !== "pattern"));
   const fields = model.groups.flatMap((group) => group.fields);
-  const tabFields = tab === "pattern" ? fields.filter(isDesignField) : tab === "colors" ? fields.filter((field) => field.kind === "color" || field.kind === "palettes") : [];
+  const tabFields = tab === "pattern" ? fields.filter(isDesignField) : tab === "colors" ? fields.filter((field) => field.kind === "color" || field.kind === "palettes" || field.kind === "skin" || field.kind === "seam") : [];
 
   const gridLines = [];
   if (showGrid) {
@@ -808,6 +812,9 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
           <button type="button" className={popover === "icons" ? "active" : ""} onClick={() => setPopover(popover === "icons" ? null : "icons")}>
             <span aria-hidden="true">✦</span>Ícones
           </button>
+          <button type="button" className={popover === "figures" ? "active" : ""} onClick={() => setPopover(popover === "figures" ? null : "figures")}>
+            <span aria-hidden="true">🦁</span>Figuras
+          </button>
           <button type="button" className={popover === "shapes" ? "active" : ""} onClick={() => setPopover(popover === "shapes" ? null : "shapes")}>
             <span aria-hidden="true">◍</span>Formas
           </button>
@@ -866,6 +873,28 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
                     <path fillRule="evenodd" transform="scale(1,-1)" d={pathOf({ kind: "icon", icon: icon.key } as DesignObject)} />
                   </svg>
                 </button>
+              ))}
+            </div>
+          )}
+          {popover === "figures" && (
+            <div className="st-popover">
+              {(Object.keys(FIGURE_THEMES) as FigureTheme[]).map((theme) => (
+                <Fragment key={theme}>
+                  <h4>{FIGURE_THEMES[theme]}</h4>
+                  {FIGURES.filter((figure) => figure.theme === theme).map((figure) => (
+                    <button
+                      key={figure.key}
+                      type="button"
+                      title={figure.label}
+                      aria-label={figure.label}
+                      onClick={() => addObject({ id: newId(), kind: "figure", figure: figure.key, x: 0, y: 0, rotation: 0, size: Math.round(Math.min(bed * 0.25, design.format.size * 0.6)) })}
+                    >
+                      <svg viewBox="-0.6 -0.75 1.2 1.5">
+                        <path fillRule="evenodd" transform="scale(1,-1)" d={pathOf({ kind: "figure", figure: figure.key } as DesignObject)} />
+                      </svg>
+                    </button>
+                  ))}
+                </Fragment>
               ))}
             </div>
           )}

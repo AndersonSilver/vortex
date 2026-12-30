@@ -2,6 +2,7 @@ import type { PersonalizationColorDTO } from "@vortex/shared";
 import type { Field, Params, StudioModel } from "./models";
 import { MmSlider } from "./parts";
 import { PatternPicker } from "./PatternPicker";
+import { SeamPicker, SkinPicker } from "./SkinPicker";
 import { TeamPicker } from "./TeamPicker";
 import type { Crest } from "./crests";
 
@@ -9,7 +10,7 @@ import type { Crest } from "./crests";
 const DESIGN_FIELDS = new Set(["pattern", "patternScale", "colorP", "frame"]);
 export const isDesignField = (field: Field) => DESIGN_FIELDS.has(field.key);
 /** O que um estilo ou um desenho salvo leva junto: a aparência, sem as medidas. */
-export const STYLE_KEYS = ["colorA", "colorB", "colorC", "colorD", "colorE", "colorP", "pattern", "patternScale", "patternTile", "frame", "team"];
+export const STYLE_KEYS = ["colorA", "colorB", "colorC", "colorD", "colorE", "colorP", "pattern", "patternScale", "patternTile", "frame", "team", "skinUpper", "skinLower", "skinSeam", "skinTrim"];
 
 /** Um ajuste do modelo, com o controle que lhe cabe. Serve à bancada e ao editor. */
 export function ParamField({
@@ -53,6 +54,14 @@ export function ParamField({
     );
   }
   if (field.kind === "palettes") return <TeamPicker field={field} params={params} onPick={(changes, crest, force) => onTeam?.(changes, crest, force)} />;
+  if (field.kind === "skin") {
+    return (
+      <SkinPicker label={field.label} hint={field.hint} options={field.options} value={String(params[field.key])} color={String(params[field.on])} scale={field.scale} onChange={(key) => onChange({ [field.key]: key })} />
+    );
+  }
+  if (field.kind === "seam") {
+    return <SeamPicker label={field.label} hint={field.hint} value={String(params[field.key])} above={String(params.colorA)} below={String(params.colorC)} onChange={(key) => onChange({ [field.key]: key })} />;
+  }
   if (field.kind === "toggle") {
     return (
       <div>

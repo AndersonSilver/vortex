@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
+import { scopedQueryHash } from "./lib/panel";
 import { ToastProvider } from "./components/Toast";
 import "./styles/global.css";
 
@@ -11,6 +12,7 @@ const queryClient = new QueryClient({
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
+      queryKeyHashFn: scopedQueryHash,
     },
   },
 });

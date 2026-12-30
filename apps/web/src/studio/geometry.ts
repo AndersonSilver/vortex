@@ -204,9 +204,20 @@ export function strokeLines(lines: Point[][], width: number): Poly[] {
  * até o que já está preso. Devolve só as pontes.
  */
 export function bridges(polys: Poly[], width: number): Poly[] {
-  // Pedaço grande tem milhares de pontos; umas centenas bastam para achar o trecho mais próximo.
-  const thin = (ring: Ring) => ring.filter((_, i) => i % Math.max(1, Math.floor(ring.length / 160)) === 0);
-  const rest = [...polys].sort((a, b) => area([b]) - area([a])).map((poly) => thin(poly.outer));
+  // Pontos a espaços iguais: reta comprida só tem vértice nas pontas e a ponte sairia torta. As
+  // bordas de dentro contam, senão o que está num vão se liga ao que está longe, do lado de fora.
+  const even = (ring: Ring): Point[] => {
+    const length = ring.reduce((sum, [x, y], i) => sum + Math.hypot(ring[(i + 1) % ring.length][0] - x, ring[(i + 1) % ring.length][1] - y), 0);
+    const step = Math.max(1.2, length / 250);
+    return ring.flatMap(([x, y], i) => {
+      const [nx, ny] = ring[(i + 1) % ring.length];
+      const parts = Math.max(1, Math.round(Math.hypot(nx - x, ny - y) / step));
+      return Array.from({ length: parts }, (_, k) => [x + ((nx - x) * k) / parts, y + ((ny - y) * k) / parts] as Point);
+    });
+  };
+  // Curva fina tem muito mais vértice do que precisa: fica um a cada tanto.
+  const thin = (points: Point[]) => points.filter((_, i) => i % Math.max(1, Math.floor(points.length / 260)) === 0);
+  const rest = [...polys].sort((a, b) => area([b]) - area([a])).map((poly) => [poly.outer, ...poly.holes].flatMap((ring) => thin(even(ring))));
   const held = [...(rest.shift() ?? [])];
   const nearest = rest.map(() => ({ gap: Infinity, from: [0, 0] as Point, to: [0, 0] as Point }));
   const compare = (points: Point[]) =>

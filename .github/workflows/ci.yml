@@ -9,6 +9,17 @@ on:
 jobs:
   typecheck:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vortex
+          POSTGRES_PASSWORD: vortex
+          POSTGRES_DB: vortex_test
+        ports:
+          - "5433:5432"
+        options: >-
+          --health-cmd "pg_isready -U vortex" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -35,3 +46,9 @@ jobs:
 
       - name: Typecheck web
         run: pnpm --filter @vortex/web typecheck
+
+      # Inclui a prova de que um painel não alcança os dados de outro.
+      - name: Test api
+        run: pnpm --filter @vortex/api test
+        env:
+          TEST_DATABASE_URL: postgres://vortex:vortex@localhost:5433/vortex_test

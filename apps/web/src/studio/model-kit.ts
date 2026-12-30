@@ -9,7 +9,8 @@
  * Toda peça é pensada para imprimir deitada, de frente para cima: z é a altura a partir da mesa
  * de impressão. Na prévia ela aparece em pé, como vai ficar na estante.
  */
-import { designRegion, designColors, formatOutline, newId, objectOutline, type Design, type DesignObject } from "./design";
+import { designRegion, designColors, formatOutline, newId, solidOutline, type Design, type DesignObject } from "./design";
+import { figureLines } from "./figures";
 import {
   boundsOf,
   centerOfMassX,
@@ -72,6 +73,12 @@ export interface Slab {
    * arquivo; sem ele, uma mais leve, para a prévia.
    */
   shell?: (fine: boolean) => Shell;
+  /** Malha que demora: resolve quando a do arquivo está pronta. Quem baixa espera por ela. */
+  ready?: () => Promise<void>;
+  /** A malha boa ainda não veio: a tela espera por ela em vez de mostrar um esboço. */
+  pending?: () => boolean;
+  /** Encomenda a malha para a tela, no lugar do que ela tiver pedido antes. */
+  order?: () => void;
   /** Impresso de cabeça para baixo: a fatia, montada em pé, gira meia volta e o topo, nesta altura, vai para a mesa. */
   flip?: number;
   /** Fatia em pé, colada numa parede: o y da região vira altura e o z sai da parede, que fica a `distance` do centro e olha para a frente girada de `turn` graus. */
@@ -152,6 +159,10 @@ export type Field =
   | { kind: "toggle"; key: string; label: string; hint?: string }
   | { kind: "color"; key: ColorKey; label: string; hint: string; when?: (params: Params) => boolean }
   | { kind: "pattern"; key: "pattern"; label: string }
+  /** Textura em relevo da parede. `on` é a cor em que a amostra aparece. */
+  | { kind: "skin"; key: string; label: string; hint?: string; on: ColorKey; scale: number; options: { key: string; label: string; relief: (x: number, z: number) => number }[] }
+  /** Desenho do encontro das duas partes da caneca. */
+  | { kind: "seam"; key: string; label: string; hint?: string }
   /** Times e temas. Escolher um troca as cores, que continuam livres, e o escudo do desenho. */
   | { kind: "palettes"; key: string; label: string; hint?: string; options: { label: string; colors: Partial<Record<ColorKey, string>>; crest: CrestRecipe }[] };
 
@@ -221,6 +232,7 @@ export const textAt = (font: { url: string; name: string }, text: string, x: num
   ...extra,
 });
 export const iconAt = (icon: string, x: number, y: number, size: number, rotation = 0): DesignObject => ({ id: newId(), kind: "icon", icon, x, y, rotation, size });
+export const figureAt = (figure: string, x: number, y: number, size: number, rotation = 0): DesignObject => ({ id: newId(), kind: "figure", figure, x, y, rotation, size });
 /** Campo de medida, na forma curta. */
 export const field = (key: string, label: string, range: [number, number, number], hint?: string, more: { unit?: string; when?: (params: Params) => boolean } = {}): Field => ({
   kind: "mm",
@@ -394,12 +406,16 @@ export const fillHoles = (polys: Poly[]): Poly[] => polys.map((poly) => ({ outer
 export const stroke = (polys: Poly[], width: number): Poly[] =>
   subtract(offset(polys, width / 2), offset(polys, -width / 2));
 
+/** As linhas de uma figura na mesa, com `width` mm de largura seja qual for o tamanho dela. */
+const linesOf = (object: DesignObject & { kind: "figure" }, width: number): Poly[] =>
+  transform(figureLines(object.figure, width / object.size), object.size, object.rotation, object.x, object.y);
+
 /**
  * O desenho em linhas: o contorno de cada objeto, inclusive onde um passa sobre o outro, mais a
  * divisa entre as cores de uma imagem importada.
  */
 export function lineArt(design: Design, drawn: Poly[], width: number): Poly[] {
-  const lines = design.objects.flatMap((object) => stroke(intersect(objectOutline(object), drawn), width));
+  const lines = design.objects.flatMap((object) => (object.kind === "figure" ? intersect(linesOf(object, width), offset(drawn, width / 2)) : stroke(intersect(solidOutline(object), drawn), width)));
   for (const { region } of designColors(design)) lines.push(...stroke(intersect(region, drawn), width));
   return offset(lines, 0);
 }
@@ -412,10 +428,10 @@ export function visibleLines(design: Design, within: Poly[], width: number): Pol
   let covered: Poly[] = [];
   const lines: Poly[] = [];
   for (const object of [...design.objects].reverse()) {
-    const own = intersect(objectOutline(object), within);
+    const own = intersect(solidOutline(object), within);
     if (!own.length) continue;
     const inner = object.kind === "image" ? designColors({ ...design, objects: [object] }).flatMap(({ region }) => stroke(intersect(region, within), width)) : [];
-    const drawn = object.kind === "text" ? own : [...stroke(own, width), ...inner];
+    const drawn = object.kind === "text" ? own : object.kind === "figure" ? [...intersect(linesOf(object, width), offset(within, width / 2)), ...stroke(own, width)] : [...stroke(own, width), ...inner];
     lines.push(...subtract(offset(drawn, 0), covered));
     covered = unite(covered, object.kind === "text" ? offset(own, width) : offset(own, -width / 2));
   }

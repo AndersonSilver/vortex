@@ -99,6 +99,18 @@ export interface UserDTO {
   role: UserRole;
   /** Loja consignada a que o usuário pertence; só existe quando role = "consignado". */
   consignmentStoreId: string | null;
+  /** Tem painel próprio liberado pelo admin. */
+  panelAccess: boolean;
+  createdAt: string;
+}
+
+/** Linha da tela Acessos: quem tem conta e o que pode abrir. */
+export interface AccountAccessDTO {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  panelEnabledAt: string | null;
   createdAt: string;
 }
 

@@ -2,7 +2,7 @@
  * Presentes, quadros e papelaria: peças com tule, vitral, camadas, arte com fios, colorir em duas
  * partes, imagem em peças de encaixe, letreiros de parede e chaveiros de rosa.
  */
-import { designRegion, formatOutline, letterOutlines, newId, objectOutline, qrToPolys, type Design, type DesignObject } from "./design";
+import { designRegion, formatOutline, letterOutlines, newId, objectOutline, qrToPolys, solidRegion, type Design, type DesignObject } from "./design";
 import { area, boundsOf, bridges, intersect, normalize, offset, rect, shape, strokeLines, subtract, transform, union, unite, type Bounds, type Point, type Poly } from "./geometry";
 import {
   balanceWarnings,
@@ -598,7 +598,7 @@ export const coloringTwo: StudioModel = {
     const line = num(params, "lineDepth");
     const rim = num(params, "rim");
     const seat = offset(outline, -rim - num(params, "clearance"));
-    const drawn = intersect(designRegion(design), seat);
+    const drawn = intersect(solidRegion(design), seat);
     const frame = subtract(seat, offset(seat, -num(params, "frame")));
     const lines = unite(intersect(visibleLines(design, drawn, width), seat), frame);
     const links = intersect(bridges(lines, width), seat);
@@ -637,9 +637,9 @@ export const coloringSunken: StudioModel = {
   build(design, params) {
     const outline = formatOutline(design);
     const width = num(params, "lineWidth");
-    const drawn = intersect(designRegion(design), offset(outline, -3));
+    const drawn = intersect(solidRegion(design), offset(outline, -3));
     // Texto sobre um desenho fica em relevo no meio do rebaixo; sozinho na placa, é ele que afunda.
-    const shapes = designRegion({ ...design, objects: design.objects.filter((object) => !isText(object)) });
+    const shapes = solidRegion({ ...design, objects: design.objects.filter((object) => !isText(object)) });
     const words = subtract(designRegion(only(design, isText)), offset(shapes, 0.4));
     const wells = unite(subtract(drawn, visibleLines(design, drawn, width)), intersect(words, drawn));
     const ringWell = on(params, "ring") ? subtract(offset(outline, -1.8), offset(outline, -2.8)) : [];

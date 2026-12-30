@@ -72,5 +72,141 @@
  "letra-luminaria": {
   "tema": "escuro",
   "acende": true
+ },
+ "safari-para-colorir": {
+  "tema": "casa",
+  "papel": "#c9b48a",
+  "zoom": 0.84
+ },
+ "dinossauros-para-colorir": {
+  "tema": "casa",
+  "papel": "#e8c9a0",
+  "zoom": 0.84
+ },
+ "fazendinha-para-colorir": {
+  "tema": "casa",
+  "papel": "#8fb08a",
+  "zoom": 0.84
+ },
+ "fundo-do-mar-para-colorir": {
+  "tema": "casa",
+  "papel": "#4f8fb0",
+  "zoom": 0.84
+ },
+ "frutinhas-para-colorir": {
+  "tema": "casa",
+  "papel": "#e8a9a0",
+  "zoom": 0.84
+ },
+ "espaco-para-colorir": {
+  "tema": "casa",
+  "papel": "#2b3a6a",
+  "zoom": 0.84
+ },
+ "veiculos-para-colorir": {
+  "tema": "casa",
+  "papel": "#7f9db5",
+  "zoom": 0.84
+ },
+ "reino-encantado-para-colorir": {
+  "tema": "casa",
+  "papel": "#a58fc9",
+  "zoom": 0.84
+ },
+ "mandala-para-colorir": {
+  "tema": "casa",
+  "papel": "#3f6f68",
+  "zoom": 0.84
+ },
+ "nome-para-colorir": {
+  "tema": "festa",
+  "zoom": 0.84
+ },
+ "vila-a-noite-para-colorir": {
+  "tema": "casa",
+  "papel": "#3f6f68",
+  "zoom": 0.84
+ },
+ "cesta-de-pascoa-para-colorir": {
+  "tema": "casa",
+  "papel": "#3f6f68",
+  "zoom": 0.84
+ },
+ "tabuleiro-de-encaixe-para-pintar": {
+  "tema": "casa",
+  "papel": "#3f6f68",
+  "zoom": 0.84
+ },
+ "quebra-cabeca-para-colorir": {
+  "tema": "casa",
+  "papel": "#3f6f68",
+  "zoom": 0.84
+ },
+ "carimbo-circular-de-imagem": {
+  "tema": "trabalho",
+  "zoom": 0.86
+ },
+ "vaso-nautilo": {
+  "tema": "casa"
+ },
+ "vaso-dunas": {
+  "tema": "casa"
+ },
+ "vaso-alcachofra": {
+  "tema": "casa"
+ },
+ "vaso-tartaruga": {
+  "tema": "casa"
+ },
+ "vaso-elefante": {
+  "tema": "casa"
+ },
+ "vaso-capivara": {
+  "tema": "casa"
+ },
+ "vaso-cadeado": {
+  "tema": "casa"
+ },
+ "vaso-babado": {
+  "tema": "escuro"
+ },
+ "vaso-seixos": {
+  "tema": "escuro"
+ },
+ "vaso-bule": {
+  "tema": "escuro"
+ },
+ "vaso-escafandro": {
+  "tema": "escuro"
+ },
+ "vaso-cobra": {
+  "tema": "escuro"
+ },
+ "vaso-camera": {
+  "tema": "escuro"
+ },
+ "vaso-basalto": {
+  "tema": "escuro"
+ },
+ "vaso-robo": {
+  "tema": "trabalho"
+ },
+ "vaso-castelo": {
+  "tema": "trabalho"
+ },
+ "vaso-rocha-partida": {
+  "tema": "trabalho"
+ },
+ "vaso-coruja": {
+  "tema": "trabalho"
+ },
+ "vaso-baleia": {
+  "tema": "trabalho"
+ },
+ "vaso-abacaxi": {
+  "tema": "festa"
+ },
+ "vaso-gato": {
+  "tema": "festa"
  }
 }

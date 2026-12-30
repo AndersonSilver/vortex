@@ -1,5 +1,6 @@
 /**
- * Caneca com alça para copo de inox: corpo furadinho em cima, tecido dobrado embaixo, aro e base.
+ * Caneca com alça para copo de inox: corpo em cima, tecido dobrado ou textura embaixo, aro e base.
+ * As texturas vêm do skins.ts.
  *
  * As outras peças do estúdio são fatias de altura constante. Esta não: a superfície muda ponto a
  * ponto. Cada peça é uma pilha de anéis fechados, todos com o mesmo número de pontos, costurados um
@@ -7,12 +8,15 @@
  *
  * Eixo do copo em z, mesa em z = 0, alça para o lado de +y (ângulo zero). Tudo em mm.
  */
+import { AROUND, seamOf, skinOf, trimOf, type Relief } from "./skins";
 
 export interface Shell {
   /** x, y, z de cada ponto, em sequência. */
-  points: number[];
+  points: ArrayLike<number>;
   /** Três índices por triângulo, com a face para fora. */
-  faces: number[];
+  faces: ArrayLike<number>;
+  /** Para onde a superfície olha em cada ponto, quando se sabe; senão sai da média das faces. */
+  normals?: Float32Array;
 }
 
 type P3 = [number, number, number];
@@ -120,23 +124,25 @@ const DEG = Math.PI / 180;
 /** Onde o tecido desce até o ponto mais baixo, dos dois lados. */
 const DIP = 105 * DEG;
 
-/** Altura em que o tecido termina e começa o corpo furadinho. */
-export function seam(theta: number): number {
-  const side = Math.abs(wrap(theta));
-  return side < DIP ? 45 + 38 * ((1 + Math.cos((side / DIP) * Math.PI)) / 2) ** 0.92 : 45 + 21 * ((1 - Math.cos(((side - DIP) / (Math.PI - DIP)) * Math.PI)) / 2);
+/** O acabamento da caneca, em chaves do skins.ts. */
+export interface Finish {
+  upper: string;
+  /** Textura da parte de baixo, ou `cloth` para o tecido dobrado. */
+  lower: string;
+  seam: string;
+  trim: string;
 }
+export const FINISH: Finish = { upper: "holes", lower: "cloth", seam: "drop", trim: "knurl" };
+
+type Seam = (theta: number) => number;
+/** Onde o ponto fica na parede aberta em que as texturas são medidas. */
+const along = (theta: number) => (theta / TAU) * AROUND;
 
 const upperProfile = curve([[40, 43.9], [58, 44], [70, 44.1], [82, 44.8], [94, 45.2], [106, 45.5], [118, 46], [130, 46.9], [139.2, 47.3]]);
 const lowerProfile = curve([[18.8, 47.3], [21, 47.6], [25.4, 46.9], [28.4, 44.6], [33, 42.7], [44, 42.7], [60, 43], [80, 43.9], [90, 44.4]]);
 
 /** Dobra de tecido: sobe de repente de um lado e desce devagar do outro. */
 const pleat = (x: number, sharp = 0.42) => Math.exp(-0.5 * (x < 0 ? x / sharp : x) ** 2);
-
-/** Losangos em relevo da faixa de baixo e do aro. */
-function knurl(theta: number, z: number, count: number, height: number): number {
-  const [a, b] = [theta * count + (z * TAU) / height, theta * count - (z * TAU) / height];
-  return Math.min(Math.abs(Math.sin(a / 2)), Math.abs(Math.sin(b / 2)));
-}
 
 /** A parede sobe em volta do pé da alça, para um nascer do outro em vez de só se encostarem. */
 function rootSwell(dx: number, dz: number, wide: number, tall: number, size: number): number {
@@ -145,7 +151,7 @@ function rootSwell(dx: number, dz: number, wide: number, tall: number, size: num
 }
 
 /** Tecido: dobras que correm paralelas à barra, apertam nas laterais e abrem na frente e na alça. */
-function clothRadius(theta: number, z: number): number {
+function clothRadius(theta: number, z: number, seam: Seam, trim: Relief): number {
   const angle = wrap(theta);
   const side = Math.abs(angle);
   const top = seam(theta);
@@ -173,25 +179,34 @@ function clothRadius(theta: number, z: number): number {
   }
   fold *= smooth(0, 0.12, s) * (1 - smooth(0.86, 1, s));
 
-  // Barra: o tecido engrossa perto do fim e fica por cima do corpo furadinho.
+  // Barra: o tecido engrossa perto do fim e fica por cima do corpo.
   const hem = 0.55 * Math.exp(-0.5 * ((top - z - 1.3) / 0.8) ** 2) + 1.1 * (1 - smooth(1, 9, top - z));
-  const band = z < 27 ? 0.6 * (0.5 - knurl(theta, z, 104, 4.6)) * smooth(19.4, 20.4, z) * smooth(26.2, 25.2, z) : 0;
+  const band = z < 27 ? trim(along(theta), z) * smooth(19.4, 20.4, z) * smooth(26.2, 25.2, z) : 0;
   const cord = 0.55 * Math.exp(-0.5 * ((z - 27.2) / 0.55) ** 2);
   return lowerProfile(z) + fold + hem + band + cord + rootSwell(angle * 45, z - 38, 14, 11, 3.4) * smooth(27, 31, z);
 }
 
-const HOLE_COLUMNS = 62;
-const HOLE_ROW = 3.7;
+/** Parte de baixo sem tecido: a textura corre entre o cordão da barra e a emenda. */
+function plainRadius(theta: number, z: number, seam: Seam, trim: Relief, relief: Relief): number {
+  const below = seam(theta) - z;
+  const root = rootSwell(wrap(theta) * 45, z - 38, 14, 11, 3.4) * smooth(27, 31, z);
+  const texture = relief(along(theta), z) * smooth(29, 31.5, z) * smooth(1.6, 3.2, below) * (1 - smooth(0.4, 1.6, root));
+  const band = z < 27 ? trim(along(theta), z) * smooth(19.4, 20.4, z) * smooth(26.2, 25.2, z) : 0;
+  const cord = 0.55 * Math.exp(-0.5 * ((z - 27.2) / 0.55) ** 2);
+  // Beirada: um friso que cobre a emenda, como a barra do tecido.
+  const hem = 0.75 * smooth(3, 1.8, below) + 0.55 * (1 - smooth(2, 12, below));
+  return lowerProfile(z) + 0.9 * smooth(30, 40, z) + texture + band + cord + hem + root;
+}
 
-/** Corpo de cima: furinhos em quincôncio e as rugas onde o tecido repuxa, nas laterais. */
-function jerseyRadius(theta: number, z: number): number {
+/** Corpo de cima: a textura e, sobre o tecido, as rugas onde ele repuxa, nas laterais. */
+function upperRadius(theta: number, z: number, seam: Seam, relief: Relief, creased: boolean): number {
   const angle = wrap(theta);
   const side = Math.abs(angle);
   const above = z - seam(theta);
   const radius = upperProfile(z);
 
   let fold = 0;
-  const pull = smooth(48 * DEG, 100 * DEG, side) * (1 - smooth(138 * DEG, 166 * DEG, side));
+  const pull = !creased ? 0 : smooth(48 * DEG, 100 * DEG, side) * (1 - smooth(138 * DEG, 166 * DEG, side));
   const slant = (side - 118 * DEG) * 45;
   const twist = angle > 0 ? 0 : 1.7;
   for (const [at, size, width, tilt] of [[5.5, 2.1, 3.1, 0.34], [13.5, 2.5, 3.4, 0.5], [23, 1.8, 3.8, 0.66]]) {
@@ -199,14 +214,9 @@ function jerseyRadius(theta: number, z: number): number {
   }
   fold *= smooth(0, 4, above) * (1 - smooth(30, 44, above));
 
-  const row = Math.round((z - 40) / HOLE_ROW);
-  const shift = row % 2 ? 0.5 : 0;
-  const column = (theta / TAU) * HOLE_COLUMNS - shift;
-  const across = (column - Math.round(column)) * (TAU / HOLE_COLUMNS) * radius;
-  const distance = Math.hypot(across, (z - 40 - row * HOLE_ROW) * 0.8);
-  const holes = 0.95 * (1 - smooth(0.55, 1.15, distance)) * smooth(1.6, 3, above) * (1 - smooth(134, 135.5, z));
+  const texture = relief(along(theta), z) * smooth(1.6, 3, above) * (1 - smooth(134, 135.5, z));
   const root = rootSwell(angle * 46, z - 129.5, 15.5, 10, 3.6);
-  return radius + fold + root - holes * (1 - smooth(0.4, 1.6, root));
+  return radius + fold + root + texture * (1 - smooth(0.4, 1.6, root));
 }
 
 // ---- Alça ----
@@ -303,7 +313,8 @@ function pegRings(ring: P3[], depth: number, scale: number): P3[][] {
   return [small, small.map(([x, y, z]): P3 => [x, y, z + depth])];
 }
 
-function handleShells(step: number): { upper: Shell; lower: Shell } {
+/** `sleeve` veste a metade de baixo com a manga dobrada; sem ela, a alça tem apoio para os dedos. */
+function handleShells(step: number, sleeve: boolean): { upper: Shell; lower: Shell } {
   const sides = Math.round(84 / Math.max(step, 0.5) ** 0.5 / 4) * 4;
   const path = handlePath(step);
   const split = path.findIndex((station) => station.at > 40 && station.z < HANDLE_SPLIT);
@@ -321,6 +332,14 @@ function handleShells(step: number): { upper: Shell; lower: Shell } {
   const below = path.slice(split).map((station) => {
     const along = station.at - start;
     const calm = smooth(5, 13, along) * (1 - smooth(total - start - 14, total - start - 4, along));
+    if (!sleeve) {
+      return handleRing(station, sides, (phi) => {
+        const edge = Math.abs(wrap(phi));
+        const crease = 1.3 * pleat((edge - 0.98) / 0.26) - 0.9 * Math.exp(-0.5 * (edge / 0.4) ** 2);
+        const fingers = -1.1 * smooth(1.7, 2.7, edge) * (0.5 - 0.5 * Math.cos((TAU * (along - 6)) / 19)) * (1 - smooth(76, 84, along));
+        return (crease + fingers) * calm + 0.6 * (1 - smooth(1.2, 3, along));
+      });
+    }
     return handleRing(station, sides, (phi) => {
       const angle = wrap(phi);
       const inside = smooth(1.1, 2.5, Math.abs(angle));
@@ -364,7 +383,7 @@ function lathe(columns: number, rows: ((theta: number) => [number, number])[]): 
 const steps = (count: number) => Array.from({ length: count + 1 }, (_, i) => i / count);
 
 /** Meio da parede no encontro: ali fica o degrau que centra uma peça na outra. */
-const middle = (theta: number) => cavityRadius(seam(theta)) + 2.1;
+const middleOf = (seam: Seam) => (theta: number) => cavityRadius(seam(theta)) + 2.1;
 
 export interface MugPiece {
   name: string;
@@ -373,14 +392,21 @@ export interface MugPiece {
 }
 
 /** `detail` é o tamanho do triângulo em mm: 0,5 para imprimir, 0,9 para a prévia. */
-export function mugBody(detail = 0.5, pad: Pad = NO_PAD): { lower: MugPiece; upper: MugPiece } {
+export function mugBody(detail = 0.5, pad: Pad = NO_PAD, finish: Finish = FINISH): { lower: MugPiece; upper: MugPiece } {
   const columns = Math.round((TAU * 47) / detail / 2) * 2;
-  const handle = handleShells(Math.max(0.6, detail));
+  const cloth = finish.lower === "cloth";
+  const handle = handleShells(Math.max(0.6, detail), cloth);
+  const seam = seamOf(finish.seam);
+  const middle = middleOf(seam);
+  const trim = trimOf(finish.trim);
+  const [upper, lower] = [skinOf(finish.upper), skinOf(finish.lower).relief];
+  // As rugas de cima continuam as do tecido: só com ele, e só quando a emenda é a que cai dos lados.
+  const creased = Boolean(upper.fabric) && cloth && finish.seam === "drop";
 
   const lowerRows = [
-    ...steps(Math.round(42 / detail)).map((t) => (theta: number): [number, number] => {
+    ...steps(Math.round((cloth ? 42 : 52) / detail)).map((t) => (theta: number): [number, number] => {
       const z = mix(MUG.baseTop, seam(theta), t);
-      return [mix(clothRadius(theta, z), padRadius(z), pad(theta, z)), z];
+      return [mix(cloth ? clothRadius(theta, z, seam, trim) : plainRadius(theta, z, seam, trim, lower), padRadius(z), pad(theta, z)), z];
     }),
     (theta: number): [number, number] => [middle(theta), seam(theta)],
     (theta: number): [number, number] => [middle(theta), seam(theta) - LIP],
@@ -392,7 +418,7 @@ export function mugBody(detail = 0.5, pad: Pad = NO_PAD): { lower: MugPiece; upp
   const upperRows = [
     ...steps(Math.round(86 / detail)).map((t) => (theta: number): [number, number] => {
       const z = mix(seam(theta) + 0.05, MUG.bodyTop, t);
-      return [mix(jerseyRadius(theta, z), padRadius(z), pad(theta, z)), z];
+      return [mix(upperRadius(theta, z, seam, upper.relief, creased), padRadius(z), pad(theta, z)), z];
     }),
     ...steps(24).map((t) => (theta: number): [number, number] => {
       const z = mix(MUG.bodyTop, seam(theta) - LIP + 0.2, t);
@@ -410,15 +436,16 @@ export function mugBody(detail = 0.5, pad: Pad = NO_PAD): { lower: MugPiece; upp
 /** Faixa da base em que a frase corre: rebaixada, entre dois frisos. */
 export const BAND = { radius: 48.4, low: 2.8, high: 16.1 };
 
-/** O aro, com os mesmos losangos da barra do tecido, e a base com a faixa da frase. */
-export function mugEnds(detail = 0.5): { ring: MugPiece; base: MugPiece } {
+/** O aro, com o mesmo filete da barra de baixo, e a base com a faixa da frase. */
+export function mugEnds(detail = 0.5, finish: Finish = FINISH): { ring: MugPiece; base: MugPiece } {
   const columns = Math.round((TAU * 47) / detail / 2) * 2;
   const [low, high] = [MUG.bodyTop, MUG.height];
+  const trim = trimOf(finish.trim);
   const face = curve([[low, 47], [low + 1.2, MUG.ringRadius], [low + 2.4, 46.9], [high - 2.2, 46.8], [high - 1.1, 46.9], [high, 46.2]]);
   const ring = lathe(columns, [
     ...steps(Math.round(12.8 / detail)).map((t) => (theta: number): [number, number] => {
       const z = mix(low, high, t);
-      return [face(z) + 0.6 * (0.5 - knurl(theta, z, 104, 4.6)) * smooth(low + 2.4, low + 3.2, z) * smooth(high - 2.2, high - 3, z), z];
+      return [face(z) + trim(along(theta), z) * smooth(low + 2.4, low + 3.2, z) * smooth(high - 2.2, high - 3, z), z];
     }),
     (): [number, number] => [42.57, high],
     (): [number, number] => [42.57, low],

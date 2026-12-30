@@ -172,6 +172,20 @@ const DEFAULT_LOOK: Partial<Record<PreviewTemplate, string>> = {
   carrot_keychain: "safari",
   scratch_counter: "party",
   button_test: "sky",
+  overlap_keychain: "sky",
+  round_stamp: "sky",
+  coloring_safari: "party",
+  coloring_dinos: "party",
+  coloring_farm: "party",
+  coloring_sea: "party",
+  coloring_fruits: "party",
+  coloring_space: "party",
+  coloring_vehicles: "party",
+  coloring_kingdom: "party",
+  coloring_board: "party",
+  coloring_puzzle: "party",
+  coloring_village: "party",
+  coloring_easter: "party",
 };
 
 /** Os ajustes que o estilo muda neste modelo: só os que o modelo tem. */

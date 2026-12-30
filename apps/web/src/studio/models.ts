@@ -31,8 +31,27 @@ import {
   type StudioModel,
   NUMBER_FONT,
 } from "./model-kit";
+import {
+  coloringBoard,
+  coloringDinos,
+  coloringEaster,
+  coloringFarm,
+  coloringFruits,
+  coloringKingdom,
+  coloringMandala,
+  coloringName,
+  coloringPuzzle,
+  coloringSafari,
+  coloringSea,
+  coloringSpace,
+  coloringVehicles,
+  coloringVillage,
+} from "./models-coloring";
+import { sculptVersion } from "./sculptor";
 import { giftBox } from "./models-giftbox";
 import { mug } from "./models-mug";
+import { overlapKeychain, roundStamp } from "./models-overlap";
+import { VASE_MODELS } from "./models-vase";
 import {
   birthLetter,
   domeEjector,
@@ -873,6 +892,23 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   button_test: buttonTest,
   mug,
   gift_box: giftBox,
+  overlap_keychain: overlapKeychain,
+  round_stamp: roundStamp,
+  coloring_safari: coloringSafari,
+  coloring_dinos: coloringDinos,
+  coloring_farm: coloringFarm,
+  coloring_sea: coloringSea,
+  coloring_fruits: coloringFruits,
+  coloring_space: coloringSpace,
+  coloring_vehicles: coloringVehicles,
+  coloring_kingdom: coloringKingdom,
+  coloring_board: coloringBoard,
+  coloring_puzzle: coloringPuzzle,
+  coloring_mandala: coloringMandala,
+  coloring_name: coloringName,
+  coloring_village: coloringVillage,
+  coloring_easter: coloringEaster,
+  ...VASE_MODELS,
 };
 
 /** Tamanho da peça principal deitada na mesa, em mm. */
@@ -899,7 +935,7 @@ export function pieceSize(built: Built): { width: number; height: number; depth:
 export const flatSlabs = (built: Built | null): Slab[] =>
   [...(built?.flat ?? built?.objects[0]?.slabs ?? [])].sort((a, b) => a.z1 - b.z1);
 
-const builtCache = new WeakMap<Design, WeakMap<Params, { model: StudioModel; fonts: number; built: Built | null }>>();
+const builtCache = new WeakMap<Design, WeakMap<Params, { model: StudioModel; /** Fontes e malhas prontas quando a conta foi feita. */ age: number; built: Built | null }>>();
 
 /**
  * O mesmo que `model.build`, sem refazer a conta para o mesmo desenho e os mesmos ajustes. A
@@ -913,8 +949,9 @@ export function buildPiece(model: StudioModel, design: Design, params: Params): 
     builtCache.set(design, byParams);
   }
   const cached = byParams.get(params);
-  if (cached && cached.model === model && cached.fonts === currentFontVersion()) return cached.built;
+  const age = currentFontVersion() + sculptVersion();
+  if (cached && cached.model === model && cached.age === age) return cached.built;
   const built = model.build(design, params);
-  byParams.set(params, { model, fonts: currentFontVersion(), built });
+  byParams.set(params, { model, age, built });
   return built;
 }

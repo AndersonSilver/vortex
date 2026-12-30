@@ -10,10 +10,11 @@ import {
 import type { ExpensePaymentMethod, RecurrencePeriod } from "@vortex/shared";
 import { ExpenseCategory } from "./ExpenseCategory";
 import { Supplier } from "./Supplier";
+import { OwnedEntity } from "./OwnedEntity";
 
 /** Despesa fixa que se repete: aluguel, internet, assinatura, contador. */
 @Entity({ name: "recurring_expenses" })
-export class RecurringExpense {
+export class RecurringExpense extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

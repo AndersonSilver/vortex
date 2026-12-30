@@ -2,7 +2,6 @@ import {
   Column,
   CreateDateColumn,
   Entity,
-  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -10,18 +9,18 @@ import {
 } from "typeorm";
 import type { ProductBadge, ProductSpecs } from "@vortex/shared";
 import { Filament } from "./Filament";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "products" })
-export class Product {
+export class Product extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Index({ unique: true })
+  // Único por dono; ver o índice na migration OwnPanels.
   @Column({ type: "varchar" })
   slug!: string;
 
   // Primary marketplace SKU, shown in the admin form. Matched against a Bling order item's código.
-  @Index({ unique: true, where: '"sku" IS NOT NULL' })
   @Column({ type: "varchar", nullable: true })
   sku?: string | null;
 

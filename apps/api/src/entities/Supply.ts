@@ -10,10 +10,11 @@ import {
 import type { MeasurementUnit } from "@vortex/shared";
 import { ExpenseCategory } from "./ExpenseCategory";
 import { Supplier } from "./Supplier";
+import { OwnedEntity } from "./OwnedEntity";
 
 /** Insumo não-filamento com estoque: embalagem, consumível, peça de reposição. */
 @Entity({ name: "supplies" })
-export class Supply {
+export class Supply extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

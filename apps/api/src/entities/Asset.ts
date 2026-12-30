@@ -10,10 +10,11 @@ import {
 import type { AssetStatus } from "@vortex/shared";
 import { ExpenseCategory } from "./ExpenseCategory";
 import { Printer } from "./Printer";
+import { OwnedEntity } from "./OwnedEntity";
 
 /** Bem depreciável: impressora, ferramenta, mobiliário. Alimenta o custo/hora de máquina. */
 @Entity({ name: "assets" })
-export class Asset {
+export class Asset extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

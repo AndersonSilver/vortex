@@ -53,6 +53,30 @@
   text-align: center;
   color: var(--text-muted);
 }
+.st-sculpting {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(24rem, 76%);
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 0.9rem;
+  text-align: center;
+  color: var(--text);
+  pointer-events: none;
+}
+.st-sculpting img {
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+}
+.st-sculpting i {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6d3bff, #a855f7);
+  transform-origin: left;
+  transition: transform 0.4s ease-out;
+}
 .st-chip {
   position: absolute;
   bottom: 1.25rem;
@@ -71,6 +95,31 @@
 }
 .st-chip-hint {
   right: 1.25rem;
+}
+.st-chip-busy {
+  left: 1.25rem;
+  bottom: 3.6rem;
+  color: var(--text);
+}
+.st-chip-busy::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--purple);
+  animation: st-busy 1s ease-in-out infinite alternate;
+}
+@keyframes st-busy {
+  to {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-chip-busy::before {
+    animation: none;
+  }
 }
 
 /* Painel de ajustes */
@@ -529,6 +578,16 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+.st-popover:has(h4) {
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+}
+.st-popover h4 {
+  grid-column: 1 / -1;
+  margin: 0.4rem 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 .st-popover button,
 .st-formats button {
@@ -1320,6 +1379,14 @@ span.st-import-swatch {
   width: 100%;
   border-radius: 6px;
   display: block;
+}
+.st-skins img {
+  width: 100%;
+  border-radius: 6px;
+  display: block;
+}
+.st-skins {
+  grid-template-columns: repeat(3, 1fr);
 }
 .st-looks span,
 .st-patterns span {

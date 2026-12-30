@@ -9,9 +9,10 @@ import {
 } from "typeorm";
 import type { FilamentMaterialType } from "@vortex/shared";
 import { Supplier } from "./Supplier";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "filaments" })
-export class Filament {
+export class Filament extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

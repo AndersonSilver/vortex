@@ -32,6 +32,22 @@ A API lê as variáveis do ambiente, não do `.env` da raiz; por isso o `source 
 qual for o valor gravado no `.env`. A API aplica as migrations sozinha ao subir. Para criar o
 usuário admin: `pnpm seed`, com as mesmas variáveis.
 
+## Painel próprio
+
+O admin libera em `/admin/acessos` um painel em `/painel` para quem já tem conta no site. A pessoa
+cuida do estoque, da produção, das despesas e da precificação dela; pedidos, clientes e o resto da
+loja não existem ali.
+
+- O isolamento é do Postgres (RLS), não de filtro no código. As tabelas de gestão têm `owner_id`
+  (nulo é da loja) e a API roda como o papel `vortex_app`, com o dono em `app.owner`. Ver
+  `apps/api/src/config/data-scope.ts` e a migration `OwnPanels`.
+- **Tabela nova** precisa de `GRANT` para `vortex_app`, RLS e política. Sem isso a API recebe
+  `permission denied`, de propósito.
+- Código que usa o banco fora de uma requisição (script, tarefa) precisa de `runInScope`.
+- Ao restaurar um backup em outro servidor, crie antes o papel: `CREATE ROLE vortex_app NOLOGIN;`.
+- Prova de isolamento, num banco descartável com `test` no nome (o conteúdo é apagado):
+  `TEST_DATABASE_URL=postgres://vortex:vortex@localhost:5433/vortex_test pnpm --filter @vortex/api test`
+
 ## Estúdio 3D
 
 Ferramenta para personalizar um modelo e baixar o arquivo de impressão (`.3mf`). Aberta a todos,
@@ -50,7 +66,7 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   grande encosta pouco na mesa ou tende a tombar.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 119 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
+São 162 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
 confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
 
@@ -72,9 +88,17 @@ confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 - `catalog.ts`: os grupos da lista de modelos e em quais cada tipo de peça aparece.
 - `apps/web/src/assets/capas`: a imagem de cada modelo na lista, feita no Blender com a própria peça. Como refazer: `tools/capas`.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
+- `figures.ts`: as figuras para colorir, desenhadas em partes de trás para a frente. As linhas saem na hora, na
+  largura pedida em mm. No editor ficam no botão Figuras; fora dos modelos de colorir entram cheias, com as linhas vazadas.
+- `models-coloring.ts`: jogos de figuras soltas, tabuleiro, quebra-cabeça, mandala, nome e cenas para pintar.
+- `models-overlap.ts`: o chaveiro com sobreposição e o carimbo circular de imagem.
 - `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.
   Fatia com `hole` vira parte negativa no arquivo: é assim que os conectores (pinos na base e no aro, furos
   no corpo) ficam abertos. `print` num objeto leva ajustes só dele, como a camada de 0,28 mm do corpo da caixa.
+- `vases.ts`: os 27 vasos, cada um escrito como função de distância (`field.ts`). `sculpt.ts` tira a malha fina,
+  com quina viva; `relief.ts` põe o nome por cima. A conta leva alguns segundos: `sculptor.ts` divide a peça em
+  andares e manda para os Web Workers (`vase-worker.ts`), com um esboço na tela até ficar pronta. A malha da tela
+  e a do arquivo são a mesma.
 - `crests.ts` e `TeamPicker.tsx`: os times da caneca e da caixa. `crests-clubs.json` tem o escudo dos 20
   clubes em contornos, usado com a licença que o dono do site informou ter; os temas usam um genérico.
   Imagem enviada (Ctrl+V, um arquivo ou vários com o nome do time) troca o escudo e fica no navegador (IndexedDB).

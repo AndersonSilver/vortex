@@ -48,6 +48,10 @@ export class User {
   @Column({ name: "consignment_store_id", type: "uuid", nullable: true })
   consignmentStoreId?: string | null;
 
+  /** Quando o admin liberou o painel próprio. Nulo é sem acesso; os dados ficam guardados. */
+  @Column({ name: "panel_enabled_at", type: "timestamp", nullable: true })
+  panelEnabledAt?: Date | null;
+
   @OneToMany(() => Address, (address) => address.user)
   addresses!: Address[];
 

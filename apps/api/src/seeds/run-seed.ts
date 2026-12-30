@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import bcrypt from "bcryptjs";
 import { AppDataSource } from "../config/data-source";
+import { installDataScope, runInScope } from "../config/data-scope";
 import { Coupon, Product, User } from "../entities";
 import { getSettingsEntity } from "../modules/settings/settings.service";
 import { PRODUCTS_SEED } from "./products.seed";
@@ -58,10 +59,13 @@ async function seedAdminUser() {
 
 async function main() {
   await AppDataSource.initialize();
-  await seedProducts();
-  await seedCoupons();
-  await seedAdminUser();
-  await getSettingsEntity();
+  installDataScope(AppDataSource);
+  await runInScope(null, async () => {
+    await seedProducts();
+    await seedCoupons();
+    await seedAdminUser();
+    await getSettingsEntity();
+  });
   console.log("[seed] Configurações da loja garantidas.");
   await AppDataSource.destroy();
   console.log("[seed] Concluído.");

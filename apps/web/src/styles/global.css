@@ -3565,3 +3565,32 @@ footer {
     grid-row: 2;
   }
 }
+
+/* Primeiros passos do painel próprio */
+.panel-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.panel-step {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+.panel-step:hover,
+.panel-step:focus-visible {
+  border-color: var(--purple);
+}
+.panel-step span {
+  font-size: 1.4rem;
+}
+.panel-step small {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}

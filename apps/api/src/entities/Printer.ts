@@ -6,9 +6,10 @@ import {
   UpdateDateColumn,
 } from "typeorm";
 import type { PrinterStatus } from "@vortex/shared";
+import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "printers" })
-export class Printer {
+export class Printer extends OwnedEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 

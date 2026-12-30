@@ -31,6 +31,10 @@ export function useIsAdmin(): boolean {
   return useAuthStore((state) => state.user?.role === "admin");
 }
 
+export function useHasPanel(): boolean {
+  return useAuthStore((state) => !!state.user?.panelAccess);
+}
+
 export function useIsConsignado(): boolean {
   return useAuthStore((state) => state.user?.role === "consignado");
 }

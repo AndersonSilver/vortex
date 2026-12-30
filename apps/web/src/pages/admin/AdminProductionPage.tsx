@@ -14,6 +14,7 @@ import { useCreatePrintJob, useDeletePrintJob, usePrintJobs, useUpdatePrintJobSt
 import { useFilaments } from "../../hooks/useFilaments";
 import { useAdminOrders } from "../../hooks/useOrders";
 import { useAdminQuotes } from "../../hooks/useQuotes";
+import { useInPanel } from "../../lib/panel";
 import { Modal } from "../../components/Modal";
 import { useToast } from "../../components/Toast";
 import { brl } from "../../lib/format";
@@ -173,6 +174,7 @@ export function AdminProductionPage() {
   // --- Print Jobs ---
   const { data: jobs = [], isLoading: loadingJobs } = usePrintJobs();
   const { data: filaments = [] } = useFilaments();
+  const inPanel = useInPanel();
   const { data: orders = [] } = useAdminOrders("all");
   const { data: quotes = [] } = useAdminQuotes();
   const createJob = useCreatePrintJob();
@@ -594,36 +596,40 @@ export function AdminProductionPage() {
               ))}
             </select>
           </div>
-          <div className="form-group">
-            <label>Item de pedido</label>
-            <select
-              className="admin-select"
-              value={jobForm.orderItemId}
-              onChange={(e) => setJobForm({ ...jobForm, orderItemId: e.target.value })}
-            >
-              <option value="">Nenhum</option>
-              {orderItemOptions.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Orçamento personalizado</label>
-            <select
-              className="admin-select"
-              value={jobForm.customQuoteId}
-              onChange={(e) => setJobForm({ ...jobForm, customQuoteId: e.target.value })}
-            >
-              <option value="">Nenhum</option>
-              {quoteOptions.map((q) => (
-                <option key={q.id} value={q.id}>
-                  {q.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          {!inPanel && (
+            <>
+              <div className="form-group">
+                <label>Item de pedido</label>
+                <select
+                  className="admin-select"
+                  value={jobForm.orderItemId}
+                  onChange={(e) => setJobForm({ ...jobForm, orderItemId: e.target.value })}
+                >
+                  <option value="">Nenhum</option>
+                  {orderItemOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Orçamento personalizado</label>
+                <select
+                  className="admin-select"
+                  value={jobForm.customQuoteId}
+                  onChange={(e) => setJobForm({ ...jobForm, customQuoteId: e.target.value })}
+                >
+                  <option value="">Nenhum</option>
+                  {quoteOptions.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      {q.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
           <div className="form-group">
             <label>Tempo estimado (min)</label>
             <input
