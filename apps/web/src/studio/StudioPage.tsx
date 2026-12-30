@@ -10,10 +10,10 @@ import { DEFAULT_BED, renameFirstText, type Design } from "./design";
 import { rememberDownload } from "./catalog";
 import { initialProject } from "./looks";
 import { isDesignField, ParamField } from "./ParamField";
-import { placeCrest, type Crest } from "./crests";
+import { placeCrest, refreshCrests, type Crest } from "./crests";
 import { DesignEditor } from "./DesignEditor";
 import { buildPreviewGroup, buildStudioFile, type PrintItem } from "./mesh";
-import { buildPiece, MODELS, pieceSize, type Params } from "./models";
+import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
 import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
 
@@ -27,12 +27,13 @@ interface Project {
 /** O projeto em andamento de cada produto fica guardado no navegador: fechar a aba não perde o trabalho. */
 const projectKey = (slug: string) => `vortex-studio:v2:${slug}`;
 
-function loadProject(slug: string, defaults: Params): Project | null {
+function loadProject(slug: string, model: StudioModel): Project | null {
   try {
     const parsed = JSON.parse(localStorage.getItem(projectKey(slug)) ?? "null") as Project | null;
     if (!parsed?.design?.format || !Array.isArray(parsed.design.objects)) return null;
     // Ajuste criado depois que o projeto foi salvo entra com o valor padrão.
-    return { design: parsed.design, params: { ...defaults, ...parsed.params }, names: parsed.names };
+    const current = model.upgrade?.(parsed.design, parsed.params) ?? parsed;
+    return { design: model.crest ? refreshCrests(current.design) : current.design, params: { ...model.defaults, ...current.params }, names: parsed.names };
   } catch {
     return null;
   }
@@ -69,7 +70,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const freshProject = (): Project | null =>
     fonts.length ? initialProject(product.previewTemplate, model, { url: fonts[0].fileUrl, name: fonts[0].name }, exampleText) : null;
 
-  const [project, setProject] = useState<Project | null>(() => loadProject(product.slug, model.defaults) ?? freshProject());
+  const [project, setProject] = useState<Project | null>(() => loadProject(product.slug, model) ?? freshProject());
   const [editing, setEditing] = useState(false);
   const [material, setMaterial] = useState(loadMaterial);
   const [webglFailed, setWebglFailed] = useState(false);

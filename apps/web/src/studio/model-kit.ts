@@ -189,6 +189,8 @@ export interface StudioModel {
   crest?: CrestSpot;
   /** Lado da mesa do editor, quando o desenho aberto passa da mesa de impressão. */
   canvas?: number;
+  /** Traz para a versão de hoje um projeto salvo no navegador antes de o modelo mudar. */
+  upgrade?: (design: Design, params: Params) => { design: Design; params: Params };
   /** Quantos nomes cabem num arquivo só, quando a peça é pesada demais para os 20 de sempre. */
   maxNames?: number;
   /** Arrumações prontas do desenho. */

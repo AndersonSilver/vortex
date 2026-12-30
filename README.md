@@ -71,9 +71,9 @@ confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
 - `catalog.ts`: os grupos da lista de modelos e em quais cada tipo de peça aparece.
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
 - `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.
-- `crests.ts` e `TeamPicker.tsx`: os times da caneca e da caixa. O estúdio traz as cores e um escudo
-  genérico por time; o oficial é marca do clube e entra por imagem enviada (Ctrl+V, um arquivo ou
-  vários com o nome do time), guardada no navegador (IndexedDB).
+- `crests.ts` e `TeamPicker.tsx`: os times da caneca e da caixa. `crests-clubs.json` tem o escudo dos 20
+  clubes em contornos, usado com a licença que o dono do site informou ter; os temas usam um genérico.
+  Imagem enviada (Ctrl+V, um arquivo ou vários com o nome do time) troca o escudo e fica no navegador (IndexedDB).
 
 Tipo de peça novo é uma entrada em `models.ts`, um valor em `PREVIEW_TEMPLATES` e os grupos em `catalog.ts`. O projeto em
 andamento de cada modelo e os desenhos salvos ficam no navegador (localStorage), não no banco.

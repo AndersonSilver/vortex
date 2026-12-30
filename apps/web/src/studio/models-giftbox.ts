@@ -7,7 +7,7 @@
  *
  * No editor aparecem duas áreas em tamanho real: a frente da caixa à esquerda e a tampa à direita.
  */
-import { crestObject, genericCrest, type CrestSpot } from "./crests";
+import { crestObjects, teamCrest, type CrestSpot } from "./crests";
 import { designRegion, objectOutline, type Design, type DesignObject, type TextObject } from "./design";
 import { area, boundsOf, intersect, normalize, offset, rect, shape, subtract, transform, union, type Poly } from "./geometry";
 import { circle, clean, field, fillHoles, fitText, iconAt, INLAY, num, on, paint, textAt, type BuiltObject, type Params, type Slab, type SlabColor, type StudioModel } from "./model-kit";
@@ -65,7 +65,7 @@ const arrange =
     return { ...design, objects: [...place({ ...name, arc: undefined, rotation: 0 }, { ...logo, rotation: 0 }), ...design.objects.filter(onLid)] };
   };
 
-const CREST: CrestSpot = { x: FRONT_X, y: 7, width: 60, height: 52, inside: (object) => !onLid(object) };
+const CREST: CrestSpot = { xs: [FRONT_X], y: 7, width: 60, height: 52, inside: (object) => !onLid(object) };
 
 export const giftBox: StudioModel = {
   label: "Caixa de presente para caneca",
@@ -143,7 +143,7 @@ export const giftBox: StudioModel = {
     format: { kind: "square", size: 100 },
     objects: [
       textAt(LOBSTER, text, FRONT_X, -34, fitText(text, 74, 17)),
-      crestObject(genericCrest(TEAMS[0].label, TEAMS[0].crest), CREST),
+      ...crestObjects(teamCrest(TEAMS[0].label, TEAMS[0].crest), CREST),
       textAt(LOBSTER, text, LID_X, -8, fitText(text, 80, 27)),
       textAt(ANTON, "UM PRESENTE PARA", LID_X, 24, 7.5),
     ],

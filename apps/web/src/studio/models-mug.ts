@@ -7,8 +7,8 @@
  * altura, com a mesa do editor centrada na caneca de altura original. O que está sobre a base vira a frase que dá a
  * volta; o resto vira aplique colado na parede ou relevo no próprio corpo.
  */
-import { crestObject, genericCrest, type CrestRecipe, type CrestSpot, type CrestStyle } from "./crests";
-import { designRegion, objectOutline, type Design, type DesignObject, type TextObject } from "./design";
+import { crestObjects, teamCrest, type CrestRecipe, type CrestSpot, type CrestStyle } from "./crests";
+import { newId, designRegion, objectOutline, type Design, type DesignObject, type TextObject } from "./design";
 import { area, boundsOf, intersect, lighten, mapPoints, offset, rect, shape, strokeLines, subtract, transform, union, type Point, type Poly } from "./geometry";
 import { circle, clean, field, fillHoles, fitText, iconAt, num, on, paint, plural, textAt, type BuiltObject, type ColorKey, type Params, type Slab, type SlabColor, type StudioModel } from "./model-kit";
 import { BAND, HANDLE, HANDLE_SPLIT, MUG, mugBody, mugEnds, padRadius, seam, type MugPiece, type Pad, type Shell } from "./mug";
@@ -21,11 +21,13 @@ const WALL_HIGH = 135;
 /** Até onde o desenho vai para os lados sem chegar no pé da alça. */
 const REACH = 108;
 /** Quanto da volta o editor mostra para cada lado. */
-const SHOWN = 86;
+const SHOWN = 104;
 const PRINT = 0.6;
+/** Estrela em cima do escudo não pode virar um aplique solto: vão menor que o dobro disto é preenchido. */
+const BRIDGE = 1.6;
 /** A altura da caneca que fica no meio da mesa do editor. Não muda com o copo, para o desenho não sair do lugar. */
 const HALF = MUG.height / 2;
-/** Onde o escudo se repete, contando da frente. */
+/** O meio de cada lado, contando da frente. */
 const SIDE = 82 * (Math.PI / 180) * WALL;
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -204,8 +206,8 @@ const shade = (hex: string, factor: number): SlabColor => {
 const seamAt = (x: number) => seam(Math.PI - x / WALL);
 
 /** A parede aberta na mesa, com os furinhos e as dobras só riscados. `reach` é o meio da largura. */
-function wallArt(params: Params, reach: number, put: (x: number, z: number) => Point): Slab[] {
-  const xs = Array.from({ length: 61 }, (_, i) => mix(-reach, reach, i / 60));
+function wallArt(params: Params, [from, to]: [number, number], put: (x: number, z: number) => Point): Slab[] {
+  const xs = Array.from({ length: 61 }, (_, i) => mix(from, to, i / 60));
   const strip = (low: (x: number) => number, high: (x: number) => number): Poly[] =>
     union([{ outer: [...xs.map((x) => put(x, low(x))), ...[...xs].reverse().map((x) => put(x, high(x)))], holes: [] }]);
   const line = (at: (x: number) => number, width: number) => strokeLines([xs.map((x) => put(x, at(x)))], width);
@@ -214,9 +216,9 @@ function wallArt(params: Params, reach: number, put: (x: number, z: number) => P
   const pitch = (2 * Math.PI * WALL) / 62;
   for (let row = 0; row < 24; row++) {
     const z = 47.4 + row * 3.7;
-    for (let i = -20; i <= 20; i++) {
+    for (let i = -31; i <= 31; i++) {
       const x = (i + (row % 2 ? 0.5 : 0)) * pitch;
-      if (Math.abs(x) > reach - 2 || z < seamAt(x) + 3 || z > top - 4) continue;
+      if (x < from + 2 || x > to - 2 || z < seamAt(x) + 3 || z > top - 4) continue;
       const [cx, cy] = put(x, z);
       const squash = Math.abs(put(x + 1, z)[0] - put(x - 1, z)[0]) / 2;
       holes.push({ outer: Array.from({ length: 8 }, (_, k): Point => [cx + Math.cos((k * Math.PI) / 4) * 0.75 * squash, cy + Math.sin((k * Math.PI) / 4) * 0.9]), holes: [] });
@@ -281,12 +283,12 @@ export const TEAMS = [
   palette("Internacional", "#D3122A", WHITE, "#D3122A", WHITE, "#8D0A1B", "chevron"),
   palette("Cruzeiro", "#1846A3", WHITE, "#1846A3", WHITE, "#0E2C6B", "sash"),
   palette("Atlético Mineiro", BLACK, WHITE, BLACK, WHITE, "#D9A916", "columns"),
-  palette("Bahia", "#1560BD", "#D3122A", "#1560BD", WHITE, "#0D3F80", "rows"),
+  palette("Bahia", "#1560BD", "#D3122A", "#1560BD", WHITE, "#1560BD", "rows"),
   palette("Vitória", "#D3122A", BLACK, BLACK, WHITE, "#D3122A", "halves"),
-  palette("Fortaleza", "#1846A3", "#D3122A", "#1846A3", WHITE, "#0E2C6B", "rows"),
+  palette("Fortaleza", "#1846A3", "#D3122A", "#1846A3", WHITE, "#1846A3", "rows"),
   palette("Ceará", WHITE, BLACK, BLACK, WHITE, "#5A5C63", "columns"),
   palette("Sport", "#C8102E", BLACK, BLACK, "#F4C20D", "#C8102E", "sash"),
-  palette("Athletico-PR", "#C8102E", BLACK, BLACK, WHITE, "#C8102E", "columns"),
+  palette("Athletico-PR", "#C8102E", BLACK, BLACK, "#C8102E", WHITE, "columns"),
   palette("Coritiba", WHITE, "#0B6B3A", "#0B6B3A", WHITE, "#064A28", "rows"),
   palette("Goiás", "#0B7A3E", WHITE, "#0B7A3E", WHITE, "#064A28", "sash"),
   palette("Brasil", "#F9D616", "#0B7A3E", "#1846A3", WHITE, "#0B7A3E", "chevron"),
@@ -328,7 +330,15 @@ const arrange =
   };
 const letters = (object: TextObject) => object.text;
 
-const CREST: CrestSpot = { x: 0, y: 101 - HALF, width: 60, height: 56, inside: (object) => !onBase(object) };
+const CREST: CrestSpot = { xs: [-SIDE, SIDE], y: 101 - HALF, width: 60, height: 56, inside: (object) => !onBase(object) };
+
+/** O desenho no maior tamanho que cabe na área, no lugar pedido. */
+const fitLogo = (logo: DesignObject, x: number, y: number, width: number, height: number): DesignObject => {
+  const bounds = boundsOf(objectOutline(logo));
+  const [w, h] = bounds ? [bounds.maxX - bounds.minX, bounds.maxY - bounds.minY] : [1, 1];
+  return { ...logo, id: newId(), x, y, size: Math.round(logo.size * Math.min(width / w, height / h) * 2) / 2 } as DesignObject;
+};
+const bothSides = (logo: DesignObject, y: number) => [-SIDE, SIDE].map((x) => fitLogo(logo, x, y, CREST.width, CREST.height));
 
 export const mug: StudioModel = {
   label: "Caneca com alça",
@@ -336,7 +346,8 @@ export const mug: StudioModel = {
   formats: null,
   usesBorder: false,
   elevation: 0.2,
-  azimuth: 0.62,
+  azimuth: 0.8,
+  canvas: 256,
   maxNames: 4,
   crest: CREST,
   presets: { size: 84, keep: (object) => onBase(object) },
@@ -347,8 +358,6 @@ export const mug: StudioModel = {
     direct: false,
     plate: 1.2,
     edge: 1.8,
-    sides: true,
-    sideSize: 30,
     repeat: 2,
     phraseHeight: 1,
     stars: true,
@@ -372,8 +381,6 @@ export const mug: StudioModel = {
       label: "Escudo e nome",
       open: true,
       fields: [
-        { kind: "toggle", key: "sides", label: "Repetir o escudo nos lados", hint: "Um menor de cada lado da alça." },
-        field("sideSize", "Largura dos escudos dos lados", [16, 40, 1], undefined, { when: (params) => on(params, "sides") }),
         field("edge", "Contorno", [0, 5, 0.2], "Quanto a chapinha passa do desenho. Com 0, letras soltas viram apliques soltos."),
         { kind: "toggle", key: "direct", label: "Relevo direto no corpo", hint: "Sem colar nada, mas a impressora troca de cor em quase toda camada. Desligado, os apliques saem deitados, à parte." },
         field("plate", "Espessura do aplique", [1, 2.4, 0.2], "Fino curva mais fácil na parede.", { when: (params) => !on(params, "direct") }),
@@ -396,21 +403,42 @@ export const mug: StudioModel = {
       ],
     },
   ],
+  // Antes o escudo ficava na frente e se repetia, menor, dos lados. Projeto salvo assim passa para os dois lados.
+  upgrade: (design, params) => {
+    if (!("sides" in params)) return { design, params };
+    const { sides: _sides, sideSize: _sideSize, ...rest } = params;
+    const { name, logo, phrase } = partsOf(design);
+    if (!logo || !name) return { design, params: rest as Params };
+    const others = design.objects.filter((object) => object !== logo && !phrase.includes(object));
+    return { design: { ...design, objects: [...others, ...bothSides({ ...logo, rotation: 0 }, HALF + (num(params, "depth") - 141.6) / 2 + 25 - HALF), ...phrase] }, params: rest as Params };
+  },
   defaultDesign: (_font, text) => ({
     format: { kind: "square", size: 150 },
     objects: [
       textAt(LOBSTER, text, 0, 45 - HALF, fitText(text, 74, 17)),
-      crestObject(genericCrest(TEAMS[0].label, TEAMS[0].crest), CREST),
+      ...crestObjects(teamCrest(TEAMS[0].label, TEAMS[0].crest), CREST),
       textAt(ANTON, DEFAULT_PHRASE, 0, PHRASE_Y, 8.6),
     ],
     border: { enabled: false, width: 1.6 },
   }),
   layouts: [
     {
-      label: "Escudo e nome",
+      label: "Escudo dos dois lados",
+      apply: arrange(({ name, logo, half }) => [{ ...name, x: 0, y: 45 - HALF, size: fitText(letters(name), 74, 17) }, ...bothSides(logo, half + 25 - HALF)]),
+    },
+    {
+      label: "Escudo na frente",
       apply: arrange(({ name, logo, half }) => [
         { ...name, x: 0, y: 45 - HALF, size: fitText(letters(name), 74, 17) },
-        { ...logo, x: 0, y: half + 25 - HALF, size: 50 },
+        fitLogo(logo, 0, half + 25 - HALF, CREST.width, CREST.height),
+      ]),
+    },
+    {
+      label: "Na frente e nos lados",
+      apply: arrange(({ name, logo, half }) => [
+        { ...name, x: 0, y: 45 - HALF, size: fitText(letters(name), 74, 17) },
+        fitLogo(logo, 0, half + 25 - HALF, CREST.width, CREST.height),
+        ...[-SIDE, SIDE].map((x) => fitLogo(logo, x, half + 25 - HALF, 30, 40)),
       ]),
     },
     {
@@ -490,7 +518,7 @@ export const mug: StudioModel = {
     for (const object of wallDesign.objects) {
       const own = intersect(objectOutline(object), wall);
       if (!own.length) continue;
-      const mine = { objects: [object], back: fillHoles(offset(own, Math.max(edge, 0.01))), name: isText(object) ? "nome" : "escudo" };
+      const mine = { objects: [object], back: fillHoles(isText(object) || edge === 0 ? offset(own, Math.max(edge, 0.01)) : offset(offset(own, edge + BRIDGE), -BRIDGE)), name: isText(object) ? "nome" : "escudo" };
       const touching = groups.filter((other) => intersect(other.back, mine.back).length > 0);
       for (const other of touching) groups.splice(groups.indexOf(other), 1);
       groups.push({
@@ -506,28 +534,11 @@ export const mug: StudioModel = {
     }
     const appliques: Applique[] = groups.map((group) => {
       const own: Design = { ...design, objects: wallDesign.objects.filter((object) => group.objects.includes(object)) };
-      return { name: `Aplique do ${group.name}`, back: group.back, top: paint("Desenho", intersect(designRegion(own), wall), plate - PRINT, plate, own) };
+      const box = boundsOf(group.back)!;
+      const middle = (box.minX + box.maxX) / 2;
+      const side = middle < -30 ? " da esquerda" : middle > 30 ? " da direita" : "";
+      return { name: `Aplique do ${group.name}${side}`, back: group.back, top: paint("Desenho", intersect(designRegion(own), wall), plate - PRINT, plate, own) };
     });
-    const logo = appliques.find((item) => item.name.endsWith("escudo"));
-    const logoBounds = logo && boundsOf(logo.back);
-    if (on(params, "sides") && logo && logoBounds) {
-      const [w, h] = [logoBounds.maxX - logoBounds.minX, logoBounds.maxY - logoBounds.minY];
-      const scale = Math.min(num(params, "sideSize") / w, 46 / h);
-      const y = cup.move(0, 0, 101)[2] - half;
-      const place = (polys: Poly[], side: number) =>
-        transform(transform(polys, 1, 0, -(logoBounds.minX + logoBounds.maxX) / 2, -(logoBounds.minY + logoBounds.maxY) / 2), scale, 0, side * SIDE, y);
-      if (Math.max(...appliques.map((item) => boundsOf(item.back)!.maxX), ...appliques.map((item) => -boundsOf(item.back)!.minX)) > SIDE - (w * scale) / 2 - 1) {
-        warnings.push("O desenho da frente é largo e encosta nos escudos dos lados. Diminua um dos dois ou desligue a repetição.");
-      } else {
-        for (const side of [-1, 1]) {
-          appliques.push({
-            name: `Aplique ${side < 0 ? "da esquerda" : "da direita"}`,
-            back: place(logo.back, side),
-            top: logo.top.map((slab) => ({ ...slab, region: place(slab.region, side) })),
-          });
-        }
-      }
-    }
     const pieces: Applique[] = appliques.map((item) => ({ ...item, top: clean(item.top) }));
     const backs = union(pieces.flatMap((item) => item.back));
 
@@ -587,8 +598,10 @@ export const mug: StudioModel = {
     const window = [rect(-SHOWN, -half, SHOWN, cup.height)];
     // Na miniatura a caneca aparece redonda, como quem olha de frente, com a alça de lado.
     const front = 46;
-    const bend = ([x, y]: Point): Point => [Math.sin(x / WALL) * (47 + cup.grow(cup.back(y + half))), y];
-    const face = [rect(-front * 1.5, -half, front * 1.5, cup.height)];
+    // Um pouco virada, para mostrar o nome e um dos lados.
+    const turned = SIDE * 0.55;
+    const bend = ([x, y]: Point): Point => [Math.sin((x - turned) / WALL) * (47 + cup.grow(cup.back(y + half))), y];
+    const face = [rect(turned - front * 1.5, -half, turned + front * 1.5, cup.height)];
     const deviation = Math.max(cup.grow(0), cup.grow(MUG.height));
     return {
       objects,
@@ -596,10 +609,10 @@ export const mug: StudioModel = {
       warnings,
       ground: 0,
       size: { width: 2 * (Math.max(MUG.baseRadius, BAND.radius + height) + deviation), height: cup.height, depth: 133.4 + cup.grow(0) + deviation },
-      flat: [...wallArt(params, SHOWN, put), ...drawing.map((slab) => ({ ...slab, region: intersect(slab.region, window) }))],
+      flat: [...wallArt(params, [-SHOWN, SHOWN], put), ...drawing.map((slab) => ({ ...slab, region: intersect(slab.region, window) }))],
       thumb: [
         ...handleArt(cup),
-        ...wallArt(params, front * 1.5, (x, z) => bend(put(x, z))),
+        ...wallArt(params, [turned - front * 1.5, turned + front * 1.5], (x, z) => bend(put(x, z))),
         ...drawing.map((slab) => ({ ...slab, region: mapPoints(intersect(slab.region, face), bend) })),
       ],
       notes: direct ? undefined : pieces.length ? [`Os ${pieces.length} apliques saem deitados. Aqueça com secador, curve na parede da caneca e cole: o lugar de cada um já vem liso.`] : undefined,

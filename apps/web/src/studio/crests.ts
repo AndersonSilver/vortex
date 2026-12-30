@@ -1,11 +1,12 @@
 /**
  * Escudos dos times na caneca e na caixa de presente.
  *
- * O estúdio só traz um escudo genérico por time: o mesmo desenho para todos, nas cores de cada um.
- * O escudo oficial é marca do clube; quem tem direito de usar envia a imagem uma vez e ela fica
- * guardada neste navegador, ligada ao time.
+ * Os 20 clubes trazem o escudo oficial, usado com a licença que o dono do site informou ter de
+ * cada um. Os temas (Brasil, Neon, Rosa, Madeira) trazem um escudo genérico nas cores deles.
+ * Dá para trocar qualquer um por uma imagem própria, que fica guardada neste navegador.
  */
 import { useSyncExternalStore } from "react";
+import clubs from "./crests-clubs.json";
 import { localOutline, newId, objectOutline, type Design, type DesignObject, type ImageLayer } from "./design";
 import { boundsOf, intersect, mapPoints, normalize, offset, rect, shape, subtract, transform, union, type Point, type Poly } from "./geometry";
 
@@ -43,7 +44,7 @@ const shield: Poly[] = (() => {
 
 const cache = new Map<string, Crest>();
 
-export function genericCrest(team: string, { style, rim, first, second }: CrestRecipe): Crest {
+function genericCrest(team: string, { style, rim, first, second }: CrestRecipe): Crest {
   const cached = cache.get(team);
   if (cached) return cached;
   const inner = offset(shield, -2.6);
@@ -80,6 +81,16 @@ export function genericCrest(team: string, { style, rim, first, second }: CrestR
   const crest = { name: `${PREFIX}${team}`, polys: unit(shield), layers: [...byColor].map(([hex, polys]) => ({ hex, polys: unit(union(polys)) })) };
   cache.set(team, crest);
   return crest;
+}
+
+// ---- Escudos dos clubes ----
+
+/** O escudo do clube, já em contornos; para o que não é clube, o genérico. */
+export const teamCrest = (team: string, recipe: CrestRecipe): Crest => clubCrest(team) ?? genericCrest(team, recipe);
+
+function clubCrest(team: string): Crest | null {
+  const club = (clubs as unknown as Record<string, Omit<Crest, "name">>)[team];
+  return club ? { ...club, name: `${PREFIX}${team}` } : null;
 }
 
 // ---- Escudos enviados ----
@@ -157,31 +168,50 @@ const dropCrest = (design: Design, spot: CrestSpot): Design => ({
   objects: design.objects.filter((object) => !(object.kind === "image" && object.name.startsWith(PREFIX) && spot.inside(object))),
 });
 
-/** Onde o escudo entra num modelo: a área dele e quais objetos ficam na mesma face. */
+/** Onde o escudo entra num modelo: o meio de cada lugar, a área e quais objetos ficam na mesma face. */
 export interface CrestSpot {
-  x: number;
+  xs: number[];
   y: number;
   width: number;
   height: number;
   inside: (object: DesignObject) => boolean;
 }
 
-export function crestObject(crest: Crest, spot: Pick<CrestSpot, "x" | "y" | "width" | "height">): DesignObject {
+function crestObject(crest: Crest, x: number, y: number, width: number, height: number): DesignObject {
   const bounds = boundsOf(crest.polys);
   const ratio = bounds ? (bounds.maxY - bounds.minY) / (bounds.maxX - bounds.minX) : 1;
-  return { id: newId(), kind: "image", name: crest.name, polys: crest.polys, layers: crest.layers, x: spot.x, y: spot.y, rotation: 0, size: Math.round(Math.min(spot.width, spot.height / ratio) * 2) / 2 };
+  return { id: newId(), kind: "image", name: crest.name, polys: crest.polys, layers: crest.layers, x, y, rotation: 0, size: Math.round(Math.min(width, height / ratio) * 2) / 2 };
 }
+export const crestObjects = (crest: Crest, spot: CrestSpot) => spot.xs.map((x) => crestObject(crest, x, spot.y, spot.width, spot.height));
 
 /**
- * Troca o escudo do desenho, no lugar e na altura do que estava. Sem escudo (`null`), tira o que houver. Foto ou figura que a pessoa pôs
- * no lugar dele só sai com `force`.
+ * Troca todos os escudos do desenho, cada um no lugar e na altura do que estava. Sem escudo (`null`),
+ * tira o que houver. Foto ou figura que a pessoa pôs no lugar dele só sai com `force`.
  */
 export function placeCrest(design: Design, spot: CrestSpot, crest: Crest | null, force: boolean): Design {
   if (!crest) return dropCrest(design, spot);
-  const current = design.objects.find((object) => object.kind === "image" && object.name.startsWith(PREFIX) && spot.inside(object)) ?? (force ? design.objects.find((object) => object.kind !== "text" && spot.inside(object)) : undefined);
-  if (!current) return force ? { ...design, objects: [...design.objects, crestObject(crest, spot)] } : design;
-  const bounds = boundsOf(current.rotation ? transform(localOutline(current), 1, 0, 0, 0) : objectOutline(current));
-  const height = bounds ? bounds.maxY - bounds.minY : spot.height;
-  const next = { ...crestObject(crest, { x: current.x, y: current.y, width: Math.max(spot.width, current.size), height }), id: current.id, rotation: current.rotation };
-  return { ...design, objects: design.objects.map((object) => (object === current ? next : object)) };
+  const crests = design.objects.filter((object) => object.kind === "image" && object.name.startsWith(PREFIX) && spot.inside(object));
+  const current = crests.length || !force ? crests : design.objects.filter((object) => object.kind !== "text" && spot.inside(object));
+  if (!current.length) return force ? { ...design, objects: [...design.objects, ...crestObjects(crest, spot)] } : design;
+  const swap = (object: DesignObject): DesignObject => {
+    const bounds = boundsOf(object.rotation ? transform(localOutline(object), 1, 0, 0, 0) : objectOutline(object));
+    const height = bounds ? bounds.maxY - bounds.minY : spot.height;
+    return { ...crestObject(crest, object.x, object.y, Math.max(spot.width, object.size), height), id: object.id, rotation: object.rotation };
+  };
+  return { ...design, objects: design.objects.map((object) => (current.includes(object) ? swap(object) : object)) };
+}
+
+/** Projeto salvo quando os clubes ainda tinham o escudo genérico passa a usar o do clube. */
+export function refreshCrests(design: Design): Design {
+  const points = shield[0].outer.length;
+  return {
+    ...design,
+    objects: design.objects.map((object) => {
+      if (object.kind !== "image" || !object.name.startsWith(PREFIX) || object.polys.length !== 1 || object.polys[0].outer.length !== points) return object;
+      const club = clubCrest(object.name.slice(PREFIX.length));
+      if (!club) return object;
+      const height = object.size * 1.1;
+      return { ...crestObject(club, object.x, object.y, object.size * 1.1, height), id: object.id, rotation: object.rotation };
+    }),
+  };
 }

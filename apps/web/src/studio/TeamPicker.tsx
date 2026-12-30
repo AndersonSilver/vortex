@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "../components/Toast";
 import { toSvgPath } from "./geometry";
-import { genericCrest, removeCrest, saveCrest, useOwnCrests, type Crest } from "./crests";
+import { teamCrest, removeCrest, saveCrest, useOwnCrests, type Crest } from "./crests";
 import { ImportImageDialog } from "./ImportImageDialog";
 import type { Field, Params } from "./models";
 import { analyze, prepareImage, toHex, vectorize } from "./trace";
@@ -55,7 +55,7 @@ export function TeamPicker({
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const chosen = field.options.find((option) => option.label === params[field.key]);
-  const crestOf = (option: (typeof field.options)[number]) => own[option.label] ?? genericCrest(option.label, option.crest);
+  const crestOf = (option: (typeof field.options)[number]) => own[option.label] ?? teamCrest(option.label, option.crest);
 
   // Ctrl+V com uma imagem copiada abre a tela de importar para o time escolhido.
   const canPaste = Boolean(chosen) && !file;
@@ -135,7 +135,7 @@ export function TeamPicker({
       </div>
       {chosen && (
         <div className="st-team-crest">
-          <p>{own[chosen.label] ? `${chosen.label}: usando a imagem que você enviou.` : `${chosen.label}: escudo genérico. Copie a imagem do escudo e cole aqui com Ctrl+V, ou envie o arquivo. Ela fica guardada neste navegador.`}</p>
+          <p>{own[chosen.label] ? `${chosen.label}: usando a imagem que você enviou.` : `${chosen.label}: escudo do estúdio. Para usar outro, cole a imagem com Ctrl+V ou envie o arquivo. Ela fica guardada neste navegador.`}</p>
           <div className="st-layouts">
             <button type="button" className="st-mini" onClick={() => fileRef.current?.click()}>
               {own[chosen.label] ? "Trocar imagem" : "Enviar escudo"}
@@ -152,10 +152,10 @@ export function TeamPicker({
                 className="st-mini"
                 onClick={() => {
                   removeCrest(chosen.label).catch(() => showToast("Não consegui apagar a imagem deste navegador.", "error"));
-                  onPick({}, genericCrest(chosen.label, chosen.crest), false);
+                  onPick({}, teamCrest(chosen.label, chosen.crest), false);
                 }}
               >
-                Voltar ao genérico
+                Voltar ao original
               </button>
             )}
           </div>
