@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { usePrice } from "../../studio/account";
-import { cutoutOf } from "../../studio/catalog";
-import { morph, useSeen } from "../../studio/motion";
-import { buildReady } from "../../studio/produce";
+import { morph } from "../../studio/motion";
+import { Cutout, Piece, pieceCount, pieces, useOpen } from "../../studio/pack-piece";
 import { READY, READY_GROUPS, type ReadyGroup, type ReadyPack } from "../../studio/ready";
-import { portrait } from "../../studio/snapshot";
 
 const plain = (text: string) =>
   text
@@ -16,58 +14,9 @@ const plain = (text: string) =>
 /** O que a busca olha em cada coleção. */
 const INDEX = new Map(READY.map((pack) => [pack, plain([pack.name, pack.description, ...pack.groups.map((key) => READY_GROUPS[key]), ...pack.pieces.map((piece) => piece.title)].join(" "))]));
 
-export const pieceCount = (pack: ReadyPack) => pack.pieces.reduce((sum, piece) => sum + (piece.count ?? 1), 0);
-const pieces = (pack: ReadyPack) => (pieceCount(pack) === 1 ? "1 peça" : `${pieceCount(pack)} peças`);
-
-const portraits = new Map<string, string>();
-
-/** As peças da coleção sem fundo. Coleção nova, sem o recorte pronto, é retratada na hora. */
-function Cutout({ pack }: { pack: ReadyPack }) {
-  const ready = cutoutOf(pack.slug);
-  const ref = useRef<HTMLSpanElement>(null);
-  const [image, setImage] = useState(portraits.get(pack.slug));
-  useEffect(() => {
-    if (ready || image || !ref.current) return;
-    let alive = true;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        void buildReady(pack)
-          .then((items) => portrait(items))
-          .then((taken) => {
-            if (!taken) return;
-            portraits.set(pack.slug, taken);
-            if (alive) setImage(taken);
-          })
-          .catch(() => undefined);
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(ref.current);
-    return () => {
-      alive = false;
-      observer.disconnect();
-    };
-  }, [ready, image, pack]);
-  const source = ready ?? image;
-  return source ? <img src={source} alt="" decoding="async" draggable={false} /> : <span ref={ref} />;
-}
-
 // ---- A impressão de abertura ----
 
 const FEATURED = ["lar-doce-lar", "torre-de-dados-castelo", "trio-de-vasos", "podio-de-medalhas", "arraial-de-mesa", "arvore-de-encaixe", "jogo-da-velha"].flatMap((slug) => READY.find((pack) => pack.slug === slug) ?? []);
-
-/** Abre a coleção levando a peça clicada até o palco da bancada. */
-function useOpen() {
-  const navigate = useNavigate();
-  return (event: MouseEvent<HTMLAnchorElement>, pack: ReadyPack, image: HTMLElement | null | undefined) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (image) image.style.viewTransitionName = "piece";
-    morph(() => navigate(`/colecoes/${pack.slug}`), ".cl-landing");
-  };
-}
 
 /** A peça sai da impressora camada por camada, por cima da sombra dela. */
 function Print({ pack, leaving }: { pack: ReadyPack; leaving?: boolean }) {
@@ -139,44 +88,6 @@ function Opening() {
         <Print key={at} pack={pack} />
       </div>
     </section>
-  );
-}
-
-// ---- As coleções ----
-
-function Piece({ pack }: { pack: ReadyPack }) {
-  const price = usePrice(`pronto/${pack.slug}`);
-  const ref = useSeen<HTMLAnchorElement>();
-  const open = useOpen();
-  return (
-    <Link
-      ref={ref}
-      to={`/colecoes/${pack.slug}`}
-      className="pc"
-      style={{ viewTransitionName: `c-${pack.slug}` }}
-      title={pack.description}
-      onClick={(event) => open(event, pack, event.currentTarget.querySelector("img"))}
-      onPointerMove={(event) => {
-        if (event.pointerType !== "mouse") return;
-        const box = event.currentTarget.getBoundingClientRect();
-        event.currentTarget.style.setProperty("--px", String((event.clientX - box.left) / box.width - 0.5));
-        event.currentTarget.style.setProperty("--py", String((event.clientY - box.top) / box.height - 0.5));
-      }}
-      onPointerLeave={(event) => {
-        event.currentTarget.style.setProperty("--px", "0");
-        event.currentTarget.style.setProperty("--py", "0");
-      }}
-    >
-      <span className="pc-art">
-        <Cutout pack={pack} />
-        <i />
-      </span>
-      <h3>{pack.name}</h3>
-      <span className="pc-info">
-        {pieces(pack)}
-        {price}
-      </span>
-    </Link>
   );
 }
 

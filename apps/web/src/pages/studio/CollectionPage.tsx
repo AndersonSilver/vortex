@@ -13,7 +13,7 @@ import { QueuedThumb, useDesignFonts } from "../../studio/parts";
 import { produceReady } from "../../studio/produce";
 import { READY, readyProject, type ReadyPack } from "../../studio/ready";
 import { onSculpted, sculptVersion } from "../../studio/sculptor";
-import { pieceCount } from "./CollectionsPage";
+import { pieceCount } from "../../studio/pack-piece";
 import "../../studio/studio.css";
 
 const mm = (value: number) => (Math.round(value * 10) / 10).toString().replace(".", ",");

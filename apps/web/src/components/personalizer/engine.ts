@@ -6,17 +6,22 @@
 import {
   Box3,
   CanvasTexture,
+  ConeGeometry,
   DirectionalLight,
+  DoubleSide,
+  FrontSide,
   Group,
   Material,
   Mesh,
   MeshBasicMaterial,
   NeutralToneMapping,
   PerspectiveCamera,
+  Plane,
   PlaneGeometry,
   PMREMGenerator,
   Scene,
   Sphere,
+  SRGBColorSpace,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -87,6 +92,26 @@ function makeShadowTexture(): CanvasTexture {
   return new CanvasTexture(canvas);
 }
 
+/** Bola de luz que se desfaz na borda, para o bico. Uma só para todas as cenas. */
+let glowTexture: CanvasTexture | undefined;
+function softGlow(): CanvasTexture {
+  if (glowTexture) return glowTexture;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext("2d")!;
+  const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, "rgba(255, 255, 255, 1)");
+  gradient.addColorStop(0.1, "rgba(238, 228, 255, 0.95)");
+  gradient.addColorStop(0.26, "rgba(160, 120, 255, 0.5)");
+  gradient.addColorStop(0.55, "rgba(125, 80, 255, 0.14)");
+  gradient.addColorStop(1, "rgba(120, 75, 255, 0)");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 128, 128);
+  glowTexture = new CanvasTexture(canvas);
+  glowTexture.colorSpace = SRGBColorSpace;
+  return glowTexture;
+}
+
 function disposeGroup(group: Group) {
   const materials = new Set<Material>();
   group.traverse((object) => {
@@ -134,6 +159,9 @@ export class PreviewEngine {
   private swayStart = performance.now();
   private framedFor = "";
   private closeness = 1;
+  /** Impressão em curso: o plano que corta a peça na altura da camada, a luz da camada e o bico. */
+  private printing: { start: number; duration: number; box: Box3; cut: Plane; tools: Group; glow: Mesh; head: Group } | null = null;
+  private facing: { x: number; y: number } | null = null;
 
   constructor(
     private container: HTMLElement,
@@ -234,6 +262,7 @@ export class PreviewEngine {
       if (group) disposeGroup(group);
       return;
     }
+    this.finishPrint();
     if (this.piece) {
       this.pivot.remove(this.piece);
       disposeGroup(this.piece);
@@ -244,12 +273,66 @@ export class PreviewEngine {
       this.pivot.add(group);
       const resetAngle = this.framedFor !== viewKey;
       this.framedFor = viewKey;
-      this.pivot.rotation.y = 0;
+      this.pivot.rotation.set(0, 0, 0);
+      this.pivot.updateMatrixWorld(true);
       this.closeness = closeness;
       this.frameCamera(resetAngle, elevation, azimuth);
     }
     this.shadow.visible = !!group;
     this.dirty = true;
+  }
+
+  /** Imprime a peça que está em cena, camada por camada, com o bico correndo por cima. */
+  print(duration = 2800): void {
+    this.finishPrint();
+    if (!this.piece || this.disposed || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const box = new Box3().setFromObject(this.piece);
+    const size = box.getSize(new Vector3());
+    const unit = Math.max(size.x, size.y) / 100;
+    const cut = new Plane(new Vector3(0, -1, 0), box.min.y);
+    this.renderer.localClippingEnabled = true;
+    this.eachMaterial((material) => {
+      material.clippingPlanes = [cut];
+      material.side = DoubleSide;
+      material.needsUpdate = true;
+    });
+    const light = { map: softGlow(), transparent: true, depthWrite: false, toneMapped: false, side: DoubleSide };
+    const glow = new Mesh(new PlaneGeometry(size.x * 1.5, size.z * 2.4), new MeshBasicMaterial({ ...light, opacity: 0.85 }));
+    glow.rotation.x = -Math.PI / 2;
+    const tip = new Mesh(new ConeGeometry(unit * 1.9, unit * 4.4, 24), new MeshBasicMaterial({ color: 0xcdbff2 }));
+    tip.rotation.x = Math.PI;
+    tip.position.y = unit * 2.3;
+    const halo = new Mesh(new PlaneGeometry(unit * 24, unit * 24), new MeshBasicMaterial(light));
+    halo.position.z = unit * 2;
+    const head = new Group().add(tip, halo);
+    head.position.z = box.max.z;
+    const tools = new Group().add(glow, head);
+    this.pivot.add(tools);
+    this.printing = { start: performance.now(), duration, box, cut, tools, glow, head };
+    this.dirty = true;
+  }
+
+  private eachMaterial(change: (material: Material) => void) {
+    this.piece?.traverse((object) => object instanceof Mesh && change(object.material as Material));
+  }
+
+  private finishPrint() {
+    if (!this.printing) return;
+    this.pivot.remove(this.printing.tools);
+    disposeGroup(this.printing.tools);
+    this.eachMaterial((material) => {
+      material.clippingPlanes = null;
+      material.side = FrontSide;
+      material.needsUpdate = true;
+    });
+    this.printing = null;
+    this.dirty = true;
+  }
+
+  /** Vira a peça para o cursor: de -1 a 1 em cada eixo. `null` volta para a frente. */
+  face(at: { x: number; y: number } | null) {
+    this.swaying = false;
+    this.facing = at;
   }
 
   /** De onde a pessoa está olhando, em graus: giro em volta da peça e altura acima do chão. */
@@ -299,7 +382,27 @@ export class PreviewEngine {
   private tick = (now: number) => {
     if (this.disposed) return;
     this.frame = requestAnimationFrame(this.tick);
-    if (this.swaying) {
+    if (this.printing) {
+      const { start, duration, box, cut, glow, head } = this.printing;
+      const done = Math.min(1, (now - start) / duration);
+      const layers = 70;
+      const height = box.min.y + ((box.max.y - box.min.y) * Math.ceil(done * layers)) / layers;
+      cut.constant = height;
+      glow.position.set((box.min.x + box.max.x) / 2, height, (box.min.z + box.max.z) / 2);
+      head.position.x = (box.min.x + box.max.x) / 2 + (Math.sin((now - start) / 85) * (box.max.x - box.min.x)) / 2;
+      head.position.y = height;
+      this.dirty = true;
+      if (done === 1) this.finishPrint();
+    }
+    if (this.facing) {
+      const turn = this.facing.x * 0.6 - this.pivot.rotation.y;
+      const tilt = (this.printing ? 0 : this.facing.y * 0.16) - this.pivot.rotation.x;
+      if (Math.abs(turn) + Math.abs(tilt) > 0.0008) {
+        this.pivot.rotation.y += turn * 0.07;
+        this.pivot.rotation.x += tilt * 0.07;
+        this.dirty = true;
+      }
+    } else if (this.swaying) {
       const phase = (now - this.swayStart) / 1400;
       this.pivot.rotation.y = Math.sin(phase) * 0.42;
       this.dirty = true;
@@ -322,6 +425,7 @@ export class PreviewEngine {
     this.resizeObserver.disconnect();
     this.container.removeEventListener("wheel", this.stopWheel, { capture: true });
     this.controls.dispose();
+    this.finishPrint();
     if (this.piece) disposeGroup(this.piece);
     this.shadow.geometry.dispose();
     const shadowMaterial = this.shadow.material as MeshBasicMaterial;

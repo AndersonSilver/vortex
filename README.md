@@ -53,6 +53,8 @@ loja não existem ali.
 Ferramenta para personalizar um modelo e baixar o arquivo de impressão (`.3mf`). Aberta a todos,
 sem login; só o cadastro em `/admin/personalizados` exige admin.
 
+- `/`: entrada do site. A pessoa escreve um nome e a peça se imprime em 3D na hora
+  (`pages/home`); o botão abre a bancada com esse desenho. A loja fica mais abaixo, em `/#catalog`.
 - `/personalizados`: lista de modelos. Cada um abre a bancada.
 - `/personalizados/<slug>`: a **bancada**, com a peça em 3D e os ajustes de impressão em
   milímetros. O botão Baixar .3mf entrega um projeto do Bambu Studio: cada objeto deitado, de

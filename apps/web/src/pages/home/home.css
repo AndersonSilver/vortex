@@ -1,0 +1,509 @@
+/* Entrada do site. As cores, os botões e as letras vêm de `studio/shell.css`. */
+
+/* Abertura: a peça ocupa a tela, o texto fica em volta. */
+.hm-open {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: clamp(560px, calc(100dvh - 64px), 1500px);
+  overflow: hidden;
+}
+.hm-open::before {
+  content: "";
+  position: absolute;
+  inset: 4% 0 14% 38%;
+  background: radial-gradient(closest-side, rgba(150, 132, 200, 0.3), rgba(120, 100, 180, 0.09) 55%, transparent);
+}
+.hm-stage {
+  position: absolute;
+  inset: 0 1% 8.5rem 43%;
+  pointer-events: none;
+}
+.hm-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hm-open h1 {
+  position: relative;
+  align-self: center;
+  max-width: 46%;
+  padding: 0 0 4vh var(--edge);
+  font: 300 clamp(2.1rem, 4.1vw, 7rem) / 1.14 var(--face);
+  letter-spacing: -0.055em;
+  pointer-events: none;
+}
+.hm-open h1 span,
+.hm-open h1 b {
+  display: block;
+  font-weight: inherit;
+}
+.hm-open h1 span {
+  overflow: hidden;
+  padding-bottom: 0.08em;
+}
+.hm-desk {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 1rem 3rem;
+  padding: 1.5rem var(--edge) 1.7rem;
+  border-top: 1px solid var(--hair);
+}
+.hm-desk input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.3rem 0;
+  border: none;
+  border-bottom: 2px solid var(--light);
+  background: none;
+  color: #fff;
+  font: 300 clamp(1.7rem, 3vw, 4rem) / 1.3 var(--face);
+  letter-spacing: -0.045em;
+  caret-color: var(--light);
+}
+.sh-main .hm-desk input:focus-visible {
+  outline: none;
+  box-shadow: 0 14px 30px -18px var(--light);
+}
+.hm-kinds {
+  display: flex;
+}
+.hm-kinds button {
+  position: relative;
+  padding: 0.8rem 0.9rem;
+  border: none;
+  background: none;
+  color: var(--s);
+  font: 500 clamp(0.92rem, 0.4vw + 0.6rem, 1.15rem) "Inter", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.25s;
+}
+.hm-kinds button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.9rem 0.3rem;
+  height: 2px;
+  background: var(--light);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.45s var(--ease);
+}
+.hm-kinds button:hover,
+.hm-kinds button[aria-pressed="true"] {
+  color: #fff;
+}
+.hm-kinds button[aria-pressed="true"]::after {
+  transform: none;
+}
+
+.hm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.2rem 3rem;
+  padding: 0 var(--edge) 2.6rem;
+}
+.hm-head h2,
+.hm-quote h2 {
+  max-width: 21ch;
+  font: 300 clamp(1.6rem, 3.1vw, 4.4rem) / 1.18 var(--face);
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+
+/* Capas correndo em sentidos contrários */
+.hm-models {
+  padding: 8rem 0 7rem;
+  overflow: hidden;
+}
+.hm-drift {
+  display: flex;
+  width: max-content;
+}
+.hm-drift + .hm-drift {
+  margin-top: 1rem;
+}
+.hm-drift ul {
+  display: flex;
+  list-style: none;
+}
+.hm-drift li {
+  padding-right: 1rem;
+}
+.hm-drift a {
+  position: relative;
+  display: block;
+  width: clamp(200px, 19vw, 460px);
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--bg2);
+}
+.hm-drift img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.9s var(--ease);
+}
+.hm-drift a:is(:hover, :focus-visible) img {
+  transform: scale(1.07);
+}
+.hm-drift span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2.4rem 1rem 0.8rem;
+  background: linear-gradient(transparent, rgba(8, 7, 12, 0.88));
+  color: #fff;
+  font-size: clamp(0.88rem, 0.3vw + 0.65rem, 1.1rem);
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.hm-drift a:is(:hover, :focus-visible) span {
+  opacity: 1;
+}
+
+/* Três passos, com a peça crescendo conforme a página rola */
+.hm-how {
+  --done: 0;
+  height: 290dvh;
+}
+.hm-how-in {
+  position: sticky;
+  top: 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  height: calc(100dvh - 64px);
+  padding: 0 var(--edge);
+}
+.hm-tower {
+  position: relative;
+  justify-self: center;
+  height: min(74dvh, 1000px);
+}
+.hm-tower::before {
+  content: "";
+  position: absolute;
+  inset: -4% -40%;
+  background: radial-gradient(closest-side, rgba(150, 132, 200, 0.28), transparent);
+}
+.hm-tower img {
+  position: relative;
+  display: block;
+  height: 100%;
+  max-width: 44vw;
+  object-fit: contain;
+}
+.hm-tower .ghost {
+  filter: brightness(0) invert(1);
+  opacity: 0.07;
+}
+.hm-tower .ink {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(calc((1 - var(--done)) * 100%) -5% 0);
+}
+.hm-tower i {
+  position: absolute;
+  left: -9%;
+  right: -9%;
+  bottom: calc(var(--done) * 100%);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--light) 14% 86%, transparent);
+  box-shadow: 0 0 24px 3px rgba(150, 110, 255, 0.7);
+  opacity: calc((1 - var(--done)) * 14);
+}
+.hm-how ol {
+  display: grid;
+  gap: clamp(1.8rem, 5dvh, 4rem);
+  padding-right: 1.4rem;
+  list-style: none;
+}
+.hm-how li {
+  opacity: 0.32;
+  transition: opacity 0.5s, transform 0.7s var(--ease);
+}
+.hm-how li.on {
+  opacity: 1;
+  transform: translateX(1.4rem);
+}
+.hm-how h2 {
+  font: 300 clamp(1.9rem, 4.2vw, 6rem) / 1.16 var(--face);
+  letter-spacing: -0.055em;
+}
+.hm-how p {
+  max-width: 38ch;
+  margin-top: 0.5rem;
+  color: var(--s);
+  font-size: clamp(1rem, 0.5vw + 0.65rem, 1.35rem);
+  line-height: 1.6;
+}
+
+.hm-packs {
+  padding-top: 7rem;
+}
+.hm-packs .field {
+  padding-block: 1.5rem 9rem;
+}
+.hm-wait {
+  height: 480px;
+}
+
+/* Ferramentas: uma por linha */
+.hm-tools {
+  padding: 3rem 0 9rem;
+}
+.hm-tools ul {
+  list-style: none;
+}
+.hm-tools li {
+  position: relative;
+}
+.hm-tools li::before,
+.hm-tools li:last-child::after {
+  content: "";
+  position: absolute;
+  inset: 0 var(--edge) auto;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.16);
+  transform-origin: 0 50%;
+}
+.hm-tools li:last-child::after {
+  inset: auto var(--edge) 0;
+}
+.hm-tools a {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.4rem 2rem;
+  padding: clamp(1.3rem, 2.1vw, 3rem) var(--edge);
+  color: #fff;
+  text-decoration: none;
+}
+.hm-tools strong {
+  font: 300 clamp(1.25rem, 2.5vw, 3.6rem) / 1.2 var(--face);
+  letter-spacing: -0.05em;
+  transition: transform 0.6s var(--ease), color 0.3s;
+}
+.hm-tools a span {
+  color: var(--s);
+  font-size: clamp(0.98rem, 0.4vw + 0.68rem, 1.25rem);
+}
+.hm-tools a:hover strong {
+  color: var(--light);
+  transform: translateX(1.6rem);
+}
+
+/* Peças prontas */
+.hm-shop {
+  padding-bottom: 8rem;
+  scroll-margin-top: 90px;
+}
+.hm-shop .hm-head {
+  align-items: center;
+}
+.hm-shop .product-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(160px, 7vw + 130px, 330px), 1fr));
+  gap: 2.4rem 1.2rem;
+  padding: 0 var(--edge);
+}
+.hm-shop .product-card {
+  overflow: visible;
+  border: none;
+  border-radius: 6px;
+  background: none;
+}
+.hm-shop .product-card:hover {
+  box-shadow: none;
+  transform: none;
+}
+.hm-shop .product-img {
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: var(--bg2);
+}
+.hm-shop .product-card:hover .product-img {
+  box-shadow: 0 0 0 2px var(--light);
+}
+.hm-shop .product-img::after,
+.hm-shop .product-desc,
+.hm-shop .product-cat {
+  display: none;
+}
+.hm-shop .product-info {
+  padding: 0.9rem 0 0;
+}
+.hm-shop .product-name {
+  font-weight: 500;
+}
+.hm-shop .product-footer {
+  flex-wrap: wrap;
+}
+.hm-shop .product-price {
+  color: #fff;
+  font: 400 1.02rem var(--face);
+  letter-spacing: -0.03em;
+}
+.hm-shop .badge {
+  background: rgba(8, 7, 12, 0.78);
+  color: #fff;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.hm-shop .btn-cart {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: none;
+}
+.hm-shop .btn-cart:hover {
+  background: #fff;
+  color: #0b0a10;
+}
+
+.hm-quote {
+  display: grid;
+  justify-items: center;
+  gap: 1.4rem;
+  padding: 7rem var(--edge) 9rem;
+  text-align: center;
+  scroll-margin-top: 64px;
+}
+.hm-quote p {
+  color: var(--s);
+  font-size: 1.05rem;
+}
+.hm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 2rem;
+  padding: 1.6rem var(--edge) 2rem;
+  border-top: 1px solid var(--hair);
+  font-size: 0.92rem;
+}
+.hm-foot > * {
+  color: var(--s);
+  text-decoration: none;
+}
+.hm-foot span {
+  flex: 1 1 auto;
+}
+.hm-foot a:hover {
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hm-open h1 b {
+    animation: letter 1.1s var(--ease) both;
+  }
+  .hm-open h1 span + span b {
+    animation-delay: 0.14s;
+  }
+  .hm-stage {
+    animation: appear 0.8s both;
+  }
+  .hm-drift ul {
+    animation: drift 110s linear infinite;
+  }
+  .hm-drift.back ul {
+    animation-direction: reverse;
+  }
+  .hm-drift:is(:hover, :focus-within) ul {
+    animation-play-state: paused;
+  }
+  .hm-tools li::before,
+  .hm-tools li:last-child::after {
+    transition: transform 1.3s calc(var(--i) * 0.12s) var(--ease);
+  }
+  .hm-tools ul:not(.seen) li::before,
+  .hm-tools ul:not(.seen) li:last-child::after {
+    transform: scaleX(0);
+  }
+}
+@keyframes drift {
+  to { transform: translateX(-100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-drift {
+    width: auto;
+    overflow-x: auto;
+  }
+}
+/* Daqui para baixo o menu flutua no pé da tela. */
+@media (max-width: 1240px) {
+  .hm-desk {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-bottom: 6.6rem;
+  }
+  .hm-kinds {
+    grid-row: 2;
+  }
+  .hm-desk input {
+    grid-column: 1 / -1;
+  }
+  .hm-stage {
+    bottom: 16.5rem;
+  }
+}
+@media (max-width: 760px) {
+  .hm-open {
+    grid-template-rows: auto 1fr auto;
+  }
+  .hm-open h1 {
+    grid-row: 1;
+    max-width: none;
+    padding: 1.6rem var(--edge) 0;
+  }
+  .hm-desk {
+    grid-row: 3;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hm-kinds {
+    grid-row: auto;
+    margin: 0 -0.45rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hm-kinds button {
+    padding-inline: 0.45rem;
+    font-size: 0.88rem;
+  }
+  .hm-kinds button::after {
+    inset-inline: 0.45rem;
+  }
+  .hm-stage {
+    inset: 7rem 0 19rem;
+  }
+  .hm-open::before {
+    inset: 14% -20% 40%;
+  }
+  .hm-models {
+    padding: 5rem 0;
+  }
+  .hm-how-in {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding-bottom: 6rem;
+  }
+  .hm-tower {
+    height: 38dvh;
+  }
+  .hm-how ol {
+    gap: 1rem;
+  }
+  .hm-how h2 {
+    font-size: 1.5rem;
+  }
+  .hm-tools a {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hm-foot {
+    padding-bottom: 6.5rem;
+  }
+}

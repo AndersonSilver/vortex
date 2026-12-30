@@ -1,7 +1,6 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { Outlet, Route, Routes } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
-import { HomePage } from "./pages/HomePage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
@@ -44,6 +43,7 @@ import { ConsignadoFinancialPage } from "./pages/consignado/ConsignadoFinancialP
 import { ConsignadoHistoryPage } from "./pages/consignado/ConsignadoHistoryPage";
 
 // O estúdio traz o three.js e a biblioteca de polígonos; só baixa para quem abre a tela.
+const HomePage = lazy(() => import("./pages/HomePage"));
 const PersonalizedShowcasePage = lazy(() => import("./pages/PersonalizedShowcasePage"));
 const StudioPage = lazy(() => import("./studio/StudioPage"));
 const KitPage = lazy(() => import("./studio/KitPage"));
@@ -74,10 +74,10 @@ export function App() {
       <Navbar />
       <Routes>
         <Route element={<StorefrontLayout />}>
-          <Route path="/" element={<HomePage />} />
           <Route path="/produtos/:slug" element={<ProductDetailPage />} />
           {/* Estúdio: aberto a todos, sem login. O cadastro dos modelos segue só no admin. */}
           <Route element={later(<StudioShell />)}>
+            <Route path="/" element={later(<HomePage />)} />
             <Route path="/personalizados" element={later(<PersonalizedShowcasePage />, "Carregando modelos...")} />
             <Route path="/personalizados/kit/:kit" element={later(<KitPage />, "Abrindo o kit...")} />
             <Route path="/personalizados/:slug" element={later(<StudioPage />, "Abrindo o estúdio...")} />

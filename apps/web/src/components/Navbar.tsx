@@ -4,8 +4,8 @@ import { useMe } from "../hooks/useAuth";
 import { PANEL_BASE } from "../lib/panel";
 import { useCartCount } from "../hooks/useCart";
 
-/** Telas do estúdio: ele põe o próprio menu no meio da barra (`StudioShell`). */
-const STUDIO = /^\/(personalizados|colecoes|oficina|estante)(\/|$)/;
+/** Início e telas do estúdio: ele põe o próprio menu no meio da barra (`StudioShell`). */
+const STUDIO = /^\/($|personalizados|colecoes|oficina|estante)(\/|$)/;
 
 export function Navbar() {
   const navigate = useNavigate();

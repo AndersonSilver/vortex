@@ -1,236 +1,317 @@
-import { Link } from "react-router-dom";
-import { useState } from "react";
-import { useProducts } from "../hooks/useProducts";
-import { useProductCategories } from "../hooks/useProductCategories";
-import { ProductCard } from "../components/ProductCard";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import type { PersonalizedProductDTO } from "@vortex/shared";
 import { CustomQuoteModal } from "../components/CustomQuoteModal";
+import { ProductCard } from "../components/ProductCard";
+import { usePersonalizedProducts } from "../hooks/usePersonalization";
+import { useProductCategories } from "../hooks/useProductCategories";
+import { useProducts } from "../hooks/useProducts";
+import { coverOf, cutoutOf } from "../studio/catalog";
+import { calm, useSeen } from "../studio/motion";
+import { KINDS } from "./home/kinds";
+import "./home/home.css";
 
-const TESTIMONIALS = [
-  {
-    text: "Impressionante! Pedi peças para um protótipo industrial e chegaram perfeitas em 18 horas. A qualidade é melhor do que esperava.",
-    author: "Carlos Mendes",
-    role: "Engenheiro Mecânico",
-  },
-  {
-    text: "Uso a Vórtex 3D para todas as minhas miniaturas de RPG. Detalhamento incrível e o preço é muito justo. Recomendo demais!",
-    author: "Ana Ferreira",
-    role: "Game Designer",
-  },
-  {
-    text: "Salvaram meu projeto! Precisei de 50 peças para uma apresentação em 24h e conseguiram entregar tudo com qualidade perfeita.",
-    author: "Rafael Costa",
-    role: "Diretor de Produto",
-  },
+// O 3D pesa: o texto da abertura aparece antes dele.
+const NameStage = lazy(() => import("./home/NameStage"));
+const Packs = lazy(() => import("./home/Packs"));
+
+const TOOLS = [
+  { to: "/oficina/svg", name: "Imagem vira vetor", about: "PNG ou foto entra, SVG limpo sai." },
+  { to: "/oficina/qr-code", name: "QR code na hora", about: "Link, Pix ou Wi-Fi, em PNG, SVG ou peça 3D." },
+  { to: "/oficina/caderno", name: "Folhas de caderno", about: "Miolo em PDF, no tamanho certo da capa." },
+  { to: "/oficina/testes", name: "Peças de teste", about: "Para acertar a impressora antes da peça boa." },
 ];
 
-export function HomePage() {
-  const [category, setCategory] = useState<string>("all");
-  const [quoteModalOpen, setQuoteModalOpen] = useState(false);
-  const { data: products = [], isLoading } = useProducts(category);
+const STEPS = [
+  { name: "Escolha", about: "Um modelo do estúdio ou uma coleção já pronta." },
+  { name: "Desenhe", about: "Nome, letra, cores e medidas. A peça muda na tela enquanto você mexe." },
+  { name: "Imprima", about: "Baixe o .3mf com as cores separadas e abra no Bambu Studio." },
+];
+
+/** Abertura: a pessoa escreve um nome e a peça se imprime ali. Parada, passa uma demonstração. */
+function Opening() {
+  const navigate = useNavigate();
+  const [at, setAt] = useState(0);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [text, setText] = useState(KINDS[0].sample);
+  const [touched, setTouched] = useState(false);
+  const project = useRef<unknown>(null);
+  const section = useRef<HTMLElement>(null);
+  const kind = KINDS[at];
+  const shown = typed ?? kind.sample;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setText(shown.trim() || kind.sample), typed === null ? 0 : 420);
+    return () => window.clearTimeout(timer);
+  }, [shown, typed, kind]);
+
+  useEffect(() => {
+    if (touched || calm()) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && section.current!.getBoundingClientRect().bottom > 200) setAt((current) => (current + 1) % KINDS.length);
+    }, 7000);
+    return () => window.clearInterval(timer);
+  }, [touched]);
+
+  const open = () => {
+    const ready = text === (shown.trim() || kind.sample) ? project.current : null;
+    navigate(`/personalizados/${kind.slug}`, ready ? { state: { project: ready } } : undefined);
+  };
+  return (
+    <section ref={section} className="hm-open">
+      <Suspense fallback={null}>
+        <NameStage kind={kind} text={text} project={project} />
+      </Suspense>
+      <h1>
+        <span>
+          <b>Escreva um nome.</b>
+        </span>
+        <span>
+          <b>Ele vira peça.</b>
+        </span>
+      </h1>
+      <form
+        className="hm-desk"
+        onSubmit={(event) => {
+          event.preventDefault();
+          open();
+        }}
+      >
+        <input
+          value={shown}
+          maxLength={14}
+          aria-label="Nome da peça"
+          autoComplete="off"
+          spellCheck={false}
+          onFocus={(event) => {
+            setTouched(true);
+            if (typed === null) event.target.select();
+          }}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+        <div className="hm-kinds" role="group" aria-label="Tipo de peça">
+          {KINDS.map((item, index) => (
+            <button
+              key={item.slug}
+              type="button"
+              aria-pressed={index === at}
+              onClick={() => {
+                setTouched(true);
+                setTyped((current) => current ?? shown);
+                setAt(index);
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <button type="submit" className="key">
+          Personalizar esta peça
+        </button>
+      </form>
+    </section>
+  );
+}
+
+/** Fileira de capas que corre sozinha. A segunda metade repete a primeira, para a volta não aparecer. */
+function Drift({ items, back }: { items: PersonalizedProductDTO[]; back?: boolean }) {
+  return (
+    <div className={`hm-drift${back ? " back" : ""}`}>
+      {[false, true].map((copy) => (
+        <ul key={String(copy)} aria-hidden={copy || undefined}>
+          {items.map((item) => (
+            <li key={item.id}>
+              <Link to={`/personalizados/${item.slug}`} tabIndex={copy ? -1 : undefined}>
+                <img src={item.imageUrl ?? coverOf(item.slug)} alt="" loading="lazy" decoding="async" draggable={false} />
+                <span>{item.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </div>
+  );
+}
+
+function Models() {
+  const { data = [] } = usePersonalizedProducts();
+  const { rows, total } = useMemo(() => {
+    const listed = data.filter((item) => item.active && (item.imageUrl ?? coverOf(item.slug)));
+    // De tantos em tantos, para as fileiras misturarem os grupos.
+    const step = Math.max(1, Math.floor(listed.length / 36));
+    const picked = listed.filter((_, index) => index % step === 0).slice(0, 36);
+    return { rows: [picked.filter((_, index) => index % 2 === 0), picked.filter((_, index) => index % 2 === 1)], total: listed.length };
+  }, [data]);
+  if (total === 0) return null;
+  return (
+    <section className="hm-models">
+      <header className="hm-head">
+        <h2>{total} modelos para personalizar</h2>
+        <Link to="/personalizados" className="key-line">
+          Ver todos os modelos
+        </Link>
+      </header>
+      <Drift items={rows[0]} />
+      <Drift items={rows[1]} back />
+    </section>
+  );
+}
+
+/** Os três passos. A peça se imprime conforme a página rola. */
+function How() {
+  const ref = useRef<HTMLElement>(null);
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const element = ref.current!;
+    const measure = () => {
+      const { top, height } = element.getBoundingClientRect();
+      const done = Math.min(1, Math.max(0, -top / (height - window.innerHeight)));
+      element.style.setProperty("--done", String(Math.min(1, done * 1.12)));
+      setStep(Math.min(STEPS.length - 1, Math.floor(done * STEPS.length)));
+    };
+    measure();
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+  const image = cutoutOf("torre-de-dados-castelo");
+  return (
+    <section ref={ref} className="hm-how" id="how" aria-label="Como funciona">
+      <div className="hm-how-in">
+        <div className="hm-tower" aria-hidden="true">
+          <img className="ghost" src={image} alt="" />
+          <img className="ink" src={image} alt="" />
+          <i />
+        </div>
+        <ol>
+          {STEPS.map(({ name, about }, index) => (
+            <li key={name} className={index <= step ? "on" : ""}>
+              <h2>{name}</h2>
+              <p>{about}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+function Tools() {
+  const ref = useSeen<HTMLUListElement>();
+  return (
+    <section className="hm-tools">
+      <header className="hm-head">
+        <h2>Oficina, grátis e sem conta</h2>
+      </header>
+      <ul ref={ref}>
+        {TOOLS.map(({ to, name, about }, index) => (
+          <li key={to} style={{ "--i": index } as CSSProperties}>
+            <Link to={to}>
+              <strong>{name}</strong>
+              <span>{about}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Shop() {
+  const [category, setCategory] = useState("all");
+  const { data: products = [], isLoading, isError } = useProducts(category);
   // Pede a lista toda (inativa em uso vem junto, para o card do produto ter o rótulo)
   // e mostra como filtro só o que está ativo.
   const { data: categories = [] } = useProductCategories(true);
-  const visibleCategories = categories.filter((cat) => cat.active);
-
+  if (category === "all" && !isLoading && products.length === 0) return null;
   return (
-    <div>
-      <div className="hero">
-        <div className="vortex-bg">
-          <div className="vortex-ring" />
-          <div className="vortex-ring" />
-          <div className="vortex-ring" />
-        </div>
-        <div className="hero-grid">
-          <div className="hero-content">
-            <div className="hero-eyebrow">Impressão 3D de Precisão Profissional</div>
-            <h1 className="hero-title">
-              Do Digital ao
-              <br />
-              <span>Real em 24h</span>
-            </h1>
-            <p className="hero-sub">
-              Transformamos seus projetos em peças físicas com qualidade industrial. FDM, resina e SLS —
-              entregamos o futuro hoje.
-            </p>
-            <div className="hero-ctas">
-              <button
-                className="btn-primary"
-                onClick={() => document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" })}
-              >
-                Ver Catálogo
-              </button>
-              <button className="btn-outline" onClick={() => setQuoteModalOpen(true)}>
-                Enviar Meu Arquivo
-              </button>
-            </div>
-          </div>
-          <div className="printer-scene" aria-hidden="true">
-            <div className="printer-glow" />
-            <div className="printer-frame">
-              <div className="printer-post printer-post-left" />
-              <div className="printer-post printer-post-right" />
-              <div className="printer-rail" />
-              <div className="printer-head">
-                <div className="printer-head-light" />
-              </div>
-              <div className="printer-filament" />
-              <div className="printer-bed">
-                <div className="printer-object" />
-              </div>
-              <div className="printer-spark" />
-            </div>
-            <div className="printer-caption">Imprimindo agora · Camada 214/300</div>
-          </div>
-        </div>
-      </div>
-
-      <div className="stats">
-        <div className="stat">
-          <div className="stat-num">4.800+</div>
-          <div className="stat-label">Peças Entregues</div>
-        </div>
-        <div className="stat">
-          <div className="stat-num">98.4%</div>
-          <div className="stat-label">Satisfação</div>
-        </div>
-        <div className="stat">
-          <div className="stat-num">24h</div>
-          <div className="stat-label">Prazo Mínimo</div>
-        </div>
-        <div className="stat">
-          <div className="stat-num">12</div>
-          <div className="stat-label">Materiais</div>
-        </div>
-      </div>
-
-      <div className="section" id="catalog">
-        <div className="container">
-          <div className="section-header">
-            <div className="section-tag">Catálogo</div>
-            <h2 className="section-title">Produtos em Estoque</h2>
-            <p className="section-sub">Peças prontas para envio imediato ou personalize sob medida.</p>
-          </div>
-          <div className="cats">
-            <button className={`cat-btn${category === "all" ? " active" : ""}`} onClick={() => setCategory("all")}>
-              Todos
+    <section className="hm-shop" id="catalog">
+      <header className="hm-head">
+        <h2>Prefere receber pronto?</h2>
+        <div className="field-groups">
+          {[{ slug: "all", name: "Tudo" }, ...categories.filter((item) => item.active)].map((item) => (
+            <button key={item.slug} type="button" aria-pressed={category === item.slug} onClick={() => setCategory(item.slug)}>
+              {item.name}
+              {category === item.slug && <i />}
             </button>
-            {visibleCategories.map((cat) => (
-              <button
-                key={cat.slug}
-                className={`cat-btn${category === cat.slug ? " active" : ""}`}
-                onClick={() => setCategory(cat.slug)}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </div>
-          {isLoading ? (
-            <p style={{ color: "var(--text-muted)", textAlign: "center" }}>Carregando produtos...</p>
-          ) : (
-            <div className="product-grid">
-              {products.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          )}
+          ))}
         </div>
+      </header>
+      {isLoading ? (
+        <p className="pz-empty">Carregando peças...</p>
+      ) : isError || products.length === 0 ? (
+        <p className="pz-empty">{isError ? "Não foi possível carregar as peças agora." : "Nenhuma peça nesta categoria."}</p>
+      ) : (
+        <div className="product-grid">
+          {products.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Leva à parte pedida no endereço (`/#catalog`) e fica nela enquanto o que vem acima ainda cresce. */
+function useHash() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    const target = hash && document.getElementById(hash.slice(1));
+    if (!target) return;
+    const observer = new ResizeObserver(() => target.scrollIntoView());
+    observer.observe(document.body);
+    const release = () => observer.disconnect();
+    const timer = window.setTimeout(release, 8000);
+    const touches = ["wheel", "touchstart", "pointerdown", "keydown"];
+    for (const name of touches) window.addEventListener(name, release, { passive: true });
+    return () => {
+      release();
+      window.clearTimeout(timer);
+      for (const name of touches) window.removeEventListener(name, release);
+    };
+  }, [hash]);
+}
+
+/** Entrada do site. */
+export default function HomePage() {
+  useHash();
+  const [quoting, setQuoting] = useState(false);
+  return (
+    <>
+      <Opening />
+      <Models />
+      <How />
+      <section className="hm-packs">
+        <header className="hm-head">
+          <h2>Coleções prontas, é só imprimir</h2>
+          <Link to="/colecoes" className="key-line">
+            Ver as coleções
+          </Link>
+        </header>
+        <Suspense fallback={<div className="hm-wait" />}>
+          <Packs />
+        </Suspense>
+      </section>
+      <Tools />
+      <Shop />
+      <section className="hm-quote" id="custom">
+        <h2>Já tem o arquivo e quer a peça na mão?</h2>
+        <p>Mande o STL, OBJ ou 3MF e peça um orçamento de impressão.</p>
+        <button type="button" className="key" onClick={() => setQuoting(true)}>
+          Pedir orçamento
+        </button>
+      </section>
+      <div className="hm-foot">
+        <span>© 2026 Vórtex 3D</span>
+        <Link to="/personalizados">Modelos</Link>
+        <Link to="/colecoes">Coleções</Link>
+        <Link to="/oficina">Oficina</Link>
+        <Link to="/estante">Estante</Link>
       </div>
-
-      <div
-        className="section"
-        id="how"
-        style={{ background: "var(--bg2)", borderTop: "1px solid var(--border)", borderBottom: "1px solid var(--border)" }}
-      >
-        <div className="container">
-          <div className="section-header">
-            <div className="section-tag">Processo</div>
-            <h2 className="section-title">Como Funciona</h2>
-          </div>
-          <div className="steps">
-            <div className="step">
-              <div className="step-icon">📁</div>
-              <div className="step-num">PASSO 01</div>
-              <div className="step-title">Envie seu arquivo</div>
-              <div className="step-text">Aceite STL, OBJ, 3MF. Nosso sistema analisa automaticamente e gera um orçamento.</div>
-            </div>
-            <div className="step">
-              <div className="step-icon">⚙️</div>
-              <div className="step-num">PASSO 02</div>
-              <div className="step-title">Escolha o material</div>
-              <div className="step-text">PLA, PETG, ABS, resina ou nylon. Ajuste resolução, cor e acabamento.</div>
-            </div>
-            <div className="step">
-              <div className="step-icon">🏭</div>
-              <div className="step-num">PASSO 03</div>
-              <div className="step-title">Produção expressa</div>
-              <div className="step-text">Nossa frota de 24 impressoras trabalha 24/7 para cumprir prazos.</div>
-            </div>
-            <div className="step">
-              <div className="step-icon">🚀</div>
-              <div className="step-num">PASSO 04</div>
-              <div className="step-title">Entrega garantida</div>
-              <div className="step-text">Rastreamento em tempo real. Peça com dano? Reimprimimos sem custo.</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="section" id="custom">
-        <div className="container">
-          <div className="custom-banner">
-            <div style={{ fontSize: "3rem", marginBottom: "1rem" }}>🧩</div>
-            <h2>Tem seu próprio projeto?</h2>
-            <p>
-              Envie seu arquivo STL e receba um orçamento em até 1 hora. Produção personalizada para makers,
-              engenheiros e designers.
-            </p>
-            <button className="btn-primary" onClick={() => setQuoteModalOpen(true)}>
-              Solicitar Orçamento Personalizado
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="section" style={{ background: "var(--bg2)", borderTop: "1px solid var(--border)" }}>
-        <div className="container">
-          <div className="section-header">
-            <div className="section-tag">Clientes</div>
-            <h2 className="section-title">O que dizem sobre nós</h2>
-          </div>
-          <div className="testimonials">
-            {TESTIMONIALS.map((t) => (
-              <div className="testimonial" key={t.author}>
-                <div className="test-stars">★★★★★</div>
-                <p className="test-text">&quot;{t.text}&quot;</p>
-                <div className="test-author">{t.author}</div>
-                <div className="test-role">{t.role}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <footer>
-        <div className="footer-grid">
-          <div className="footer-brand">
-            <div className="nav-logo">VÓRTEX 3D</div>
-            <p>Especialistas em impressão 3D profissional. Do protótipo ao produto final, transformamos bits em átomos.</p>
-          </div>
-          <div className="footer-col">
-            <h4>Produtos</h4>
-            {visibleCategories.slice(0, 3).map((cat) => (
-              <a key={cat.slug} href="#catalog" onClick={() => setCategory(cat.slug)}>
-                {cat.name}
-              </a>
-            ))}
-            <a href="#custom">Personalizado</a>
-            <Link to="/personalizados">Estúdio 3D</Link>
-          </div>
-        </div>
-        <div className="footer-bottom">© 2026 Vórtex 3D · Todos os direitos reservados</div>
-      </footer>
-
-      <CustomQuoteModal open={quoteModalOpen} onClose={() => setQuoteModalOpen(false)} />
-    </div>
+      <CustomQuoteModal open={quoting} onClose={() => setQuoting(false)} />
+    </>
   );
 }
