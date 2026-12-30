@@ -56,6 +56,8 @@ export interface Plate {
 const GAP = 8;
 /** Espaço reservado para a torre de limpeza, com a aba. */
 const TOWER = 46;
+/** O fatiador faz a torre quadrada e aumenta o lado com as trocas de cor da camada: 45 mm³ por troca, em 0,2 mm. */
+const towerSide = (colors: number) => Math.max(TOWER, Math.ceil(Math.sqrt((colors - 1) * 225) + 13));
 
 export interface Size {
   width: number;
@@ -91,27 +93,31 @@ function arrange(sizes: Size[], items: number[], bed: number): Plate | null {
   const packed = shelves(sizes, items, bed);
   if (!packed) return null;
   const [freeX, freeY] = [bed - packed.width, bed - packed.depth];
-  const oneColor = new Set(items.flatMap((item) => sizes[item].colors)).size === 1;
+  const colors = new Set(items.flatMap((item) => sizes[item].colors)).size;
+  const oneColor = colors === 1;
+  const side = towerSide(colors);
   const edge = (free: number) => Math.min(4, free / 2);
-  for (const [dx, dy] of [
+  const corners = [
     [freeX / 2, freeY / 2],
     [freeX / 2, edge(freeY)],
     [freeX - edge(freeX), freeY / 2],
     [freeX - edge(freeX), edge(freeY)],
     [freeX - edge(freeX), freeY - edge(freeY)],
-  ]) {
+  ];
+  // Primeiro, a torre longe do retângulo da peça. Só depois numa reentrância dela, que faz o Bambu avisar.
+  for (const [dx, dy, notch] of [...corners.map(([x, y]) => [x, y, 0]), ...corners.map(([x, y]) => [x, y, 1])]) {
     const placements = packed.placements.map((place) => ({ ...place, x: place.x + dx, y: place.y + dy }));
     // Placa de uma cor só não tem torre.
     if (oneColor) return { placements, tower: [4, bed - TOWER] };
-    for (let y = bed - TOWER - 4; y >= 4; y -= 4) {
-      for (let x = 4; x <= bed - TOWER - 4; x += 4) {
+    for (let y = bed - side - 4; y >= 4; y -= 4) {
+      for (let x = 4; x <= bed - side - 4; x += 4) {
         const clear = placements.every(
           (place) =>
-            x + TOWER <= place.x ||
+            x + side <= place.x ||
             x >= place.x + sizes[place.item].width + 4 ||
-            y + TOWER <= place.y ||
+            y + side <= place.y ||
             y >= place.y + sizes[place.item].depth + 4 ||
-            !sizes[place.item].touches(x - place.x - 4, y - place.y - 4, x + TOWER - place.x, y + TOWER - place.y),
+            (notch === 1 && !sizes[place.item].touches(x - place.x - 4, y - place.y - 4, x + side - place.x, y + side - place.y)),
         );
         if (clear) return { placements, tower: [x + 5, y + 5] };
       }
