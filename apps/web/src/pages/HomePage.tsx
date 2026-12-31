@@ -60,7 +60,7 @@ function Opening() {
   };
   return (
     <section ref={section} className="hm-open">
-      <Backdrop tone={kind.tone} />
+      <Backdrop />
       <Suspense fallback={null}>
         <NameStage kind={kind} text={text} project={project} />
       </Suspense>

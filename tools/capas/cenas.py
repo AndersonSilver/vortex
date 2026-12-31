@@ -1,6 +1,6 @@
 # blender -b -P cenas.py -- [cenas, por vírgula] [res%] [amostras]
-# Imagens das telas Oficina, Estante e Créditos, em cenas/. Cenas: estante, vetor, caderno, caderno-(grid|dots|lines|blank),
-# qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica). A da estante usa as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
+# Imagens das telas Oficina, Estante e Créditos, em cenas/. Cenas: estante, atelie (fundo da página inicial), vetor, caderno, caderno-(grid|dots|lines|blank),
+# qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica). A da estante e a do ateliê usam as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
 import sys,os,math,random,subprocess
 D=os.path.dirname(os.path.abspath(__file__));arg=sys.argv[sys.argv.index("--")+1:]
 SCENES=arg[0].split(",");PCT=int(arg[1]) if len(arg)>1 else 100;SPP=int(arg[2]) if len(arg)>2 else 128
@@ -207,9 +207,58 @@ def plano(name):
             for k,h in enumerate(pile):spool(Matrix.Translation((x+random.uniform(-.05,.05),y+random.uniform(-.05,.05),k*.725))@Matrix.Rotation(random.uniform(0,6),4,"Z"),h)
     x,y,turn=front;spool(Matrix.Translation((x,y,1))@Matrix.Rotation(math.radians(turn),4,"Z")@Matrix.Rotation(math.radians(90),4,"X")@Matrix.Translation((0,0,-.36)),P)
     az=math.radians(-22);tg=Vector((0,.6 if stacks else 0,1));look(tg,az,math.radians(17),18);frame();lamps(tg,az,{"camada":1.5,"bobina":1.8,"atelie":2.1,"fabrica":2.9}[name],.8);S.view_settings.exposure=-.1;save("plano-"+name)
+# ---- Ateliê (fundo da página inicial) ----
+def printer(x,y,z,turn,job,hue,power,at=.5):
+    """Impressora fechada, acesa por dentro, com uma peça na mesa."""
+    M=Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(turn),4,"Z");W_,H,T=2.9,3.1,.2;k=paint("#17151f",.35);dk=paint("#0c0b12",.6);T3=lambda *p:M@Matrix.Translation(p)
+    for sx in(-1,1):
+        for sy in(-1,1):box((T,T,H),T3(sx*(W_-T)/2,sy*(W_-T)/2,H/2),k,.05)
+        box((.05,W_-T,H-.3),T3(sx*(W_/2-.06),0,H/2),dk,.01)
+    for zz,h in((.18,.36),(H-.14,.28)):box((W_,W_,h),T3(0,0,zz),k,.06)
+    box((W_-T,.05,H-.4),T3(0,W_/2-.06,H/2),paint("#2b2444",.7),.01)
+    box((W_-.5,W_-.5,.07),T3(0,0,.72),paint("#3a3352",.4),.02)
+    v=np.fromfile(f"{D}/mesh/{job[0]}.bin","<f4").reshape(-1,3);tall=float(v[:,1].max()-v[:,1].min());big=job[1]/tall;zt=.76+job[1]+.03
+    box((W_-.3,.1,.1),T3(0,0,zt+.5),paint("#b9b6c8",.25,1),.02);box((.42,.36,.5),T3(at-.5,-.05,zt+.42),paint("#eceaf6",.35),.05);box((.12,.12,.16),T3(at-.5,-.05,zt+.1),paint("#c9a25a",.3,1),.02)
+    if job[0]:
+        cs={q["color"] for q in json.load(open(f"{D}/mesh/{job[0]}.json"))["meta"]};model(job[0],T3(0,0,.76)@Matrix.Rotation(math.radians(job[2]),4,"Z")@Matrix.Scale(big,4),{c:job[3] for c in cs} if job[3] else {})
+    # Barra de luz no teto e nas laterais, e a telinha na frente.
+    for sx in(-1,1):box((.05,.05,H-1),T3(sx*(W_/2-.26),-W_/2+.3,H/2+.05),paint(hue,glow=9*power),.01)
+    box((W_-.7,.06,.05),T3(0,-W_/2+.35,H-.32),paint(hue,glow=12*power),.01)
+    a=area(M@Vector((0,-.3,H-.4)),M@Vector((0,0,.7)),1.6,130*power,lin(hue)[:3]);a.data.color=tuple(.45+.55*c for c in lin(hue)[:3])
+    box((.62,.03,.2),T3(W_/2-.6,-W_/2-.01,.2),paint("#8f7bff",glow=3*power),.01);box((.07,.03,.07),T3(-W_/2+.35,-W_/2-.01,.2),paint("#c4a8ff",glow=6),.01)
+def atelie():
+    reset(2560,1300,False);bg=wt.nodes["Background"];bg.inputs[0].default_value=(.2,.13,.5,1);bg.inputs[1].default_value=.07
+    plane(80,Matrix.Translation((0,9.6,0))@Matrix.Rotation(math.radians(90),4,"X"),plaster("#2c2350"))
+    # Bancada da frente, onde a peça pisa.
+    m,t,b=mat("mesa");desk=None;b.inputs["Base Color"].default_value=lin("#1b1530");b.inputs["Roughness"].default_value=.3;b.inputs["Coat Weight"].default_value=.5;b.inputs["Coat Roughness"].default_value=.12;desk=box((60,12,.3),Matrix.Translation((0,-3.6,-.15)),m,.05)
+    # Bancada do fundo com as impressoras.
+    box((60,3.6,.22),Matrix.Translation((0,7.3,-.35)),wood("walnut_veneer",.4,(.7,.4)),.03);BZ=-.24
+    V,L,B=("#8a5cff","#b79cff","#6f5cff")
+    JOBS=[("vaso-origami",1.3,20,"#a88bff"),("vaso-drusa",1.15,20,"#7548f5"),("vaso-redemoinho",1.35,0,"#d9ccff"),("vaso-babado",1.1,0,"#e58fd0"),("vaso-origami",1.3,50,"#7548f5"),("trofeu",1.35,12,"#c9b8ff"),("vaso-redemoinho",1.35,40,"#a88bff"),("vaso-drusa",1.15,70,"#d9ccff")]
+    for i in range(8):
+        x=-13.5+i*3.75;g=max(0,min(1,(x+9)/11));printer(x,7.3,BZ,random.Random(i).uniform(-2,2),JOBS[i],(V,B,V,L)[i%4],.22+.62*g,(.45,.6,.4,.55)[i%4])
+    # Prateleira de bobinas com a fita de LED embaixo.
+    random.seed(8);bd=wood("walnut_veneer",.4,(.75,.5));HUES=["#7548f5","#a88bff","#efeaff","#3a2a8c","#5b34e0","#cdbcff","#d58be0","#4b3bd6","#1d1930","#7548f5"]
+    for r,z in enumerate((3.75,6.0)):
+        box((60,1.5,.12),Matrix.Translation((0,8.75,z)),bd,.02);box((60,.05,.04),Matrix.Translation((0,8.1,z-.1)),paint("#a07bff",glow=5),.005)
+        for i in range(-20,18):
+            x=i*.98+random.uniform(-.03,.03)+r*.3
+            if random.random()<.1:continue
+            spool(Matrix.Translation((x,8.75,z+.06+.78))@Matrix.Rotation(math.radians(90+random.uniform(-5,5)),4,"Z")@Matrix.Rotation(math.radians(90),4,"X")@Matrix.Scale(.78,4)@Matrix.Translation((0,0,-.36)),random.choice(HUES))
+        for x in range(-18,17,4):area((x,7.6,z+2),(x,8.8,z+.7),1.4,20*max(.25,min(1,(x+9)/11)),(.62,.45,1))
+    # Contraluz e luz de cima sobre a bancada, no lugar da peça.
+    PX=3.05
+    # Tudo o que fica atrás gira em volta da câmera, para a fileira fugir na diagonal.
+    turn=Matrix.Translation((PX,7.3,0))@Matrix.Rotation(math.radians(-24),4,"Z")@Matrix.Translation((-PX,-7.3,0))
+    bpy.context.view_layer.update()
+    for o in S.collection.objects:
+        if o is not cam and o.name!=desk.name:o.matrix_world=turn@o.matrix_world
+    area((PX,3.2,7),(PX,-.4,0),1.6,900,(.66,.48,1));area((PX-1.5,-4,7),(PX,0,0),2.5,140,(1,.9,.97))
+    tg=Vector((0,0,2.02));look(tg,0,.075,17);cam.data.lens=36/(14.2/17);cam.data.dof.use_dof=True;cam.data.dof.focus_distance=17;cam.data.dof.aperture_fstop=.075
+    S.view_settings.exposure=.0;save("atelie")
 os.makedirs(D+"/cenas",exist_ok=True)
 for s in SCENES:
-    if s in("estante","vetor"):globals()[s]()
+    if s in("estante","vetor","atelie"):globals()[s]()
     elif s=="caderno":cadernos()
     elif s.startswith("caderno-"):caderno(s[8:])
     elif s.startswith("qr-"):qr(s[3:])
