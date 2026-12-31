@@ -65,7 +65,9 @@ export function layersOfSvg(text: string): { hex: string; polys: Poly[] }[] {
     };
     if (shown && style.fill !== "none" && (style.fillOpacity ?? 1) > 0.05) {
       const polys = SVGLoader.createShapes(path).flatMap((item) => {
-        const { shape, holes } = item.extractPoints(14);
+        // Forma de poucas curvas (um círculo é uma só) ganha mais pontos por curva, para não sair facetada.
+        const curves = item.curves.length + item.holes.reduce((sum, hole) => sum + hole.curves.length, 0);
+        const { shape, holes } = item.extractPoints(Math.min(48, Math.max(14, Math.round(400 / curves))));
         const flip = (points: { x: number; y: number }[]): Ring => points.map(({ x, y }) => [x, -y]);
         return shape.length >= 3 ? [normalize(flip(shape), holes.filter((hole) => hole.length >= 3).map(flip))] : [];
       });
@@ -152,7 +154,8 @@ export function reliefNotes(relief: Relief, bed: number): string[] {
   const box = boundsOf(base.length ? base : silhouette);
   const notes: string[] = [];
   if (box && Math.max(box.maxX - box.minX, box.maxY - box.minY) > bed) notes.push(`A peça passa da mesa de ${bed} mm. Diminua a largura.`);
-  if (layers.some(({ region }) => thinParts(region, 0.8).length > 0)) notes.push("Há traço mais fino que 0,8 mm, que pode falhar na impressão. Aumente a largura ou engrosse o desenho.");
+  // Ponta de triângulo também afina até zero, mas imprime bem: só conta o traço que tem comprimento.
+  if (layers.some(({ region }) => thinParts(region, 0.8).some((part) => area([part]) > 0.9))) notes.push("Há traço mais fino que 0,8 mm, que pode falhar na impressão. Aumente a largura ou engrosse o desenho.");
   if (relief.style === "loose" && silhouette.length > 1) notes.push(`Sem base, o desenho sai em ${silhouette.length} pedaços soltos.`);
   return notes;
 }

@@ -1735,7 +1735,7 @@ span.st-import-swatch {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.st-photo {
+.st-photo-crop {
   position: relative;
   display: block;
   width: 100%;
@@ -1745,7 +1745,7 @@ span.st-import-swatch {
   touch-action: none;
   cursor: grab;
 }
-.st-photo:active {
+.st-photo-crop:active {
   cursor: grabbing;
 }
 .st-photo-actions {

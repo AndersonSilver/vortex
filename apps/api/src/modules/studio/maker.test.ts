@@ -26,6 +26,16 @@ describe("gerador de arquivos", () => {
     await expect(makeFile(order("kit/nada"), "ana", here)).rejects.toMatchObject({ status: 422 });
   }, 20_000);
 
+  it("monta a peça das ferramentas da Oficina e recusa o pedido que não entende", async () => {
+    const ferramenta = (key: string, recipe: unknown) => makeFile(order(`ferramenta/${key}`, { recipe }), "caio", here);
+    const label = (await ferramenta("etiqueta", { material: "PLA", color: "Roxo", hex: "#7548F5" }))!;
+    expect(label.modelName).toBe("Etiqueta de rolo");
+    expect(label.bytes.length).toBeGreaterThan(10_000);
+    await expect(ferramenta("gaveta", "nada")).rejects.toMatchObject({ status: 422, message: expect.stringContaining("Não consegui entender") });
+    await expect(ferramenta("logo-3d", { layers: [{ hex: "x", shape: "y" }] })).rejects.toMatchObject({ status: 422 });
+    await expect(ferramenta("nada", {})).rejects.toMatchObject({ status: 422, message: "Esta ferramenta saiu da Oficina." });
+  }, 20_000);
+
   it("limita quantos cada pessoa põe na fila e larga quem desistiu", async () => {
     let gone = false;
     const mine = [1, 2, 3].map((n) => makeFile(order("teste/cubo-de-20-mm"), "bia", () => n === 3 && gone));

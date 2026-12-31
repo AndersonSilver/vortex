@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { type CSSProperties, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { useToast } from "../../components/Toast";
 import { useDelivery } from "../../studio/account";
 import { ImportImageDialog } from "../../studio/ImportImageDialog";
@@ -96,7 +96,7 @@ export default function ToolReliefPage() {
                       <span>Cor {index + 1}</span>
                     ) : (
                       <>
-                        <input type="range" min={RELIEF_RANGE.height[0]} max={8} step={0.2} value={Math.min(8, height)} aria-label={`Altura da cor ${index + 1}, em milímetros`} onChange={(event) => layer(index, { height: Number(event.target.value) })} />
+                        <input type="range" min={RELIEF_RANGE.height[0]} max={8} step={0.2} value={Math.min(8, height)} style={{ "--at": `${((Math.min(8, height) - RELIEF_RANGE.height[0]) / (8 - RELIEF_RANGE.height[0])) * 100}%` } as CSSProperties} aria-label={`Altura da cor ${index + 1}, em milímetros`} onChange={(event) => layer(index, { height: Number(event.target.value) })} />
                         <b>{plain(height, 1)} mm</b>
                       </>
                     )}

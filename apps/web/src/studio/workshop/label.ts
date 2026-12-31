@@ -45,6 +45,8 @@ export function restLink(origin: string, { material, color, spool }: Label): str
 export interface LabelArt {
   /** O que sai na cor do texto. */
   ink: Poly[];
+  /** Os quadradinhos escuros do código. */
+  code: Poly[];
   /** Faixa com a cor do rolo. */
   strip: Poly[];
   outline: Poly[];
@@ -90,11 +92,12 @@ export function labelArt(label: Label, [width, height]: readonly [number, number
     });
   }
   let dot = 0;
+  const code: Poly[] = [];
   if (link) {
-    ink.push(...transform(qrToPolys(link), side, 0, width - pad - side / 2, height / 2));
+    code.push(...transform(qrToPolys(link), side, 0, width - pad - side / 2, height / 2));
     dot = side / qrRuns(link).count;
   }
-  return { ink, strip: [rect(0, 0, strip, height)], outline: rr(width, height, Math.min(4, height * 0.08), width / 2, height / 2), dot };
+  return { ink, code, strip: [rect(0, 0, strip, height)], outline: rr(width, height, Math.min(4, height * 0.08), width / 2, height / 2), dot };
 }
 
 const PAPER = "#FFFFFF";
@@ -105,7 +108,7 @@ export function labelSvg(art: LabelArt, hex: string): { d: string; fill: string 
   return [
     { d: toSvgPath(art.outline), fill: PAPER },
     { d: toSvgPath(intersect(art.strip, art.outline)), fill: hex },
-    { d: toSvgPath(art.ink), fill: DARK },
+    { d: toSvgPath([...art.ink, ...art.code]), fill: DARK },
   ];
 }
 
@@ -126,7 +129,7 @@ export function labelsPdf(labels: { art: LabelArt; hex: string }[], size: readon
   for (let from = 0; from < labels.length; from += columns * rows) {
     const here = labels.slice(from, from + columns * rows).map(({ art, hex }, i) => {
       const [x, y] = [x0 + (i % columns) * size[0], A4[1] - y0 - (Math.floor(i / columns) + 1) * size[1]];
-      return [`q 1 0 0 1 ${n(x)} ${n(y)} cm`, `${inkOf(hex)} rg`, pathOf(art.strip), "f", `${inkOf(DARK)} rg`, pathOf(art.ink), "f*", "0.72 G 0.1 w [1.5 1.5] 0 d", `0 0 ${n(size[0])} ${n(size[1])} re S`, "Q"].join("\n");
+      return [`q 1 0 0 1 ${n(x)} ${n(y)} cm`, `${inkOf(hex)} rg`, pathOf(art.strip), "f", `${inkOf(DARK)} rg`, pathOf([...art.ink, ...art.code]), "f*", "0.72 G 0.1 w [1.5 1.5] 0 d", `0 0 ${n(size[0])} ${n(size[1])} re S`, "Q"].join("\n");
     });
     pages.push(here.join("\n"));
   }
@@ -163,6 +166,15 @@ export function readLabelRecipe(raw: unknown): LabelRecipe {
   return { label, size: has(LABEL_SIZES, from.size) ? (from.size as LabelSize) : "card", link: words(from.link, 200) || null, plate: hexOr(from.plate, label.hex) };
 }
 
+const isLight = (hex: string) => parseInt(hex.slice(1, 3), 16) > 127;
+
+/** O fundo do código, com a margem livre que o leitor precisa em volta. */
+function codePanel({ code, dot }: LabelArt, height: number): Poly[] {
+  const { minX, maxX, minY, maxY } = boundsOf(code)!;
+  const quiet = Math.min(height * 0.115 - 1, dot * 3);
+  return rr(maxX - minX + quiet * 2, maxY - minY + quiet * 2, 1.6, (minX + maxX) / 2, (minY + maxY) / 2);
+}
+
 /** Placa de 2 mm com o texto em relevo e um furo para pendurar no rolo. */
 export function labelItems({ label, size, link, plate }: LabelRecipe): PrintItem[] {
   const [, width, height] = LABEL_SIZES[size];
@@ -171,14 +183,17 @@ export function labelItems({ label, size, link, plate }: LabelRecipe): PrintItem
   const body = subtract(art.outline, hole);
   const title = `Etiqueta ${label.material} ${label.color}`.trim();
   const [THICK, RAISE] = [2, 0.6];
+  const color = inkOn(plate) as `#${string}`;
+  // Leitor de celular espera quadradinho escuro em fundo claro. Com o texto claro, o relevo é o fundo do código.
+  const code = art.code.length && isLight(color) ? subtract(codePanel(art, height), art.code) : art.code;
   // Um fio de tinta a mais fecha os quadradinhos do código; o texto fica fora do furo.
-  const ink = subtract(offset(art.ink, 0.02), offset(hole, 1));
+  const ink = subtract(offset([...art.ink, ...code], 0.02), offset(hole, 1));
   return [
     {
       title,
       params: {},
       built: {
-        objects: [{ name: title, slabs: [...sheet("Placa", plate as `#${string}`, transform(body, 1, 0, -width / 2, -height / 2), 0, THICK, { edge: 0 }), { part: "Texto", color: inkOn(plate) as `#${string}`, region: transform(ink, 1, 0, -width / 2, -height / 2), z0: THICK, z1: THICK + RAISE }] }],
+        objects: [{ name: title, slabs: [...sheet("Placa", plate as `#${string}`, transform(body, 1, 0, -width / 2, -height / 2), 0, THICK, { edge: 0 }), { part: "Texto", color, region: transform(ink, 1, 0, -width / 2, -height / 2), z0: THICK, z1: THICK + RAISE }] }],
         warnings: [],
         ground: -height / 2,
       },

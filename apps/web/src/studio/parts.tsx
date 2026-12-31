@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { ensureFont, fontReady, type Design } from "./design";
 import { boundsOf, toSvgPath } from "./geometry";
 import { NUMBER_FONT } from "./model-kit";
@@ -151,6 +151,7 @@ export function MmSlider({
       {hint && <p>{hint}</p>}
       <input
         type="range"
+        style={{ "--at": `${((value - min) / (max - min || 1)) * 100}%` } as CSSProperties}
         min={min}
         max={max}
         step={step}
@@ -159,8 +160,8 @@ export function MmSlider({
         aria-label={label}
       />
       <div className="st-slider-scale">
-        <span>{min} {unit}</span>
-        <span>{max} {unit}</span>
+        <span>{min.toLocaleString("pt-BR")} {unit}</span>
+        <span>{max.toLocaleString("pt-BR")} {unit}</span>
       </div>
     </div>
   );

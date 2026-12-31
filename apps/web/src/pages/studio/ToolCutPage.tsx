@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "../../components/Toast";
 import { downloadBlob, fileNameFor } from "../../lib/three-mf";
@@ -173,7 +173,7 @@ function Cutting({ mesh }: { mesh: MeshState }) {
             <div className="wb-stage-low">
               <label>
                 <span>Afastar</span>
-                <input type="range" min={0} max={60} value={apart} onChange={(event) => setApart(Number(event.target.value))} />
+                <input type="range" min={0} max={60} value={apart} style={{ "--at": `${(apart / 60) * 100}%` } as CSSProperties} onChange={(event) => setApart(Number(event.target.value))} />
               </label>
             </div>
           )}

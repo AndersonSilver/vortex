@@ -1,6 +1,7 @@
 /* Peças das ferramentas da Oficina. O resto do visual vem de shell.css e studio.css. */
 .wb-part {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   padding-bottom: 1.8rem;
 }
@@ -47,6 +48,55 @@
 /* Régua, seletor e lista do próprio navegador no tom da página. */
 .tool-form:has(.wb-part) {
   color-scheme: dark;
+}
+.tool-form:has(.wb-part) input[type="range"],
+.wb-stage-low input[type="range"] {
+  height: 20px;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+.tool-form:has(.wb-part) input[type="range"]::-webkit-slider-runnable-track,
+.wb-stage-low input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--light) var(--at, 0%), #37314a var(--at, 0%));
+}
+.tool-form:has(.wb-part) input[type="range"]::-webkit-slider-thumb,
+.wb-stage-low input[type="range"]::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(117, 72, 245, 0.35);
+  appearance: none;
+  transition: box-shadow 0.2s;
+}
+.tool-form:has(.wb-part) input[type="range"]::-moz-range-track,
+.wb-stage-low input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #37314a;
+}
+.tool-form:has(.wb-part) input[type="range"]::-moz-range-progress,
+.wb-stage-low input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--light);
+}
+.tool-form:has(.wb-part) input[type="range"]::-moz-range-thumb,
+.wb-stage-low input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(117, 72, 245, 0.35);
+}
+.tool-form:has(.wb-part) input[type="range"]:is(:hover, :focus-visible)::-webkit-slider-thumb,
+.wb-stage-low input[type="range"]:is(:hover, :focus-visible)::-webkit-slider-thumb {
+  box-shadow: 0 0 0 7px rgba(117, 72, 245, 0.4);
 }
 .tool-pair > .wb-text {
   grid-template-rows: 1fr auto;
@@ -270,7 +320,7 @@ i.profit { background: #ece6ff; }
 
 .wb-figures {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 1.4rem clamp(1rem, 2vw, 3rem);
   padding: 0.4rem clamp(0.2rem, 0.6vw, 1rem);
   transition: opacity 0.3s;
@@ -742,4 +792,16 @@ i.profit { background: #ece6ff; }
   .wb-board .wb-stage {
     height: 56dvh;
   }
+}
+.wb-part .st-photo-actions {
+  margin-top: 0.7rem;
+}
+@media (max-width: 560px) {
+  .wb-board .wb-stage-top > span {
+    display: none;
+  }
+}
+/* Sem recado embaixo, o campo não reserva a linha dele. */
+.wb-num:not(:has(small)) {
+  grid-template-rows: 1fr auto;
 }

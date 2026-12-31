@@ -40,6 +40,9 @@ export default function ToolGlowPage() {
             <MmSlider label="Brilho" unit="" value={Number(glow.photo.bright)} range={[-40, 40, 1]} onChange={(bright) => tune({ bright })} />
             <MmSlider label="Contraste" unit="" value={Number(glow.photo.contrast)} range={[-40, 80, 1]} onChange={(contrast) => tune({ contrast })} />
             <MmSlider label="Nitidez" unit="" value={Number(glow.photo.sharp)} range={[0, 100, 5]} onChange={(sharp) => tune({ sharp })} />
+            <Check checked={glow.photo.negative === true} onChange={(negative) => tune({ negative })}>
+              Inverter claro e escuro
+            </Check>
           </Part>
           <Part title="A peça">
             <Choice
@@ -97,9 +100,6 @@ export default function ToolGlowPage() {
               { label: "Tempo", value: weighed ? duration(weighed.hours) : "–", note: "Camada fina, maciça" },
             ]}
           />
-          <Check checked={glow.photo.negative === true} onChange={(negative) => tune({ negative })}>
-            Inverter claro e escuro
-          </Check>
         </div>
       </div>
     </ToolFrame>
