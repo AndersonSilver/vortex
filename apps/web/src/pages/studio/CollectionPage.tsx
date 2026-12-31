@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PreviewEngine } from "../../components/personalizer/engine";
 import { usePersonalizedProducts } from "../../hooks/usePersonalization";
-import { THUMB, useDelivery, usePrice } from "../../studio/account";
+import { THUMB, useDelivery, useMaking, usePrice } from "../../studio/account";
 import { shelf } from "../../studio/arrange";
 import { cutoutOf } from "../../studio/catalog";
 import type { Design } from "../../studio/design";
@@ -22,6 +22,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
   const { data: products = [] } = usePersonalizedProducts();
   const slug = `pronto/${pack.slug}`;
   const deliver = useDelivery();
+  const making = useMaking();
   const price = usePrice(slug);
   const [material, setMaterial] = useMaterial();
   const parts = useMemo(() => pack.pieces.map((piece) => ({ piece, model: MODELS[piece.template], project: readyProject(piece) })), [pack]);
@@ -144,7 +145,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
         <footer className="st-panel-foot">
           <MaterialSelect value={material} onChange={setMaterial} />
           <button type="button" className="st-download" disabled={busy || built.length === 0} onClick={() => void download()}>
-            {busy ? "Gerando o arquivo…" : `⬇ Baixar .3mf${price}`}
+            {busy ? making : `⬇ Baixar .3mf${price}`}
           </button>
         </footer>
       </aside>

@@ -136,6 +136,21 @@ export const studioDownloadSchema = z.object({
 export type StudioDownloadInput = z.infer<typeof studioDownloadSchema>;
 export const studioAgainSchema = z.object({ material });
 
+/** Um desenho que a pessoa tem na tela, para o servidor ir adiantando. */
+export const studioPrepareSchema = studioDownloadSchema.pick({ slug: true, data: true });
+export type StudioPrepareInput = z.infer<typeof studioPrepareSchema>;
+
+/** A senha do pedido, criada pela tela: com ela se pergunta em que pé ele está. */
+export const STUDIO_TICKET_HEADER = "X-Studio-Ticket";
+export interface StudioQueueDTO {
+  /** Na fila, montando o arquivo ou esculpindo uma malha que ainda não existia. */
+  stage: "waiting" | "making" | "carving";
+  /** Quantos pedidos saem antes. */
+  ahead: number;
+  /** Quanto falta, mais ou menos. */
+  seconds: number;
+}
+
 /** O arquivo vai no corpo da resposta; o que se diz sobre ele vai neste cabeçalho, em JSON com escape de URL. */
 export const STUDIO_FILE_HEADER = "X-Studio-File";
 export interface StudioFileInfo {

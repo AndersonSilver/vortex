@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useDelivery } from "../../studio/account";
+import { useDelivery, useMaking } from "../../studio/account";
 import { newId } from "../../studio/design";
 import { MaterialSelect, useMaterial } from "../../studio/MaterialSelect";
 import { autoFill, CELL, cellsOf, drawerItems, fitPlan, free, LIMITS, readPlan, taken, tallest, UNIT, type Bin, type Plan } from "../../studio/workshop/drawer";
@@ -120,6 +120,7 @@ export default function ToolDrawerPage() {
   const [view, setView] = useState<"plan" | "solid">("plan");
   const [material, setMaterial] = useMaterial();
   const deliver = useDelivery();
+  const making = useMaking();
   const [saving, setSaving] = useState(false);
 
   const [nx, ny] = cellsOf(plan);
@@ -244,7 +245,7 @@ export default function ToolDrawerPage() {
               setSaving(false);
             }}
           >
-            {saving ? "Gerando…" : "Baixar .3mf"}
+            {saving ? making : "Baixar .3mf"}
           </button>
           <p className="st-muted">Base e caixinhas saem em placas separadas. Imprima uma de cada antes do resto e confira o encaixe.</p>
         </div>

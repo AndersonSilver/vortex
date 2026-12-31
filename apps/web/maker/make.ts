@@ -20,6 +20,8 @@ import { Refusal } from "../src/studio/refusal";
 import { TESTS } from "../src/studio/tests";
 import { TOOL_BUILDS } from "../src/studio/workshop/builds";
 import { TOOL_FONT } from "../src/studio/workshop/kit";
+import { preparing, stopIfHeavy } from "./lane";
+import { openingOf, variantsOf } from "./prepare";
 import { buildStudioFile, bundle, type StudioPrintFile } from "./write-3mf";
 
 export interface MakeOrder {
@@ -50,12 +52,20 @@ type Crests = Record<string, Crest | undefined>;
 /** As peças de um arquivo. O nome só aparece quando saem vários. */
 type Sheet = { name?: string; make: () => PrintItem[] };
 
+/** Espera as malhas esculpidas de todas as peças. */
+const carved = (items: PrintItem[]) => Promise.all(items.flatMap((item) => item.built.objects.flatMap((object) => object.slabs.map((slab) => slab.ready?.()))));
+
 /** Junta as peças num .3mf. Cada folha vira um arquivo; com mais de uma, saem num .zip. */
 async function pack(title: string, sheets: Sheet[], bed: number, material: MaterialKey): Promise<File> {
   const files: { name: string; file: StudioPrintFile }[] = [];
+  if (preparing()) {
+    for (const sheet of sheets) await carved(sheet.make());
+    return { title, fileName: "", summary: "", caution: "", bytes: new Uint8Array() };
+  }
   for (const [index, sheet] of sheets.entries()) {
     const items = sheet.make();
-    await Promise.all(items.flatMap((item) => item.built.objects.flatMap((object) => object.slabs.map((slab) => slab.ready?.()))));
+    await carved(items);
+    stopIfHeavy();
     const label = sheets.length > 1 ? (sheet.name ?? `${title} parte ${index + 1}`) : title;
     files.push({ name: fileNameFor(label), file: buildStudioFile(label, items, bed, material) });
   }
@@ -208,4 +218,21 @@ export async function make(order: MakeOrder): Promise<Made> {
   const crests: Crests = Object.fromEntries(teamsOf(model).flatMap(({ label }) => (Object.hasOwn(sent, label) ? [[label, crestOf(sent[label]) ?? undefined]] : [])));
   await loadFonts([project.design]);
   return { modelName: product.name, ...(await makeProject(product, model, project, crests, material)) };
+}
+
+/**
+ * Esculpe um modelo antes de alguém pedir: do jeito que ele abre (`step` 0) ou com a opção `step` trocada.
+ * Responde se ainda há opção pela frente.
+ */
+export async function prepareModel({ product }: MakeOrder, step: number): Promise<boolean> {
+  const model = product && MODELS[product.previewTemplate];
+  const opening = model && openingOf(product, model);
+  if (!opening) return false;
+  await loadFonts([opening.design]);
+  const project = step ? variantsOf(model, opening)[step - 1] : opening;
+  if (!project) return false;
+  const { objects } = pieceFrom(model, project);
+  await carved([{ title: "", built: { objects } as PrintItem["built"], params: project.params }]);
+  // Quem não tem parte esculpida não ganha nada com as outras opções.
+  return objects.some(({ slabs }) => slabs.some(({ ready }) => ready));
 }

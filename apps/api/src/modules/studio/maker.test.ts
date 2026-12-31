@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { makeFile, type MakeOrder } from "./maker";
+import { makeFile, placeOf, prepareShop, readView, type MakeOrder } from "./maker";
 
 /** O gerador de verdade, com o módulo que `pnpm run maker` monta. As peças de teste não dependem do banco. */
 const order = (slug: string, more: Partial<MakeOrder> = {}): MakeOrder => ({ slug, recipe: {}, material: "petg", ...more });
@@ -46,5 +46,23 @@ describe("gerador de arquivos", () => {
     // Em máquina com duas vagas ou uma, o terceiro ainda estava na fila.
     expect(done[2]).toBeNull();
     expect(createHash("sha256").update(done[0]!.bytes).digest("hex")).toHaveLength(64);
+  }, 20_000);
+
+  it("diz a cada um o lugar na fila", async () => {
+    // A primeira ocupa a vaga, ou as duas primeiras; daí em diante todos esperam.
+    const all = ["um", "dois", "tres", "quatro"].map((name) => makeFile(order("teste/cubo-de-20-mm"), name, here, `senha-${name}`));
+    expect(placeOf("senha-um")).toMatchObject({ stage: "making", ahead: 0 });
+    const [third, fourth] = [placeOf("senha-tres")!, placeOf("senha-quatro")!];
+    expect(third.stage).toBe("waiting");
+    expect(fourth.ahead).toBe(third.ahead + 1);
+    expect(fourth.seconds).toBeGreaterThanOrEqual(third.seconds);
+    expect(placeOf("senha-de-ninguem")).toBeNull();
+    await Promise.all(all);
+    expect(placeOf("senha-quatro")).toBeNull();
+  }, 20_000);
+
+  it("prepara na folga sem travar em modelo que saiu", async () => {
+    await expect(prepareShop([order("nao-existe")])).resolves.toBeUndefined();
+    expect(await readView("0".repeat(64))).toBeNull();
   }, 20_000);
 });

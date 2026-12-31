@@ -166,7 +166,7 @@ flatpak run --filesystem="$PWD" com.bambulab.BambuStudio --info "$PWD/arquivo.3m
 
 Em **Configurações > Créditos do estúdio** (desligado de fábrica). Ligado, baixar pede login e gasta
 1 crédito por arquivo, ou 3 com lista de nomes e kit. O mesmo arquivo de novo e os testes não custam.
-O admin dá créditos em **Clientes** e o site vende pacotes e planos em `/creditos`. Quem não tem crédito
+O admin dá créditos em **Clientes** e o site vende pacotes e planos em `/planos`. Quem não tem crédito
 não recebe o arquivo: ele é gerado no servidor, depois de conferido o saldo. A prévia em 3D continua no navegador.
 
 ### Quem gera o `.3mf`
@@ -178,8 +178,17 @@ arquivo fica fora de `src`, para não ir junto com o site.
 
 - `pnpm --filter @vortex/web build:maker` gera `apps/web/maker/dist/maker.mjs`. O `dev`, o `build` e o `test` da API já
   fazem isso, e o `dev` do site refaz a cada mudança nos modelos.
-- As malhas dos vasos e das outras peças esculpidas levam até um minuto na primeira vez (moletom com 2 processadores: 32 s). Ficam guardadas em
-  `apps/web/maker/dist/shells` (até 1 GB; em produção, no volume `maker_shells`) e valem para todo mundo.
+- As malhas dos vasos, das canecas e das outras peças esculpidas são a parte cara (moletom com 2 processadores: 32 s). Cada
+  uma fica guardada em `apps/web/maker/dist/shells` (em produção, no volume `maker_shells`, que sobrevive ao deploy; até 4 GB) e
+  vale para todo mundo: `.shell` é a exata, que vai no arquivo; `.view` é a da tela, menor. O nome leva a versão de
+  `maker/sculpt-version.mjs`, então mudar o código que esculpe invalida sozinho o que estava guardado.
+- Antes de esculpir no navegador, o site pergunta por `GET /studio/shells/:sha`. Se a malha existe, a peça abre com ela;
+  se não (204), o navegador esculpe como sempre.
+- Sem ninguém esperando, a API esculpe o que ainda falta (`prepareShop`, com a lista em `maker/prepare.ts`): primeiro todos
+  os modelos como abrem, depois uma opção trocada por vez. Roda em produção; no local, só com `STUDIO_PREPARE=1`.
+- A fila tem duas pistas: `quick`, para o que não precisa esculpir (150 lugares), e `carve`, para malha nova (uma por vez,
+  12 lugares). Uma caneca pesada não segura um chaveiro. Dentro da pista rápida, quem é mais leve passa na frente, mas
+  quem espera ganha vez com o tempo. O navegador acompanha o lugar dele em `GET /studio/queue/:ticket`.
 
 ## Deploy
 

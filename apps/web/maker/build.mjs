@@ -1,8 +1,12 @@
 /** Junta o gerador de arquivos num módulo só, que a API abre numa thread. `--watch` refaz a cada mudança. */
 import { context } from "esbuild";
+import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { sculptVersion } from "./sculpt-version.mjs";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+const VERSION = here("./dist/sculpt-version.txt");
+
 const bundle = await context({
   entryPoints: [here("./worker.ts")],
   outfile: here("./dist/maker.mjs"),
@@ -15,6 +19,16 @@ const bundle = await context({
   // Dependência CommonJS que chama `require` por dentro.
   banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
   logLevel: "warning",
+  plugins: [
+    {
+      name: "sculpt-version",
+      setup: ({ onStart }) =>
+        onStart(async () => {
+          await mkdir(here("./dist"), { recursive: true });
+          await writeFile(VERSION, await sculptVersion());
+        }),
+    },
+  ],
 });
 if (process.argv.includes("--watch")) await bundle.watch();
 else {

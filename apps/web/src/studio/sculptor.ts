@@ -184,10 +184,13 @@ interface Made {
 }
 class Dropped extends Error {}
 
-/** Onde as malhas esculpidas ficam de um dia para o outro. Só o servidor tem: a conta é a mesma para todo mundo. */
+/**
+ * Onde as malhas esculpidas ficam de um dia para o outro: a conta é a mesma para todo mundo. No servidor
+ * é o disco; o navegador só lê, e recebe a malha de tela (shell-shelf.ts).
+ */
 export interface ShellShelf {
   get: (id: string) => Promise<Shell | null>;
-  put: (id: string, shell: Shell) => Promise<void>;
+  put?: (id: string, shell: Shell) => Promise<void>;
 }
 let shelf: ShellShelf | null = null;
 export const keepShellsOn = (next: ShellShelf) => {
@@ -257,7 +260,7 @@ async function fetchOrMake(id: string, order: Order, job: Job): Promise<Made> {
   const kept = await shelf.get(id);
   if (kept) return { shell: kept, shown: kept };
   const result = await make(order, job);
-  await shelf.put(id, result.shell);
+  await shelf.put?.(id, result.shell);
   return result;
 }
 

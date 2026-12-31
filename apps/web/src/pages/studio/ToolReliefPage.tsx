@@ -1,6 +1,6 @@
 import { type CSSProperties, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { useToast } from "../../components/Toast";
-import { useDelivery } from "../../studio/account";
+import { useDelivery, useMaking } from "../../studio/account";
 import { ImportImageDialog } from "../../studio/ImportImageDialog";
 import { MaterialSelect, useMaterial } from "../../studio/MaterialSelect";
 import { MmSlider } from "../../studio/parts";
@@ -30,6 +30,7 @@ export default function ToolReliefPage() {
   const [bed, setBed] = useState(180);
   const [material, setMaterial] = useMaterial();
   const deliver = useDelivery();
+  const making = useMaking();
   const [saving, setSaving] = useState(false);
   const change = (next: Partial<Relief>) => setRelief((before) => before && { ...before, ...next });
 
@@ -152,7 +153,7 @@ export default function ToolReliefPage() {
                 setSaving(false);
               }}
             >
-              {saving ? "Gerando…" : "Baixar .3mf"}
+              {saving ? making : "Baixar .3mf"}
             </button>
           </div>
           <div className="wb-result">

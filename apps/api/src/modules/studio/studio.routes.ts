@@ -4,8 +4,10 @@ import {
   creditPurchaseSchema,
   planChangeSchema,
   STUDIO_FILE_HEADER,
+  STUDIO_TICKET_HEADER,
   studioAgainSchema,
   studioDownloadSchema,
+  studioPrepareSchema,
   subscriptionSchema,
   type CreditGrantInput,
   type CreditPurchaseInput,
@@ -14,6 +16,7 @@ import {
   type StudioDownloadDTO,
   type StudioDownloadInput,
   type StudioFileInfo,
+  type StudioPrepareInput,
   type SubscriptionInput,
 } from "@vortex/shared";
 import { AppDataSource } from "../../config/data-source";
@@ -24,8 +27,8 @@ import { validateBody } from "../../middleware/validate";
 import { asyncHandler, HttpError } from "../../utils/async-handler";
 import { getSettingsEntity } from "../settings/settings.service";
 import { buyCredits, findPurchase, refreshOpenPurchases, toPurchaseDTO } from "./purchases.service";
-import type { Made } from "./maker";
-import { deliverDownload, grantCredits, remake, type Asker } from "./studio.service";
+import { placeOf, readView, type Made } from "./maker";
+import { deliverDownload, grantCredits, prepareDrawing, remake, type Asker } from "./studio.service";
 import { cancelSubscription, changePlan, lookSubscription, readAccount, refreshWaitingSubscription, subscribe } from "./subscriptions.service";
 
 /** A conta da pessoa no estúdio: o que ela baixou e os créditos dela. */
@@ -33,7 +36,7 @@ export const studioRouter = Router();
 
 /** Gerar ocupa a máquina: o limite vale para o arquivo novo e para o que sai de novo da estante. */
 const makingLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 120, message: "Muitos arquivos em pouco tempo. Espere alguns minutos e tente de novo." });
-const askerOf = (req: Request): Asker => ({ userId: req.auth?.userId ?? null, admin: req.auth?.role === "admin", key: req.auth?.userId ?? clientIp(req) });
+const askerOf = (req: Request): Asker => ({ userId: req.auth?.userId ?? null, admin: req.auth?.role === "admin", key: req.auth?.userId ?? clientIp(req), ticket: req.get(STUDIO_TICKET_HEADER)?.slice(0, 64) });
 
 function sendFile(res: Response, { fileName, summary, caution, bytes }: Made, charged: number, balance: number | null) {
   const info: StudioFileInfo = { fileName, summary, caution, charged, balance };
@@ -52,6 +55,36 @@ studioRouter.post(
     if (req.headers.authorization && !req.auth) throw new HttpError(401, "Token de autenticação inválido ou expirado.");
     const done = await deliverDownload(askerOf(req), req.body as StudioDownloadInput, () => res.destroyed);
     if (done) sendFile(res, done.made, done.charged, done.balance);
+  }),
+);
+
+/** Em que pé está um pedido de arquivo. Só quem fez o pedido conhece a senha. */
+studioRouter.get("/queue/:ticket", (req, res) => {
+  const place = placeOf(req.params.ticket);
+  if (place) res.set("Cache-Control", "no-store").json(place);
+  else res.status(204).end();
+});
+
+const SHELL = /^[0-9a-f]{64}$/;
+/** A malha de tela que o servidor já tem. Sem ela, 204: o navegador esculpe a peça. */
+studioRouter.get(
+  "/shells/:name",
+  asyncHandler(async (req, res) => {
+    const view = SHELL.test(req.params.name) ? await readView(req.params.name) : null;
+    if (!view) return void res.status(204).set("Cache-Control", "no-store").end();
+    res.set({ "Content-Type": "application/octet-stream", "Content-Encoding": "gzip", "Content-Length": String(view.length), "Cache-Control": "public, max-age=3600, stale-while-revalidate=604800" });
+    res.end(view);
+  }),
+);
+
+studioRouter.post(
+  "/prepare",
+  optionalAuth,
+  rateLimit({ windowMs: 10 * 60 * 1000, max: 60, message: "Muitos desenhos em pouco tempo." }),
+  validateBody(studioPrepareSchema),
+  asyncHandler(async (req, res) => {
+    await prepareDrawing(req.body as StudioPrepareInput, askerOf(req));
+    res.status(202).end();
   }),
 );
 

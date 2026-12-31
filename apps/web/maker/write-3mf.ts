@@ -2,19 +2,27 @@
  * Escritor de arquivo .3mf: das malhas prontas ao arquivo que o fatiador abre. Fica fora de `src` de
  * propósito: o site não leva este código.
  */
-import { strToU8, zipSync } from "three/examples/jsm/libs/fflate.module.js";
 import { BAMBU_VERSION, plateOrigin, projectSettings, type MaterialKey, type Packing, type Plate } from "../src/lib/bambu-project";
 import type { MfObject, MfPart } from "../src/lib/three-mf";
 import { layOut, type PrintItem } from "../src/studio/mesh";
+import { zip } from "./zip";
 
 const escapeXml = (value: string) =>
   value.replace(/[<>&"']/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[char]!);
 
-const fmt = (value: number) => {
-  const text = value.toFixed(4);
-  // "-0.0000" confunde alguns leitores; vira "0".
-  return /^-?0\.0+$/.test(text) ? "0" : text.replace(/\.?0+$/, "");
-};
+/** Quatro casas, sem zeros sobrando. Somar 0 tira o sinal do "-0", que confunde alguns leitores. */
+const fmt = (value: number) => String(Math.round(value * 1e4) / 1e4 + 0);
+
+/** Quantas linhas viram um texto só. Uma caneca tem mais de um milhão delas, e uma lista desse tamanho pesa. */
+const BLOCK = 4096;
+/** Uma linha para cada três valores de uma lista. */
+function rows(out: string[], values: ArrayLike<number>, line: (a: number, b: number, c: number) => string) {
+  for (let from = 0; from < values.length; from += BLOCK * 3) {
+    let text = "";
+    for (let i = from; i < Math.min(values.length, from + BLOCK * 3); i += 3) text += line(values[i], values[i + 1], values[i + 2]);
+    out.push(text);
+  }
+}
 
 /** As cores do arquivo, na ordem em que aparecem: a posição de cada uma é o número do filamento. */
 const colorsOf = (objects: MfObject[]) => [...new Set(objects.flatMap((object) => object.parts.map((part) => part.colorHex.toUpperCase())))];
@@ -51,13 +59,9 @@ function modelXml(title: string, numbered: Numbered[], colors: string[], plates:
   for (const { id, object, parts } of numbered) {
     for (const { id: partId, part, filament } of parts) {
       out.push(`<object id="${partId}" type="model" name="${escapeXml(part.name)}" pid="1" pindex="${filament - 1}">`, "<mesh>", "<vertices>");
-      for (let i = 0; i < part.vertices.length; i += 3) {
-        out.push(`<vertex x="${fmt(part.vertices[i])}" y="${fmt(part.vertices[i + 1])}" z="${fmt(part.vertices[i + 2])}"/>`);
-      }
+      rows(out, part.vertices, (x, y, z) => `<vertex x="${fmt(x)}" y="${fmt(y)}" z="${fmt(z)}"/>\n`);
       out.push("</vertices>", "<triangles>");
-      for (let i = 0; i < part.triangles.length; i += 3) {
-        out.push(`<triangle v1="${part.triangles[i]}" v2="${part.triangles[i + 1]}" v3="${part.triangles[i + 2]}"/>`);
-      }
+      rows(out, part.triangles, (a, b, c) => `<triangle v1="${a}" v2="${b}" v3="${c}"/>\n`);
       out.push("</triangles>", "</mesh>", "</object>");
     }
     // Um objeto só, com uma parte por cor: o fatiador abre como peça única.
@@ -150,17 +154,17 @@ export function build3mf(title: string, objects: MfObject[], packing: Packing, b
   const { plates } = packing;
   const colors = colorsOf(objects);
   const numbered = numberObjects(objects, colors);
-  return zipSync({
-    "[Content_Types].xml": strToU8(CONTENT_TYPES),
-    "_rels/.rels": strToU8(RELS),
-    "3D/3dmodel.model": strToU8(modelXml(title, numbered, colors, plates, bed)),
-    "Metadata/model_settings.config": strToU8(modelSettings(numbered, plates)),
-    "Metadata/project_settings.config": strToU8(projectSettings(colors, packing, bed, material)),
+  return zip({
+    "[Content_Types].xml": CONTENT_TYPES,
+    "_rels/.rels": RELS,
+    "3D/3dmodel.model": modelXml(title, numbered, colors, plates, bed),
+    "Metadata/model_settings.config": modelSettings(numbered, plates),
+    "Metadata/project_settings.config": projectSettings(colors, packing, bed, material),
   });
 }
 
 /** Junta vários arquivos de impressão num .zip. Eles já saem comprimidos. */
-export const bundle = (files: { name: string; bytes: Uint8Array }[]): Uint8Array => zipSync(Object.fromEntries(files.map(({ name, bytes }) => [name, bytes])), { level: 0 });
+export const bundle = (files: { name: string; bytes: Uint8Array }[]): Uint8Array => zip(Object.fromEntries(files.map(({ name, bytes }) => [name, bytes])), true);
 
 export interface StudioPrintFile {
   bytes: Uint8Array;
