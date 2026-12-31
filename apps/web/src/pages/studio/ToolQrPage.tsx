@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "../../components/Toast";
 import { usePersonalizedProducts } from "../../hooks/usePersonalization";
 import { downloadBlob } from "../../lib/three-mf";
 import { qrToPolys } from "../../studio/design";
 import { FONTS, initialProject } from "../../studio/looks";
 import { MODELS } from "../../studio/models";
-import { useQrFields } from "../../studio/QrDialog";
+import { QR_KINDS, useQrFields } from "../../studio/QrDialog";
 import { qrImage, type QrImage } from "../../studio/qr-image";
 import { ToolFrame } from "./ToolFrame";
 
@@ -28,7 +28,13 @@ export default function ToolQrPage() {
   const navigate = useNavigate();
   const { data: products = [] } = usePersonalizedProducts();
   const plaque = products.find((product) => product.previewTemplate === PLAQUE);
-  const { kind, fields, read } = useQrFields({ initial: (useLocation().state as { text?: string } | null)?.text });
+  // O tipo fica no endereço, para o índice ao lado e o link direto abrirem no certo.
+  const [query, setQuery] = useSearchParams();
+  const { kind, fields, read } = useQrFields({
+    initial: (useLocation().state as { text?: string } | null)?.text || undefined,
+    suggested: QR_KINDS.find(({ key }) => key === query.get("tipo"))?.key,
+    onKind: (key) => setQuery({ tipo: key }, { replace: true }),
+  });
   const [dark, setDark] = useState("#111111");
   const [paper, setPaper] = useState("#FFFFFF");
   const [clear, setClear] = useState(false);
@@ -64,7 +70,7 @@ export default function ToolQrPage() {
   }
 
   return (
-    <ToolFrame title="Gerador de QR code" lead="O código aponta direto para o seu conteúdo: não expira e não passa por nenhum encurtador.">
+    <ToolFrame title="QR code" lead="O código aponta direto para o seu conteúdo: não expira e não passa por nenhum encurtador.">
       <div className="tool-two">
         <div className="tool-form">
           {fields}

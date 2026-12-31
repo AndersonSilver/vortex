@@ -1,4 +1,4 @@
-/* Lista de modelos: índice ao lado e as peças soltas, todas com a mesma luz. */
+/* As listas do estúdio: índice ao lado e as peças soltas, todas com a mesma luz. */
 .ct {
   --gap: clamp(0.8rem, 1.1vw, 1.7rem);
   display: grid;
@@ -101,7 +101,14 @@
 }
 .ct-card {
   display: block;
+  width: 100%;
   min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   color: #fff;
   text-decoration: none;
 }
@@ -254,6 +261,231 @@
   color: #0b0a10;
 }
 
+/* Coleções e ferramentas: cards deitados, maiores, porque cada um mostra um conjunto. */
+.ct-sets .ct-card .ct-art,
+.ct-tools .ct-card .ct-art,
+.ct-grid.mosaic .ct-art {
+  aspect-ratio: 4 / 3;
+}
+.ct-grid.mosaic {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: dense;
+}
+/* O card de dois lugares tem a mesma altura do de um: a largura muda, a conta não. */
+@media (min-width: 1700px) {
+  .mosaic .w4 {
+    grid-column: span 2;
+  }
+  .mosaic .w4 .ct-art {
+    height: 0;
+    padding-bottom: calc((100% - var(--gap)) * 0.375);
+    aspect-ratio: auto;
+  }
+}
+@media (min-width: 901px) and (max-width: 1699px) {
+  .ct-grid.mosaic {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .mosaic .w3 {
+    grid-column: span 2;
+  }
+  .mosaic .w3 .ct-art {
+    height: 0;
+    padding-bottom: calc((100% - var(--gap)) * 0.375);
+    aspect-ratio: auto;
+  }
+}
+/* Quatro cards cabem numa fileira só, sem ninguém dobrar. */
+@media (min-width: 1241px) and (max-width: 1699px) {
+  .ct-grid.mosaic:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .mosaic:has(> :nth-child(4):last-child) .w3 {
+    grid-column: auto;
+  }
+  .mosaic:has(> :nth-child(4):last-child) .w3 .ct-art {
+    height: auto;
+    padding-bottom: 0;
+    aspect-ratio: 4 / 3;
+  }
+}
+@media (max-width: 900px) {
+  .ct-grid.mosaic {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mosaic .w2 {
+    grid-column: span 2;
+  }
+  .mosaic .w2 .ct-art {
+    height: 0;
+    padding-bottom: calc((100% - var(--gap)) * 0.375);
+    aspect-ratio: auto;
+  }
+}
+
+/* Oficina: as duas primeiras ferramentas funcionam no próprio card. */
+.wk-drop {
+  cursor: pointer;
+}
+.wk-drop input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.wk-drop.over .ct-art,
+.wk-drop:has(input:focus-visible) .ct-art {
+  box-shadow: inset 0 0 0 2px var(--light);
+}
+.ct-tools .ct-first .ct-art img {
+  inset: 7% 5% 27%;
+  width: 90%;
+  height: 66%;
+}
+.wk-qr {
+  position: relative;
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+  overflow: hidden;
+  border-radius: 10px;
+  min-height: clamp(260px, 19.5vw, 560px);
+  background: radial-gradient(circle at 74% 44%, #2d2839, #1d1927 50%, #16131e);
+}
+.wk-qr-text {
+  align-self: end;
+  display: grid;
+  gap: clamp(0.9rem, 1.3vw, 1.7rem);
+  padding: clamp(1.2rem, 1.9vw, 2.6rem);
+  padding-right: 0;
+}
+.wk-qr-text strong {
+  font: 300 clamp(1.3rem, 1.7vw, 2.4rem) / 1.2 var(--face);
+  letter-spacing: -0.045em;
+}
+.wk-qr-text input {
+  width: 100%;
+  padding: 0.7rem 0;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+  background: none;
+  color: #fff;
+  font: 400 clamp(1rem, 0.4vw + 0.8rem, 1.3rem) "Inter", sans-serif;
+}
+.wk-qr-text input::placeholder {
+  color: var(--s);
+}
+.wk-qr-text > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+.wk-qr .ct-art {
+  min-height: 260px;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: none;
+}
+
+/* Estante vazia: a prateleira da casa, com o lado esquerdo livre para o texto. */
+.ct-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ct-alone .ct-main {
+  padding-left: var(--edge);
+}
+.sf-hero {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: clamp(440px, 39vw, 960px);
+  margin-bottom: 7rem;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.sf-hero > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 100% 50%;
+}
+.sf-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(11, 10, 16, 0.82), rgba(11, 10, 16, 0.35) 30%, transparent 46%);
+}
+.sf-hero > div {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-width: 31%;
+  padding: clamp(1.4rem, 3vw, 4rem);
+  padding-right: 0;
+}
+.sf-hero h2 {
+  font: 300 clamp(1.7rem, 2.7vw, 4rem) / 1.12 var(--face);
+  letter-spacing: -0.05em;
+}
+.sf-hero p {
+  max-width: 34ch;
+  margin-bottom: 0.6rem;
+  color: #cfc9dd;
+  font-size: clamp(0.96rem, 0.35vw + 0.7rem, 1.25rem);
+  line-height: 1.6;
+}
+.sf-tools {
+  display: flex;
+  align-items: end;
+  gap: 2.4rem;
+}
+.sf-month {
+  margin-bottom: 4.5rem;
+}
+.sf-month h2 {
+  margin-bottom: 1.4rem;
+  font: 300 clamp(1.2rem, 1.6vw, 2.2rem) / 1.2 var(--face);
+  letter-spacing: -0.045em;
+}
+.sf-month h2::first-letter {
+  text-transform: uppercase;
+}
+@media (max-width: 900px) {
+  .sf-hero {
+    min-height: 0;
+    margin-bottom: 4rem;
+    background: #14111d;
+  }
+  .sf-hero > img {
+    position: static;
+    height: 56vw;
+  }
+  .sf-hero::after {
+    display: none;
+  }
+  .sf-hero > div {
+    max-width: none;
+    padding: 1.5rem 1.3rem 1.8rem;
+  }
+  .sf-tools {
+    display: grid;
+    gap: 1rem;
+  }
+}
+@media (max-width: 640px) {
+  .wk-qr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wk-qr-text {
+    order: 1;
+    padding: 0 1.3rem 1.4rem;
+  }
+}
+
 /* Seções */
 .ct-family {
   margin-bottom: 7rem;
@@ -316,7 +548,13 @@
     display: none;
   }
 }
+.ct-grid.one .ct-card:nth-child(n + 5) {
+  display: none;
+}
 @media (min-width: 2000px) {
+  .ct-grid.one .ct-card:nth-child(n) {
+    display: block;
+  }
   .ct-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -341,6 +579,9 @@
   }
   .ct-grid.sample .ct-card:nth-child(n + 7) {
     display: none;
+  }
+  .ct-grid.one .ct-card:nth-child(-n + 6) {
+    display: block;
   }
   .ct-news {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -416,4 +657,18 @@
   .ct-family {
     margin-bottom: 5rem;
   }
+}
+.ct-tools .ct-sub {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.45;
+}
+
+/* Nos campos sem caixa, o foco é a linha acesa, como na página inicial. */
+.sh-main :is(.mast-search, .wk-qr input):focus-visible {
+  outline: none;
+  border-color: var(--light);
+  box-shadow: 0 14px 24px -16px var(--light);
 }

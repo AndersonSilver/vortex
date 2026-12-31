@@ -10,22 +10,26 @@ import {
   type PixKeyType,
 } from "@vortex/shared";
 
-const KINDS = [
+export const QR_KINDS = [
   { key: "link", label: "Link ou texto" },
   { key: "pix", label: "Pix" },
   { key: "wifi", label: "Wi-Fi" },
   { key: "whatsapp", label: "WhatsApp" },
 ] as const;
-type Kind = (typeof KINDS)[number]["key"];
+export type QrKind = (typeof QR_KINDS)[number]["key"];
 
 /**
  * Os campos do conteúdo de um QR code: link, cobrança por Pix, rede Wi-Fi ou conversa no WhatsApp.
+ * `suggested` escolhe o tipo, e trocar o valor troca o tipo aberto; `onKind` avisa quando a pessoa troca.
  * `read` devolve o texto do código ou lança o erro do que falta.
  */
-export function useQrFields({ initial, suggested }: { initial?: string; suggested?: "pix" | "wifi" } = {}): { kind: Kind; fields: ReactNode; read: () => string } {
-  const [kind, setKind] = useState<Kind>(
+export function useQrFields({ initial, suggested, onKind }: { initial?: string; suggested?: QrKind; onKind?: (kind: QrKind) => void } = {}): { kind: QrKind; fields: ReactNode; read: () => string } {
+  const [kind, setKind] = useState<QrKind>(
     suggested ?? (initial && isPixContent(initial) ? "pix" : initial && isWifiContent(initial) ? "wifi" : "link"),
   );
+  useEffect(() => {
+    if (suggested) setKind(suggested);
+  }, [suggested]);
   const [link, setLink] = useState(initial && !isPixContent(initial) && !isWifiContent(initial) ? initial : "https://");
   const [pix, setPix] = useState({ keyType: "phone" as PixKeyType, key: "", name: "", city: "", amount: "" });
   const [wifi, setWifi] = useState({ ssid: "", password: "" });
@@ -59,13 +63,16 @@ export function useQrFields({ initial, suggested }: { initial?: string; suggeste
   const fields = (
     <>
       <div className="st-segment">
-        {KINDS.map((item) => (
+        {QR_KINDS.map((item) => (
           <button
             key={item.key}
             type="button"
             className={kind === item.key ? "active" : ""}
             aria-pressed={kind === item.key}
-            onClick={() => setKind(item.key)}
+            onClick={() => {
+              setKind(item.key);
+              onKind?.(item.key);
+            }}
           >
             {item.label}
           </button>

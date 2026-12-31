@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { StudioAccountDTO, StudioDownloadDTO } from "@vortex/shared";
+import shelfPicture from "../../assets/estante.webp";
 import { useToast } from "../../components/Toast";
+import { usePersonalizationFonts, usePersonalizedProducts } from "../../hooks/usePersonalization";
 import { extractErrorMessage } from "../../lib/api-client";
 import { loginPath } from "../../lib/return-to";
 import { downloadBlob } from "../../lib/three-mf";
 import { useAuthStore } from "../../state/auth-store";
-import { plainCredits, recipeOf, useDeleteDownload, useDownloads, useStudioAccount } from "../../studio/account";
-import { cutoutOf } from "../../studio/catalog";
+import { plainCredits, recipeOf, useDeleteDownload, useDownloads, useStudioAccount, type ShelfKind } from "../../studio/account";
+import { cutoutOf, newestFirst, recentDownloads, TEMPLATE_GROUPS } from "../../studio/catalog";
+import { Grid, Picture, Section, SideIndex, Tile, type IndexLine } from "../../studio/gallery";
 import { useMaterial } from "../../studio/MaterialSelect";
+import { ModelCard } from "../../studio/ModelCard";
 import { hexOf } from "../../studio/models";
 import { StudioDialog } from "../../studio/parts";
 import { produceAgain, savedProject } from "../../studio/produce";
@@ -155,34 +159,61 @@ function Balance({ account }: { account: StudioAccountDTO }) {
   );
 }
 
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 /** "dezembro de 2026" */
 const monthOf = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
-/** Peças de mostra para a estante de quem ainda não tem nada. */
-const SAMPLES = ["trio-de-vasos", "arvore-de-encaixe", "torre-de-dados-castelo", "arraial-de-mesa"];
-
+/** A estante de quem ainda não tem nada: metade cheia, metade esperando. */
 function EmptyShelf({ title, text, to, action }: { title: string; text: string; to: string; action: string }) {
   return (
-    <div className="shelf-empty">
-      <div className="shelf-call">
+    <section className="sf-hero">
+      <img src={shelfPicture} alt="" decoding="async" />
+      <div>
         <h2>{title}</h2>
         <p>{text}</p>
         <Link to={to} className="key">
           {action}
         </Link>
       </div>
-      <ul className="shelf ghost" aria-hidden="true">
-        {SAMPLES.map((slug) => (
-          <li key={slug}>
-            <span className="shelf-piece">
-              <img src={cutoutOf(slug)} alt="" />
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    </section>
   );
 }
+
+/** O que mostrar quando a estante tem pouca coisa: o que saiu deste navegador e modelos para começar. */
+function Suggestions({ recent: withRecent }: { recent: boolean }) {
+  const { data: listed = [] } = usePersonalizedProducts();
+  const { data: fonts = [] } = usePersonalizationFonts();
+  const products = useMemo(() => newestFirst(listed.filter((product) => product.previewTemplate in TEMPLATE_GROUPS)), [listed]);
+  const recent = useMemo(() => (withRecent ? recentDownloads().flatMap((slug) => products.find((product) => product.slug === slug) ?? []) : []), [products, withRecent]);
+  if (products.length === 0) return null;
+  return (
+    <>
+      {recent.length > 0 && (
+        <Section title="Baixados neste aparelho" lead="Estes ficam só neste navegador. Com a conta, o desenho vai junto.">
+          <Grid className="sample">
+            {recent.slice(0, 12).map((product, index) => (
+              <ModelCard key={product.id} product={product} fonts={fonts} index={index} />
+            ))}
+          </Grid>
+        </Section>
+      )}
+      <Section title={withRecent ? "Comece por um destes" : "Chegaram agora"} action={{ to: "/personalizados", label: "Ver todos os modelos" }}>
+        <Grid className="sample one">
+          {products
+            .filter((product) => !recent.includes(product))
+            .slice(0, 6)
+            .map((product, index) => (
+              <ModelCard key={product.id} product={product} fonts={fonts} index={index} />
+            ))}
+        </Grid>
+      </Section>
+    </>
+  );
+}
+
+const KINDS: Record<ShelfKind, string> = { modelos: "Modelos", colecoes: "Coleções", kits: "Kits" };
+const KIND_KEYS = Object.keys(KINDS) as ShelfKind[];
+const files = (total: number) => (total === 1 ? "1 arquivo" : `${total} arquivos`);
 
 /** Tudo o que a conta já baixou. O arquivo não fica guardado: é gerado de novo, igual, a partir do desenho. */
 export default function ShelfPage() {
@@ -190,8 +221,14 @@ export default function ShelfPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const user = useAuthStore((state) => state.user);
+  const [query, setQuery] = useSearchParams();
+  const kind = KIND_KEYS.find((key) => key === query.get("tipo"));
+  const search = query.get("busca") ?? "";
+  const term = useDeferredValue(search.trim());
+  const filtered = !!kind || term !== "";
   const [page, setPage] = useState(0);
-  const { data, isLoading, isError } = useDownloads(page);
+  useEffect(() => setPage(0), [kind, term]);
+  const { data, isLoading, isError } = useDownloads(page, { ...(kind && { tipo: kind }), ...(term && { busca: term }) });
   const { data: account } = useStudioAccount();
   const remove = useDeleteDownload();
   const [material] = useMaterial();
@@ -225,55 +262,100 @@ export default function ShelfPage() {
     });
   const reopen = (item: StudioDownloadDTO) => run(item, "Abrindo…", (recipe) => navigate(pathOf(item.slug), { state: item.slug.startsWith("pronto/") ? null : { project: recipe } }));
 
+  const turn = (next: number) => {
+    setPage(next);
+    window.scrollTo(0, 0);
+  };
   const months = new Map<string, StudioDownloadDTO[]>();
   for (const item of data?.items ?? []) months.set(monthOf(item.createdAt), [...(months.get(monthOf(item.createdAt)) ?? []), item]);
 
+  const all = data?.kinds ? KIND_KEYS.reduce((sum, key) => sum + data.kinds![key], 0) : filtered ? undefined : data?.total;
+  const lines: IndexLine[] = [
+    { to: "/estante", label: "Tudo", count: all, current: !kind },
+    ...KIND_KEYS.map((key) => ({ to: `?tipo=${key}`, label: KINDS[key], count: data?.kinds?.[key], current: kind === key })),
+  ];
+  const stocked = !!user && !!data && (data.total > 0 || filtered);
+  const title = kind && stocked ? KINDS[kind] : "Estante";
   return (
-    <div className="shelves">
-      <Masthead title="Estante" lead="Cada arquivo que você baixa vira uma peça aqui. Pegue uma para baixar de novo ou partir dela para outra.">
-        {account && <Balance account={account} />}
-      </Masthead>
-      {!user ? (
-        <EmptyShelf title="Monte a sua estante" text="Com a sua conta, tudo o que você baixar fica guardado aqui, em qualquer aparelho." to={loginPath(pathname)} action="Entrar ou criar conta" />
-      ) : isError ? (
-        <p className="pz-empty">Não foi possível carregar a sua estante. Tente de novo em instantes.</p>
-      ) : isLoading || !data ? (
-        <p className="pz-empty">Carregando…</p>
-      ) : data.total === 0 ? (
-        <EmptyShelf title="Falta a primeira peça" text="Escolha um modelo, faça o seu desenho e baixe. Ele aparece aqui." to="/personalizados" action="Escolher um modelo" />
-      ) : (
-        <>
-          {[...months].map(([month, items]) => (
-            <section key={month}>
-              <h2 className="shelf-month">{month}</h2>
-              <ul className="shelf">
-                {items.map((item, index) => {
-                  const picture = pictureOf(item);
-                  return (
-                    <li key={item.id} style={{ "--i": index } as CSSProperties}>
-                      <button type="button" className="shelf-piece" onClick={() => setShown(item)}>
-                        {picture && <img src={picture} alt="" loading="lazy" />}
-                        <span>{item.title}</span>
-                      </button>
-                    </li>
+    <div className={`ct${stocked ? "" : " ct-alone"}`}>
+      {stocked && <SideIndex label="Origem" lines={lines} />}
+      <div className="ct-main">
+        <Masthead key={title} title={title} lead="Cada arquivo que você baixa vira uma peça aqui. Pegue uma para baixar de novo ou partir dela para outra.">
+          {stocked && (
+            <div className="sf-tools">
+              {account && <Balance account={account} />}
+              <input
+                className="mast-search"
+                type="search"
+                value={search}
+                placeholder={all ? `Buscar em ${files(all)}` : "Buscar na estante"}
+                aria-label="Buscar na estante"
+                onChange={(event) => {
+                  const { value } = event.target;
+                  setQuery(
+                    (current) => {
+                      const next = new URLSearchParams(current);
+                      if (value) next.set("busca", value);
+                      else next.delete("busca");
+                      return next;
+                    },
+                    { replace: true },
                   );
-                })}
-              </ul>
-            </section>
-          ))}
-          {last > 0 && (
-            <nav className="shelf-pages" aria-label="Páginas">
-              <button type="button" className="key-line" disabled={page === 0} onClick={() => setPage(page - 1)}>
-                ← Mais novos
-              </button>
-              {page + 1} de {last + 1}
-              <button type="button" className="key-line" disabled={page >= last} onClick={() => setPage(page + 1)}>
-                Mais antigos →
-              </button>
-            </nav>
+                }}
+              />
+            </div>
           )}
-        </>
-      )}
+        </Masthead>
+        {!user ? (
+          <>
+            <EmptyShelf title="Monte a sua estante" text="Com a sua conta, tudo o que você baixar fica guardado aqui, em qualquer aparelho." to={loginPath(pathname)} action="Entrar ou criar conta" />
+            <Suggestions recent />
+          </>
+        ) : isError ? (
+          <p className="pz-empty">Não foi possível carregar a sua estante. Tente de novo em instantes.</p>
+        ) : isLoading || !data ? (
+          <p className="pz-empty">Carregando…</p>
+        ) : data.total === 0 && !filtered ? (
+          <>
+            <EmptyShelf title="Falta a primeira peça" text="Escolha um modelo, faça o seu desenho e baixe. Ele aparece aqui." to="/personalizados" action="Escolher um modelo" />
+            <Suggestions recent />
+          </>
+        ) : data.total === 0 ? (
+          <p className="pz-empty">
+            Nada com esse filtro. <Link to="/estante">Ver a estante toda</Link>
+          </p>
+        ) : (
+          <>
+            {[...months].map(([month, items]) => (
+              <section key={month} className="sf-month">
+                <h2>{month}</h2>
+                <Grid>
+                  {items.map((item, index) => {
+                    const picture = pictureOf(item);
+                    return (
+                      <Tile key={item.id} title={item.title} sub={item.title === item.modelName ? dayOf(item.createdAt) : `${item.modelName} · ${dayOf(item.createdAt)}`} index={index} onClick={() => setShown(item)}>
+                        {picture && <Picture src={picture} />}
+                      </Tile>
+                    );
+                  })}
+                </Grid>
+              </section>
+            ))}
+            {last > 0 && (
+              <nav className="shelf-pages" aria-label="Páginas">
+                <button type="button" className="key-line" disabled={page === 0} onClick={() => turn(page - 1)}>
+                  ← Mais novos
+                </button>
+                {page + 1} de {last + 1}
+                <button type="button" className="key-line" disabled={page >= last} onClick={() => turn(page + 1)}>
+                  Mais antigos →
+                </button>
+              </nav>
+            )}
+            {!filtered && data.total < 12 && <Suggestions recent={false} />}
+          </>
+        )}
+      </div>
       {shown && (
         <Drawer
           item={shown}

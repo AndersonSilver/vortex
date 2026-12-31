@@ -1,135 +1,138 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { usePrice } from "../../studio/account";
-import { morph } from "../../studio/motion";
-import { Cutout, Piece, pieceCount, pieces, useOpen } from "../../studio/pack-piece";
+import { Grid, Premiere, searchable, Section, SideIndex, spanOf, Tile, type IndexLine } from "../../studio/gallery";
+import { Cutout, pieceCount, pieces, useOpen } from "../../studio/pack-piece";
 import { READY, READY_GROUPS, type ReadyGroup, type ReadyPack } from "../../studio/ready";
-
-const plain = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
+import type { Turntable } from "../../studio/turntable";
+import { Masthead } from "./Masthead";
 
 /** O que a busca olha em cada coleção. */
-const INDEX = new Map(READY.map((pack) => [pack, plain([pack.name, pack.description, ...pack.groups.map((key) => READY_GROUPS[key]), ...pack.pieces.map((piece) => piece.title)].join(" "))]));
+const TEXTS = new Map(READY.map((pack) => [pack, searchable([pack.name, pack.description, ...pack.groups.map((key) => READY_GROUPS[key]), ...pack.pieces.map((piece) => piece.title)].join(" "))]));
+const GROUP_KEYS = Object.keys(READY_GROUPS) as ReadyGroup[];
+const count = (total: number) => (total === 1 ? "1 coleção" : `${total} coleções`);
+const pick = (...slugs: string[]) => slugs.flatMap((slug) => READY.find((pack) => pack.slug === slug) ?? []);
 
-// ---- A impressão de abertura ----
+const [FIRST, ...FEATURED] = pick("podio-de-medalhas", "trio-de-vasos", "torre-de-dados-castelo", "lar-doce-lar", "arvore-de-encaixe");
+/** Conjuntos compridos, que ficam melhor num card de dois lugares. */
+const LONG = new Set(pick("varal-feliz-aniversario", "varal-boas-festas", "damas", "jogo-da-velha", "safari-e-dinossauros", "caixinhas-de-presente", "chaveiros-de-profissao", "numeros-de-mesa", "avisos-de-macaneta", "marcadores-de-leitura", "cantinho-do-cafe"));
+const longFirst = (packs: ReadyPack[]) => [...packs.filter((pack) => LONG.has(pack)), ...packs.filter((pack) => !LONG.has(pack))];
 
-const FEATURED = ["lar-doce-lar", "torre-de-dados-castelo", "trio-de-vasos", "podio-de-medalhas", "arraial-de-mesa", "arvore-de-encaixe", "jogo-da-velha"].flatMap((slug) => READY.find((pack) => pack.slug === slug) ?? []);
-
-/** A peça sai da impressora camada por camada, por cima da sombra dela. */
-function Print({ pack, leaving }: { pack: ReadyPack; leaving?: boolean }) {
-  return (
-    <div className={`print${leaving ? " leaving" : ""}`}>
-      <div className="print-ghost">
-        <Cutout pack={pack} />
-      </div>
-      <div className="print-ink">
-        <Cutout pack={pack} />
-      </div>
-      <i className="print-line" />
-    </div>
-  );
-}
-
-function Opening() {
-  const [at, setAt] = useState(0);
-  const [before, setBefore] = useState<number | null>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const open = useOpen();
-  const pack = FEATURED[at];
+function PackCard({ pack, index, className }: { pack: ReadyPack; index: number; className?: string }) {
   const price = usePrice(`pronto/${pack.slug}`);
-  const go = (next: number) => {
-    if (next === at) return;
-    setBefore(at);
-    setAt(next);
-  };
+  const open = useOpen();
   return (
-    <section
-      className="op"
-      aria-label="Coleções em destaque"
-      onPointerMove={(event) => {
-        if (event.pointerType !== "mouse" || !stage.current) return;
-        const box = stage.current.getBoundingClientRect();
-        stage.current.style.setProperty("--px", String((event.clientX - box.left) / box.width - 0.5));
-        stage.current.style.setProperty("--py", String((event.clientY - box.top) / box.height - 0.5));
-      }}
+    <Tile
+      to={`/colecoes/${pack.slug}`}
+      title={pack.name}
+      sub={`${pieces(pack)}${price}`}
+      hint={pack.description}
+      index={index}
+      className={className}
+      show={(table, host) => table.showPack(host, pack)}
+      onClick={(event) => open(event as React.MouseEvent<HTMLAnchorElement>, pack, event.currentTarget.querySelector("img"))}
     >
-      <div className="op-text">
-        <h1>Coleções prontas para imprimir</h1>
-        <ul className="op-names">
-          {FEATURED.map((item, index) => {
-            const on = index === at;
-            return (
-              <li key={item.slug} className={on ? "on" : ""}>
-                <button type="button" aria-expanded={on} aria-label={on ? undefined : `Mostrar ${item.name}`} onClick={() => go(index)}>
-                  {item.name}
-                </button>
-                {/* O fio enche enquanto a peça imprime; quando termina, vem a próxima. */}
-                {on && <i key={item.slug} className="op-time" onAnimationEnd={() => go((at + 1) % FEATURED.length)} />}
-                <div className="op-more" aria-hidden={!on}>
-                  <div>
-                    <p>{item.description}</p>
-                    <Link to={`/colecoes/${item.slug}`} className="key" tabIndex={on ? 0 : -1} onClick={(event) => open(event, item, stage.current?.querySelector<HTMLElement>(".print:not(.leaving) .print-ink img"))}>
-                      {pieceCount(item) === 1 ? "Abrir a peça" : `Abrir ${pieces(item)}`}
-                      {on && price}
-                    </Link>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-      <div ref={stage} className="op-stage">
-        <div className="op-plate" />
-        {before !== null && <Print key={`${before}-out`} pack={FEATURED[before]} leaving />}
-        <Print key={at} pack={pack} />
-      </div>
-    </section>
+      <Cutout pack={pack} />
+    </Tile>
   );
 }
 
-/** Coleções fechadas: abrir, baixar e imprimir, sem personalizar nada. */
-export default function CollectionsPage() {
-  const [query, setQuery] = useSearchParams();
-  const search = query.get("busca") ?? "";
-  const group = query.get("ver") as ReadyGroup | null;
-  const found = useMemo(() => READY.filter((pack) => (!group || pack.groups.includes(group)) && INDEX.get(pack)!.includes(plain(search.trim()))), [group, search]);
-  const change = (key: string, value: string, replace: boolean) =>
-    setQuery(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace },
-    );
+const Packs = ({ packs }: { packs: ReadyPack[] }) => (
+  <Grid className="mosaic">
+    {packs.map((pack, index) => (
+      <PackCard key={pack.slug} pack={pack} index={index} className={spanOf(index, packs.length)} />
+    ))}
+  </Grid>
+);
+
+const showFirst = (table: Turntable, host: HTMLElement) => table.showPack(host, FIRST, true);
+
+function Showcase() {
+  const open = useOpen();
+  const price = usePrice(`pronto/${FIRST.slug}`);
   return (
     <>
-      <Opening />
-      <div className="field-bar">
-        <input type="search" value={search} placeholder={`Buscar em ${READY.length} coleções`} aria-label="Buscar coleção" onChange={(event) => change("busca", event.target.value, true)} />
-        <div className="field-groups">
-          {[["", "Todas"], ...Object.entries(READY_GROUPS)].map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={(group ?? "") === key} onClick={() => morph(() => change("ver", key, false))}>
-              {label}
-              {(group ?? "") === key && <i />}
-            </button>
-          ))}
-        </div>
-      </div>
-      {found.length === 0 ? (
-        <p className="pz-empty">Nenhuma coleção com esse filtro.</p>
-      ) : (
-        <div className="field">
-          {found.map((pack) => (
-            <Piece key={pack.slug} pack={pack} />
-          ))}
-        </div>
-      )}
+      <section className="ct-news" aria-label="Coleções em destaque">
+        <Premiere
+          to={`/colecoes/${FIRST.slug}`}
+          title={FIRST.name}
+          text={FIRST.description}
+          action={`${pieceCount(FIRST) === 1 ? "Abrir a peça" : `Abrir ${pieces(FIRST)}`}${price}`}
+          show={showFirst}
+          art={<Cutout pack={FIRST} />}
+          onClick={(event) => open(event as React.MouseEvent<HTMLAnchorElement>, FIRST, event.currentTarget.querySelector("img"))}
+        />
+        {FEATURED.map((pack, index) => (
+          <PackCard key={pack.slug} pack={pack} index={index} />
+        ))}
+      </section>
+      {GROUP_KEYS.map((key) => {
+        // Cada coleção aparece uma vez só, no assunto principal dela.
+        const inside = READY.filter((pack) => pack.groups[0] === key && pack !== FIRST && !FEATURED.includes(pack));
+        const total = READY.filter((pack) => pack.groups.includes(key)).length;
+        return inside.length === 0 ? null : (
+          <Section key={key} title={READY_GROUPS[key]} action={total > inside.length ? { to: `?ver=${key}`, label: `Ver as ${count(total)}` } : undefined}>
+            <Packs packs={longFirst(inside)} />
+          </Section>
+        );
+      })}
     </>
+  );
+}
+
+/** Coleções fechadas: abrir, baixar e imprimir, sem personalizar nada. O filtro fica no endereço. */
+export default function CollectionsPage() {
+  const [query, setQuery] = useSearchParams();
+  const asked = query.get("ver");
+  const search = query.get("busca") ?? "";
+  const group = GROUP_KEYS.find((key) => key === asked);
+  const view = group ?? (asked !== null || search ? "todas" : null);
+  useEffect(() => window.scrollTo(0, 0), [view]);
+
+  const pool = useMemo(() => (group ? READY.filter((pack) => pack.groups.includes(group)) : READY), [group]);
+  const term = searchable(search.trim());
+  const found = pool.filter((pack) => TEXTS.get(pack)!.includes(term));
+  const title = view === null ? "Coleções" : group ? READY_GROUPS[group] : "Todas";
+  const lines: IndexLine[] = [
+    { to: "/colecoes", label: "Vitrine", current: view === null },
+    { to: "?ver=todas", label: "Todas", count: READY.length, current: view === "todas" },
+    ...GROUP_KEYS.map((key) => ({ to: `?ver=${key}`, label: READY_GROUPS[key], count: READY.filter((pack) => pack.groups.includes(key)).length, current: view === key })),
+  ];
+  return (
+    <div className="ct ct-sets">
+      <SideIndex label="Assuntos" lines={lines} />
+      <div className="ct-main">
+        <Masthead key={title} title={title} lead={view === null ? "Conjuntos fechados: abra, baixe o .3mf e imprima. Não precisa personalizar nada." : count(found.length)}>
+          <input
+            className="mast-search"
+            type="search"
+            value={search}
+            placeholder={`Buscar em ${count(pool.length)}`}
+            aria-label="Buscar coleção"
+            onChange={(event) => {
+              const { value } = event.target;
+              setQuery(
+                (current) => {
+                  const next = new URLSearchParams(current);
+                  if (value) next.set("busca", value);
+                  else next.delete("busca");
+                  return next;
+                },
+                { replace: true },
+              );
+            }}
+          />
+        </Masthead>
+        {view === null ? (
+          <Showcase />
+        ) : found.length === 0 ? (
+          <p className="pz-empty">
+            Nenhuma coleção com esse nome. <Link to="/colecoes">Ver a vitrine</Link>
+          </p>
+        ) : (
+          <Packs key={view} packs={term ? found : longFirst(found)} />
+        )}
+      </div>
+    </div>
   );
 }

@@ -7,8 +7,8 @@ import { usePersonalizedProducts } from "../hooks/usePersonalization";
 import { useProductCategories } from "../hooks/useProductCategories";
 import { useProducts } from "../hooks/useProducts";
 import { coverOf, cutoutOf } from "../studio/catalog";
-import { calm, useSeen } from "../studio/motion";
-import { KINDS } from "./home/kinds";
+import { useSeen } from "../studio/motion";
+import { KINDS, SAMPLE } from "./home/kinds";
 import "./home/home.css";
 
 // O 3D pesa: o texto da abertura aparece antes dele.
@@ -28,37 +28,26 @@ const STEPS = [
   { name: "Imprima", about: "Baixe o .3mf com as cores separadas e abra no Bambu Studio." },
 ];
 
-/** Abertura: a pessoa escreve um nome e a peça se imprime ali. Parada, passa uma demonstração. */
+/** Abertura: a pessoa escreve um nome e a peça se imprime ali. */
 function Opening() {
   const navigate = useNavigate();
   const [at, setAt] = useState(0);
-  const [typed, setTyped] = useState<string | null>(null);
-  const [text, setText] = useState(KINDS[0].sample);
-  const [touched, setTouched] = useState(false);
+  const [typed, setTyped] = useState(SAMPLE);
+  const [text, setText] = useState(SAMPLE);
   const project = useRef<unknown>(null);
-  const section = useRef<HTMLElement>(null);
   const kind = KINDS[at];
-  const shown = typed ?? kind.sample;
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setText(shown.trim() || kind.sample), typed === null ? 0 : 420);
+    const timer = window.setTimeout(() => setText(typed.trim() || SAMPLE), 420);
     return () => window.clearTimeout(timer);
-  }, [shown, typed, kind]);
-
-  useEffect(() => {
-    if (touched || calm()) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden && section.current!.getBoundingClientRect().bottom > 200) setAt((current) => (current + 1) % KINDS.length);
-    }, 7000);
-    return () => window.clearInterval(timer);
-  }, [touched]);
+  }, [typed]);
 
   const open = () => {
-    const ready = text === (shown.trim() || kind.sample) ? project.current : null;
+    const ready = text === (typed.trim() || SAMPLE) ? project.current : null;
     navigate(`/personalizados/${kind.slug}`, ready ? { state: { project: ready } } : undefined);
   };
   return (
-    <section ref={section} className="hm-open">
+    <section className="hm-open">
       <Suspense fallback={null}>
         <NameStage kind={kind} text={text} project={project} />
       </Suspense>
@@ -78,29 +67,17 @@ function Opening() {
         }}
       >
         <input
-          value={shown}
+          value={typed}
           maxLength={14}
           aria-label="Nome da peça"
           autoComplete="off"
           spellCheck={false}
-          onFocus={(event) => {
-            setTouched(true);
-            if (typed === null) event.target.select();
-          }}
+          onFocus={(event) => typed === SAMPLE && event.target.select()}
           onChange={(event) => setTyped(event.target.value)}
         />
         <div className="hm-kinds" role="group" aria-label="Tipo de peça">
           {KINDS.map((item, index) => (
-            <button
-              key={item.slug}
-              type="button"
-              aria-pressed={index === at}
-              onClick={() => {
-                setTouched(true);
-                setTyped((current) => current ?? shown);
-                setAt(index);
-              }}
-            >
+            <button key={item.slug} type="button" aria-pressed={index === at} onClick={() => setAt(index)}>
               {item.label}
             </button>
           ))}

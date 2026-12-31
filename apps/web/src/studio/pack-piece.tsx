@@ -51,7 +51,12 @@ export function useOpen() {
   return (event: MouseEvent<HTMLAnchorElement>, pack: ReadyPack, image: HTMLElement | null | undefined) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (image) image.style.viewTransitionName = "piece";
+    if (image) {
+      // A foto voa até o palco; se a peça em 3D estava no lugar dela, sai antes.
+      image.closest(".live")?.classList.remove("live");
+      image.style.transition = "none";
+      image.style.viewTransitionName = "piece";
+    }
     morph(() => navigate(`/colecoes/${pack.slug}`), ".cl-landing");
   };
 }

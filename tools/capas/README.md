@@ -42,3 +42,24 @@ magick recortes/lar-doce-lar.png -trim +repage -quality 84 ../../apps/web/src/as
 ```
 
 Coleção nova sem recorte funciona: a tela retrata a peça na hora. O recorte deixa a abertura imediata.
+
+A lista gira a peça de verdade no lugar do recorte. Para ela entrar na mesma arrumação, a posição de cada peça fica em
+`apps/web/src/studio/pack-poses.json`, gerada sem renderizar nada:
+
+```bash
+blender -b -P recortes.py -- 0/1 poses             # grava poses.json; copie para o caminho acima
+```
+
+Coleção sem posição gravada aparece com as peças lado a lado.
+
+## Cenas da Oficina e da Estante
+
+`cenas.py` monta as imagens que não são de um modelo só: `estante` (a capa da Estante vazia), `vetor`, `caderno` e
+`caderno-(grid|dots|lines|blank)`, `qr-(link|wifi|pix|whatsapp)`. Precisa do `qrencode` instalado e de uma cópia de
+`public/fonts/biblioteca/Poppins-700.ttf` nesta pasta, com o nome `letra.ttf`.
+
+```bash
+blender -b -P cenas.py -- estante,qr-link
+magick cenas/estante.png -quality 84 ../../apps/web/src/assets/estante.webp
+magick cenas/qr-link.png -trim +repage -quality 84 ../../apps/web/src/assets/recortes/qr-link.webp
+```

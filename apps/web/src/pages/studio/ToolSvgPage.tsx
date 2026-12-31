@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useToast } from "../../components/Toast";
 import { downloadBlob, fileNameFor } from "../../lib/three-mf";
+import { cutoutOf } from "../../studio/catalog";
 import { boundsOf, mapPoints, toSvgPath } from "../../studio/geometry";
 import { ImportImageDialog, type ImportedImage } from "../../studio/ImportImageDialog";
 import { ToolFrame } from "./ToolFrame";
@@ -48,7 +49,7 @@ export default function ToolSvgPage() {
   }, []);
 
   return (
-    <ToolFrame title="Conversor de SVG" lead="A imagem é convertida aqui no seu navegador e não é enviada para lugar nenhum.">
+    <ToolFrame title="Imagem vira vetor" lead="Sai um SVG com uma camada para cada cor. A imagem é convertida no seu navegador e não é enviada para lugar nenhum.">
       <label
         className={`tool-drop${over ? " over" : ""}`}
         onDragOver={(event) => {
@@ -71,10 +72,13 @@ export default function ToolSvgPage() {
             event.target.value = "";
           }}
         />
+        <img src={cutoutOf("vetor")} alt="" />
         <strong>Escolha uma imagem ou arraste para cá</strong>
-        PNG, JPG ou WebP. Também dá para colar com Ctrl+V.
-        <br />
-        Logo e desenho de cores chapadas ficam melhores que foto.
+        <span>
+          PNG, JPG ou WebP. Também dá para colar com Ctrl+V.
+          <br />
+          Logo e desenho de cores chapadas ficam melhores que foto.
+        </span>
       </label>
       {file && (
         <ImportImageDialog

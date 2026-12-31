@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useToast } from "../../components/Toast";
 import { downloadBlob } from "../../lib/three-mf";
 import { cutoutOf } from "../../studio/catalog";
 import { DEFAULT_BED, ensureFont } from "../../studio/design";
+import { calm } from "../../studio/motion";
 import { MaterialSelect, useMaterial } from "../../studio/MaterialSelect";
 import { NUMBER_FONT } from "../../studio/model-kit";
 import { pack } from "../../studio/produce";
@@ -30,8 +31,8 @@ function TestCard({ test, busy, onDownload }: { test: TestFile; busy: boolean; o
     };
   }, [image, test]);
   return (
-    <article className="test">
-      <div className="test-art">{image && <img src={image} alt="" />}</div>
+    <article className="test" id={test.key}>
+      <div className="ct-art">{image && <img src={image} alt="" />}</div>
       <h2>{test.name}</h2>
       <p>{test.description}</p>
       <ul>
@@ -56,6 +57,10 @@ export default function ToolTestsPage() {
   const { showToast } = useToast();
   const [material, setMaterial] = useMaterial();
   const [busy, setBusy] = useState<string | null>(null);
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: calm() ? "auto" : "smooth" });
+  }, [hash]);
 
   async function download(test: TestFile) {
     setBusy(test.key);
@@ -72,7 +77,7 @@ export default function ToolTestsPage() {
   }
 
   return (
-    <ToolFrame title="Arquivos de teste" lead="Imprima uma vez por filamento novo e use os números nos modelos. Nenhum gasta crédito.">
+    <ToolFrame title="Peças de teste" lead="Imprima uma vez por filamento novo e use os números nos modelos. Nenhum gasta crédito.">
       <div className="tests-material">
         <MaterialSelect value={material} onChange={setMaterial} />
       </div>

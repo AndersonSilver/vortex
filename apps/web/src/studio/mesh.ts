@@ -12,7 +12,7 @@ import type { Shell } from "./mug";
 import { hexOf, type Built, type Params, type Slab } from "./models";
 
 /** A cena da prévia foi dimensionada para peças de poucas unidades; a peça em mm entra reduzida. */
-const PREVIEW_SCALE = 0.03;
+export const PREVIEW_SCALE = 0.03;
 
 /**
  * Tira os pontos que ficam no meio de um trecho reto. O three.js ignora esses pontos ao fechar

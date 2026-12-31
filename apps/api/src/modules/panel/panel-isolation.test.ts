@@ -311,6 +311,19 @@ describe.skipIf(!url)("painel próprio", () => {
       expect((await call("ana", "DELETE", `/studio/downloads/${mine}`)).status).toBe(204);
     });
 
+    it("filtra a estante por origem e por nome, sem ligar para acento", async () => {
+      const save = async (slug: string, title: string) => (await call("ana", "POST", "/studio/downloads", { ...file(title), slug, title })).body.id;
+      const ids = [await save("topo-de-bolo", "Topo João"), await save("pronto/trio-de-vasos", "Trio de vasos"), await save("kit/festa", "Festa 100%")];
+      const list = async (query: string, who = "ana") => (await call(who, "GET", `/studio/downloads?${query}`)).body;
+      expect(await list("")).toMatchObject({ total: 3, kinds: { modelos: 1, colecoes: 1, kits: 1 } });
+      expect(await list("tipo=colecoes")).toMatchObject({ total: 1, items: [{ title: "Trio de vasos" }], kinds: { modelos: 1 } });
+      expect(await list("busca=joao")).toMatchObject({ total: 1, items: [{ title: "Topo João" }] });
+      expect((await list("busca=JO%C3%83O&tipo=kits")).total).toBe(0);
+      expect((await list("busca=%25")).total).toBe(1);
+      expect(await list("busca=joao", "bia")).toMatchObject({ total: 0, kinds: { modelos: 0 } });
+      for (const id of ids) expect((await call("ana", "DELETE", `/studio/downloads/${id}`)).status).toBe(204);
+    });
+
     it("só o admin dá créditos, e o saldo não fica negativo", async () => {
       expect((await call("ana", "POST", `/studio/credits/${id.ana}`, { amount: 5 })).status).toBe(403);
       expect((await call("loja", "POST", `/studio/credits/${id.ana}`, { amount: 5 })).body.balance).toBe(5);

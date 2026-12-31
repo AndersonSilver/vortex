@@ -31,15 +31,20 @@ export interface DownloadPage {
   items: StudioDownloadDTO[];
   total: number;
   pageSize: number;
+  /** Quantos há de cada origem na conta toda, sem filtro. */
+  kinds?: Record<ShelfKind, number>;
 }
 
-export function useDownloads(page: number) {
+/** De onde o arquivo saiu. */
+export type ShelfKind = "modelos" | "colecoes" | "kits";
+
+export function useDownloads(page: number, filter: { tipo?: ShelfKind; busca?: string } = {}) {
   const userId = useAuthStore((state) => state.user?.id);
   return useQuery({
-    queryKey: [KEY, "downloads", userId, page],
+    queryKey: [KEY, "downloads", userId, page, filter],
     enabled: !!userId,
     placeholderData: (previous) => previous,
-    queryFn: async () => (await api.get<DownloadPage>("/studio/downloads", { params: { page } })).data,
+    queryFn: async () => (await api.get<DownloadPage>("/studio/downloads", { params: { page, ...filter } })).data,
   });
 }
 

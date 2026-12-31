@@ -1,10 +1,11 @@
 # blender -b -P recortes.py -- [slugs|k/n] [res%] [amostras]
+# Com "poses", não renderiza: grava em poses.json onde cada peça ficou, para o card da lista mostrar o mesmo conjunto em 3D.
 # Coleções do estúdio: as peças flutuando, com fundo transparente. Lê o que `exportar-colecoes.cjs` deixou.
 import bpy,sys,json,os,math,random,glob
 import numpy as np
 from mathutils import Matrix,Vector
 D=os.path.dirname(os.path.abspath(__file__))
-arg=sys.argv[sys.argv.index("--")+1:];sel=arg[0];pct=int(arg[1]) if len(arg)>1 else 100;spp=int(arg[2]) if len(arg)>2 else 96
+arg=sys.argv[sys.argv.index("--")+1:];POSES={} if "poses" in arg else None;arg=[a for a in arg if a!="poses"];sel=arg[0];pct=int(arg[1]) if len(arg)>1 else 100;spp=int(arg[2]) if len(arg)>2 else 96
 LIST=sorted(os.path.basename(f)[:-5] for f in glob.glob(D+"/colecoes/*.json"))
 if "/" in sel:k,n=map(int,sel.split("/"));LIST=LIST[k::n]
 else:LIST=sel.split(",")
@@ -45,7 +46,7 @@ def run(slug):
     J=json.load(open(f"{D}/colecoes/{slug}.json"));V=np.fromfile(f"{D}/colecoes/{slug}.bin","<f4").reshape(-1,3);at=0;P=[]
     for it in J:
         n=sum(m["n"] for m in it["meta"])//3;P.append((it["meta"],V[at:at+n]));at+=n
-    if len(P)>10:P=[P[round(i*(len(P)-1)/8)] for i in range(9)]
+    kept=list(range(len(P))) if len(P)<=10 else [round(i*(len(P)-1)/8) for i in range(9)];P=[P[i] for i in kept]
     rnd=random.Random(slug);sz=[]
     for _,v in P:lo,hi=v.min(0),v.max(0);sz.append((hi-lo).tolist())
     # Peça baixa e larga é virada para mostrar o tampo; na conta das fileiras a profundidade vira altura.
@@ -60,6 +61,9 @@ def run(slug):
             meta,v=P[i];lo,hi=v.min(0),v.max(0);w,h,d=sz[i];deep=d>.3*min(w,h);side=1 if (x+w/2)<0 else -1
             yaw=math.radians(-24 if solo and not deep else -20 if solo else side*rnd.uniform(9,20));roll=math.radians(0 if solo and deep else -5 if solo else rnd.uniform(3,9)*(1 if (r+c)%2 else -1)*(.5 if deep else 1));pitch=math.radians(56 if low[i] and not solo else 42 if low[i] else 9 if deep else rnd.uniform(-7,5))
             M=Matrix.Translation((x+w/2,(-1 if (r+c)%2 else 1)*big*.09*(not solo),-(y+rh/2)))@Matrix.Rotation(roll,4,"Y")@Matrix.Rotation(yaw,4,"Z")@Matrix.Rotation(pitch,4,"X")@FLIP@Matrix.Scale(grow[i],4)@Matrix.Translation(-Vector(((lo+hi)/2).tolist()))
+            if POSES is not None:
+                # No sistema da tela: y para cima e z para quem olha. Por colunas, como o three.js lê.
+                T=FLIP.inverted()@M;POSES.setdefault(slug,[]).append([kept[i],*(round(T[a][b],4 if b<3 else 2) for b in range(4) for a in range(3))]);x+=w+gap;continue
             q=0;groups={}
             for m in meta:groups.setdefault((m["color"],"y" if m["y"] else "z",m["smooth"]),[]).append(v[q:q+m["n"]//3]);q+=m["n"]//3
             for(col,ax,sm),vs in groups.items():
@@ -68,6 +72,7 @@ def run(slug):
                 me.materials.append(plastic(col,ax,big));me.polygons.foreach_set("use_smooth",np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=math.radians(50 if sm else 32));o=bpy.data.objects.new("x",me);S.collection.objects.link(o);o.matrix_world=M
             pts+=[M@Vector((a,b,c)) for a in(lo[0],hi[0]) for b in(lo[1],hi[1]) for c in(lo[2],hi[2])];x+=w+gap
         y+=rh+gap
+    if POSES is not None:return
     ctr=sum(pts,Vector())/len(pts);R=max((p-ctr).length for p in pts)
     el=math.radians(9);cam.location=ctr+Vector((0,-math.cos(el),math.sin(el)))*R*4.6;cam.rotation_euler=(ctr-cam.location).to_track_quat("-Z","Y").to_euler();cam.data.clip_end=R*40;cam.data.clip_start=R*.05
     bpy.context.view_layer.update();I=cam.matrix_world.inverted();q=[I@p for p in pts];xs=[-p.x/p.z for p in q];ys=[-p.y/p.z for p in q]
@@ -80,3 +85,4 @@ def run(slug):
 for s in LIST:
     try:run(s)
     except Exception:import traceback;traceback.print_exc();print("FALHOU",s,flush=True)
+if POSES is not None:json.dump(dict(sorted((k,v) for k,v in POSES.items() if k!="testes")),open(D+"/poses.json","w"),separators=(",",":"))

@@ -64,17 +64,33 @@ studioRouter.get(
   }),
 );
 
+/** O começo do endereço diz de onde o arquivo saiu: "pronto/" é coleção, "kit/" é kit e o resto é modelo. */
+const KINDS: Record<string, string> = {
+  modelos: "item.slug NOT LIKE '%/%'",
+  colecoes: "item.slug LIKE 'pronto/%'",
+  kits: "item.slug LIKE 'kit/%'",
+};
+const [ACCENTED, PLAIN] = ["áàâãäéêëíïóôõöúüç", "aaaaaeeeiioooouuc"];
+
 studioRouter.get(
   "/downloads",
   asyncHandler(async (req, res) => {
+    const { userId } = req.auth!;
     const page = Math.max(0, Math.trunc(Number(req.query.page) || 0));
-    const [items, total] = await downloads().findAndCount({
-      where: { userId: req.auth!.userId },
-      order: { createdAt: "DESC", id: "ASC" },
-      skip: page * PAGE,
-      take: PAGE,
-    });
-    res.json({ items: items.map(toDTO), total, pageSize: PAGE });
+    const kind = KINDS[String(req.query.tipo ?? "")];
+    const term = String(req.query.busca ?? "")
+      .slice(0, 80)
+      .trim()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+    const mine = () => downloads().createQueryBuilder("item").where("item.user_id = :userId", { userId });
+    const list = mine().orderBy("item.createdAt", "DESC").addOrderBy("item.id", "ASC").skip(page * PAGE).take(PAGE);
+    if (kind) list.andWhere(kind);
+    // `strpos` e não LIKE: "%" e "_" na busca valem como texto.
+    if (term) list.andWhere(`strpos(translate(lower(item.title || ' ' || item.model_name), '${ACCENTED}', '${PLAIN}'), :term) > 0`, { term });
+    const [[items, total], ...counts] = await Promise.all([list.getManyAndCount(), ...Object.values(KINDS).map((only) => mine().andWhere(only).getCount())]);
+    res.json({ items: items.map(toDTO), total, pageSize: PAGE, kinds: Object.fromEntries(Object.keys(KINDS).map((key, index) => [key, counts[index]])) });
   }),
 );
 
