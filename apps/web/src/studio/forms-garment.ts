@@ -8,8 +8,10 @@
  * Imprime em pé e sem suporte: nada que salta da parede nasce com mais de uns 50 graus.
  */
 import { block, clamp, egg, flow, join, meet, mix, noise, profile, smooth, TAU, tube, type Field, type Knot } from "./field";
-import { creases, limb, patch, pleat, REACH, ribbed, type Crease } from "./cloth";
-import { plan, skinned, type Form, type Spec } from "./forms";
+import { creases, limb, patch, pleat, REACH, ribbed, seam, thread, type Crease } from "./cloth";
+import { fabricOf } from "./fabrics";
+import type { Form, Spec } from "./forms";
+import { AROUND as LAP } from "./skins";
 
 const { abs, atan2, cos, exp, floor, max, min, PI, sin, sqrt } = Math;
 const len = (x: number, y: number) => sqrt(x * x + y * y);
@@ -94,8 +96,8 @@ function bentFolds(along: number, phi: number, side: number): number {
   const turn = side > 0 ? phi : -phi;
   let fold = 0;
   // No cotovelo os vincos se cruzam em leque: um sobe, o outro desce.
-  for (const [at, size, width, tilt] of [[37, 1.3, 2.8, 5.5], [44.5, 2, 2.6, -4], [51.5, 2.7, 3, 2.6], [58.5, 2.4, 2.9, -3.2], [66, 1.6, 2.8, 4.6]]) {
-    fold += size * inside ** 1.3 * pleat((along - at - side * 1.4 - tilt * turn - 1.1 * turn * turn) / width, 0.5);
+  for (const [at, size, width, tilt] of [[37, 1.3, 2.8, 5.5], [44.5, 1.6, 2.9, -4], [51.5, 1.6, 3.3, 2.6], [58.5, 1.6, 3.1, -3.2], [66, 1.6, 2.8, 4.6]]) {
+    fold += size * inside ** 1.3 * pleat((along - at - side * 1.4 - tilt * turn - 1.1 * turn * turn) / width, 0.7);
   }
   // Por fora, ondas compridas que descem torcendo do ombro ao punho.
   fold += twists(along, turn, [[2.3, 1.5, 0.03, 16, 60], [-2.4, 1.4, -0.027, 22, 72], [3.1, 1.2, 0.034, 46, 84], [1.2, 1.1, 0.03, 8, 40]]);
@@ -129,9 +131,20 @@ const PUFF = { torso: 13.1, sleeve: 11.4 };
 
 // ---- Gola ----
 
+/** A mesma curva de 0 a π, já calculada: ela é consultada milhões de vezes. */
+function tabled(curve: (side: number) => number): (side: number) => number {
+  const STEPS = 2048;
+  const values = Float64Array.from({ length: STEPS + 2 }, (_, i) => curve(min(PI, (i / STEPS) * PI)));
+  return (side) => {
+    const at = clamp(side / PI) * STEPS;
+    const i = floor(at);
+    return values[i] + (values[i + 1] - values[i]) * (at - i);
+  };
+}
+
 /** Altura da beirada do capuz e de onde ele nasce no tronco, conforme o lado: 0 na frente, π atrás. */
-const rimOf = (side: number) => NECK + 3 + 25 * (0.5 - 0.5 * cos(side)) ** 0.85 - 11 * bump(side, 0.34);
-const footOf = (side: number) => NECK - 8 - 4 * smooth(0.5, 1.7, side) - 22 * smooth(1.7, PI, side) ** 1.8 - 5 * bump(side, 0.45);
+const rimOf = tabled((side) => NECK + 3 + 25 * (0.5 - 0.5 * cos(side)) ** 0.85 - 11 * bump(side, 0.34));
+const footOf = tabled((side) => NECK - 8 - 4 * smooth(0.5, 1.7, side) - 22 * smooth(1.7, PI, side) ** 1.8 - 5 * bump(side, 0.45));
 
 function hoodRadius(theta: number, z: number): number {
   const side = abs(theta);
@@ -180,8 +193,8 @@ export function garment(spec: Spec): Form {
   const hood = neck === "hood";
   /** Quais cores saem em parte separada: o resto fica no corpo. */
   const split = String(spec.split);
-  const wall = plan(() => AROUND);
-  const skin = skinned(String(spec.skin), wall);
+  /** O fio do tecido: a volta do tronco e a da manga têm o próprio número de pontos, e ele corre ao longo da manga. */
+  const weave = fabricOf(String(spec.skin));
   const plain = spec.skin === "smooth";
   /** Entre estas alturas o desenho passa pelo meio da frente: os dentes do zíper e os botões dão lugar. */
   const [gap0, gap1] = [n(spec, "gap0"), n(spec, "gap1")];
@@ -195,6 +208,8 @@ export function garment(spec: Spec): Form {
     const at = back ? (s > 0 ? s - PI * AROUND : s + PI * AROUND) : s;
     return max(most, smooth(3.5, 0, max(s0 - at, at - s1, z0 - z, z - z1)));
   }, 0);
+  /** Com etiqueta perto da barra, a emenda da frente do paletó para em cima dela. */
+  const labelled = wear === "suit" ? flatAt(0, 12) : 0;
   /** Onde a gola pousa no ombro. */
   const foot = wear === "suit" ? 95 : neck === "rib" ? 98 : 99;
   const folds = wear === "suit" ? straightFolds : wear === "jersey" ? shortFolds : puffed ? (along: number, phi: number) => quilt((along - 6) / PUFF.sleeve, phi * 11, 3.4) * smooth(6, 14, along) : bentFolds;
@@ -214,15 +229,20 @@ export function garment(spec: Spec): Form {
     : [1, -1].map((side): Field => {
         const low = (side > 0 ? 60 : 63) + (cords === 2 ? 15 : 0);
         const rope = tube(
-          flow([[13.5, 97.5, -0.6], [13.2, 94.5, 1.5], [12, 88, 1.1], ...(cords === 2 ? [] : [[11.2, 80, 0.8], [11.6, 72, 0.8]]), [11, low + 7, 0.8]].map(([s, z, out]) => pin(side * s, z, out, 1.35)), 6),
-          (along, x, y) => 0.24 * sin(along * 2.5 + 2 * atan2(x - side * 11, -y - 38)),
+          flow([[13.5, 97.5, -0.6], [13.2, 94.5, 1.5], [12, 88, 1.1], ...(cords === 2 ? [] : [[11.2, 80, 0.8], [11.6, 72, 0.8]]), [11, low + 7, 0.8]].map(([s, z, out]) => pin(side * s, z, out, 1.15)), 6),
+          // Três fios torcidos, com o vão fino entre eles.
+          (along, x, y) => 0.3 * abs(sin(along * 1.35 + 1.5 * atan2(x - side * 11, -y - 38))) - 0.15,
         );
         const [kx, ky, kz] = pin(side * 11, low + 6, 0.9, 0);
-        const tip = tube([pin(side * 11, low + 5, 0.8, 2), pin(side * 10.9, low, 0.2, 1.7), pin(side * 10.9, low - 2.4, -1.4, 0.8)]);
+        // Ponteira lisa, com um friso em cima.
+        const tip = tube([pin(side * 11, low + 5, 0.7, 1.35), pin(side * 10.9, low - 1, 0.2, 1.3), pin(side * 10.9, low - 3.4, 0, 1.15)], (along) => 0.28 * smooth(1.9, 1.6, abs(along - 2.6)) * smooth(0.3, 0.5, abs(along - 2.6)));
         const [ex, ey, ez] = pin(side * 13.5, 97.6, 0, 0);
         return (x, y, z) => {
-          const knot = egg(x - kx, y - ky, z - kz, 2.7, 2.5, 2.3) - 0.2 * sin((x - kx) * 3 + (z - kz) * 2.2);
-          return min(join(join(rope(x, y, z), knot, 0.5), tip(x, y, z), 0.4), egg(x - ex, y - ey, z - ez, 2.6, 1.7, 2.6));
+          const knot = egg(x - kx, y - ky, z - kz, 2.1, 2.1, 1.8) - 0.26 * abs(sin((x - kx) * 1.3 + (z - kz) * 1.6));
+          // Ilhós de metal por onde o cordão sai.
+          const near = len(x - ex, z - ez) < 5 && abs(y - ey) < 6;
+          const ring = near ? len(len(atan2(x, -y) * AROUND - side * 13.5, z - 97.6) - 2, len(x, y) - surface(atan2(x, -y), z) - 0.25) - 0.62 : 5;
+          return min(rope(x, y, z), knot, tip(x, y, z), ring);
         };
       });
 
@@ -232,17 +252,26 @@ export function garment(spec: Spec): Form {
     if (abs(s) > 9 || z > zipTop + 8) return FAR;
     // No desenho a fita e os dentes param de um lado e continuam do outro.
     const hidden = gap1 > gap0 ? min(z - gap0, gap1 - z) : -FAR;
-    let d = max(abs(abs(s) - 1.95) - 0.75, f - 0.7, z - zipTop - (hood ? 1.5 : 5), hidden);
+    let d = FAR;
     if (hidden < 0) {
       // Dente de um lado, dente do outro.
-      const row = 2.5;
+      const row = 2.1;
       const own = (offset: number) => abs((((z + offset) / row) % 1) - 0.5) * row;
-      d = min(d, max(min(block(s - 0.55, f - 0.4, own(0), 1, 1.25, 0.72, 0.3), block(s + 0.55, f - 0.4, own(row / 2), 1, 1.25, 0.72, 0.3)), z - zipTop, hidden));
+      d = max(min(block(s - 0.5, f + 0.1, own(0), 1, 0.85, 0.52, 0.16), block(s + 0.5, f + 0.1, own(row / 2), 1, 0.85, 0.52, 0.16)), z - zipTop, hidden);
     }
     const at = z - zipTop;
-    const cursor = block(s, f - 1.4, at + 2.5, 2.5, 1.6, 3.2, 0.9);
-    const pull = max(block(s, f - 1.9, at + 10.5, 1.9, 0.95, 5.6, 0.7), -block(s, f - 2.4, at + 13.4, 0.9, 2, 1.6, 0.6));
+    // Cursor estreito, com a ponte por onde passa o puxador.
+    const cursor = min(block(s, f - 0.6, at + 2.4, 2.3 - 0.35 * smooth(-1.5, -5, at), 1.35, 2.7, 0.55), block(s, f - 2, at + 2.4, 0.6, 0.8, 1.8, 0.4));
+    const slim = 1.15 + 0.6 * smooth(5, 13, -at);
+    const pull = max(block(s, f - 0.9, at + 9.4, slim, 1.15, 4.9, 0.4), -block(s, f - 2.1, at + 11.9, 0.75, 0.75, 1.3, 0.5));
     return min(d, cursor, pull);
+  };
+  /** O pano dobrado dos dois lados do zíper, com o canal dos dentes no meio e um pesponto em cada lado. */
+  const placket = (s: number, z: number) => {
+    const m = abs(s);
+    if (m > 9 || (front !== "zip" && front !== "zipbody")) return 0;
+    const live = smooth(zipTop + 2, zipTop, z) * (gap1 > gap0 ? smooth(0, 1, max(gap0 - z, z - gap1)) : 1);
+    return live * (0.55 * smooth(7.5, 3.4, m) * smooth(1.75, 2.05, m) - 0.35 * smooth(2.05, 1.75, m) + thread(z, m - 3.9));
   };
   const zipOf = (s: number, z: number, f: number) => zipper(s, z, f - (puffed ? 1.6 : 0)) * 0.9;
   /** Botão de pressão ou de casa. */
@@ -279,7 +308,7 @@ export function garment(spec: Spec): Form {
       out.tie = min(meet(knot(s, z), f - 3, 1), max(meet(blade(s, z), f - 2 + 0.02 * s * s, 0.7), open + 0.2));
     }
     if (s > 10) out.tie = min(out.tie, meet(scarf(s, z), f - 1.1 - 0.5 * sin(s * 1.6), 0.4));
-    out.lapel = min(meet(lapel(m, z), f - 1.9 + 0.5 * bump(lapel(m, z) + 1.6, 0.5), 0.6), meet(collar(m, z), f - 2.3, 0.7));
+    out.lapel = min(meet(lapel(m, z), f - 1.9 - thread(lapel.along, lapel(m, z) + 1.5), 0.45), meet(collar(m, z), f - 2.3, 0.7));
     return out;
   };
   const rose = pin(18.2, 80.5, 2.6, 0);
@@ -294,8 +323,10 @@ export function garment(spec: Spec): Form {
   const grip: Field = (() => {
     if (!arm) return () => FAR;
     const top = hood ? 0 : 6;
-    const round = tube(flow([[0, 37, 13, 8], [0, 52, 25.5, 7], [0, 66, 40, 6.4], [0, 70, 57 + top / 2, 6.2], [0, 65, 72 + top, 6.4], [0, 52, 81.5 + top, 6.8], [0, 36, 88 + top, 7.6]], 8));
-    return (x, y, z) => meet(round(x, y, z), abs(x) - 7, 4.5);
+    // O pé da alça nasce acima da barra, que pode ter outra cor.
+    const up = hem > 8 ? hem - 3.5 : 0;
+    const round = tube(flow([[0, 37, 13 + up, 8], [0, 52, 25.5 + up, 7], [0, 66, 40 + up * 0.8, 6.4], [0, 70, 57 + top / 2 + up * 0.3, 6.2], [0, 65, 72 + top, 6.4], [0, 52, 81.5 + top, 6.8], [0, 36, 88 + top, 7.6]], 8));
+    return (x, y, z) => (abs(x) > 15 ? abs(x) - 7 : meet(round(x, y, z), abs(x) - 7, 4.5));
   })();
 
   // ---- Bolsos ----
@@ -316,7 +347,7 @@ export function garment(spec: Spec): Form {
     if (neck === "rib") {
       const high = 112 - 12 * bump(side, 0.42);
       const low = 98 - 3 * bump(side, 0.6);
-      return meet(meet((r - 38.4 - 0.05 * (z - 98) - 1.1 * ribbed(theta, 96)) * 0.8, z - high, 1.8), low - z, 0.8);
+      return meet(meet((r - 38.4 - 0.05 * (z - 98) - 1.1 * ribbed(theta, 112)) * 0.8, z - high, 1.8), low - z, 0.8);
     }
     if (neck === "high") {
       const high = 121 - 14 * bump(side, 0.5);
@@ -351,7 +382,7 @@ export function garment(spec: Spec): Form {
     if (body < 6 && body > -3) {
       if (z < hem) {
         const edge = smooth(0, 1, z) * smooth(hem, hem - 1, z);
-        body -= puffed ? 0.5 * noise(s * 0.55, 1, z * 0.12) * edge : ribbed(theta, 92) * edge;
+        body -= puffed ? 0.5 * noise(s * 0.55, 1, z * 0.12) * edge : ribbed(theta, 112) * edge;
       } else {
         // Na frente, onde vai o desenho, o pano fica quase liso.
         const calm = 1 - smooth(30, 22, abs(s)) * smooth(50, 55, z) * smooth(98, 90, z);
@@ -361,18 +392,26 @@ export function garment(spec: Spec): Form {
           const gather = hem ? 1.5 * noise(theta * 7.5, 3, 1) * bump(z - hem - 4, 6) : 0;
           body -= (gather + drape(s, z) * (0.25 + 0.75 * calm) * back) * smooth(hem, hem + 3, z);
         }
-        if (!plain) body -= skin(x, y, z) * smooth(hem + 3, hem + 6, z) * calm;
+        // O tecido para antes das costuras, como na roupa de verdade.
+        if (!plain) {
+          const off = m - armhole(z);
+          const edge = front === "snap" ? 6 : 5;
+          const seams = min(z > 50 ? max(smooth(-0.6, -1.4, off), smooth(4, 4.8, off)) : 1, front === "none" ? 1 : smooth(edge, edge + 0.8, abs(s)));
+          body -= weave((theta / TAU) * LAP, z) * smooth(hem + 5, hem + 6, z) * seams * (apart ? 1 - flatAt(s, z) : calm);
+        }
         // Barra virada, com a costura.
-        if (!hem) body -= 0.35 * smooth(5, 4.4, z) - 0.4 * bump(z - 3.9, 0.45);
+        if (!hem) body -= 0.35 * smooth(5.2, 4.8, z) + thread(s, z - 3.6);
+        else if (!puffed) body -= thread(s, z - hem - 4.4) * 0.9;
         // Costura do ombro à axila.
         if (z > 50 && !puffed) {
           const off = m - armhole(z);
-          body -= (wear === "suit" ? 0.55 : 1) * (0.75 * bump(off, 0.85) + 0.5 * bump(off - 2.5, 0.7) - 0.35 * bump(off - 1.25, 0.5)) * smooth(50, 55, z);
+          body -= (wear === "suit" ? 0.55 : 1) * (seam(off) + thread(z, off - 1.7) + (wear === "suit" ? 0 : thread(z, off - 3))) * smooth(50, 55, z);
         }
-        if (front === "snap") body -= 0.8 * smooth(6, 5.4, abs(s)) - 0.4 * bump(abs(s) - 4.4, 0.45);
+        if (front === "snap") body -= 0.8 * smooth(6, 5.7, abs(s)) + thread(z, abs(s) - 4.7);
         // Um lado do paletó passa por cima do outro.
-        if (wear === "suit" && z < 52) body -= 0.9 * smooth(0.5, -0.5, s - 1 - 7 * smooth(26, 0, z) ** 2) * smooth(-20, -8, s);
+        if (wear === "suit" && z < 52) body -= 0.9 * smooth(0.25, -0.25, s - 1 - 7 * smooth(26, 0, z) ** 2) * smooth(-20, -8, s) * mix(1, smooth(20, 30, z), labelled);
       }
+      body -= placket(s, z);
     }
     // Embaixo da etiqueta não passa vinco, botão nem emenda.
     if (!puffed && patches.length && body !== rest) body = mix(body, rest, flatAt(s, z));
@@ -386,15 +425,17 @@ export function garment(spec: Spec): Form {
     if (abs(x) > 5 && z < 112 && r < 66 && r > base - 9) {
       const lean = x > 0 ? 1 : -1;
       const hit = sleeve(abs(x), y, z);
-      let a = hit.d;
+      const gap = hit.d;
+      let a = gap;
       const reached = a < REACH;
       if (a < 7) {
         const short = wear === "jersey";
-        if (hit.along > cut.cuff && !short && wear !== "suit") a -= puffed ? 0.4 * noise(hit.phi * 5, 2, 2) - 0.6 : 0.75 * ribbed(hit.phi, 20) + 0.15;
+        if (hit.along > cut.cuff && !short && wear !== "suit") a -= puffed ? 0.4 * noise(hit.phi * 5, 2, 2) - 0.6 : 0.7 * ribbed(hit.phi, 26) + 0.15;
         else {
-          a -= folds(hit.along, hit.phi, lean) + (short || wear === "suit" ? 0 : 0.5 * bump(hit.along - cut.cuff + 1.6, 1));
-          if (short) a -= 0.5 * smooth(cut.cuff - 0.3, cut.cuff + 0.3, hit.along) - 0.35 * bump(hit.along - cut.cuff - 0.9, 0.4);
-          if (!plain) a -= skin(x, hit.along - 40, z) * 0.8;
+          // Junto do tronco as dobras se acalmam: ali elas só fariam um rasgo.
+          a -= folds(hit.along, hit.phi, lean) * (puffed ? 1 : 0.15 + 0.85 * smooth(0.5, 6, r - base)) + (short || wear === "suit" ? 0 : 0.5 * bump(hit.along - cut.cuff + 1.6, 1) + thread(hit.phi * 9, hit.along - cut.cuff + 3.2));
+          if (short) a -= 0.5 * smooth(cut.cuff - 0.3, cut.cuff + 0.3, hit.along) + thread(hit.phi * 12, hit.along - cut.cuff - 1.2);
+          if (!plain) a -= weave(((hit.phi * lean) / TAU) * (LAP / 4), hit.along) * (short ? smooth(cut.cuff, cut.cuff - 1, hit.along) : wear === "suit" ? smooth(6, 7, z) : smooth(cut.cuff - 4, cut.cuff - 5, hit.along));
         }
         if (wear === "suit") {
           // O punho da camisa aparece embaixo da manga, e três botões atrás.
@@ -408,12 +449,13 @@ export function garment(spec: Spec): Form {
         if (wear === "jersey") a = meet(a, (abs(x) - 50) * 0.362 + (y - 5) * 0.052 - (z - 59) * 0.931, 0.8);
         // Chega na gola rente ao tronco e some embaixo dela.
         if (!hood) a = max(a, (r - base - 0.2 - max(0, foot - z) * 1.25) * 0.62);
-        // Da boca do bolso para dentro a mão some: o bolso é cheio.
-        a = max(a, -1.2 - hand);
+        // Da boca do bolso para dentro a mão afina e some: o bolso é cheio.
+        a += max(0, -0.8 - hand);
         seen.arm = a;
         seen.cuff = wear === "suit" ? z - 5.1 : cut.cuff - hit.along;
         // No ombro a manga nasce do tronco; mais embaixo ela só encosta nele.
-        d = join(d, a, 1.4 + 9 * smooth(76, 90, z) * (hood ? 1 : smooth(foot, foot - 7, z)));
+        // A emenda larga some antes de a manga sair do alcance, senão fica um degrau no peito.
+        d = join(d, a, 2.2 + 8.2 * smooth(70, 88, z) * (hood ? 1 : smooth(foot, foot - 7, z)) * smooth(REACH - 0.5, REACH * 0.35, gap));
       }
     }
     // Bolso: o pano levanta onde a mão entra.
@@ -421,15 +463,17 @@ export function garment(spec: Spec): Form {
       const open = exp(-(((abs(s) - (pocket === "welt" ? 27 : 25)) / 11) ** 2) - ((z - 30) / (pocket === "welt" ? 12 : 10)) ** 2);
       const rise = (pocket === "welt" ? 10.2 : 8.6) * open * smooth(0, 7, z - hem - 1);
       if (pocket === "pouch") {
-        const stitch = 0.4 * (bump(inPocket + 2.2, 0.42) + bump(inPocket + 3.9, 0.42));
-        const lift = 1.7 + rise + 0.8 * bump(inPocket + 1.1, 0.9) - stitch + 0.6 * noise(s * 0.16, z * 0.12, 7);
-        seen.pocket = meet(inPocket, (r - base - lift) * 0.72, 1.1);
-        d = join(d, seen.pocket, 0.5);
+        // Ao lado do zíper quem faz a borda é o canal dele, e a linha corre na altura.
+        const run = pouch(s, z) < inPocket ? z : pouch.along;
+        const stitch = thread(run, inPocket + 1.6) + thread(run, inPocket + 3);
+        const lift = 1.35 + rise + 0.25 * bump(inPocket + 0.7, 0.7) + stitch + 0.6 * noise(s * 0.16, z * 0.12, 7) + (plain ? 0 : weave((theta / TAU) * LAP, z) * smooth(-3.8, -4.6, inPocket));
+        seen.pocket = meet(inPocket, (r - base - lift) * 0.72, 0.55);
+        d = join(d, seen.pocket, 0.25);
       } else {
         const puff = puffed ? quilt((z - hem) / PUFF.torso, s, 2.2) + 1 : 0;
         seen.pocket = meet(inPocket, (r - base - rise - puff + 0.6) * 0.72, 1.1);
         // Debrum inclinado na boca do bolso.
-        seen.welt = meet(max(inPocket, -4.6 - inPocket, abs(z - 31) - 12.5), (r - base - rise - puff - 1 + 0.4 * bump(inPocket + 3.6, 0.45)) * 0.72, 0.8);
+        seen.welt = meet(max(inPocket, -4.6 - inPocket, abs(z - 31) - 12.5), (r - base - rise - puff - 1 - thread(z, inPocket + 3.4)) * 0.72, 0.5);
         d = min(join(d, seen.pocket, 1), seen.welt);
       }
     }
@@ -441,9 +485,9 @@ export function garment(spec: Spec): Form {
       if (abs(h) < 4) {
         const down = high - z;
         // Bainha da beirada com duas costuras, e a emenda das costas.
-        const rim = 0.55 * smooth(6.4, 5.8, down) - 0.45 * bump(down - 4.4, 0.45) - 0.45 * bump(down - 2.9, 0.45);
+        const rim = 0.4 * smooth(6.5, 6.2, down) + thread(s, down - 5.1) + thread(s, down - 3.6);
         const spine = (PI - side) * AROUND;
-        h -= (rim + (0.6 * bump(spine, 0.9) - 0.4 * bump(spine - 1.9, 0.6)) * smooth(6, 9, down)) * 0.72;
+        h -= (rim + (seam(spine) + thread(z, spine - 1.7)) * smooth(6, 9, down) + (plain ? 0 : weave((theta / TAU) * LAP, z) * smooth(6.8, 7.6, down) * smooth(2.4, 3.2, spine))) * 0.72;
       }
       // Beirada redonda, com o pano dobrado.
       h = meet(meet(h, (z - high) * 0.8, 2.6), (footOf(side) - z) * 0.7, 0.8);
@@ -464,7 +508,7 @@ export function garment(spec: Spec): Form {
     if (arm && y > 0) d = join(d, grip(x, y, z), 2.5);
     // Acima do decote só fica a gola.
     if (hood) {
-      if (z > NECK - 24) d = max(d, min(seen.hood, (z - min(NECK, rimOf(side) - 1.5)) * 0.7));
+      if (z > NECK - 24) d = max(d, min(seen.hood, (z - min(NECK - 2, rimOf(side) - 5)) * 0.7));
     } else if (z > 70) {
       if (wear === "suit") {
         // Colarinho da camisa: um anel que aparece por cima do paletó.
@@ -472,7 +516,7 @@ export function garment(spec: Spec): Form {
         // A gola do paletó dá a volta e encontra a lapela.
         const low = 96.5 - 7 * smooth(34, 20, abs(s));
         const fold = max(meet(meet(r - base - 2.3, z - (apart ? 103.2 : 106.4), 1.6), (low - z) * 0.8, 0.8), 15 - abs(s));
-        d = min(meet(d, z - 104, 1), ring, fold);
+        d = min(meet(d, z - (apart ? 103.1 : 104), 1), ring, fold);
         seen.lapel = min(seen.lapel, fold);
         seen.shirt = min(seen.shirt, max(ring, -fold));
       } else {
@@ -489,7 +533,7 @@ export function garment(spec: Spec): Form {
     if (y > 0) return FAR;
     const { s, f } = seen;
     let d = FAR;
-    if (strings.length && z > 50 && z < 106) d = min(strings[0](x, y, z), strings[1](x, y, z));
+    if (strings.length && z > 50 && z < 106 && abs(s) < 25 && f < 11) d = min(strings[0](x, y, z), strings[1](x, y, z));
     if (front === "zip") d = min(d, zipOf(s, z, f));
     if (abs(s) < 9 && front === "snap") for (const at of SNAPS) if (at < gap0 - 3 || at > gap1 + 3) d = min(d, stud(s, z, f - 1, at, 2.9, false));
     if (abs(s) < 9 && wear === "suit") for (const at of [45, 29]) if (at < gap0 - 3 || at > gap1 + 3) d = min(d, stud(s, z, f - 1.2, at, 2.7, true));
@@ -497,10 +541,13 @@ export function garment(spec: Spec): Form {
     return d;
   };
 
+  const bored = !split && part !== "cord" && part !== "trim" && part !== "sleeve" && part !== "arms";
   const shape = (x: number, y: number, z: number): number => {
     // Dentro da lata e longe da roupa não há o que calcular.
     const far = len(x, y);
     if (far < 27 && z > 10) return GARMENT.inner - far;
+    // A parede de dentro é um cilindro liso: ali o pano de fora não muda nada.
+    if (bored && far < 34.3 && z > 10 && z < 84) return GARMENT.inner - far;
     if (far > 68 && (!arm || y < 20)) return far - 62;
     if (far > 82) return far - 78;
     let d = cloth(x, y, z);

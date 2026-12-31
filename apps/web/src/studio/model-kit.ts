@@ -168,7 +168,7 @@ export type Field =
   | { kind: "mm"; key: string; label: string; hint?: string; range: [number, number, number]; /** Padrão: mm. Vazio para contagem. */ unit?: string; when?: (params: Params) => boolean }
   | { kind: "toggle"; key: string; label: string; hint?: string; when?: (params: Params) => boolean }
   /** Uma opção entre poucas. Com `art`, o botão mostra o desenho dela. */
-  | { kind: "choice"; key: string; label: string; hint?: string; options: { key: string; label: string; art?: () => Poly[] }[]; when?: (params: Params) => boolean }
+  | { kind: "choice"; key: string; label: string; hint?: string; options: { key: string; label: string; art?: () => Poly[] }[]; /** Escolha de outro modo que vale por uma destas: o desenho salvo continua marcado. */ same?: Record<string, string>; when?: (params: Params) => boolean }
   /** Foto da pessoa, guardada em tons de cinza. `frame` é o contorno que ela preenche. */
   | { kind: "photo"; key: "photo"; label: string; hint?: string; frame: (params: Params) => Poly[] }
   | { kind: "color"; key: ColorKey; label: string; hint: string; when?: (params: Params) => boolean }
@@ -278,7 +278,7 @@ export const field = (key: string, label: string, range: [number, number, number
 export const footprint = (slab: Slab): Poly[] => (slab.taper && slab.taper > 1 ? transform(slab.region, slab.taper, 0, 0, 0) : slab.region);
 
 /** Campo de escolha, na forma curta. */
-export const choice = (key: string, label: string, options: Record<string, string | [string, () => Poly[]]>, more: { hint?: string; when?: (params: Params) => boolean } = {}): Field => ({
+export const choice = (key: string, label: string, options: Record<string, string | [string, () => Poly[]]>, more: { hint?: string; same?: Record<string, string>; when?: (params: Params) => boolean } = {}): Field => ({
   kind: "choice",
   key,
   label,

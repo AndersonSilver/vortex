@@ -53,30 +53,6 @@
   text-align: center;
   color: var(--text-muted);
 }
-.st-sculpting {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(24rem, 76%);
-  transform: translate(-50%, -50%);
-  display: grid;
-  gap: 0.9rem;
-  text-align: center;
-  color: var(--text);
-  pointer-events: none;
-}
-.st-sculpting img {
-  width: 100%;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-}
-.st-sculpting i {
-  height: 4px;
-  border-radius: 999px;
-  background: var(--purple);
-  transform-origin: left;
-  transition: transform 0.4s ease-out;
-}
 .st-chip {
   position: absolute;
   bottom: 1.25rem;

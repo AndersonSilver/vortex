@@ -2,7 +2,8 @@
  * Canecas de lata com cara de outra coisa: moletom, jaqueta college, puffer, camisa de time, terno e
  * barril. Cada uma tem as suas opções. As formas estão no forms-garment.ts e no forms-barrel.ts.
  */
-import { carved, embossed, SKIN_OPTIONS } from "./carved";
+import { carved, embossed } from "./carved";
+import { FABRIC_OPTIONS } from "./fabrics";
 import { bandsOf, contrast, coreOf, GLUE, glued, isApart, labelOutline, SAVINGS, together, type Band, type Glued, type Layered, type Tone } from "./apart";
 import { crestObjects, teamCrest, type CrestSpot } from "./crests";
 import { designRegion, type Design, type DesignObject, type DesignPreset } from "./design";
@@ -155,6 +156,11 @@ function sketch(wear: Wear, params: Params, tones: Record<string, SlabColor>, ba
 
 // ---- Montagem ----
 
+/** Grade e quantas vezes ela se parte ao meio. No pano liso só a costura pede traço fino; no lavrado, a peça toda. */
+const meshOf = (params: Params) => (String(params.skin ?? "smooth") === "smooth" ? { cell: 0.9, fine: 2 } : { cell: 0.8, fine: 1 });
+/** Com as cores na mesma peça são quatro malhas em vez de uma. */
+const TOGETHER = { cell: 0.9, fine: 1 };
+
 interface Outfit {
   name: string;
   wear: Wear;
@@ -206,8 +212,8 @@ function dress(outfit: Outfit, design: Design, params: Params): Built {
   const middle = boundsOf(intersect(front, [rect(-APART - 5, -200, -APART + 5, 200)]));
   const gaps: Spec = middle ? { gap0: Math.floor(middle.minY / grow + CHEST - 1), gap1: Math.ceil(middle.maxY / grow + CHEST + 1) } : {};
   const slabs: Slab[] = [
-    carved("Corpo", "a", "garment", { ...base, ...(params.front === "zipbody" ? gaps : {}), part: "main" }, { cell: 1, storeys: 8, pieces: true }),
-    ...parts.map(([part, name, color]) => carved(name, color, "garment", { ...base, part, ...(part === "cord" ? gaps : {}) }, { cell: part === "cord" ? 0.8 : 1, storeys: 6, pieces: true })),
+    carved("Corpo", "a", "garment", { ...base, ...(params.front === "zipbody" ? gaps : {}), part: "main" }, { ...TOGETHER, storeys: 8, pieces: true }),
+    ...parts.map(([part, name, color]) => carved(name, color, "garment", { ...base, part, ...(part === "cord" ? gaps : {}) }, { ...TOGETHER, storeys: 6, pieces: true })),
   ];
   // As letras seguem o pano liso, sem cordão nem zíper por baixo.
   const host: Spec = { ...base, part: "main", split: "c", cords: 0, front: zipped(params) ? "none" : base.front, mark: "plain", extra: "", flower: 0, level: 1 };
@@ -280,13 +286,13 @@ function dressApart(outfit: Outfit, design: Design, params: Params): Built {
     const rows: [number, number][] = [];
     for (const outline of area(drawn) < 0.5 ? [] : labelOutline(drawn)) {
       const edge = boundsOf([outline])!;
-      pieces.push(glued({ name, base: striped ?? toneAt((edge.minY + edge.maxY) / 2), outline: [outline], wall: (z) => wall(z) + puffed, back: isBack, inks: inks.map(({ color, region: own }) => ({ color, region: intersect(own, [outline]) })) }));
+      pieces.push(glued({ name, base: striped ?? toneAt((edge.minY + edge.maxY) / 2), outline: [outline], wall: (z) => wall(z) + puffed, back: isBack, quiet: !striped, inks: inks.map(({ color, region: own }) => ({ color, region: intersect(own, [outline]) })) }));
       const across = [edge.minX, edge.maxX].map((value) => value * (GARMENT.around / radius));
       const crosses = !isBack && across[0] < 6 && across[1] > -6;
       if (crosses) rows.push([edge.minY / grow, edge.maxY / grow]);
       // De 3 em 3 mm: mudar uma letra não obriga a esculpir a roupa de novo.
       const step = (value: number, up: boolean) => (up ? Math.ceil(value / 3) : Math.floor(value / 3)) * 3;
-      if (puffed || isBack || crosses) flats.push([step(across[0], false), step(across[1], true), step(edge.minY / grow, false), step(edge.maxY / grow, true), isBack ? 1 : 0].join(","));
+      if (puffed || isBack || crosses || String(params.skin ?? "smooth") !== "smooth") flats.push([step(across[0], false), step(across[1], true), step(edge.minY / grow, false), step(edge.maxY / grow, true), isBack ? 1 : 0].join(","));
     }
     return rows;
   };
@@ -307,13 +313,13 @@ function dressApart(outfit: Outfit, design: Design, params: Params): Built {
   // O botão colado dispensa o botão em relevo; o zíper para onde a etiqueta entra.
   if (base.front === "snap" || wear === "suit") Object.assign(base, { gap0: -99, gap1: 999 });
   else if (middle && base.front === "zipbody") Object.assign(base, { gap0: middle[0], gap1: middle[1] });
-  const more = { cell: 1, pieces: true };
+  const more = { ...meshOf(params), pieces: true };
   const slabs: Slab[] = mixed
     ? [carved("Corpo", "a", "garment", { ...base, part: "main" }, { ...more, storeys: 8 }), carved("Listras", "e", "garment", { ...base, part: "cord" }, { ...more, storeys: 6 })]
-    : bands.map(({ low, high, color, name }, i) => carved(name ?? (bands.length > 1 ? `Corpo ${i + 1}` : "Corpo"), color, "garment", { ...base, part: `band${i}`, low, high }, { ...more, storeys: Math.max(1, Math.round((((high || tall * 1.2) - low) / tall) * 8)) }));
+    : bands.map(({ low, high, color, name }, i) => carved(name ?? (bands.length > 1 ? `Corpo ${i + 1}` : "Corpo"), color, "garment", { ...base, part: `band${i}`, low, high }, { ...more, storeys: Math.max(1, Math.round((((high || tall * 1.2) - low) / tall) * 12)) }));
   slabs.push(...pieces.map(({ socket }) => socket));
 
-  const sleeve = arms ? [carved("Mangas", "d", "garment", { ...base, flat: "", part: "arms" }, { ...more, storeys: 6 })] : [];
+  const sleeve = arms ? [carved("Mangas", "d", "garment", { ...base, flat: "", part: "arms" }, { ...more, storeys: 8 })] : [];
   const foot = Math.round((ARM_FOOT[wear] * grow) / 0.2) * 0.2;
   const print = { layerHeight: 0.2, core: coreOf(params) };
   const objects: BuiltObject[] = [
@@ -356,7 +362,7 @@ const NOTES = [
 const CREST_LEFT: CrestSpot = { xs: [-APART + 20], y: 17, width: 17, height: 19, inside: (object) => object.kind !== "text" && object.x > -APART + 4 && object.x < 0 && object.y > 4 };
 const ICONS = ["skull", "bolt", "star", "crown", "heart", "gamepad", "dumbbell", "trophy", "rocket", "paw", "coffee", "camera"] as const;
 const keepImages = (object: DesignObject) => object.kind === "image";
-const skinField: Field = { kind: "skin", key: "skin", label: "Tecido", hint: "Atrás do desenho fica liso.", on: "colorA", scale: 4, options: SKIN_OPTIONS };
+const skinField: Field = { kind: "skin", key: "skin", label: "Tecido", hint: "Atrás do desenho fica liso.", on: "colorA", scale: 5, options: FABRIC_OPTIONS };
 const color = (key: "colorA" | "colorB" | "colorC" | "colorD" | "colorE", label: string, hint = "", when?: (params: Params) => boolean): Field => ({ kind: "color", key, label, hint, ...(when && { when }) });
 const raiseField = field("raise", "Altura do desenho", [0.6, 2, 0.2], undefined, { when: together });
 /** Vale para a etiqueta e para a placa do barril. */
@@ -372,7 +378,7 @@ const wearZones = (hem: number) => (params: Params) => ({
 /** Zíper da cor do pano não troca de filamento: a peça gasta bem menos. */
 const ZIPS = { zipbody: "Zíper da cor do pano", zip: "Zíper de outra cor", none: "Fechada" };
 const frontFields = (extra: Record<string, string> = {}): Field[] => [
-  choice("front", "Frente", { ...extra, zipbody: "Zíper", none: "Fechada" }, { when: isApart }),
+  choice("front", "Frente", { ...extra, zipbody: "Zíper", none: "Fechada" }, { same: { zip: "zipbody" }, when: isApart }),
   choice("front", "Frente", { ...extra, ...ZIPS }, { when: together }),
 ];
 const hemBand = (wear: Wear): Band => [0, HEMS[wear], "c"];
@@ -817,7 +823,7 @@ export const barrelMug: StudioModel = {
     const all = designRegion(design);
     const kept = intersect(all, offset(face, board === "none" ? 0 : -1.8));
     const key: FormKey = "barrel";
-    const part = (name: string, label: string, color: SlabColor, storeys: number) => carved(label, color, key, { ...spec, part: name }, { cell: 1, storeys, pieces: true });
+    const part = (name: string, label: string, color: SlabColor, storeys: number) => carved(label, color, key, { ...spec, part: name }, { ...TOGETHER, storeys, pieces: true });
     const pieces: Glued[] = [];
     let bands: Layered[] = [];
     if (apart) {
@@ -828,11 +834,11 @@ export const barrelMug: StudioModel = {
       const at = (region: Poly[]) => transform(region, 1, 0, 0, middle);
       const inks = paint("Desenho", kept, 0, 1, design).map(({ color, region }) => ({ color, region: at(region) }));
       const plaque = board === "none" ? {} : { outline: at(offset(face, -1.3)) };
-      if (area(kept) > 0.5 || board !== "none") pieces.push(glued({ name: board === "none" ? "Etiqueta" : "Placa", base: board === "none" ? "a" : "d", drawn: at(kept), ...plaque, inks, wall: (z) => barrelRadius(inner, tall, z) + lift, back: false }));
+      if (area(kept) > 0.5 || board !== "none") pieces.push(glued({ name: board === "none" ? "Etiqueta" : "Placa", base: board === "none" ? "a" : "d", drawn: at(kept), ...plaque, inks, wall: (z) => barrelRadius(inner, tall, z) + lift, back: false, quiet: board === "none" }));
     }
     const slabs = apart
       ? [
-          ...bands.map(({ low, high, color }, i) => carved(bands.length > 1 ? `Barril ${i + 1}` : "Barril", color, key, { ...spec, part: `band${i}`, low, high }, { cell: 1, storeys: Math.max(1, Math.round((((high || tall + 6) - low) / tall) * 8)), pieces: true })),
+          ...bands.map(({ low, high, color }, i) => carved(bands.length > 1 ? `Barril ${i + 1}` : "Barril", color, key, { ...spec, part: `band${i}`, low, high }, { cell: 0.8, fine: 1, storeys: Math.max(1, Math.round((((high || tall + 6) - low) / tall) * 12)), pieces: true })),
           ...pieces.map(({ socket }) => socket),
         ]
       : [part("main", "Madeira", "a", 8), part("metal", "Metal", "c", 6), ...(board === "none" ? [] : [part("board", "Placa", "d", 2)]), ...(foam ? [part("foam", "Espuma", "e", 3)] : [])];

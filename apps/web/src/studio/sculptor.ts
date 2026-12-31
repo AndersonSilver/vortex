@@ -13,11 +13,11 @@ import type { VaseKey } from "./vases";
 export type Order =
   | { kind: "body"; key: VaseKey; /** No tamanho de desenho, em mm. */ wall: number; floor: number; drain: number }
   /** Peça de medidas livres, do forms.ts. `cell` é a grade, em mm; `storeys`, em quantos pedaços a conta é dividida. */
-  | { kind: "form"; key: FormKey; spec: Spec; cell?: number; storeys?: number; careful?: boolean; pieces?: boolean }
+  | { kind: "form"; key: FormKey; spec: Spec; cell?: number; storeys?: number; careful?: boolean; pieces?: boolean; /** Quantas vezes a malha se parte ao meio para o traço fino. */ fine?: number }
   | { kind: "relief"; key: VaseKey | FormKey; spec?: Spec; scale: number; region: Poly[]; height: number; /** Placa e nome são relevos da mesma peça: um não dispensa o outro. */ slot?: string; bend?: Bend };
 
 export type Task =
-  | { type: "storey"; order: Exclude<Order, { kind: "relief" }>; cell: number; error: number; index: number; count: number; careful: boolean }
+  | { type: "storey"; order: Exclude<Order, { kind: "relief" }>; cell: number; error: number; index: number; count: number; careful: boolean; fine: number }
   | { type: "stitch"; parts: Storey[]; /** Guarda todos os pedaços soltos: os dois olhos, as bolinhas. */ pieces: boolean }
   | { type: "relief"; order: Extract<Order, { kind: "relief" }>; cell: number; error: number };
 
@@ -29,6 +29,10 @@ const RELIEF = { cell: 0.5, error: 0.015 };
 const STOREYS = 8;
 /** Quantas malhas ficam guardadas. O bichinho articulado usa umas doze de uma vez. */
 const KEEP = 36;
+/** E quanto elas podem ocupar juntas: uma roupa de traço fino passa de 30 MB, e a aba do navegador tem limite. */
+const ROOM = 260e6;
+/** Trabalhador parado este tempo vai embora: cada um segura uns 100 MB. */
+const REST_MS = 6_000;
 /** Vasos cuja função salta em algum ponto: a conta rápida deixaria buraco, então já começam pela cuidadosa. */
 const JUMPY = new Set<VaseKey>(["vase_capybara", "vase_padlock", "vase_rock", "vase_turtle"]);
 
@@ -51,7 +55,10 @@ export interface Sculpture {
 let version = 0;
 let working = false;
 const listeners = new Set<() => void>();
-const announce = () => listeners.forEach((listener) => listener());
+const announce = () => {
+  measure();
+  listeners.forEach((listener) => listener());
+};
 export const onSculpted = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
@@ -59,9 +66,35 @@ export const onSculpted = (listener: () => void) => {
 /** Sobe a cada malha pronta: quem guardou a peça montada sabe que há uma melhor. */
 export const sculptVersion = () => version;
 export const isSculpting = () => working;
-/** Quanto falta, de 0 a 1, contado em pedaços da conta. */
-export const sculptProgress = () => (asked ? answered / asked : 0);
 let [asked, answered] = [0, 0];
+/** Cada andar da peça que está na mão de um trabalhador: por quantas etapas passou e quantos triângulos tem. */
+const underway = new Map<Worker, { steps: number; faces: number }>();
+let faces = 0;
+/** Quanto uma etapa vale do andar inteiro: a grade e o traço. O resto é tirar o excesso. */
+const STEPS = [0, 0.3, 0.72];
+
+export interface SculptProgress {
+  /** De 0 a 1. */
+  done: number;
+  /** Quantos triângulos já foram calculados. */
+  faces: number;
+}
+const IDLE: SculptProgress = { done: 0, faces: 0 };
+let snapshot = IDLE;
+/** O andamento da conta. O mesmo objeto até a próxima novidade. */
+export const sculptProgress = () => snapshot;
+function measure() {
+  if (!asked) {
+    snapshot = IDLE;
+    return;
+  }
+  let [part, drawn] = [answered, faces];
+  for (const own of underway.values()) {
+    part += STEPS[Math.min(own.steps, STEPS.length - 1)];
+    drawn += own.faces;
+  }
+  snapshot = { done: part / asked, faces: drawn };
+}
 
 // ---- Trabalhadores ----
 
@@ -72,26 +105,47 @@ interface Queued {
   failed: (error: Error) => void;
 }
 const idle: Worker[] = [];
+let resting: ReturnType<typeof setTimeout> | undefined;
 let hired = 0;
 let queue: Queued[] = [];
 const canWork = typeof Worker !== "undefined";
-const LIMIT = canWork ? Math.min(6, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)) : 0;
+/** Celular e computador com pouca memória: menos gente trabalhando e a malha um passo menos fina. É só a tela: o arquivo sai do servidor, sempre no traço fino. */
+const SMALL = typeof document !== "undefined" && (((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 || matchMedia("(pointer: coarse)").matches);
+const LIMIT = canWork ? Math.min(SMALL ? 3 : 8, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)) : 0;
 
 function dispatch() {
   while (queue.length) {
     const worker = idle.pop() ?? (hired < LIMIT ? (hired++, new Worker(new URL("./vase-worker.ts", import.meta.url), { type: "module" })) : null);
     if (!worker) return;
     const { task, done, failed } = queue.shift()!;
+    underway.set(worker, { steps: 0, faces: 0 });
     const release = (alive: boolean) => {
       worker.onmessage = worker.onerror = null;
-      if (alive) idle.push(worker);
-      else {
+      faces += underway.get(worker)?.faces ?? 0;
+      underway.delete(worker);
+      if (alive) {
+        idle.push(worker);
+        clearTimeout(resting);
+        // No servidor quem decide é o rodízio de threads de lá.
+        if (typeof document !== "undefined") {
+          resting = setTimeout(() => {
+            hired -= idle.length;
+            for (const tired of idle.splice(0)) tired.terminate();
+          }, REST_MS);
+        }
+      } else {
         worker.terminate();
         hired--;
       }
       dispatch();
     };
-    worker.onmessage = ({ data }: MessageEvent<{ result?: TaskResult; failed?: string }>) => {
+    worker.onmessage = ({ data }: MessageEvent<{ result?: TaskResult; failed?: string; tick?: number }>) => {
+      if (data.tick !== undefined) {
+        const own = underway.get(worker);
+        if (own) underway.set(worker, { steps: own.steps + 1, faces: data.tick });
+        announce();
+        return;
+      }
       release(true);
       answered++;
       announce();
@@ -156,6 +210,19 @@ function remember<T>(store: Map<string, T>, id: string, value: T, limit: number)
   return value;
 }
 
+const bytesOf = ({ shell, shown }: Made) =>
+  [shell, ...(shown === shell ? [] : [shown])].reduce((sum, { points, faces, normals }) => sum + 4 * (points.length + faces.length + (normals?.length ?? 0)), 0);
+/** Guarda a malha e larga as mais antigas quando elas já ocupam demais. A última fica sempre. */
+function rememberMade(store: Map<string, Made>, id: string, value: Made) {
+  remember(store, id, value, KEEP);
+  let total = [...store.values()].reduce((sum, item) => sum + bytesOf(item), 0);
+  for (const [old, item] of store) {
+    if (total <= ROOM || old === id) return;
+    store.delete(old);
+    total -= bytesOf(item);
+  }
+}
+
 /** Larga o que a tela pediu antes e já não interessa. O que já começou termina e fica guardado. */
 function dropStale(order: Order, keep: string) {
   const family = familyOf(order);
@@ -173,9 +240,11 @@ async function make(order: Order, job: Job): Promise<Made> {
   if (order.kind === "relief") return ask<"shell">(job, { type: "relief", order, ...RELIEF });
   const form = order.kind === "form" ? order : null;
   const count = form?.storeys ?? STOREYS;
-  const cell = form?.cell ?? BODY.cell;
+  const slim = SMALL && Boolean(form?.fine);
+  const cell = (form?.cell ?? BODY.cell) * (slim ? 1.2 : 1);
+  const fine = Math.max(0, (form?.fine ?? 0) - (slim ? 1 : 0));
   for (const careful of form?.careful || (!form && JUMPY.has(order.key as VaseKey)) ? [true] : [false, true]) {
-    const parts = await Promise.all(Array.from({ length: count }, (_, index) => ask<"storey">(job, { type: "storey", order, cell, error: BODY.error, index, count, careful })));
+    const parts = await Promise.all(Array.from({ length: count }, (_, index) => ask<"storey">(job, { type: "storey", order, cell, error: BODY.error, index, count, careful, fine })));
     const whole = await ask<"shell">(job, { type: "stitch", parts: parts.map(({ part }) => part), pieces: form?.pieces ?? false });
     if (whole.closed) return whole;
   }
@@ -202,9 +271,9 @@ function start(id: string, order: Order, held: boolean): Job | null {
     mine.promise = fetchOrMake(id, order, mine)
       .then((result) => {
         const { shell, shown } = result;
-        remember(made, id, { shell, shown }, KEEP);
+        rememberMade(made, id, { shell, shown });
         broken.delete(id);
-        if (order.kind !== "relief") remember(latest, familyOf(order), { shell, shown }, KEEP);
+        if (order.kind !== "relief") rememberMade(latest, familyOf(order), { shell, shown });
         version++;
       })
       .catch((error) => {
@@ -214,7 +283,7 @@ function start(id: string, order: Order, held: boolean): Job | null {
       .finally(() => {
         jobs.delete(id);
         working = jobs.size > 0;
-        if (!working) asked = answered = 0;
+        if (!working) asked = answered = faces = 0;
         announce();
       });
     // A tela não espera a promessa: a falha dela aparece como esboço que não melhora.

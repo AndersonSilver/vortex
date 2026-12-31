@@ -55,8 +55,16 @@ export function barrel(spec: Spec): Form {
     // Nó da madeira: o veio desvia em volta dele.
     const [kx, kz] = [across - (luck - 0.5) * long * 0.4, z - tall * (0.2 + 0.6 * ((luck * 7.3) % 1))];
     const knot = own % 3 === 1 ? exp(-(kx * kx) / 9 - (kz * kz) / 40) : 0;
-    const grain = noise((across + knot * 3.4) * 1.5 + own * 9, own * 5.1, z * 0.035) * 0.42 + noise(across * 3.1, own * 3.7 + 9, z * 0.09) * 0.2;
-    return (grain + 0.5 * (luck - 0.5) - 0.35 * knot * bump(sqrt(kx * kx + kz * kz * 0.3) - 1.5, 0.5)) * smooth(0, 1, seam) - 1.15 * bump(seam, 0.62);
+    const swirl = noise((across + knot * 3.4) * 0.34 + own * 9, own * 5.1, z * 0.014);
+    // O veio é um risco fino que acompanha as curvas de nível da madeira, como na tábua aplainada.
+    const level = swirl * 4 + across * 0.16 + luck;
+    const line = abs(level - round(level));
+    const grain = swirl * 0.35 - 0.36 * bump(line, 0.12);
+    // Olho do nó: dois anéis em volta dele.
+    const eye = knot ? sqrt(kx * kx + kz * kz * 0.3) : 9;
+    const rings = knot * 0.32 * (bump(eye - 0.5, 0.25) + bump(eye - 1.5, 0.25));
+    // A junta é um corte estreito entre duas quinas quebradas.
+    return (grain + 0.45 * (luck - 0.5) - rings) * smooth(0.3, 1, seam) - 0.35 * bump(seam, 1) - 0.85 * bump(seam, 0.36);
   };
 
   const bands = hoopsOf(hoops, tall);
@@ -69,11 +77,12 @@ export function barrel(spec: Spec): Form {
       const off = z - at;
       if (abs(off) > half + 6) continue;
       const base = r - outer(at) - (outer(z) - outer(at)) * 0.8;
-      let band = meet(base - 1.7 - 0.12 * noise(theta * 14, at, z * 0.6), abs(off) - half, 0.5);
+      // Dois frisos finos correm perto das beiradas.
+      let band = meet(base - 1.7 + 0.3 * bump(half - abs(off) - 0.95, 0.24), abs(off) - half, 0.4);
       // Rebites de dois em dois.
       const step = TAU / 8;
       const near = (theta / step - round(theta / step)) * step * r;
-      band = join(band, egg(abs(near) - 2.6, base - 1.5, off, 1.35, 1.2, 1.35), 0.3);
+      band = join(band, egg(abs(near) - 2.6, base - 1.6, off, 1.25, 1.05, 1.25), 0.15);
       // A rampa por baixo.
       d = min(d, max(band * 0.9, (base - 0.2 - max(0, off + half + 0.2) * 1.15) * 0.65));
     }
@@ -105,11 +114,12 @@ export function barrel(spec: Spec): Form {
     const [low, high] = [tall * 0.17, tall * (apart ? 0.755 : 0.84)];
     // Quatro dedos cabem entre a alça e a barriga do barril.
     const out = wall + 35;
+    const up = (part: number) => low + (high - low) * part;
     const path: Knot[] =
       grip === "straight"
-        ? [[wall - 1, 0, low, 7.4], [wall + 16, 0, low + 14, 7], [out - 5, 0, low + 28, 6.8], [out - 2, 0, (low + high) / 2, 7.4], [out - 4, 0, high - 9, 6.8], [wall + 14, 0, high - 1, 6.8], [wall - 1, 0, high + 1, 7]]
-        : [[wall, 0, low, 7.6], [wall + 16, 0, low + 13, 7], [out - 4, 0, low + 29, 6.4], [out, 0, (low + high) / 2 + 4, 6.4], [out - 5, 0, high - 7, 6.8], [wall + 16, 0, high, 7], [wall - 1, 0, high + 1, 7.4]];
-    const body = tube(flow(path, 8));
+        ? [[wall - 1, 0, low, 7.4], [wall + 15, 0, up(0.22), 7], [out - 6, 0, up(0.41), 6.8], [out - 2, 0, up(0.63), 7.4], [out - 5, 0, up(0.86), 6.8], [wall + 14, 0, high - 1, 6.8], [wall - 1, 0, high + 1, 7]]
+        : [[wall, 0, low, 7.6], [wall + 14, 0, up(0.19), 7], [out - 8, 0, up(0.39), 6.5], [out, 0, up(0.63), 6.4], [out - 6, 0, up(0.87), 6.7], [wall + 15, 0, up(0.99), 7], [wall - 1, 0, high + 1, 7.4]];
+    const body = tube(flow(path, 10));
     const wide = 7.4;
     return {
       wood: (x, y, z) => {
@@ -130,23 +140,28 @@ export function barrel(spec: Spec): Form {
   const drips = Array.from({ length: 11 }, (_, i) => ({ at: (i / 11) * TAU + 0.35 * sin(i * 5.3), long: 7 + 13 * abs(sin(i * 2.39 + 0.6)), wide: 3.6 + 1.6 * abs(sin(i * 3.7)) }));
   const bubbles = Array.from({ length: 26 }, (_, i) => ({ at: (i / 26) * TAU, r: 3.6 + 1.5 * abs(sin(i * 4.1)), out: 0.9 * sin(i * 2.7), up: 0.9 * sin(i * 7.7) }));
   const fizz = Array.from({ length: 58 }, (_, i) => ({ at: (i / 58) * TAU + 0.05 * sin(i * 9.1), high: 0.15 + 1.35 * abs(sin(i * 1.93 + 0.4)), size: 1.5 + 1.1 * abs(sin(i * 3.31)) }));
+  // Onde fica cada bolha, já calculado: só as vizinhas do ponto entram na conta.
+  const lip = inner + 3.4;
+  const big = bubbles.map(({ at, r, out, up }) => ({ x: sin(at) * (lip + out), y: -cos(at) * (lip + out), z: tall + 0.5 + up, r }));
+  const small = fizz.map(({ at, high, size }) => ({ x: sin(at) * (lip + 0.6 + 4 * cos(high)), y: -cos(at) * (lip + 0.6 + 4 * cos(high)), z: tall + 0.4 + 4.2 * sin(high), r: size }));
+  const around = (list: typeof big, theta: number, reach: number, blend: number, x: number, y: number, z: number, start: number) => {
+    const { length } = list;
+    const middle = round((theta / TAU) * length) + length;
+    let d = start;
+    for (let i = middle - reach; i <= middle + reach; i++) {
+      const own = list[i % length];
+      d = join(d, len(len(x - own.x, y - own.y), z - own.z) - own.r, blend);
+    }
+    return d;
+  };
   const froth = (x: number, y: number, r: number, theta: number, z: number) => {
     if (!foam || z < tall - 32 || z > tall + 10) return FAR;
-    const rim = inner + 3.4;
-    let d = FAR;
-    for (const { at, r: size, out, up } of bubbles) {
-      const [cx, cy] = [sin(at) * (rim + out), -cos(at) * (rim + out)];
-      if (abs(x - cx) + abs(y - cy) > 20) continue;
-      d = join(d, egg(x - cx, y - cy, z - tall - 0.5 - up, size, size, size), 1.6);
-    }
+    let d = around(big, theta, 2, 1.6, x, y, z, FAR);
     if (apart) {
       // Sem os pingos, a espuma vira um colar gordo com bolhas miúdas por cima.
-      const ring = len(r - rim - 0.4, (z - tall - 0.2) * 0.9) - 4.1 - 0.5 * noise(theta * 5, 2, z * 0.2);
+      const ring = len(r - lip - 0.4, (z - tall - 0.2) * 0.9) - 4.1 - 0.5 * noise(theta * 5, 2, z * 0.2);
       d = join(d, ring, 1.4);
-      for (const { at, high, size } of fizz) {
-        const [cx, cy] = [sin(at) * (rim + 0.6 + 4 * cos(high)), -cos(at) * (rim + 0.6 + 4 * cos(high))];
-        if (abs(x - cx) + abs(y - cy) < 12) d = join(d, egg(x - cx, y - cy, z - tall - 0.4 - 4.2 * sin(high), size, size, size), 0.6);
-      }
+      d = around(small, theta, 3, 0.6, x, y, z, d);
       return max(d, inner + 0.2 + 0.5 * max(0, z - tall - 2) - r, z - tall - 7.6);
     }
     for (const { at, long, wide } of drips) {
@@ -167,6 +182,8 @@ export function barrel(spec: Spec): Form {
   const body: Field = (x, y, z) => {
     const r = len(x, y);
     if (r < inner - 6 && z > FLOOR + 6) return inner - r;
+    // A parede de dentro é um cilindro liso: ali a madeira de fora não muda nada.
+    if (apart && r < inner + 0.8 && z > FLOOR + 6 && z < tall - 12) return max(inner - r, lower - z, upper ? z - upper : -FAR);
     const theta = atan2(x, -y);
     const base = r - outer(z);
     if (base > 12 && (x < 20 || grip === "none")) return base - 8;

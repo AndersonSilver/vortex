@@ -121,12 +121,18 @@ assunto. O kit da turma recebe uma lista de até 40 nomes e entrega um `.zip` co
   no corpo) ficam abertos. `print` num objeto leva ajustes só dele, como a camada de 0,28 mm do corpo da caixa.
 - `vases.ts`: os 27 vasos, cada um escrito como função de distância (`field.ts`). `sculpt.ts` tira a malha fina,
   com quina viva; `relief.ts` põe o nome por cima. A conta leva alguns segundos: `sculptor.ts` divide a peça em
-  andares e manda para os Web Workers (`vase-worker.ts`), com um esboço na tela até ficar pronta. A malha da tela
-  e a do arquivo são a mesma.
+  andares e manda para os Web Workers (`vase-worker.ts`), com um esboço na tela até ficar pronta. No computador, a
+  malha da tela e a do arquivo são a mesma; no celular, a da tela é mais leve e a do arquivo segue inteira.
+- O traço fino vem do `fine` de cada modelo (`meshOf`, em `models-garment.ts`): o `sculpt.ts` divide de novo só os
+  triângulos perto de costura, zíper e canelado, e alivia o resto. No fim ele solta paredes que dividem uma aresta
+  (`untie` e `pry`), para a malha sair fechada. Mais `fine` é mais bonito e mais lento.
+- `Sculpting.tsx`: a tela de espera da escultura. As cinco etapas, a porcentagem e os triângulos vêm do andamento
+  real (`sculptProgress`, no `sculptor.ts`).
 - `forms.ts`: as peças esculpidas que mudam com as medidas da bancada (cofrinho, comedouro, base do suporte de
   celular), no mesmo esquema dos vasos. `carved.ts` as transforma em fatias e cola nome e placa na superfície.
 - `forms-garment.ts` e `forms-barrel.ts`: as canecas de roupa e a de barril, com o pano do `cloth.ts` (dobra, prega, malha
-  canelada, manga). `models-garment.ts` traz as opções de cada uma. O desenho dá a volta na peça pelo `Bend`, no `relief.ts`.
+  canelada, manga). `fabrics.ts` traz os tecidos, no tamanho de um pano de verdade, e
+  `models-garment.ts`, as opções de cada uma. O desenho dá a volta na peça pelo `Bend`, no `relief.ts`.
 - `apart.ts`: a economia de filamento das canecas e do porta-lata, ligada de fábrica. O corpo só troca de cor por
   altura, em camadas inteiras; nome, escudo, botões, gravata e placa saem deitados numa etiqueta de 1,2 mm, que se cola num
   encaixe da parede; manga de outra cor sai à parte. `print.core` escolhe o miolo (`light` ou `firm`) e `print.bare` dispensa
@@ -172,7 +178,7 @@ arquivo fica fora de `src`, para não ir junto com o site.
 
 - `pnpm --filter @vortex/web build:maker` gera `apps/web/maker/dist/maker.mjs`. O `dev`, o `build` e o `test` da API já
   fazem isso, e o `dev` do site refaz a cada mudança nos modelos.
-- As malhas dos vasos e das outras peças esculpidas levam até um minuto na primeira vez. Ficam guardadas em
+- As malhas dos vasos e das outras peças esculpidas levam até um minuto na primeira vez (moletom com 2 processadores: 32 s). Ficam guardadas em
   `apps/web/maker/dist/shells` (até 1 GB; em produção, no volume `maker_shells`) e valem para todo mundo.
 
 ## Deploy

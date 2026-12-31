@@ -13,10 +13,11 @@ function bodyOf(order: Parameters<typeof volumeOf>[0]) {
   return last.volume;
 }
 
-export async function carve(task: Task): Promise<TaskResult> {
+/** `tick` avisa que um andar passou por uma etapa e com quantos triângulos ficou. */
+export async function carve(task: Task, tick?: (faces: number) => void): Promise<TaskResult> {
   if (task.type === "storey") {
     const { field, box } = bodyOf(task.order);
-    const part = storey(field, box, task.cell, task.index, task.count, task.careful);
+    const part = storey(field, box, task.cell, task.index, task.count, task.careful, task.fine, tick);
     return { type: "storey", part: await lighten(part, task.error) };
   }
   if (task.type === "stitch") {

@@ -139,7 +139,12 @@ export function limb(knots: Knot[], inward: [number, number, number]) {
 }
 
 /** Distância até um contorno fechado no plano (volta, altura), negativa por dentro. */
-export function patch(dots: [number, number][]): (s: number, z: number) => number {
+export interface Patch {
+  (s: number, z: number): number;
+  /** Quanto se andou pelo contorno até o ponto mais perto da última pergunta: é por onde corre o pesponto. */
+  along: number;
+}
+export function patch(dots: [number, number][]): Patch {
   const count = dots.length;
   const flat = Float64Array.from(dots.flatMap(([ax, ay], i) => {
     const [bx, by] = dots[(i + 1) % count];
@@ -147,7 +152,13 @@ export function patch(dots: [number, number][]): (s: number, z: number) => numbe
   }));
   const [left, right] = [Math.min(...dots.map(([s]) => s)), Math.max(...dots.map(([s]) => s))];
   const [low, high] = [Math.min(...dots.map(([, z]) => z)), Math.max(...dots.map(([, z]) => z))];
-  return (s, z) => {
+  const starts: number[] = [];
+  dots.reduce((run, [ax, ay], i) => {
+    starts[i] = run;
+    const [bx, by] = dots[(i + 1) % count];
+    return run + hypot(bx - ax, by - ay);
+  }, 0);
+  const measure = ((s: number, z: number) => {
     // Longe do contorno basta a distância até a caixa dele.
     const box = max(left - s, s - right, low - z, z - high);
     if (box > 5) return box;
@@ -163,11 +174,27 @@ export function patch(dots: [number, number][]): (s: number, z: number) => numbe
       const ex = px - dx * t;
       const ey = py - dy * t;
       const d = ex * ex + ey * ey;
-      if (d < best) best = d;
+      if (d < best) {
+        best = d;
+        measure.along = starts[k / 5] + t / sqrt(flat[k + 4]);
+      }
       if (py < 0 !== py < dy && px < (py / dy) * dx) inside = !inside;
     }
     return inside ? -sqrt(best) : sqrt(best);
-  };
+  }) as Patch;
+  measure.along = 0;
+  return measure;
+}
+
+/** Emenda de dois panos: um sulco fino com o tecido estufando dos lados. `off` é a distância até ela. */
+export const seam = (off: number, deep = 0.6) => (abs(off) > 5 ? 0 : 0.32 * exp(-((off / 1.8) ** 2)) - deep * exp(-((off / 0.3) ** 2)));
+/** Um ponto de linha a cada tantos mm. */
+const PITCH = 2.3;
+/** Pesponto: linha fina em pontos, deitada num sulco raso. `run` anda pela costura e `off` se afasta dela. */
+export function thread(run: number, off: number): number {
+  if (abs(off) > 1.6) return 0;
+  const across = (run / PITCH - Math.round(run / PITCH)) * PITCH;
+  return 0.36 * smooth(0.42, 0.13, hypot(max(0, abs(across) - 0.62), off)) - 0.2 * exp(-((off / 0.55) ** 2));
 }
 
 /** Malha canelada da barra e dos punhos. `turns` é quantos gomos dão a volta. */

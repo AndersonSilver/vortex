@@ -25,7 +25,7 @@ const sliced = (part: string, color: SlabColor, piece: Sculpture): Slab => ({
 });
 
 /** Uma parte da peça, já na posição de imprimir. `pieces` guarda pedaços soltos, como os dois olhos. */
-export const carved = (part: string, color: SlabColor, key: FormKey, spec: Spec, more: { cell?: number; storeys?: number; pieces?: boolean } = {}): Slab => sliced(part, color, sculpture({ kind: "form", key, spec, ...more }));
+export const carved = (part: string, color: SlabColor, key: FormKey, spec: Spec, more: { cell?: number; storeys?: number; pieces?: boolean; fine?: number } = {}): Slab => sliced(part, color, sculpture({ kind: "form", key, spec, ...more }));
 
 /** Marca curta de um desenho: é o que diz se o relevo guardado ainda serve. */
 const mark = (region: Poly[]) => {

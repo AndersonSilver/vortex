@@ -65,7 +65,7 @@ export interface Glued {
   flat: BuiltObject;
   /** O encaixe na parede. */
   socket: Slab;
-  /** No lugar, só para a tela. */
+  /** No lugar, só para a tela. `quiet`: o fundo é da cor da parede e não aparece. */
   worn: BuiltObject;
   outline: Poly[];
 }
@@ -77,7 +77,7 @@ export const labelOutline = (drawn: Poly[]) => fillHoles(offset(offset(fillHoles
  * Uma peça fina colada na parede redonda. `drawn` é o desenho, com x na volta (0 no meio da frente ou
  * das costas) e y na altura da mesa. `wall` é o raio da parede em cada altura.
  */
-export function glued({ name, base, drawn = [], outline = labelOutline(drawn), inks, wall, back }: { name: string; base: SlabColor; drawn?: Poly[]; outline?: Poly[]; inks: Tone[]; wall: (z: number) => number; back: boolean }): Glued {
+export function glued({ name, base, drawn = [], outline = labelOutline(drawn), inks, wall, back, quiet }: { name: string; base: SlabColor; drawn?: Poly[]; outline?: Poly[]; inks: Tone[]; wall: (z: number) => number; back: boolean; quiet?: boolean }): Glued {
   const box = boundsOf(outline)!;
   // A volta é medida onde a etiqueta assenta: enrolada, ela fica do tamanho exato do encaixe.
   const radius = wall((box.minY + box.maxY) / 2) - DEPTH + BASE / 2;
@@ -100,6 +100,6 @@ export function glued({ name, base, drawn = [], outline = labelOutline(drawn), i
     },
     socket: { ...round(offset(outline, LOOSE), `Encaixe: ${name}`, "a", -DEPTH, 4), hole: true },
     // Na tela não há encaixe: o fundo sobe um fio, para o pano não aparecer por cima dele.
-    worn: { name, printed: true, lay: { y: 0, z: 0 }, slabs: [round(outline, name, base, -0.6, single ? INK : 0.12), ...colored.map(({ color, region }, i) => round(region, `${name} ${i + 2}`, color, 0, INK))] },
+    worn: { name, printed: true, lay: { y: 0, z: 0 }, slabs: [round(outline, name, base, -0.6, single ? INK : quiet ? -0.1 : 0.04), ...colored.map(({ color, region }, i) => round(region, `${name} ${i + 2}`, color, 0, INK))] },
   };
 }

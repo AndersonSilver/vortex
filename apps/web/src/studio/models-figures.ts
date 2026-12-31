@@ -132,7 +132,7 @@ export const canHolder: StudioModel = {
     const apart = isApart(params);
     const at = (region: Poly[]) => transform(region, 1, 0, 0, middle);
     const labels = apart && area(kept) > 0.5
-      ? [glued({ name: "Etiqueta", base: "a", drawn: at(kept), inks: paint("Desenho", kept, 0, 1, design).map(({ color, region }) => ({ color, region: at(region) })), wall: () => radius, back: false })]
+      ? [glued({ name: "Etiqueta", base: "a", drawn: at(kept), inks: paint("Desenho", kept, 0, 1, design).map(({ color, region }) => ({ color, region: at(region) })), wall: () => radius, back: false, quiet: true })]
       : [];
     if (apart) slabs.push(...labels.map(({ socket }) => socket));
     else slabs.push(...wrapped("Desenho", kept, design, radius, middle, num(params, "raise")));
