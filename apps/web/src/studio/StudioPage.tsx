@@ -22,6 +22,7 @@ import { ShareButton } from "./ShareButton";
 import { projectOf } from "./recipe";
 import { useIncoming } from "./share";
 import { isSculpting, onSculpted, sculptProgress, sculptVersion } from "./sculptor";
+import { follow } from "./model-kit";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
 import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
@@ -184,7 +185,11 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
     setProject((prev) => prev && { ...prev, params: { ...prev.params, ...changes }, design: model.crest ? placeCrest(prev.design, model.crest, crest, force) : prev.design });
 
   const setParams = (changes: Params) =>
-    setProject((prev) => (prev ? { ...prev, params: { ...prev.params, ...changes } } : prev));
+    setProject((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev.params, ...changes };
+      return { ...prev, params: next, design: follow(model, prev.design, prev.params, next) };
+    });
 
   // Estampa e filete são escolhidos no editor; aqui ficam só as medidas de impressão.
   const benchGroups = model.groups

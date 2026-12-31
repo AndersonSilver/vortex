@@ -4,7 +4,7 @@
  */
 import type { PreviewTemplate } from "@vortex/shared";
 import type { Design } from "./design";
-import { NUMBER_FONT, type Params, type StudioModel } from "./model-kit";
+import { follow, NUMBER_FONT, type Params, type StudioModel } from "./model-kit";
 import type { PatternKind } from "./patterns";
 
 const file = (name: string, path: string) => ({ name, url: `/fonts/personalizados/${path}.ttf` });
@@ -231,7 +231,7 @@ export function restyle(model: StudioModel, design: Design, item: Look): Design 
 
 /** Com o que o modelo abre pela primeira vez: o desenho dele já no estilo que combina. */
 export function initialProject(template: PreviewTemplate, model: StudioModel, font: { url: string; name: string }, text: string): { design: Design; params: Params } {
-  const design = model.defaultDesign(font, text);
+  const design = follow(model, model.defaultDesign(font, text), null, { ...model.defaults, ...model.opening });
   const item = LOOKS.find((candidate) => candidate.key === DEFAULT_LOOK[template]);
   if (!item) return { design, params: { ...model.defaults, ...model.opening } };
   const params: Params = { ...model.defaults, ...lookParams(model, item), ...model.opening };

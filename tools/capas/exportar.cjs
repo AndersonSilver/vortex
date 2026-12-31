@@ -1,7 +1,7 @@
 // node exp.cjs k n [slug,slug] : exporta as peças montadas, em mm, com cor e eixo de impressão
 const fs=require("fs");(async()=>{const [,,k,n,only]=process.argv;const { chromium } = require(process.env.PLAYWRIGHT || "playwright-core");
 const b=await chromium.launch(),p=await b.newPage();
-await p.addInitScript(()=>performance.setResourceTimingBufferSize(9000));await p.goto("http://localhost:5173/entrar",{waitUntil:"networkidle"});await p.fill('input[type="email"]',process.env.ADMIN_EMAIL);await p.fill('input[type="password"]',process.env.ADMIN_PASSWORD);await p.click('button[type="submit"]');await p.waitForTimeout(1200);
+await p.addInitScript(()=>performance.setResourceTimingBufferSize(9000));
 fs.mkdirSync("mesh",{recursive:true});p.setDefaultTimeout(60000);
 await p.goto("http://localhost:5173/personalizados",{waitUntil:"networkidle"});
 await p.addScriptTag({path:__dirname+"/pintar.js"});
@@ -17,7 +17,7 @@ const enc=a=>{const u=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);let s="
 // Foto acesa: a cor muda de ponto a ponto e vai num arquivo à parte.
 const tones=[];let toned=0;const tint=q=>{const c=q.getAttribute("color");if(!c)return {};const f=new Float32Array(c.count*3);for(let i=0;i<c.count;i++){f[i*3]=c.getX(i);f[i*3+1]=c.getY(i);f[i*3+2]=c.getZ(i)}const at=toned;toned+=f.length;tones.push(enc(f));return {tint:at}};
 const add=(ob,ghost)=>{if(ob.hidden)return;for(const s of ob.slabs){if(s.hole)continue;const g=M.mesh.buildPreviewGroup({...built,objects:[{...ob,slabs:[s]}],ghosts:[]},o.params);
-for(const c of g.children){const q=c.geometry.index?c.geometry.toNonIndexed():c.geometry;const a=q.getAttribute("position").array;meta.push({object:ob.name,part:s.part,color:"#"+c.material.color.getHexString(),ghost,y:!!(ob.lay||ob.lid||s.wrap||s.shell||s.thread),smooth:!!(s.wrap||s.shell||s.thread),n:a.length,...tint(q)});bufs.push(enc(a instanceof Float32Array?a:new Float32Array(a)))}}};
+for(const c of g.children){const q=c.geometry.index?c.geometry.toNonIndexed():c.geometry;const a=q.getAttribute("position").array;meta.push({object:ob.name,part:s.part,color:"#"+c.material.color.getHexString(),ghost,...(ob.glow?{neon:true}:{}),y:!!(ob.lay||ob.lid||s.wrap||s.shell||s.thread),smooth:!!(s.wrap||s.shell||s.thread),n:a.length,...tint(q)});bufs.push(enc(a instanceof Float32Array?a:new Float32Array(a)))}}};
 built.objects.forEach(q=>add(q,false));(built.ghosts??[]).forEach(q=>add(q,true));
 // Vaso: onde fica a boca, para os ramos saírem por ela. O vão é aberto em cima, então basta medir lá no alto.
 let mouth;if(t in M.vases.VASES){const v=M.vases.VASES[t]();let [n,sx,sy]=[0,0,0];for(let z=v.box.z[1]-2;!n&&z>0;z-=4)for(let x=v.box.x[0];x<v.box.x[1];x+=2)for(let y=v.box.y[0];y<v.box.y[1];y+=2)if(v.core(x,y,z)<-2.4){n++;sx+=x;sy+=y}

@@ -51,6 +51,12 @@ import { sculptVersion } from "./sculptor";
 import { lithophane } from "./models-litho";
 import { giftBox } from "./models-giftbox";
 import { mug } from "./models-mug";
+import { clickerKeychain, nameGyro } from "./models-fidget";
+import { faithKeychain, logoBatch, nameEarrings, ringKeeper, schoolTag, shoeKeychain } from "./models-market";
+import { maternitySign, monthPlaques } from "./models-baby";
+import { neonSign } from "./models-neon";
+import { articulatedDoll } from "./models-robot";
+import { controllerWall } from "./models-wallgame";
 import { overlapKeychain, roundStamp } from "./models-overlap";
 import { piggyBank } from "./models-bank";
 import { petFeeder } from "./models-pets";
@@ -869,6 +875,19 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   shell_letter: shellLetter,
   glitter_letter: glitterLetter,
   overlap_sign: overlapSign,
+  controller_wall: controllerWall,
+  articulated_doll: articulatedDoll,
+  neon_sign: neonSign,
+  month_plaques: monthPlaques,
+  maternity_sign: maternitySign,
+  name_earrings: nameEarrings,
+  logo_batch: logoBatch,
+  faith_keychain: faithKeychain,
+  shoe_keychain: shoeKeychain,
+  ring_keychain: ringKeeper,
+  school_tag: schoolTag,
+  name_gyro: nameGyro,
+  clicker_keychain: clickerKeychain,
   line_art: lineArtPlaque,
   side_bookmark: sideBookmark,
   dome_ejector: domeEjector,

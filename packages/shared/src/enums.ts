@@ -486,6 +486,19 @@ export const PREVIEW_TEMPLATES = [
   "dad_caddy",
   "pumpkin_lamp",
   "june_party",
+  "clicker_keychain",
+  "name_gyro",
+  "school_tag",
+  "ring_keychain",
+  "shoe_keychain",
+  "faith_keychain",
+  "logo_batch",
+  "name_earrings",
+  "maternity_sign",
+  "month_plaques",
+  "neon_sign",
+  "articulated_doll",
+  "controller_wall",
 ] as const;
 export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
 
@@ -697,6 +710,19 @@ export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
   dad_caddy: "Suporte do pai",
   pumpkin_lamp: "Abóbora luminária",
   june_party: "Arraial de mesa",
+  clicker_keychain: "Chaveiro clicker com nome",
+  name_gyro: "Giro antiestresse com nome",
+  school_tag: "Tag de mochila",
+  ring_keychain: "Porta-aliança de treino",
+  shoe_keychain: "Chaveiro tênis de corrida",
+  faith_keychain: "Chaveiro de fé",
+  logo_batch: "Lote de chaveiros com logo",
+  name_earrings: "Brincos com inicial",
+  maternity_sign: "Placa porta-maternidade",
+  month_plaques: "Plaquinhas de mesversário",
+  neon_sign: "Letreiro neon de LED",
+  articulated_doll: "Robô articulado com nome",
+  controller_wall: "Suporte de parede para controles",
 };
 
 

@@ -19,9 +19,9 @@ const TENON = 14;
 const SIGN_Y = -86;
 const FLOOR = SIGN_Y - BASE / 2;
 /** Altura do braço que segura o controle e do canto onde ele apoia. */
-const ARM = 50;
+export const ARM = 50;
 /** Largura de cada apoio do controle. */
-const FORK = 9;
+export const FORK = 9;
 /** Até onde o controle tampa a coluna. */
 const HIDDEN = 120;
 /** Sela do headset: espessura do arco, profundidade e quanto a coluna entra nela. */
@@ -72,7 +72,7 @@ function graphics(kind: string, half: number, from: number, to: number): Poly[] 
 }
 
 /** Apoio do controle visto de lado: x sai da coluna para a frente, y sobe. */
-function forkSide(thick: number, deep: number): { region: Poly[]; corner: Point; lean: number; reach: number } {
+export function forkSide(thick: number, deep: number): { region: Poly[]; corner: Point; lean: number; reach: number } {
   const lean = 20;
   const [s, c] = [Math.sin((lean * Math.PI) / 180), Math.cos((lean * Math.PI) / 180)];
   const corner: Point = [thick + 21, ARM + 7];
@@ -87,7 +87,7 @@ function forkSide(thick: number, deep: number): { region: Poly[]; corner: Point;
   const outside = [rect(thick + 0.2, 0, 300, 300)];
   return { region: unite(tang, intersect(front, outside)), corner: at(0, 0), lean, reach: at(end, 0)[0] + wide / 2 };
 }
-const TANG = { half: 7, flange: 11, thick: 2.4 };
+export const TANG = { half: 7, flange: 11, thick: 2.4 };
 
 /** Sela vista de frente: um arco que imita o alto da cabeça, com o bloco onde a coluna entra. */
 function saddle(half: number, radius: number, top: number) {
@@ -402,7 +402,7 @@ const pebble = (region: Poly[], part: string, color: SlabColor, z0: number, z1: 
   ]);
 };
 
-function gamepad(fork: { corner: Point; lean: number }, floor: number): BuiltObject {
+export function gamepad(fork: { corner: Point; lean: number }, floor: number): BuiltObject {
   const grip = (side: number) => transform(circle(1), 1, 0, 0, 0).map((poly) => normalize(poly.outer.map(([x, y]): Point => {
     const [px, py] = [x * 37, y * 92];
     const turn = (side * 20 * Math.PI) / 180;

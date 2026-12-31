@@ -128,6 +128,8 @@ export interface BuiltObject {
   support?: boolean;
   /** Ajustes de impressão só deste objeto, com os nomes que o Bambu Studio usa. */
   print?: { layerHeight?: number; thinWalls?: boolean; solid?: boolean; brim?: boolean };
+  /** Só para a prévia: aceso, na cor da fatia, sem sombra. */
+  glow?: boolean;
   /** Só para a prévia: vai para o arquivo, mas não aparece montado. */
   hidden?: boolean;
 }
@@ -218,10 +220,26 @@ export interface StudioModel {
   upgrade?: (design: Design, params: Params) => { design: Design; params: Params };
   /** Quantos nomes cabem num arquivo só, quando a peça é pesada demais para os 20 de sempre. */
   maxNames?: number;
+  /**
+   * Para cada valor da opção `key`, quanto o desenho encolhe e para onde vai: o nome que cabe no redondo
+   * não cabe no coração. O arranjo de fábrica é o de quem não está na lista. `only` diz quais objetos seguem.
+   */
+  place?: { key: string; at: Record<string, [scale: number, x: number, y: number]>; only?: (object: DesignObject) => boolean };
   /** Arrumações prontas do desenho. */
   layouts?: { label: string; apply: (design: Design, params: Params) => Design }[];
   /** O que o QR code deste modelo costuma levar: é com ele que a tela de QR code abre. */
   qr?: "pix" | "wifi";
+}
+
+/** O desenho levado do lugar que tinha numa opção para o que tem na outra. Desfaz por inteiro na volta. */
+export function follow(model: StudioModel, design: Design, before: Params | null, after: Params): Design {
+  if (!model.place) return design;
+  const { key, at, only } = model.place;
+  const [k0, x0, y0] = (before && at[String(before[key])]) || [1, 0, 0];
+  const [k1, x1, y1] = at[String(after[key])] || [1, 0, 0];
+  if (k0 === k1 && x0 === x1 && y0 === y1) return design;
+  const k = k1 / k0;
+  return { ...design, objects: design.objects.map((object) => (only && !only(object) ? object : { ...object, x: (object.x - x0) * k + x1, y: (object.y - y0) * k + y1, size: object.size * k })) };
 }
 
 export const num = (params: Params, key: string) => Number(params[key]);

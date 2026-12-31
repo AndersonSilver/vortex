@@ -247,6 +247,19 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   dad_caddy: ["lembrancinhas", "casa"],
   pumpkin_lamp: ["luminarias", "lembrancinhas"],
   june_party: ["aniversario", "lembrancinhas"],
+  clicker_keychain: ["chaveiros", "gamer"],
+  name_gyro: ["colorir", "chaveiros", "gamer"],
+  school_tag: ["chaveiros", "lembrancinhas"],
+  ring_keychain: ["chaveiros"],
+  shoe_keychain: ["chaveiros", "lembrancinhas"],
+  faith_keychain: ["chaveiros", "lembrancinhas"],
+  logo_batch: ["qr-code", "chaveiros"],
+  name_earrings: ["lembrancinhas", "qr-code"],
+  maternity_sign: ["letreiros", "lembrancinhas"],
+  month_plaques: ["aniversario", "lembrancinhas"],
+  neon_sign: ["luminarias", "letreiros"],
+  articulated_doll: ["colorir", "gamer"],
+  controller_wall: ["gamer", "casa"],
 };
 
 /** Os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o começo. */

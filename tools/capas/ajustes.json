@@ -346,5 +346,47 @@
  },
  "arraial-de-mesa": {
   "tema": "casa"
+ },
+ "robo-articulado-com-nome": {
+  "tema": "trabalho"
+ },
+ "porta-alianca-de-treino": {
+  "tema": "trabalho"
+ },
+ "chaveiro-tenis-de-corrida": {
+  "tema": "claro"
+ },
+ "chaveiro-de-fe-com-nome": {
+  "tema": "casa"
+ },
+ "lote-de-chaveiros-com-logo": {
+  "tema": "trabalho"
+ },
+ "chaveiro-clicker-com-nome": {
+  "tema": "trabalho"
+ },
+ "giro-antiestresse-com-nome": {
+  "tema": "trabalho"
+ },
+ "tag-de-mochila-com-nome": {
+  "tema": "claro"
+ },
+ "letreiro-neon-de-led": {
+  "tema": "escuro",
+  "deita": false
+ },
+ "placa-porta-maternidade": {
+  "tema": "festa",
+  "deita": false
+ },
+ "plaquinhas-de-mesversario": {
+  "tema": "festa"
+ },
+ "suporte-de-parede-para-controles": {
+  "tema": "trabalho",
+  "parede": true
+ },
+ "brincos-com-inicial": {
+  "tema": "festa"
  }
 }
