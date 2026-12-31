@@ -231,3 +231,15 @@ export function labelsOf(paint: Paint, grid: Grid, least: number): Labels {
   spread(size, near, away);
   return { patches, near, away, skin };
 }
+
+/** De que mancha é cada triângulo da pintura, para a pessoa escolher clicando. */
+export function zonesOf({ points: p, runs }: Paint, { step, from, size: [wide, deep] }: Grid, { near }: Labels): Uint16Array {
+  const zones = new Uint16Array(p.length / 9);
+  for (const run of runs) {
+    for (let i = run.from; i < run.from + run.count; i++) {
+      const [x, y, z] = [0, 1, 2].map((k) => Math.round(((p[i * 9 + k] + p[i * 9 + 3 + k] + p[i * 9 + 6 + k]) / 3 - from[k]) / step));
+      zones[i] = near[x + wide * (y + deep * z)];
+    }
+  }
+  return zones;
+}

@@ -546,6 +546,33 @@ i.profit { background: #ece6ff; }
 .wb-parts .wb-choice {
   padding: 0.5rem 0.8rem 1rem 2.6rem;
 }
+.wb-parts li > .st-link {
+  margin: 0.3rem 0 0.8rem 2.6rem;
+}
+.wb-tints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.wb-tints > button:not(.st-link) {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #37314a;
+  border-radius: 999px;
+  background: none;
+  color: var(--s);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+.wb-tints > button:not(.st-link):is(:hover, :focus-visible, [aria-pressed="true"]) {
+  border-color: var(--light);
+  color: #fff;
+}
 .wb-dots {
   display: flex;
   gap: 4px;

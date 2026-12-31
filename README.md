@@ -79,8 +79,11 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   Pintar peça dá cor a um STL ou a um .3mf (área até a quina, pincel e faixa de altura) e grava no
   mesmo formato de pintura do Bambu Studio (`paint-tree.ts`). Separar por cor transforma a peça
   pintada em partes de uma cor só, com folga e pino, uma cor por placa: `color-grid.ts` acha as
-  manchas, `color-plan.ts` decide a forma e a ordem de montar, e `color-cut.ts` corta a malha com o
-  `manifold-3d` (Apache-2.0), que só é baixado nessa hora. Malha com furo não separa. Cortar peça grande leva a pintura para os pedaços (`cut-colors.ts`).
+  manchas, `color-plan.ts` descasca a peça em camadas (sai primeiro o que está por cima, cada parte
+  reta e de fundo plano), e `color-cut.ts` corta a malha com o
+  `manifold-3d` (Apache-2.0), que só é baixado nessa hora. Malha com furo não separa.
+  A divisão é automática ou à mão: em "Eu escolho", só sai a mancha em que a pessoa clicar. Cortar
+  peça grande leva a pintura para os pedaços (`cut-colors.ts`).
 - `/estante`: o que a conta já baixou. Guarda o desenho, não o arquivo, que é gerado de novo.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 

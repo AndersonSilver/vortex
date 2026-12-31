@@ -10,7 +10,7 @@ import { estimate } from "../../studio/estimate";
 import { skinOf } from "../../studio/workshop/thin";
 import { buildPreviewGroup, layOut, PREVIEW_SCALE, type PrintItem } from "../../studio/mesh";
 import type { Shown } from "../../studio/workshop/mesh-desk";
-import type { Solid } from "../../studio/workshop/mesh-file";
+import type { Paint, Solid } from "../../studio/workshop/mesh-file";
 
 /** Luz de cima e malha de um tom só, com as facetas à mostra. Ponto em mm, com a mesa em z = 0. */
 export function solidMesh({ points, faces }: Solid, hex: string): Mesh {
@@ -26,6 +26,19 @@ export function paintedMesh({ solid, paint, tint }: Shown, hexes: string[]): Mes
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(paint.points, 3));
   for (const run of paint.runs) geometry.addGroup(run.from * 3, run.count * 3, run.tint);
+  return new Mesh(geometry, hexes.map(plastic));
+}
+/** A peça inteira com um material para cada mancha: dá para acender uma sem mexer nas outras. */
+export function zonedMesh({ points }: Paint, zones: Uint16Array, hexes: string[]): Mesh {
+  const starts = new Uint32Array(hexes.length + 1);
+  for (const zone of zones) starts[zone + 1]++;
+  for (let i = 0; i < hexes.length; i++) starts[i + 1] += starts[i];
+  const sorted = new Float32Array(points.length);
+  const next = starts.slice();
+  zones.forEach((zone, i) => sorted.set(points.subarray(i * 9, i * 9 + 9), next[zone]++ * 9));
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(sorted, 3));
+  for (let i = 0; i < hexes.length; i++) if (starts[i + 1] > starts[i]) geometry.addGroup(starts[i] * 3, (starts[i + 1] - starts[i]) * 3, i);
   return new Mesh(geometry, hexes.map(plastic));
 }
 /** A torre de limpeza, com a cor que fecha cada camada. */

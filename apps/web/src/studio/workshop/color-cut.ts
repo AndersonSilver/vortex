@@ -144,12 +144,14 @@ export function cutColors(kit: ManifoldToplevel, solid: Solid, grid: Grid, { own
       return mix(at) * (1 - w) + mix(at + layer) * w;
     };
     const bounds = { min: [ox, oy, oz] as Vec, max: [ox + (sx - 1) * step, oy + (sy - 1) * step, oz + (sz - 1) * step] as Vec };
-    const cutter = kit.Manifold.levelSet(field, bounds, step * 1.5, 0);
+    // Parte grande aguenta malha de corte mais aberta: o desfoque já alisou a divisa.
+    const edge = step * (mine.length > 3e5 ? 2.2 : 1.5);
+    const cutter = kit.Manifold.levelSet(field, bounds, edge, 0);
     const [taken, left] = rest.split(cutter);
     cutter.delete();
     let own = taken;
     if (gap > 0 && pieces[id].with < 0) {
-      const tight = kit.Manifold.levelSet(field, bounds, step * 1.5, erf(gap / (Math.SQRT2 * BLUR * step)));
+      const tight = kit.Manifold.levelSet(field, bounds, edge, erf(gap / (Math.SQRT2 * BLUR * step)));
       own = taken.intersect(tight);
       tight.delete();
       taken.delete();
@@ -200,7 +202,7 @@ export function cutColors(kit: ManifoldToplevel, solid: Solid, grid: Grid, { own
 }
 
 /** Pino na direção da saída, onde há material de sobra dos dois lados. */
-function pegsOf({ size: [wide, deep, tall], step, from }: Grid, { owner, pieces }: Plan, { diameter, depth }: PegRule): Peg[] {
+function pegsOf({ size: [wide, deep, tall], step, from }: Grid, { owner, pieces }: Pick<Plan, "owner" | "pieces">, { diameter, depth }: PegRule): Peg[] {
   const pegs: Peg[] = [];
   const at = (x: number, y: number, z: number) => (x < 0 || y < 0 || z < 0 || x >= wide || y >= deep || z >= tall ? NONE : owner[Math.round(x) + wide * (Math.round(y) + deep * Math.round(z))]);
   pieces.forEach(({ way, out, volume }, id) => {

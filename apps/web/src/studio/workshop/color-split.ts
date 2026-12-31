@@ -5,7 +5,7 @@
  */
 import type { ManifoldToplevel } from "manifold-3d/manifold";
 import type { MaterialKey } from "../../lib/bambu-project";
-import { gridOf, labelsOf, type Grid, type Labels, type Vec } from "./color-grid";
+import { gridOf, labelsOf, zonesOf, type Grid, type Labels, type Vec } from "./color-grid";
 import { cutColors, type Cut } from "./color-cut";
 import { planOf, type Keep, type Plan, type Way } from "./color-plan";
 import { pinSheet } from "./mesh-cut";
@@ -24,17 +24,19 @@ export interface SplitRule {
   pin: number;
   /** Manchas que não se separam. */
   keep: [number, Keep][];
+  /** Só estas manchas se separam, e o resto fica como `rest`. Nulo: separa todas. */
+  only: number[] | null;
+  rest: Keep;
 }
 export interface SplitPart {
   solid: Solid;
   tint: number;
   way: Way;
   patch: number;
-  /** Para onde sai; nulo na base e na que ficou presa. */
+  /** Para onde sai; nulo na base. */
   out: Vec | null;
   /** Ordem de montar: zero é a base. */
   turn: number;
-  lost: number;
   /** Parte em que esta vai pintada; -1 quando sai sozinha. */
   with: number;
   /** mm */
@@ -44,8 +46,14 @@ export interface SplitView {
   parts: SplitPart[];
   /** Manchas que a pessoa mandou não separar. */
   kept: { patch: number; tint: number; how: Keep; area: number }[];
+  /** Manchas que não têm por onde sair e ficaram sem a cor. */
+  stuck: { patch: number; tint: number; area: number }[];
   pegs: number;
-  patches: number;
+  /** Todas as manchas da peça, para escolher à mão. */
+  areas: { tint: number; area: number }[];
+  base: number;
+  /** A mancha de cada triângulo da pintura. */
+  zones: Uint16Array;
 }
 export interface Bill {
   grams: number;
@@ -88,9 +96,11 @@ export function split(kit: ManifoldToplevel, key: string, solid: Solid, paint: P
   }
   const { grid, labels, base } = work;
   const { patches } = labels;
-  const keep = new Map(rule.keep.filter(([patch]) => patch !== base && patch < patches.length));
+  const { only } = rule;
+  const asked: [number, Keep][] = only ? patches.flatMap((_, id) => (only.includes(id) ? [] : [[id, rule.rest]])) : rule.keep;
+  const keep = new Map(asked.filter(([patch]) => patch !== base && patch < patches.length));
   const wanted = `${rule.depth}|${[...keep].join(";")}`;
-  if (work.plan?.key !== wanted) work.plan = { key: wanted, plan: planOf(grid, labels, rule.depth, base, keep) };
+  if (work.plan?.key !== wanted) work.plan = { key: wanted, plan: planOf(grid, labels, rule.depth, base, keep, rule.least * 5) };
   const { plan } = work.plan;
   const shape = `${wanted}|${rule.gap}|${rule.pin}`;
   if (work.cut?.key !== shape) work.cut = { key: shape, cut: cutColors(kit, solid, grid, plan, rule.gap, pegRule(rule)) };
@@ -105,17 +115,19 @@ export function split(kit: ManifoldToplevel, key: string, solid: Solid, paint: P
         solid: { points: body.points.slice(), faces: body.faces.slice() },
         tint: piece.tint,
         way: piece.way,
-        patch: piece.patches[0],
+        patch: piece.patch,
         out: piece.out,
         turn: turns[id],
-        lost: piece.lost,
         with: piece.with,
         size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]],
       };
     }),
     kept: [...keep].map(([patch, how]) => ({ patch, how, tint: patches[patch].tint, area: patches[patch].area })),
+    stuck: plan.stuck.map((patch) => ({ patch, tint: patches[patch].tint, area: patches[patch].area })),
     pegs: cut.pegs.length,
-    patches: patches.length,
+    areas: patches.map(({ tint, area }) => ({ tint, area })),
+    base,
+    zones: zonesOf(paint, grid, labels),
   };
 }
 
