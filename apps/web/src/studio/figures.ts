@@ -5,7 +5,7 @@
  * quando a figura muda de tamanho.
  */
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
-import { cleanRing } from "../components/personalizer/engine";
+import { cleanRing } from "./font-file";
 import { boundsOf, intersect, mapPoints, normalize, offset, strokeLines, subtract, union, unite, type Point, type Poly } from "./geometry";
 
 /** Texto SVG = parte cheia (vários elementos juntos viram uma só). `line` = risco. `ink` = mancha cheia, como um olho. */

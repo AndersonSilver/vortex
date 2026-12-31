@@ -86,7 +86,7 @@ export async function readSheet(file: File): Promise<string> {
   return /[\t;]/.test(text) ? text.trim() : text.trim().replace(/,/g, "\t");
 }
 
-/** Divide as peças em arquivos que o navegador e o fatiador aguentam. */
+/** Divide as peças em arquivos que o fatiador aguenta. */
 export function batches<T>(items: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
 }

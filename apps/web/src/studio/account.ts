@@ -3,15 +3,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { downloadCost, FREE_TEMPLATES, type PreviewTemplate, type CreditPurchaseDTO, type CreditPurchaseInput, type StudioAccountDTO, type StudioDownloadDTO, type StudioDownloadInput, type SubscriptionDTO, type SubscriptionInput } from "@vortex/shared";
+import { downloadCost, FREE_TEMPLATES, STUDIO_FILE_HEADER, type PreviewTemplate, type StudioFileInfo, type CreditPurchaseDTO, type CreditPurchaseInput, type StudioAccountDTO, type StudioDownloadDTO, type StudioDownloadInput, type SubscriptionDTO, type SubscriptionInput } from "@vortex/shared";
 import { useToast } from "../components/Toast";
 import { useStoreSettings } from "../hooks/useSettings";
 import { api, extractErrorMessage } from "../lib/api-client";
+import type { MaterialKey } from "../lib/bambu-project";
 import { loginPath } from "../lib/return-to";
 import { downloadBlob } from "../lib/three-mf";
 import { useAuthStore } from "../state/auth-store";
-import { canonical, type Produced } from "./produce";
-import { expand, squeeze } from "./share";
+import { canonical } from "./produce";
+import { expand, squeeze } from "./recipe";
 
 const KEY = "studio";
 /** Tamanho do retrato que vai para a estante. */
@@ -114,18 +115,38 @@ export function usePrice(slug: string, { names, template }: { names?: string; te
   return ` · ${plainCredits(downloadCost(slug, names))}`;
 }
 
+/** Pede um arquivo ao servidor. */
+async function fetchFile(path: string, input: object): Promise<StudioFileInfo & { blob: Blob }> {
+  try {
+    const answer = await api.post<Blob>(path, input, { responseType: "blob" });
+    return { ...(JSON.parse(decodeURIComponent(answer.headers[STUDIO_FILE_HEADER.toLowerCase()])) as StudioFileInfo), blob: answer.data };
+  } catch (error) {
+    // Com o corpo pedido como arquivo, o aviso de erro também chega como um.
+    if (isAxiosError(error) && error.response?.data instanceof Blob) {
+      error.response.data = await error.response.data.text().then(JSON.parse).catch(() => undefined);
+    }
+    throw error;
+  }
+}
+
+/** Gera de novo um arquivo da estante. Não custa nada. */
+export async function downloadAgain(id: string, material: MaterialKey): Promise<StudioFileInfo> {
+  const { blob, ...info } = await fetchFile(`/studio/downloads/${id}/file`, { material });
+  downloadBlob(blob, info.fileName);
+  return info;
+}
+
 export interface Order {
   slug: string;
-  modelName: string;
   template?: PreviewTemplate;
   recipe: unknown;
-  thumb: () => string | null;
-  make: () => Promise<Produced>;
+  material: MaterialKey;
+  thumb?: () => string | null;
 }
 
 /**
- * Gera o arquivo, registra na conta e entrega, nesta ordem: quem não consegue gerar não paga, e
- * quem não tem crédito não recebe. Com a cobrança desligada, falha ao registrar não segura o arquivo.
+ * Pede o arquivo ao servidor, que cobra, gera e guarda na conta, e o entrega ao navegador. Responde se
+ * o arquivo saiu. Quem não consegue gerar não paga, e quem não tem crédito não recebe.
  */
 export function useDelivery() {
   const { showToast } = useToast();
@@ -135,46 +156,33 @@ export function useDelivery() {
   const navigate = useNavigate();
   const here = useLocation();
 
-  return async function deliver({ slug, modelName, template, recipe, thumb, make }: Order): Promise<void> {
-    const paid = settings?.creditsEnabled === true && user?.role !== "admin" && !(template && FREE_TEMPLATES.includes(template));
+  return async function deliver({ slug, template, recipe, material, thumb }: Order): Promise<boolean> {
     const askLogin = () => {
       showToast("Entre na sua conta para baixar. O desenho fica guardado neste navegador.", "info");
       navigate(loginPath(here.pathname));
+      return false;
     };
-    if (paid && !user) return askLogin();
+    const free = slug.startsWith("teste/") || (template && FREE_TEMPLATES.includes(template));
+    if (settings?.creditsEnabled && !user && !free) return askLogin();
     try {
-      const made = await make();
-      let note = "";
-      if (user) {
-        try {
-          const input: StudioDownloadInput = {
-            slug,
-            title: made.title.slice(0, 160),
-            modelName,
-            summary: made.summary.slice(0, 200),
-            sizeBytes: made.blob.size,
-            data: await squeeze(canonical(recipe)),
-            thumb: thumb(),
-          };
-          const { data } = await api.post<{ charged: number; balance: number }>("/studio/downloads", input);
-          if (data.charged > 0) note = ` Usou ${plainCredits(data.charged)}; ${data.balance === 1 ? "resta" : "restam"} ${data.balance}.`;
-          void client.invalidateQueries({ queryKey: [KEY] });
-        } catch (error) {
-          const status = isAxiosError(error) ? error.response?.status : undefined;
-          if (paid && status === 401) return askLogin();
-          // 402 vale mesmo que esta aba ainda não saiba que a cobrança foi ligada.
-          if (status === 402) {
-            showToast(`${extractErrorMessage(error, "Faltam créditos.")} O desenho fica guardado neste navegador.`, "info");
-            return navigate("/creditos", { state: { from: here.pathname } });
-          }
-          if (paid) throw new Error(extractErrorMessage(error, "Não consegui registrar o download, então nada foi cobrado. Tente de novo."));
-          note = " Não consegui guardar na sua estante.";
-        }
-      }
-      downloadBlob(made.blob, made.fileName);
-      showToast(`Arquivo gerado: ${made.summary}.${made.caution && ` ${made.caution}`}${note}`, made.caution ? "info" : "success");
+      const input: StudioDownloadInput = { slug, data: await squeeze(canonical(recipe)), material, thumb: (user && thumb?.()) || null };
+      const { blob, fileName, summary, caution, charged, balance } = await fetchFile("/studio/downloads", input);
+      downloadBlob(blob, fileName);
+      const note = charged > 0 && balance !== null ? ` Usou ${plainCredits(charged)}; ${balance === 1 ? "resta" : "restam"} ${balance}.` : "";
+      showToast(`Arquivo gerado: ${summary}.${caution && ` ${caution}`}${note}`, caution ? "info" : "success");
+      return true;
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Não foi possível gerar o arquivo.", "error");
+      const status = isAxiosError(error) ? error.response?.status : undefined;
+      if (status === 401) return askLogin();
+      // 402 vale mesmo que esta aba ainda não saiba que a cobrança foi ligada.
+      if (status === 402) {
+        showToast(`${extractErrorMessage(error, "Faltam créditos.")} O desenho fica guardado neste navegador.`, "info");
+        navigate("/creditos", { state: { from: here.pathname } });
+      } else showToast(extractErrorMessage(error, "Não consegui gerar o arquivo. Veja a sua conexão e tente de novo: o mesmo desenho não é cobrado duas vezes."), "error");
+      return false;
+    } finally {
+      // Também no erro: a resposta pode ter se perdido com o arquivo já cobrado.
+      if (user) void client.invalidateQueries({ queryKey: [KEY] });
     }
   };
 }

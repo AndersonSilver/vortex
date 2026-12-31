@@ -17,9 +17,10 @@ import { MaterialSelect, useMaterial } from "./MaterialSelect";
 import { NamesPanel } from "./NamesPanel";
 import { PhotoDialog } from "./PhotoDialog";
 import { PricePanel } from "./PricePanel";
-import { hasText, listOf, perFileOf, produceProject, teamsOf, titleOf, type Project } from "./produce";
+import { crestsIn, hasText, listOf, perFileOf, teamsOf, titleOf, type Project } from "./produce";
 import { ShareButton } from "./ShareButton";
-import { projectOf, useIncoming } from "./share";
+import { projectOf } from "./recipe";
+import { useIncoming } from "./share";
 import { isSculpting, onSculpted, sculptProgress, sculptVersion } from "./sculptor";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
 import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
@@ -194,7 +195,6 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
     .filter((group) => group.fields.length > 0);
 
   const [downloading, setDownloading] = useState(false);
-  const [progress, setProgress] = useState("");
 
   const deliver = useDelivery();
   const price = usePrice(product.slug, { names: batch, template: product.previewTemplate });
@@ -203,21 +203,16 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
     if (!project || !built || built.objects.length === 0 || downloading) return;
     setDownloading(true);
     try {
-      await deliver({
+      const delivered = await deliver({
         slug: product.slug,
-        modelName: product.name,
         template: product.previewTemplate,
-        recipe: { design: project.design, params: project.params, names: batch },
+        recipe: { design: project.design, params: project.params, names: batch, crests: batch && crestsIn(names) },
+        material,
         thumb: () => engineRef.current?.snapshot(...THUMB) ?? null,
-        make: async () => {
-          const made = await produceProject(product, model, project, material, { built: deferred === project ? built : undefined, onProgress: setProgress });
-          rememberDownload(product.slug);
-          return made;
-        },
       });
+      if (delivered) rememberDownload(product.slug);
     } finally {
       setDownloading(false);
-      setProgress("");
     }
   }
 
@@ -341,7 +336,9 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
         </div>
 
         <footer className="st-panel-foot">
-          {signedIn && Boolean(params.photo) && <p className="st-muted">A foto fica guardada com o desenho na sua estante. Dá para excluir por lá.</p>}
+          {Boolean(params.photo) && (
+            <p className="st-muted">{signedIn ? "A foto fica guardada com o desenho na sua estante. Dá para excluir por lá." : "Ao baixar, a foto vai para o nosso servidor só para gerar o arquivo. Ela não fica guardada."}</p>
+          )}
           <MaterialSelect value={material} onChange={setMaterial} />
           <div className="st-seconds">
             <button type="button" className="st-second" disabled={waiting || priced.length === 0 || !engineReady} onClick={() => setPhoto(engineRef.current!.view())}>
@@ -350,7 +347,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
             <ShareButton slug={product.slug} title={product.name} photo={Boolean(params.photo)} value={() => ({ design: project?.design, params: project?.params })} />
           </div>
           <button type="button" className="st-download" disabled={!built || built.objects.length === 0 || downloading} onClick={() => void handleDownload()}>
-            {downloading ? progress || "Gerando o arquivo…" : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
+            {downloading ? "Gerando o arquivo…" : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
           </button>
         </footer>
       </aside>

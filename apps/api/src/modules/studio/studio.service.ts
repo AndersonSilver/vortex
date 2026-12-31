@@ -3,22 +3,30 @@ import { inflateRawSync } from "node:zlib";
 import type { EntityManager } from "typeorm";
 import { downloadCost, FREE_TEMPLATES, type StudioDownloadInput } from "@vortex/shared";
 import { AppDataSource } from "../../config/data-source";
-import { CreditEntry, PersonalizedProduct, StudioDownload, User } from "../../entities";
+import { CreditEntry, StudioDownload, User } from "../../entities";
 import { HttpError } from "../../utils/async-handler";
+import { listFonts, listProducts, readProduct } from "../personalization/catalog";
 import { getSettingsEntity } from "../settings/settings.service";
+import { makeFile, type Made, type MakeOrder } from "./maker";
 import { bringPlanUpToDate } from "./plan-credits";
 
 /** Desenho aberto maior que isto não é de uso normal; protege de arquivo feito para estourar a memória. */
 const MAX_OPEN_BYTES = 12_000_000;
 
+interface Recipe {
+  value: unknown;
+  names?: string;
+  fingerprint: string;
+}
+
 /** Abre a receita. Além de conferir que é JSON, dá a impressão digital que não depende do navegador. */
-function readRecipe(data: string): { text: string; names?: string } {
+function readRecipe(slug: string, data: string): Recipe {
   try {
     const text = inflateRawSync(Buffer.from(data, "base64url"), { maxOutputLength: MAX_OPEN_BYTES }).toString("utf8");
     const value: unknown = JSON.parse(text);
     if (typeof value !== "object" || value === null) throw new Error("sem conteúdo");
     const { names } = value as { names?: unknown };
-    return { text, names: typeof names === "string" ? names : undefined };
+    return { value, names: typeof names === "string" ? names : undefined, fingerprint: createHash("sha256").update(`${slug}\n${text}`).digest("hex") };
   } catch {
     throw new HttpError(400, "Não consegui ler o desenho enviado.");
   }
@@ -41,36 +49,74 @@ export async function lockUser(manager: EntityManager, userId: string): Promise<
   if (!user) throw new HttpError(404, "Conta não encontrada.");
 }
 
+/** O que o gerador precisa do cadastro. A regra de quem vê o quê é a mesma da tela. */
+async function orderOf(slug: string, recipe: unknown, material: string, admin: boolean): Promise<MakeOrder> {
+  const order = { slug, recipe, material };
+  if (slug.startsWith("kit/")) {
+    const [products, fonts] = await Promise.all([listProducts(), listFonts()]);
+    return { ...order, products, fonts };
+  }
+  if (slug.includes("/")) return order;
+  const product = await readProduct(slug, admin);
+  if (!product) throw new HttpError(404, "Este modelo saiu do estúdio.");
+  return { ...order, product };
+}
+
+/** Quem pediu. Sem conta, `userId` é nulo. `key` separa um pedido de outro na fila. */
+export interface Asker {
+  userId: string | null;
+  admin: boolean;
+  key: string;
+}
+
+/** Confere se a pessoa pode pagar. O mesmo desenho já baixado antes não custa de novo. */
+async function settle(manager: EntityManager, userId: string, fingerprint: string, price: number) {
+  await lockUser(manager, userId);
+  await bringPlanUpToDate(manager, userId);
+  const before = await manager.findOneBy(StudioDownload, { userId, fingerprint });
+  const { balance, plan } = await walletOf(userId, manager);
+  const cost = before ? 0 : price;
+  // Quem deve, por uma compra devolvida, ainda baixa o que é grátis ou já foi pago.
+  if (cost > 0 && cost > balance) {
+    throw new HttpError(402, `Este arquivo custa ${cost === 1 ? "1 crédito" : `${cost} créditos`} e você tem ${balance}.`);
+  }
+  return { before, cost, balance, plan };
+}
+
 /**
- * Registra o download e, com a cobrança ligada, desconta os créditos. O mesmo desenho já baixado
- * antes não custa de novo.
+ * Gera um arquivo e, com a cobrança ligada, desconta os créditos. Confere o saldo antes de gerar e
+ * cobra depois: quem não tem crédito não ocupa o gerador, e quem não consegue gerar não paga.
+ * `gone`: a pessoa desistiu no meio; nada é cobrado e a resposta é nula.
  */
-export async function registerDownload(userId: string, exempt: boolean, input: StudioDownloadInput) {
-  const recipe = readRecipe(input.data);
-  const fingerprint = createHash("sha256").update(`${input.slug}\n${recipe.text}`).digest("hex");
-  const charging = (await getSettingsEntity()).creditsEnabled;
+export async function deliverDownload({ userId, admin, key }: Asker, { slug, data, material, thumb }: StudioDownloadInput, gone: () => boolean): Promise<{ made: Made; charged: number; balance: number | null } | null> {
+  const recipe = readRecipe(slug, data);
+  const order = await orderOf(slug, recipe.value, material, admin);
+  const test = slug.startsWith("teste/");
+  const free = test || admin || (order.product && FREE_TEMPLATES.includes(order.product.previewTemplate)) || !(await getSettingsEntity()).creditsEnabled;
+  const price = free ? 0 : downloadCost(slug, recipe.names);
+  if (price > 0) {
+    if (!userId) throw new HttpError(401, "Entre na sua conta para baixar.");
+    await AppDataSource.transaction((manager) => settle(manager, userId, recipe.fingerprint, price));
+  }
+
+  const made = await makeFile(order, key, gone);
+  if (!made || gone()) return null;
+  if (!userId || test) return { made, charged: 0, balance: null };
 
   return AppDataSource.transaction(async (manager) => {
-    await lockUser(manager, userId);
-    await bringPlanUpToDate(manager, userId);
-    const before = await manager.findOneBy(StudioDownload, { userId, fingerprint });
-    if (before) return { download: before, charged: 0, balance: (await walletOf(userId, manager)).balance };
-
-    let cost = 0;
-    if (charging && !exempt) {
-      const product = await manager.findOneBy(PersonalizedProduct, { slug: input.slug });
-      cost = product && FREE_TEMPLATES.includes(product.previewTemplate) ? 0 : downloadCost(input.slug, recipe.names);
+    const { before, cost, balance, plan } = await settle(manager, userId, recipe.fingerprint, price);
+    if (!before) {
+      const title = made.title.slice(0, 160);
+      await manager.insert(StudioDownload, { slug, data, thumb, userId, fingerprint: recipe.fingerprint, title, modelName: made.modelName.slice(0, 160), summary: made.summary.slice(0, 200), sizeBytes: made.bytes.length, credits: cost });
+      if (cost > 0) await manager.insert(CreditEntry, { userId, amount: -cost, planAmount: -Math.min(cost, plan), kind: "download", note: title });
     }
-    const { balance, plan } = await walletOf(userId, manager);
-    if (cost > balance) {
-      throw new HttpError(402, `Este arquivo custa ${cost === 1 ? "1 crédito" : `${cost} créditos`} e você tem ${balance}.`);
-    }
-    const download = await manager.save(manager.create(StudioDownload, { ...input, userId, fingerprint, credits: cost }));
-    if (cost > 0) {
-      await manager.insert(CreditEntry, { userId, amount: -cost, planAmount: -Math.min(cost, plan), kind: "download", note: input.title });
-    }
-    return { download, charged: cost, balance: balance - cost };
+    return { made, charged: cost, balance: balance - cost };
   });
+}
+
+/** Gera de novo o que está na estante da pessoa. Já foi pago. */
+export async function remake({ slug, data }: StudioDownload, material: string, { admin, key }: Asker, gone: () => boolean): Promise<Made | null> {
+  return makeFile(await orderOf(slug, readRecipe(slug, data).value, material, admin), key, gone);
 }
 
 /** O admin dá (ou, com número negativo, tira) créditos. O saldo nunca fica abaixo de zero. */

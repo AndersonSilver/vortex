@@ -1,21 +1,22 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import type { StudioAccountDTO, StudioDownloadDTO } from "@vortex/shared";
+import type { PersonalizedProductDetailDTO, StudioAccountDTO, StudioDownloadDTO } from "@vortex/shared";
 import shelfPicture from "../../assets/estante.webp";
 import { useToast } from "../../components/Toast";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../../hooks/usePersonalization";
-import { extractErrorMessage } from "../../lib/api-client";
+import { api, extractErrorMessage } from "../../lib/api-client";
 import { loginPath } from "../../lib/return-to";
-import { downloadBlob } from "../../lib/three-mf";
 import { useAuthStore } from "../../state/auth-store";
-import { plainCredits, recipeOf, useDeleteDownload, useDownloads, useStudioAccount, type ShelfKind } from "../../studio/account";
+import { downloadAgain, plainCredits, recipeOf, useDeleteDownload, useDownloads, useStudioAccount, type ShelfKind } from "../../studio/account";
 import { cutoutOf, newestFirst, recentDownloads, TEMPLATE_GROUPS } from "../../studio/catalog";
 import { Grid, Picture, Section, SideIndex, Tile, type IndexLine } from "../../studio/gallery";
 import { useMaterial } from "../../studio/MaterialSelect";
 import { ModelCard } from "../../studio/ModelCard";
-import { hexOf } from "../../studio/models";
+import { hexOf, MODELS, type StudioModel } from "../../studio/models";
 import { StudioDialog } from "../../studio/parts";
-import { produceAgain, savedProject } from "../../studio/produce";
+import type { Project } from "../../studio/produce";
+import { projectOf } from "../../studio/recipe";
+import { Refusal } from "../../studio/refusal";
 import { Masthead } from "./Masthead";
 import "../../studio/studio.css";
 
@@ -25,6 +26,21 @@ const size = (bytes: number) => (bytes >= 1_000_000 ? `${(bytes / 1_000_000).toF
 /** Onde o download abre de novo para mexer. */
 const pathOf = (slug: string) => (slug.startsWith("pronto/") ? `/colecoes/${slug.slice(7)}` : `/personalizados/${slug}`);
 const pictureOf = (item: StudioDownloadDTO) => (item.slug.startsWith("pronto/") ? cutoutOf(item.slug.slice(7)) : undefined) ?? item.thumb;
+
+/** O projeto guardado num download, conferido e pronto para montar. */
+async function savedProject(slug: string, recipe: unknown): Promise<{ product: PersonalizedProductDetailDTO; model: StudioModel; project: Project }> {
+  const { data: product } = await api.get<PersonalizedProductDetailDTO>(`/personalization/products/${slug}`).catch(() => {
+    throw new Refusal("Este modelo saiu do estúdio.");
+  });
+  const model = MODELS[product.previewTemplate];
+  const project = projectOf(
+    recipe,
+    model,
+    product.fonts.map((font) => font.fileUrl),
+  );
+  if (!project) throw new Refusal("Não consegui abrir este desenho.");
+  return { product, model, project };
+}
 
 type Fact = { label: string; value: string; swatch?: string };
 
@@ -247,12 +263,12 @@ export default function ShelfPage() {
     if (data && page > last) setPage(last);
   }, [data, page, last]);
 
-  /** Faz algo com o desenho guardado, com os botões da gaveta ocupados enquanto isso. */
-  async function run(item: StudioDownloadDTO, text: string, work: (recipe: unknown) => unknown) {
+  /** Faz algo com um download, com os botões da gaveta ocupados enquanto isso. */
+  async function run(text: string, work: () => Promise<unknown>) {
     if (busy) return;
     setBusy(text);
     try {
-      await work(await recipeOf(item.id));
+      await work();
     } catch (error) {
       showToast(error instanceof Error && !("isAxiosError" in error) ? error.message : extractErrorMessage(error, "Não consegui abrir este download."), "error");
     } finally {
@@ -260,12 +276,15 @@ export default function ShelfPage() {
     }
   }
   const again = (item: StudioDownloadDTO) =>
-    run(item, "Gerando…", async (recipe) => {
-      const made = await produceAgain(item.slug, recipe, material, setBusy);
-      downloadBlob(made.blob, made.fileName);
-      showToast(`Arquivo gerado de novo: ${made.summary}.${made.caution && ` ${made.caution}`}`, made.caution ? "info" : "success");
+    run("Gerando…", async () => {
+      const { summary, caution } = await downloadAgain(item.id, material);
+      showToast(`Arquivo gerado de novo: ${summary}.${caution && ` ${caution}`}`, caution ? "info" : "success");
     });
-  const reopen = (item: StudioDownloadDTO) => run(item, "Abrindo…", (recipe) => navigate(pathOf(item.slug), { state: item.slug.startsWith("pronto/") ? null : { project: recipe } }));
+  const reopen = (item: StudioDownloadDTO) =>
+    run("Abrindo…", async () => {
+      const project = item.slug.startsWith("pronto/") ? null : await recipeOf(item.id);
+      navigate(pathOf(item.slug), { state: project && { project } });
+    });
 
   const turn = (next: number) => {
     setPage(next);

@@ -118,13 +118,15 @@ export interface SubscriptionDTO {
   problem: string | null;
 }
 
+const material = z.string().regex(/^[a-z0-9-]{1,20}$/, "Filamento inválido.");
+/** O pedido de um arquivo. O nome, o custo e o conteúdo saem da receita, no servidor; nada disso vem da tela. */
 export const studioDownloadSchema = z.object({
-  slug: z.string().regex(/^((kit|pronto)\/)?[a-z0-9-]{1,100}$/, "Modelo inválido."),
-  title: z.string().trim().min(1).max(160),
-  modelName: z.string().trim().min(1).max(160),
-  summary: z.string().max(200),
-  sizeBytes: z.number().int().min(0).max(500_000_000),
-  data: z.string().min(2).max(900_000, "O desenho é grande demais para guardar.").regex(/^[A-Za-z0-9_-]+$/, "Desenho inválido."),
+  /** O começo do endereço diz a origem: kit, coleção ("pronto/") ou peça de teste. Sem ele, é um modelo. */
+  slug: z.string().regex(/^((kit|pronto|teste)\/)?[a-z0-9-]{1,100}$/, "Modelo inválido."),
+  /** A receita, comprimida em base64url. */
+  data: z.string().min(2).max(3_000_000, "O desenho é grande demais.").regex(/^[A-Za-z0-9_-]+$/, "Desenho inválido."),
+  material,
+  /** Retrato para a estante. */
   thumb: z
     .string()
     .max(90_000)
@@ -132,6 +134,20 @@ export const studioDownloadSchema = z.object({
     .nullable(),
 });
 export type StudioDownloadInput = z.infer<typeof studioDownloadSchema>;
+export const studioAgainSchema = z.object({ material });
+
+/** O arquivo vai no corpo da resposta; o que se diz sobre ele vai neste cabeçalho, em JSON com escape de URL. */
+export const STUDIO_FILE_HEADER = "X-Studio-File";
+export interface StudioFileInfo {
+  fileName: string;
+  /** "3 objetos, 2 cores". */
+  summary: string;
+  /** O que a pessoa precisa saber antes de imprimir. Vazio quando está tudo certo. */
+  caution: string;
+  charged: number;
+  /** Quanto sobrou. `null` para quem baixa sem conta. */
+  balance: number | null;
+}
 
 export interface StudioDownloadDTO {
   id: string;

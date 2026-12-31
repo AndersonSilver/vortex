@@ -5,7 +5,7 @@ import { HttpError } from "../utils/async-handler";
  * IP de quem chamou. Em produção a API fica atrás do Caddy, que escreve o IP real no fim do
  * X-Forwarded-For; o começo da lista vem do cliente e pode ser inventado, por isso não é usado.
  */
-function clientIp(req: Request): string {
+export function clientIp(req: Request): string {
   const forwarded = req.headers["x-forwarded-for"];
   const list = (Array.isArray(forwarded) ? forwarded.join(",") : (forwarded ?? ""))
     .split(",")

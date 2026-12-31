@@ -3,8 +3,8 @@
  * de impressão (cada objeto na posição de imprimir, em fileiras).
  */
 import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, Vector2 } from "three";
-import { packPlates, type MaterialKey, type Packing, type Size } from "../lib/bambu-project";
-import { appendGeometry, build3mf, weld, type MfObject, type MfPart } from "../lib/three-mf";
+import { packPlates, type Packing, type Size } from "../lib/bambu-project";
+import { appendGeometry, weld, type MfObject, type MfPart } from "../lib/three-mf";
 import { intersect, offset, rect, union, type Point, type Poly, type Ring } from "./geometry";
 import { footprint as areaOf } from "./model-kit";
 import type { Thread } from "./model-kit";
@@ -327,20 +327,6 @@ export interface PrintItem {
   params: Params;
 }
 
-export interface StudioPrintFile {
-  blob: Blob;
-  /** Quantos objetos separados o arquivo leva para a mesa. */
-  objects: number;
-  /** Quantas cores a peça usa. */
-  colors: number;
-  /** Em quantas mesas os objetos foram distribuídos. */
-  plates: number;
-  /** Todas as peças cabem na mesa? */
-  fits: boolean;
-  /** O projeto vai com a torre de limpeza ligada? */
-  tower: boolean;
-}
-
 /**
  * As malhas de impressão: cada objeto na posição de imprimir, já distribuído nas placas. Dentro de
  * cada objeto há uma parte por nome de fatia, e cada cor é um filamento do projeto.
@@ -398,16 +384,4 @@ export function layOut(items: PrintItem[], bed: number): { objects: MfObject[]; 
     });
   }
   return { objects, packing: packPlates(sizes, bed) };
-}
-
-export function buildStudioFile(title: string, items: PrintItem[], bed: number, material: MaterialKey): StudioPrintFile {
-  const { objects, packing } = layOut(items, bed);
-  return {
-    blob: build3mf(title, objects, packing, bed, material),
-    objects: objects.length,
-    colors: new Set(objects.flatMap((object) => object.parts.map((part) => part.colorHex.toUpperCase()))).size,
-    plates: packing.plates.length,
-    fits: packing.fits,
-    tower: packing.tower,
-  };
 }

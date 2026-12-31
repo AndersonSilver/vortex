@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { dirname, posix, relative, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -25,8 +26,20 @@ function pictureLists(): Plugin {
   };
 }
 
+/** Só no desenvolvimento: refaz o gerador de arquivos da API a cada mudança nos modelos. Fecha junto com o servidor. */
+function makerBundle(): Plugin {
+  return {
+    name: "maker-bundle",
+    apply: "serve",
+    configureServer(server) {
+      const child = spawn(process.execPath, [resolve(__dirname, "maker/build.mjs"), "--watch"], { stdio: ["pipe", "inherit", "inherit"] });
+      server.httpServer?.once("close", () => child.kill());
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [pictureLists(), react()],
+  plugins: [pictureLists(), makerBundle(), react()],
   server: {
     port: 5173,
     host: true,

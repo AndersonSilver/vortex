@@ -39,12 +39,6 @@ export function useDesignFonts(design: Design | null): number {
   return tick;
 }
 
-/** Barra o arquivo enquanto falta a fonte de algum texto: a peça sairia sem ele, e sem aviso. */
-export function requireFonts(design: Design) {
-  if (design.objects.every((object) => object.kind !== "text" || fontReady(object.fontUrl))) return;
-  throw new Error("A letra do texto ainda não carregou. Espere um instante e baixe de novo, ou escolha outra letra.");
-}
-
 const queue: (() => void)[] = [];
 let running = false;
 

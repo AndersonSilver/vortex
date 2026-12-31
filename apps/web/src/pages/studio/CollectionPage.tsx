@@ -10,7 +10,6 @@ import { MaterialSelect, useMaterial } from "../../studio/MaterialSelect";
 import { buildPreviewGroup } from "../../studio/mesh";
 import { buildPiece, MODELS, pieceSize } from "../../studio/models";
 import { QueuedThumb, useDesignFonts } from "../../studio/parts";
-import { produceReady } from "../../studio/produce";
 import { READY, readyProject, type ReadyPack } from "../../studio/ready";
 import { onSculpted, sculptVersion } from "../../studio/sculptor";
 import { pieceCount } from "../../studio/pack-piece";
@@ -76,7 +75,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
   async function download() {
     if (busy) return;
     setBusy(true);
-    await deliver({ slug, modelName: pack.name, recipe: { pack: pack.slug }, thumb: () => engine?.snapshot(...THUMB) ?? null, make: () => produceReady(pack, material) });
+    await deliver({ slug, recipe: { pack: pack.slug }, material, thumb: () => engine?.snapshot(...THUMB) ?? null });
     setBusy(false);
   }
 

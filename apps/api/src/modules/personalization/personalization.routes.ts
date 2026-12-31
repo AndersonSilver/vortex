@@ -5,22 +5,17 @@ import {
   PERSONALIZED_ORDER_STATUSES,
   personalizationColorSchema,
   personalizationFontSchema,
-  personalizedFromPrice,
   personalizedOrderCode,
   personalizedOrderCreateSchema,
   personalizedOrderUpdateSchema,
   personalizedProductSchema,
   sharedDesignSchema,
-  type PersonalizationColorDTO,
   type PersonalizationColorInput,
-  type PersonalizationFontDTO,
   type PersonalizationFontInput,
   type PersonalizedOrderCreateInput,
   type PersonalizedOrderDTO,
   type PersonalizedOrderStatus,
   type PersonalizedOrderUpdateInput,
-  type PersonalizedProductDetailDTO,
-  type PersonalizedProductDTO,
   type PersonalizedProductInput,
   type SharedDesignInput,
 } from "@vortex/shared";
@@ -37,6 +32,7 @@ import { rateLimit } from "../../middleware/rate-limit";
 import { validateBody } from "../../middleware/validate";
 import { asyncHandler, HttpError } from "../../utils/async-handler";
 import { slugify, uniqueSlug } from "../../utils/slug";
+import { CATALOG_ORDER, listFonts, listProducts, readProduct, toColorDTO, toFontDTO, toProductDTO } from "./catalog";
 import { buildOrderSnapshot, PersonalizationError } from "./personalization-rules";
 
 export const personalizationRouter = Router();
@@ -48,54 +44,6 @@ const sharedRepo = () => AppDataSource.getRepository(SharedDesign);
 const orderRepo = () => AppDataSource.getRepository(PersonalizedOrder);
 
 const adminOnly = [requireAuth, requireRole("admin")];
-const CATALOG_ORDER = { sortOrder: "ASC", name: "ASC" } as const;
-
-function toFontDTO(font: PersonalizationFont): PersonalizationFontDTO {
-  return {
-    id: font.id,
-    name: font.name,
-    style: font.style,
-    fileUrl: font.fileUrl,
-    active: font.active,
-    sortOrder: font.sortOrder,
-  };
-}
-
-function toColorDTO(color: PersonalizationColor): PersonalizationColorDTO {
-  return {
-    id: color.id,
-    name: color.name,
-    hex: color.hex,
-    finish: color.finish,
-    active: color.active,
-    sortOrder: color.sortOrder,
-  };
-}
-
-function toProductDTO(product: PersonalizedProduct): PersonalizedProductDTO {
-  // numeric(10,2) chega do Postgres como texto.
-  const basePrice = Number(product.basePrice);
-  return {
-    id: product.id,
-    slug: product.slug,
-    name: product.name,
-    description: product.description,
-    imageUrl: product.imageUrl ?? null,
-    previewTemplate: product.previewTemplate,
-    basePrice,
-    sizes: product.sizes,
-    textFields: product.textFields,
-    options: product.options,
-    fontIds: product.fontIds,
-    colorIds: product.colorIds,
-    active: product.active,
-    sortOrder: product.sortOrder,
-    fromPrice: personalizedFromPrice({ ...product, basePrice }),
-    createdAt: product.createdAt.toISOString(),
-    updatedAt: product.updatedAt.toISOString(),
-  };
-}
-
 function toOrderDTO(order: PersonalizedOrder): PersonalizedOrderDTO {
   return {
     id: order.id,
@@ -149,11 +97,7 @@ personalizationRouter.get(
   "/fonts",
   optionalAuth,
   asyncHandler(async (req, res) => {
-    const fonts = await fontRepo().find({
-      where: wantsEverything(req) ? {} : { active: true },
-      order: CATALOG_ORDER,
-    });
-    res.json(fonts.map(toFontDTO));
+    res.json(await listFonts(wantsEverything(req)));
   }),
 );
 
@@ -259,11 +203,7 @@ personalizationRouter.get(
   "/products",
   optionalAuth,
   asyncHandler(async (req, res) => {
-    const products = await productRepo().find({
-      where: wantsEverything(req) ? {} : { active: true },
-      order: CATALOG_ORDER,
-    });
-    res.json(products.map(toProductDTO));
+    res.json(await listProducts(wantsEverything(req)));
   }),
 );
 
@@ -271,22 +211,8 @@ personalizationRouter.get(
   "/products/:slug",
   optionalAuth,
   asyncHandler(async (req, res) => {
-    const product = await productRepo().findOneBy({ slug: req.params.slug });
-    // Produto desativado some para o cliente, mas o admin ainda abre para conferir a prévia.
-    if (!product || (!product.active && req.auth?.role !== "admin")) {
-      throw new HttpError(404, "Produto não encontrado.");
-    }
-    const [fonts, colors] = await Promise.all([
-      product.fontIds.length ? fontRepo().findBy({ id: In(product.fontIds), active: true }) : [],
-      product.colorIds.length ? colorRepo().findBy({ id: In(product.colorIds), active: true }) : [],
-    ]);
-    const bySortOrder = <T extends { sortOrder: number; name: string }>(a: T, b: T) =>
-      a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
-    const detail: PersonalizedProductDetailDTO = {
-      ...toProductDTO(product),
-      fonts: fonts.sort(bySortOrder).map(toFontDTO),
-      colors: colors.sort(bySortOrder).map(toColorDTO),
-    };
+    const detail = await readProduct(req.params.slug, req.auth?.role === "admin");
+    if (!detail) throw new HttpError(404, "Produto não encontrado.");
     res.json(detail);
   }),
 );

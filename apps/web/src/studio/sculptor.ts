@@ -130,6 +130,16 @@ interface Made {
 }
 class Dropped extends Error {}
 
+/** Onde as malhas esculpidas ficam de um dia para o outro. Só o servidor tem: a conta é a mesma para todo mundo. */
+export interface ShellShelf {
+  get: (id: string) => Promise<Shell | null>;
+  put: (id: string, shell: Shell) => Promise<void>;
+}
+let shelf: ShellShelf | null = null;
+export const keepShellsOn = (next: ShellShelf) => {
+  shelf = next;
+};
+
 const jobs = new Map<string, Job>();
 const made = new Map<string, Made>();
 /** Encomenda que falhou não é repetida a cada quadro da tela. */
@@ -172,6 +182,16 @@ async function make(order: Order, job: Job): Promise<Made> {
   throw new Error("A malha da peça não fechou.");
 }
 
+/** Relevo é de cada nome e sai rápido; o resto se repete e vale guardar. */
+async function fetchOrMake(id: string, order: Order, job: Job): Promise<Made> {
+  if (!shelf || order.kind === "relief") return make(order, job);
+  const kept = await shelf.get(id);
+  if (kept) return { shell: kept, shown: kept };
+  const result = await make(order, job);
+  await shelf.put(id, result.shell);
+  return result;
+}
+
 function start(id: string, order: Order, held: boolean): Job | null {
   if (!canWork || made.has(id) || (broken.has(id) && !held)) return null;
   let job = jobs.get(id);
@@ -179,7 +199,7 @@ function start(id: string, order: Order, held: boolean): Job | null {
     job = { family: familyOf(order), held, promise: Promise.resolve() };
     const mine = job;
     jobs.set(id, mine);
-    mine.promise = make(order, mine)
+    mine.promise = fetchOrMake(id, order, mine)
       .then((result) => {
         const { shell, shown } = result;
         remember(made, id, { shell, shown }, KEEP);

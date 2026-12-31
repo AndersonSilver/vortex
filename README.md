@@ -74,7 +74,7 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
 
 São 207 tipos de peça, em cinco seções (`FAMILIES`, em `studio/catalog.ts`), cada uma com os seus
 grupos. Apontar o mouse para um card troca a imagem pela peça em 3D (`studio/turntable.ts`). Em quase todos,
-"Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
+"Vários nomes de uma vez" gera até 20 peças em cada arquivo. O código fica em `apps/web/src/studio`:
 
 - `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
 - `design.ts`: o desenho que o editor produz. `trace.ts`: separa PNG/JPG em cores chapadas e
@@ -107,7 +107,8 @@ grupos. Apontar o mouse para um card troca a imagem pela peça em 3D (`studio/tu
   e a do arquivo são a mesma.
 - `forms.ts`: as peças esculpidas que mudam com as medidas da bancada (cofrinho, comedouro, base do suporte de
   celular), no mesmo esquema dos vasos. `carved.ts` as transforma em fatias e cola nome e placa na superfície.
-- `models-litho.ts`, `litho.ts` e `photo.ts`: a litofania. A foto vira relevo no navegador e não é enviada a lugar nenhum.
+- `models-litho.ts`, `litho.ts` e `photo.ts`: a litofania. A foto vira relevo no navegador; ao baixar, o
+  relevo vai para o servidor gerar o arquivo, e só fica guardado para quem tem conta.
 - `models-teams.ts`: porta-copo e abridor de time. `samples.ts`: os modelos prontos do editor para nome em faixa.
 - `crests.ts` e `TeamPicker.tsx`: os times da caneca, da caixa, do porta-copo e do abridor. `crests-clubs.json` tem o escudo dos 20
   clubes em contornos, usado com a licença que o dono do site informou ter; os temas usam um genérico.
@@ -135,14 +136,26 @@ flatpak run --filesystem="$PWD" com.bambulab.BambuStudio --info "$PWD/arquivo.3m
 
 Em **Configurações > Créditos do estúdio** (desligado de fábrica). Ligado, baixar pede login e gasta
 1 crédito por arquivo, ou 3 com lista de nomes e kit. O mesmo arquivo de novo e os testes não custam.
-O admin dá créditos em **Clientes**; não há venda pelo site. O `.3mf` ainda é gerado no navegador,
-então a cobrança pode ser contornada: antes de vender, a geração precisa ir para o servidor.
+O admin dá créditos em **Clientes** e o site vende pacotes e planos em `/creditos`. Quem não tem crédito
+não recebe o arquivo: ele é gerado no servidor, depois de conferido o saldo. A prévia em 3D continua no navegador.
+
+### Quem gera o `.3mf`
+
+`apps/web/maker`, um módulo que a API abre numa thread (`apps/api/src/modules/studio/maker.ts`: fila, limite por
+pessoa, 3 minutos por arquivo). O site manda a receita do desenho para `POST /studio/downloads` e recebe o
+arquivo pronto. As peças são montadas pelo mesmo código da tela, em `apps/web/src/studio`; só o que escreve o
+arquivo fica fora de `src`, para não ir junto com o site.
+
+- `pnpm --filter @vortex/web build:maker` gera `apps/web/maker/dist/maker.mjs`. O `dev`, o `build` e o `test` da API já
+  fazem isso, e o `dev` do site refaz a cada mudança nos modelos.
+- As malhas dos vasos e das outras peças esculpidas levam até um minuto na primeira vez. Ficam guardadas em
+  `apps/web/maker/dist/shells` (até 1 GB; em produção, no volume `maker_shells`) e valem para todo mundo.
 
 ## Deploy
 
 Push na `main` dispara o workflow `Deploy`: copia o projeto para o servidor, constrói as imagens,
 roda as migrations e só então troca os containers. Não há passo manual para o estúdio: as
-tabelas e os dados iniciais entram pelas migrations, e as fontes vão dentro da imagem do site.
+tabelas e os dados iniciais entram pelas migrations, e as fontes vão dentro das imagens do site e da API.
 
 Em servidor novo, o `.env.production` precisa existir na pasta do projeto antes do primeiro deploy
 (modelo em `.env.example`).

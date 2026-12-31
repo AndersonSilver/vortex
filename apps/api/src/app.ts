@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import { STUDIO_FILE_HEADER } from "@vortex/shared";
 import { runInScope } from "./config/data-scope";
 import { env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler";
@@ -47,11 +48,12 @@ export function createApp() {
         }
       },
       credentials: true,
+      exposedHeaders: [STUDIO_FILE_HEADER],
     }),
   );
   // O desenho de um link pode levar a foto da litofania, que passa do limite comum de 100 KB.
   app.use("/personalization/shared", express.json({ limit: "1mb" }));
-  app.use("/studio/downloads", express.json({ limit: "1mb" }));
+  app.use("/studio/downloads", express.json({ limit: "4mb" }));
   app.use(
     express.json({
       // Bling's webhook signature is HMAC'd over the exact request bytes — stash them before

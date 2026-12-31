@@ -15,10 +15,9 @@ import { MaterialSelect, useMaterial } from "./MaterialSelect";
 import { buildPreviewGroup, type PrintItem } from "./mesh";
 import { buildPiece, MODELS } from "./models";
 import { TEAMS } from "./models-mug";
-import { QueuedThumb, requireFonts, useDesignFonts } from "./parts";
+import { QueuedThumb, useDesignFonts } from "./parts";
 import { PhotoDialog } from "./PhotoDialog";
 import { PricePanel } from "./PricePanel";
-import { pack } from "./produce";
 import { ShareButton } from "./ShareButton";
 import { useIncoming } from "./share";
 import type { Built } from "./model-kit";
@@ -129,13 +128,9 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
       const own = kit.by === "team" ? ownCrestOf(team.label) : undefined;
       await deliver({
         slug,
-        modelName: kit.name,
         recipe: { name: settled.name.trim(), theme, colors, counts: settled.counts, ...(own ? { crest: own } : {}) },
+        material,
         thumb: () => engine?.snapshot(...THUMB) ?? null,
-        make: () => {
-          chosen.forEach(({ project }) => requireFonts(project.design));
-          return pack(`${kit.name} ${name.trim()}`.trim(), [() => items], DEFAULT_BED, material);
-        },
       });
     } finally {
       setDownloading(false);

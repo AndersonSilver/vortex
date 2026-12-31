@@ -1,8 +1,10 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import {
   creditGrantSchema,
   creditPurchaseSchema,
   planChangeSchema,
+  STUDIO_FILE_HEADER,
+  studioAgainSchema,
   studioDownloadSchema,
   subscriptionSchema,
   type CreditGrantInput,
@@ -11,21 +13,48 @@ import {
   type StudioAccountDTO,
   type StudioDownloadDTO,
   type StudioDownloadInput,
+  type StudioFileInfo,
   type SubscriptionInput,
 } from "@vortex/shared";
 import { AppDataSource } from "../../config/data-source";
 import { CreditEntry, StudioDownload } from "../../entities";
-import { requireAuth, requireRole } from "../../middleware/auth";
-import { rateLimit } from "../../middleware/rate-limit";
+import { optionalAuth, requireAuth, requireRole } from "../../middleware/auth";
+import { clientIp, rateLimit } from "../../middleware/rate-limit";
 import { validateBody } from "../../middleware/validate";
 import { asyncHandler, HttpError } from "../../utils/async-handler";
 import { getSettingsEntity } from "../settings/settings.service";
 import { buyCredits, findPurchase, refreshOpenPurchases, toPurchaseDTO } from "./purchases.service";
-import { grantCredits, registerDownload } from "./studio.service";
+import type { Made } from "./maker";
+import { deliverDownload, grantCredits, remake, type Asker } from "./studio.service";
 import { cancelSubscription, changePlan, lookSubscription, readAccount, refreshWaitingSubscription, subscribe } from "./subscriptions.service";
 
 /** A conta da pessoa no estúdio: o que ela baixou e os créditos dela. */
 export const studioRouter = Router();
+
+/** Gerar ocupa a máquina: o limite vale para o arquivo novo e para o que sai de novo da estante. */
+const makingLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 120, message: "Muitos arquivos em pouco tempo. Espere alguns minutos e tente de novo." });
+const askerOf = (req: Request): Asker => ({ userId: req.auth?.userId ?? null, admin: req.auth?.role === "admin", key: req.auth?.userId ?? clientIp(req) });
+
+function sendFile(res: Response, { fileName, summary, caution, bytes }: Made, charged: number, balance: number | null) {
+  const info: StudioFileInfo = { fileName, summary, caution, charged, balance };
+  res.status(201).set({ "Content-Type": "application/octet-stream", "Content-Length": String(bytes.length), "Cache-Control": "no-store", [STUDIO_FILE_HEADER]: encodeURIComponent(JSON.stringify(info)) });
+  res.end(bytes);
+}
+
+/** O arquivo de um desenho. Aberto a quem não tem conta: com a cobrança ligada, o serviço pede para entrar. */
+studioRouter.post(
+  "/downloads",
+  optionalAuth,
+  makingLimit,
+  validateBody(studioDownloadSchema),
+  asyncHandler(async (req, res) => {
+    // Entrada vencida não vira visita: a tela renova e repete, e o arquivo fica guardado na conta.
+    if (req.headers.authorization && !req.auth) throw new HttpError(401, "Token de autenticação inválido ou expirado.");
+    const done = await deliverDownload(askerOf(req), req.body as StudioDownloadInput, () => res.destroyed);
+    if (done) sendFile(res, done.made, done.charged, done.balance);
+  }),
+);
+
 studioRouter.use(requireAuth);
 
 const PAGE = 24;
@@ -108,13 +137,13 @@ studioRouter.get(
 );
 
 studioRouter.post(
-  "/downloads",
-  rateLimit({ windowMs: 10 * 60 * 1000, max: 120, message: "Muitos arquivos em pouco tempo. Espere alguns minutos e tente de novo." }),
-  validateBody(studioDownloadSchema),
+  "/downloads/:id/file",
+  makingLimit,
+  validateBody(studioAgainSchema),
   asyncHandler(async (req, res) => {
-    const { userId, role } = req.auth!;
-    const { download, charged, balance } = await registerDownload(userId, role === "admin", req.body as StudioDownloadInput);
-    res.status(201).json({ id: download.id, charged, balance });
+    const found = await findMine(req.params.id, req.auth!.userId, true);
+    const made = await remake(found, (req.body as { material: string }).material, askerOf(req), () => res.destroyed);
+    if (made) sendFile(res, made, 0, null);
   }),
 );
 

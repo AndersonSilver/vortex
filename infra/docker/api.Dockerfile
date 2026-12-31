@@ -13,6 +13,8 @@ RUN pnpm install --frozen-lockfile
 
 COPY packages/shared packages/shared
 COPY apps/api apps/api
+# O gerador dos arquivos .3mf usa o código do estúdio, que mora no site.
+COPY apps/web apps/web
 
 RUN pnpm --filter @vortex/shared build
 

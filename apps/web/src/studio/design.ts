@@ -6,7 +6,8 @@
 import qrcode from "qrcode-generator";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import type { Font } from "three/examples/jsm/loaders/FontLoader.js";
-import { cleanRing, loadFont } from "../components/personalizer/engine";
+import { cleanRing, loadFont } from "./font-file";
+import { Refusal } from "./refusal";
 import { figureCarved, figureLabel, figureSilhouette } from "./figures";
 import { ICONS } from "./icons";
 import {
@@ -154,6 +155,12 @@ export function ensureFont(url: string): Promise<void> {
 }
 
 export const fontReady = (url: string) => fonts.has(url);
+
+/** Barra o arquivo enquanto falta a fonte de algum texto: a peça sairia sem ele, e sem aviso. */
+export function requireFonts(design: Design) {
+  if (design.objects.every((object) => object.kind !== "text" || fontReady(object.fontUrl))) return;
+  throw new Refusal("A letra do texto não carregou. Espere um instante e baixe de novo, ou escolha outra letra.");
+}
 
 const textCache = new Map<string, Poly[]>();
 

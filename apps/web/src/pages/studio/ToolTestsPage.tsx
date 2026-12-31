@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { useToast } from "../../components/Toast";
-import { downloadBlob } from "../../lib/three-mf";
+import { useDelivery } from "../../studio/account";
 import { cutoutOf } from "../../studio/catalog";
-import { DEFAULT_BED, ensureFont } from "../../studio/design";
+import { ensureFont } from "../../studio/design";
 import { calm } from "../../studio/motion";
 import { MaterialSelect, useMaterial } from "../../studio/MaterialSelect";
 import { NUMBER_FONT } from "../../studio/model-kit";
-import { pack } from "../../studio/produce";
 import { portrait } from "../../studio/snapshot";
 import { TESTS, type TestFile } from "../../studio/tests";
 import { ToolFrame } from "./ToolFrame";
@@ -54,7 +52,7 @@ function TestCard({ test, busy, onDownload }: { test: TestFile; busy: boolean; o
 }
 
 export default function ToolTestsPage() {
-  const { showToast } = useToast();
+  const deliver = useDelivery();
   const [material, setMaterial] = useMaterial();
   const [busy, setBusy] = useState<string | null>(null);
   const { hash } = useLocation();
@@ -64,16 +62,8 @@ export default function ToolTestsPage() {
 
   async function download(test: TestFile) {
     setBusy(test.key);
-    try {
-      const item = await itemOf(test);
-      const made = await pack(item.title, [() => [item]], DEFAULT_BED, material);
-      downloadBlob(made.blob, made.fileName);
-      showToast(`Teste gerado: ${made.summary}.`, "success");
-    } catch {
-      showToast("Não consegui gerar o arquivo. Tente de novo.", "error");
-    } finally {
-      setBusy(null);
-    }
+    await deliver({ slug: `teste/${test.key}`, recipe: {}, material });
+    setBusy(null);
   }
 
   return (

@@ -5,10 +5,12 @@ import type { Server } from "http";
 import type { AddressInfo } from "net";
 import { deflateRawSync } from "zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { STUDIO_FILE_HEADER } from "@vortex/shared";
 import { createApp } from "../../app";
 import { installDataScope, runInScope } from "../../config/data-scope";
 import { AppDataSource as db } from "../../config/data-source";
 import { User } from "../../entities";
+import { HttpError } from "../../utils/async-handler";
 import { issueTokens } from "../auth/auth.service";
 
 /**
@@ -76,6 +78,18 @@ vi.mock("../payments/mercadopago.client", () => ({
   },
 }));
 
+/** Gerador de mentira: o título sai da receita. `fail` recusa o próximo; `slow` segura até o teste soltar. */
+const maker = vi.hoisted(() => ({ fail: null as Error | null, slow: null as Promise<void> | null, orders: [] as Record<string, any>[] })); // eslint-disable-line @typescript-eslint/no-explicit-any
+vi.mock("../studio/maker", () => ({
+  makeFile: async (order: { slug: string; recipe: { design?: { text?: string } } }) => {
+    maker.orders.push(order);
+    await maker.slow;
+    if (maker.fail) throw maker.fail;
+    const title = order.recipe.design?.text ?? order.slug;
+    return { modelName: "Topo de bolo", title, fileName: "topo.3mf", summary: "1 objeto, 2 cores", caution: "", bytes: new TextEncoder().encode(`arquivo ${title}`) };
+  },
+}));
+
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 interface Reply {
   status: number;
@@ -98,6 +112,8 @@ describe.skipIf(!url)("painel próprio", () => {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await res.text();
+    const info = res.headers.get(STUDIO_FILE_HEADER);
+    if (info) return { status: res.status, body: { ...JSON.parse(decodeURIComponent(info)), file: text } };
     return { status: res.status, body: text ? JSON.parse(text) : null };
   }
 
@@ -323,11 +339,8 @@ describe.skipIf(!url)("painel próprio", () => {
     const recipe = (value: unknown) => deflateRawSync(JSON.stringify(value)).toString("base64url");
     const file = (text: string, more: object = {}) => ({
       slug: "topo-de-bolo",
-      title: `Topo ${text}`,
-      modelName: "Topo de bolo",
-      summary: "1 objeto, 2 cores",
-      sizeBytes: 1000,
       data: recipe({ design: { text }, ...more }),
+      material: "petg",
       thumb: null,
     });
     const charge = async (creditsEnabled: boolean) => {
@@ -338,18 +351,28 @@ describe.skipIf(!url)("painel próprio", () => {
 
     it("sem login não entra, e receita que não é um desenho é recusada", async () => {
       expect((await call(null, "GET", "/studio/downloads")).status).toBe(401);
-      expect((await call(null, "POST", "/studio/downloads", file("x"))).status).toBe(401);
+      expect((await call(null, "POST", `/studio/downloads/${randomUUID()}/file`, { material: "petg" })).status).toBe(401);
       expect((await call("ana", "POST", "/studio/downloads", { ...file("x"), data: "lixo" })).status).toBe(400);
       expect((await call("ana", "POST", "/studio/downloads", { ...file("x"), thumb: "javascript:alert(1)" })).status).toBe(400);
     });
 
     it("com a cobrança desligada, registra sem cobrar", async () => {
       const done = await call("ana", "POST", "/studio/downloads", file("livre"));
-      expect(done).toMatchObject({ status: 201, body: { charged: 0, balance: 0 } });
+      expect(done).toMatchObject({ status: 201, body: { charged: 0, balance: 0, fileName: "topo.3mf", file: "arquivo livre" } });
       const list = (await call("ana", "GET", "/studio/downloads")).body;
-      expect(list).toMatchObject({ total: 1, items: [{ title: "Topo livre", credits: 0 }] });
+      expect(list).toMatchObject({ total: 1, items: [{ title: "livre", summary: "1 objeto, 2 cores", sizeBytes: 13, credits: 0 }] });
       expect(list.items[0].data).toBeUndefined();
-      expect((await call("ana", "GET", `/studio/downloads/${done.body.id}`)).body.data).toBe(file("livre").data);
+      expect((await call("ana", "GET", `/studio/downloads/${list.items[0].id}`)).body.data).toBe(file("livre").data);
+      // Sem conta também baixa, e não fica guardado em lugar nenhum.
+      expect(await call(null, "POST", "/studio/downloads", file("visita"))).toMatchObject({ status: 201, body: { charged: 0, balance: null, file: "arquivo visita" } });
+      const [{ saved }] = await runInScope(null, () => db.query(`SELECT COUNT(*)::int AS saved FROM studio_downloads`));
+      expect(saved).toBe(1);
+    });
+
+    it("entrada vencida não passa por visita, e modelo que não existe é recusado", async () => {
+      token.vencida = "x.y.z";
+      expect((await call("vencida", "POST", "/studio/downloads", file("x"))).status).toBe(401);
+      expect((await call("ana", "POST", "/studio/downloads", { ...file("x"), slug: "nao-existe" })).status).toBe(404);
     });
 
     it("cada conta só vê e apaga o que é dela", async () => {
@@ -357,14 +380,22 @@ describe.skipIf(!url)("painel próprio", () => {
       expect((await call("bia", "GET", "/studio/downloads")).body.total).toBe(0);
       expect((await call("bia", "GET", `/studio/downloads/${mine}`)).status).toBe(404);
       expect((await call("bia", "DELETE", `/studio/downloads/${mine}`)).status).toBe(404);
+      expect((await call("bia", "POST", `/studio/downloads/${mine}/file`, { material: "petg" })).status).toBe(404);
+      expect((await call("ana", "POST", `/studio/downloads/${mine}/file`, { material: "pla" })).body).toMatchObject({ charged: 0, file: "arquivo livre" });
+      expect(maker.orders.at(-1)).toMatchObject({ slug: "topo-de-bolo", material: "pla", product: { slug: "topo-de-bolo" } });
       expect((await call("ana", "GET", "/studio/downloads/nao-e-id")).status).toBe(404);
       expect((await call("ana", "DELETE", `/studio/downloads/${mine}`)).status).toBe(204);
     });
 
     it("filtra a estante por origem e por nome, sem ligar para acento", async () => {
-      const save = async (slug: string, title: string) => (await call("ana", "POST", "/studio/downloads", { ...file(title), slug, title })).body.id;
-      const ids = [await save("topo-de-bolo", "Topo João"), await save("pronto/trio-de-vasos", "Trio de vasos"), await save("kit/festa", "Festa 100%")];
+      const save = (slug: string, title: string) => call("ana", "POST", "/studio/downloads", { ...file(title), slug });
+      await save("topo-de-bolo", "Topo João");
+      await save("pronto/trio-de-vasos", "Trio de vasos");
+      await save("kit/festa", "Festa 100%");
+      // Peça de teste não vai para a estante.
+      expect((await save("teste/cubo", "Cubo")).body).toMatchObject({ charged: 0, balance: null });
       const list = async (query: string, who = "ana") => (await call(who, "GET", `/studio/downloads?${query}`)).body;
+      const ids = (await list("")).items.map((item: Json) => item.id);
       expect(await list("")).toMatchObject({ total: 3, kinds: { modelos: 1, colecoes: 1, kits: 1 } });
       expect(await list("tipo=colecoes")).toMatchObject({ total: 1, items: [{ title: "Trio de vasos" }], kinds: { modelos: 1 } });
       expect(await list("busca=joao")).toMatchObject({ total: 1, items: [{ title: "Topo João" }] });
@@ -393,6 +424,41 @@ describe.skipIf(!url)("painel próprio", () => {
       expect(broke.status).toBe(402);
       expect(broke.body.message).toContain("1 crédito");
       expect((await call("loja", "POST", "/studio/downloads", file("admin"))).body.charged).toBe(0);
+    });
+
+    it("ligada, sem crédito ou sem conta o gerador nem é chamado", async () => {
+      const before = maker.orders.length;
+      expect((await call("ana", "POST", "/studio/downloads", file("tres"))).body.file).toBeUndefined();
+      const stranger = await call(null, "POST", "/studio/downloads", file("tres"));
+      expect(stranger.status).toBe(401);
+      expect(stranger.body.file).toBeUndefined();
+      expect(maker.orders.length).toBe(before);
+      // O que já foi pago sai de novo com o saldo zerado, e a peça de teste é de todos.
+      expect((await call("ana", "POST", "/studio/downloads", file("um"))).body).toMatchObject({ charged: 0, file: "arquivo um" });
+      expect((await call(null, "POST", "/studio/downloads", { ...file("x"), slug: "teste/cubo" })).status).toBe(201);
+    });
+
+    it("o que não foi gerado ou não foi esperado não é cobrado", async () => {
+      await call("loja", "POST", `/studio/credits/${id.ana}`, { amount: 1 });
+      maker.fail = new HttpError(422, "O desenho está vazio.");
+      expect(await call("ana", "POST", "/studio/downloads", file("vazio"))).toMatchObject({ status: 422, body: { message: "O desenho está vazio." } });
+      maker.fail = null;
+      expect(await balance("ana")).toBe(1);
+
+      let release = () => {};
+      maker.slow = new Promise((done) => (release = done));
+      const stop = new AbortController();
+      const count = maker.orders.length;
+      const left = fetch(`${base}/studio/downloads`, { method: "POST", signal: stop.signal, headers: { "content-type": "application/json", authorization: `Bearer ${token.ana}` }, body: JSON.stringify(file("desistiu")) }).catch(() => "saiu");
+      await vi.waitFor(() => expect(maker.orders.length).toBe(count + 1));
+      stop.abort();
+      expect(await left).toBe("saiu");
+      await new Promise((done) => setTimeout(done, 100));
+      release();
+      maker.slow = null;
+      await new Promise((done) => setTimeout(done, 100));
+      expect(await balance("ana")).toBe(1);
+      await call("loja", "POST", `/studio/credits/${id.ana}`, { amount: -1 });
     });
 
     it("dois pedidos ao mesmo tempo não gastam o mesmo crédito", async () => {
@@ -629,6 +695,8 @@ describe.skipIf(!url)("painel próprio", () => {
       await notify("8888");
       await notify("8888");
       expect(await account("bia")).toMatchObject({ balance: -1, subscription: null });
+      // Devendo, ainda pega de novo o que já pagou.
+      expect((await call("bia", "POST", "/studio/downloads", file("chaveiro", { text: "antes da devolução" }))).status).toBe(201);
       expect(newest().status).toBe("cancelled");
       await charge(false);
     });
