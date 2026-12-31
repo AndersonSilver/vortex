@@ -2,14 +2,15 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useState } from "r
 import { useNavigate } from "react-router-dom";
 import { useToast } from "../../components/Toast";
 import { downloadBlob, fileNameFor } from "../../lib/three-mf";
-import { MaterialSelect, useMaterial } from "../../studio/MaterialSelect";
+import { MaterialSelect, materialOf, useMaterial } from "../../studio/MaterialSelect";
 import { MmSlider } from "../../studio/parts";
-import { evenCuts, type CutResult, type Cuts, type PinRule } from "../../studio/workshop/mesh-cut";
+import type { MeshTasks } from "../../studio/workshop/mesh-desk";
+import { evenCuts, type Cuts, type PinRule } from "../../studio/workshop/mesh-cut";
 import { extent } from "../../studio/workshop/mesh-file";
 import { fitOf, MACHINES, type Axis } from "../../studio/workshop/mesh-measure";
 import { Check, Figures, Part, plain, Stepper } from "./bench";
 import { MeshDrop, MeshList, MeshSwap, mm, PoseFields, titleOf, useMeshFile, type MeshState } from "./mesh-bench";
-import { solidMesh, Stage3D, standing } from "./stage";
+import { paintedMesh, solidMesh, Stage3D, standing } from "./stage";
 import { ToolFrame } from "./ToolFrame";
 
 /** Vizinhos saem em tons diferentes, para o corte aparecer. */
@@ -26,8 +27,10 @@ const EDGE = 4;
 function Cutting({ mesh }: { mesh: MeshState }) {
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const { desk, file, opened, pose, solid, fresh } = mesh;
-  const [material, setMaterial] = useMaterial();
+  const { desk, file, opened, pose, solid, shown, fresh } = mesh;
+  const { filaments } = opened!;
+  const hexes = useMemo(() => filaments.map(({ hex }) => hex), [filaments]);
+  const [material, setMaterial] = useMaterial(materialOf(filaments[0]?.kind));
   const [machine, setMachine] = useState(0);
   const { bed } = MACHINES[machine];
   const [pins, setPins] = useState(true);
@@ -47,7 +50,7 @@ function Cutting({ mesh }: { mesh: MeshState }) {
   const setCuts = (axis: Axis, planes: number[]) => setOwn({ of: solid, bed, cuts: cuts.map((old, k) => (k === axis ? planes : old)) as Cuts });
   const total = cuts.reduce((sum, planes) => sum + planes.length, 0);
 
-  const [done, setDone] = useState<{ result: CutResult; of: unknown } | null>(null);
+  const [done, setDone] = useState<{ result: MeshTasks["cut"]["out"]; of: unknown } | null>(null);
   const request = useMemo(() => ({ pose, cuts, rule: pins ? rule : null }), [pose, cuts, pins, rule]);
   useEffect(() => {
     if (!solid || !fresh || !total) return setDone(null);
@@ -68,17 +71,19 @@ function Cutting({ mesh }: { mesh: MeshState }) {
   const busy = total > 0 && done?.of !== request;
 
   const make = useCallback(() => {
-    if (!solid || !box) return null;
-    if (!result) return standing(solidMesh(solid, TONES[0]));
+    if (!shown || !box) return null;
+    // Arquivo com cor aparece com a cor dele; sem cor, no roxo.
+    if (!result) return standing(hexes.length ? paintedMesh(shown, hexes) : solidMesh(shown.solid, TONES[0]));
     const middle = ([0, 1, 2] as const).map((k) => Math.max(...result.parts.map(({ place }) => place[k])) / 2);
     return standing(
-      ...result.parts.map(({ solid: part, place }) => {
-        const piece = solidMesh(part, TONES[(place[0] + place[1] + place[2]) % TONES.length]);
+      ...result.parts.map(({ solid: part, place }, index) => {
+        const paint = result.paints[index];
+        const piece = paint ? paintedMesh({ solid: part, paint, tint: 0 }, hexes) : solidMesh(part, TONES[(place[0] + place[1] + place[2]) % TONES.length]);
         piece.position.set((place[0] - middle[0]) * apart, (place[1] - middle[1]) * apart, place[2] * apart);
         return piece;
       }),
     );
-  }, [solid, box, result, apart]);
+  }, [shown, hexes, box, result, apart]);
 
   const biggest = result?.parts.map(({ solid: { points } }) => extent(points)).map(({ min, max }) => [0, 1, 2].map((k) => max[k] - min[k]) as [number, number, number]);
   const allFit = biggest ? biggest.every((part) => fitOf(part, bed).fits) : size ? fitOf(size, bed).fits : true;
@@ -104,6 +109,14 @@ function Cutting({ mesh }: { mesh: MeshState }) {
         <Part title="A peça">
           <MeshSwap mesh={mesh} />
           <MeshList mesh={mesh} />
+          {shown?.paint && (
+            <div className="wb-offer">
+              <p>Quer cada cor numa parte separada, que encaixa?</p>
+              <button type="button" className="key-line" onClick={() => navigate("/oficina/separar-cores", { state: { file } })}>
+                Separar por cor
+              </button>
+            </div>
+          )}
           <PoseFields mesh={mesh} />
           <label>
             Impressora

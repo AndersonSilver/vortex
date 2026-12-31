@@ -957,7 +957,25 @@ i.profit { background: #ece6ff; }
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
 }
-.wb-steps {
+.wb-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 10px;
+  background: var(--bg2);
+}
+.wb-offer p {
+  color: #fff;
+  font-size: 0.95rem;
+}
+.wb-offer .key-line {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+.wb-undo {
   display: flex;
   gap: 0.5rem;
 }

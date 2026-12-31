@@ -3,18 +3,20 @@ import type { ManifoldToplevel } from "manifold-3d/manifold";
 import kitUrl from "manifold-3d/manifold.wasm?url";
 import { forgetSplit, split, splitBill, wholeBill, writeSplit } from "./color-split";
 import { cutMesh, pinSheet, type CutResult } from "./mesh-cut";
-import { MeshProblem, readMesh, rest, extent, type Loaded, type Paint, type Solid } from "./mesh-file";
+import { MeshProblem, readMesh, rest, extent, type Loaded, type Marks, type Paint, type Solid } from "./mesh-file";
 import { measureMesh, turnSolid } from "./mesh-measure";
 import { loadOf, plateCost, type Load, type Seat } from "./mesh-print";
-import { ONE_COLOR, writeSheets } from "./mesh-write";
+import { ONE_COLOR, writeSheets, type Sheet } from "./mesh-write";
 import type { MeshTask, MeshTasks, Pose, Shown, Wish } from "./mesh-desk";
+import { mainTint, paintCut, paintOf, tintsOf } from "./cut-colors";
 import { finderOf } from "./paint-find";
+import { writeMarks, type Cell } from "./paint-tree";
 import { recipeOf } from "./recipe";
 
 const EMPTY: Loaded = { items: [], sliced: null, filaments: [], recipe: null, plates: [] };
 let file: Loaded = EMPTY;
 let posed: { key: string; solid: Solid; paint: Paint | null } | null = null;
-let cut: { result: CutResult; pins: Solid | null } | null = null;
+let cut: { result: CutResult; pins: Solid | null; cells: Cell[][] } | null = null;
 /** O que cada peça já pediu da impressora, com o ajuste em que foi medida. */
 let loads = new Map<string, Load>();
 
@@ -51,6 +53,14 @@ function seatAt(pose: Pose, { filaments, recipe }: Wish, count: number): Seat {
     loads.set(key, load);
   }
   return { load, count, recipe: asked };
+}
+
+/** A pintura do objeto, na ordem dos triângulos que ficaram na malha. */
+function marksOf(item: number): Marks | null {
+  const { solid: { kept }, marks } = file.items[item];
+  if (!marks || !kept) return marks && { base: marks.base.slice(), cells: marks.cells };
+  const seat = new Map([...kept].map((from, to) => [from, to]));
+  return { base: Uint8Array.from(kept, (from) => marks.base[from]), cells: marks.cells.flatMap(([from, cell]): Marks["cells"] => (seat.has(from) ? [[seat.get(from)!, cell]] : [])) };
 }
 
 let kit: Promise<ManifoldToplevel> | null = null;
@@ -92,8 +102,17 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
     ),
   cut({ pose, cuts, rule }) {
     const result = cutMesh(poseOf(pose).solid, cuts, rule);
-    cut = { result, pins: rule && result.pins ? pinSheet(result.pins, rule) : null };
-    return { ...result, parts: result.parts.map(({ solid, place }) => ({ solid: copy(solid), place })) };
+    const { tint } = file.items[pose.item];
+    const { solid } = poseOf(pose);
+    let cells: Cell[][] = [];
+    if (file.filaments.length) {
+      const own = marksOf(pose.item);
+      const whole: Cell[] = own ? Array.from(own.base) : new Array<Cell>(solid.faces.length / 3).fill(tint);
+      for (const [face, cell] of own?.cells ?? []) whole[face] = cell;
+      cells = paintCut(solid, whole, result.parts.map((part) => part.solid));
+    }
+    cut = { result, pins: rule && result.pins ? pinSheet(result.pins, rule) : null, cells };
+    return { ...result, parts: result.parts.map((part) => ({ solid: copy(part.solid), place: part.place })), paints: cells.map((own, i) => paintOf(result.parts[i].solid, own)) };
   },
   async split({ pose, rule }) {
     const { solid, paint } = poseOf(pose);
@@ -106,22 +125,20 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
   },
   splitWrite: ({ title, rule, copies, bed, material, pose, filaments, recipe }) => writeSplit(title, rule, copies, seatAt(pose, { filaments, recipe }, 1).recipe, filaments, bed, material),
   canvas(pose) {
-    const { solid: { kept }, marks } = file.items[pose.item];
-    const seat = kept && new Map([...kept].map((from, to) => [from, to]));
-    return {
-      finder: finderOf(poseOf(pose).solid),
-      marks: marks && {
-        base: kept ? Uint8Array.from(kept, (from) => marks.base[from]) : marks.base.slice(),
-        cells: seat ? marks.cells.flatMap(([from, cell]) => (seat.has(from) ? [[seat.get(from)!, cell] as (typeof marks.cells)[number]] : [])) : marks.cells,
-      },
-    };
+    return { finder: finderOf(poseOf(pose).solid), marks: marksOf(pose.item) };
   },
   paintWrite: ({ title, pose, colors, base, tints, marks, bed, material }) => writeSheets(title, [{ name: title, bodies: [{ solid: poseOf(pose).solid, tint: base, marks, tints }] }], colors, bed, material),
   write({ title, bed, material }) {
     if (!cut) throw new MeshProblem("Corte a peça antes de baixar.");
-    const { parts } = cut.result;
-    const sheets = parts.map(({ solid }, i) => ({ name: `${title} ${i + 1} de ${parts.length}`, bodies: [{ solid, tint: 0 }] }));
-    return writeSheets(title, cut.pins ? [...sheets, { name: "Pinos", bodies: [{ solid: cut.pins, tint: 0 }] }] : sheets, [ONE_COLOR], bed, material);
+    const { result: { parts }, cells, pins } = cut;
+    const sheets: Sheet[] = parts.map(({ solid }, i) => {
+      const own = cells[i];
+      const tint = own ? mainTint(own) : 0;
+      const marks = own && new Map(own.flatMap((cell, face) => (cell === tint ? [] : [[face, writeMarks(cell)] as [number, string]])));
+      return { name: `${title} ${i + 1} de ${parts.length}`, bodies: [{ solid, tint, marks, tints: own && tintsOf(own) }] };
+    });
+    if (pins) sheets.push({ name: "Pinos", bodies: [{ solid: pins, tint: cells.length ? mainTint(cells.flat()) : 0 }] });
+    return writeSheets(title, sheets, cells.length ? file.filaments.map(({ hex }) => hex) : [ONE_COLOR], bed, material);
   },
 };
 

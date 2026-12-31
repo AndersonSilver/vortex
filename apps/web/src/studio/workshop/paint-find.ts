@@ -1,5 +1,6 @@
 /** Achar triângulo depressa: quem está sob o cursor, quem está perto do pincel e quem é da mesma área. */
 import type { Solid } from "./mesh-file";
+import { reachOf, type Point } from "./paint-tree";
 
 /** Caixas dentro de caixas. Os números de cada uma: caixa em `box`, e em `link` o filho da direita ou o começo e a conta. */
 export interface Finder {
@@ -190,4 +191,16 @@ export function areasOf(near: Int32Array, out: Float32Array, angle: number): { a
     }
   }
   return { area, from: Uint32Array.from([...from, used]), faces };
+}
+
+/** O triângulo que passa por este ponto, a menos de `slack` mm, entre os que `fits` aceita; -1 se nenhum. */
+export function castNear(solid: Solid, finder: Finder, spot: Point, slack: number, fits: (face: number) => boolean): number {
+  let [best, least] = [-1, slack * slack];
+  for (const face of inBox(finder, spot.map((value) => value - slack), spot.map((value) => value + slack))) {
+    if (!fits(face)) continue;
+    const [a, b, c] = [0, 1, 2].map((k) => Array.from(solid.points.subarray(solid.faces[face * 3 + k] * 3, solid.faces[face * 3 + k] * 3 + 3)) as Point);
+    const far = reachOf(spot, a, b, c);
+    if (far <= least) [best, least] = [face, far];
+  }
+  return best;
 }

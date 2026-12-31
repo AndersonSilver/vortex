@@ -43,7 +43,8 @@ export interface MeshTasks {
   layout: { in: { plate: number }; out: { item: number; shown: Shown }[] };
   /** O que as peças gastam juntas. */
   plate: { in: Wish & { items: { item: number; count: number }[]; scale: number }; out: PlateCost };
-  cut: { in: { pose: Pose; cuts: Cuts; rule: PinRule | null }; out: CutResult };
+  /** `paints` é a pintura de cada pedaço; vazio quando o arquivo não diz a cor. */
+  cut: { in: { pose: Pose; cuts: Cuts; rule: PinRule | null }; out: CutResult & { paints: Paint[] } };
   /** As partes de cada cor. */
   split: { in: { pose: Pose; rule: SplitRule }; out: SplitView };
   /** O gasto da peça inteira e o das partes, para a mesma quantidade. */

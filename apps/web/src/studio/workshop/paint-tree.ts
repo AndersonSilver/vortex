@@ -130,7 +130,7 @@ export function dab(cell: Cell, a: Point, b: Point, c: Point, shape: Shape, tint
 }
 
 /** O ponto do triângulo mais perto de `p`, em distância ao quadrado. */
-function reachOf(p: Point, a: Point, b: Point, c: Point): number {
+export function reachOf(p: Point, a: Point, b: Point, c: Point): number {
   const less = (u: Point, v: Point): Point => [u[0] - v[0], u[1] - v[1], u[2] - v[2]];
   const dot = (u: Point, v: Point) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
   const [ab, ac, ap] = [less(b, a), less(c, a), less(p, a)];

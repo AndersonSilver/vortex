@@ -359,7 +359,7 @@ function Painting({ mesh }: { mesh: MeshState }) {
           busy={canvas ? null : "Preparando a peça…"}
         >
           {canvas && sheet && (
-            <div className="wb-stage-low wb-steps">
+            <div className="wb-stage-low wb-undo">
               <button type="button" className="st-mini" disabled={!sheet.undo.length} onClick={() => step("undo")}>
                 Desfazer
               </button>
