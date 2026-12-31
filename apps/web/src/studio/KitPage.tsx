@@ -8,13 +8,15 @@ import { THUMB, useDelivery, usePrice } from "./account";
 import { onFloor, shelf } from "./arrange";
 import { ownCrestOf, teamCrest, useOwnCrests } from "./crests";
 import { DEFAULT_BED, type Design } from "./design";
-import { KITS, type Kit } from "./kit-list";
-import { choiceOf, freshChoice, kitColors, kitParts, MAX_COUNT, MAX_NAME, type KitChoice } from "./kits";
+import { KIT_LINES, KITS, type Kit } from "./kit-list";
+import { choiceOf, classOf, freshChoice, kitColors, kitParts, MAX_CLASS, MAX_NAME, maxCount, type KitChoice } from "./kits";
 import { LOOKS } from "./looks";
 import { MaterialSelect, useMaterial } from "./MaterialSelect";
 import { buildPreviewGroup, type PrintItem } from "./mesh";
 import { buildPiece, MODELS } from "./models";
 import { TEAMS } from "./models-mug";
+import { ClassList } from "./ClassList";
+import { MAX_PIECES } from "./names";
 import { QueuedThumb, useDesignFonts } from "./parts";
 import { PhotoDialog } from "./PhotoDialog";
 import { PricePanel } from "./PricePanel";
@@ -56,10 +58,15 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
   const team = TEAMS.find((item) => item.label === choice.theme) ?? TEAMS[0];
   const crest = kit.by === "team" ? (own[team.label] ?? teamCrest(team.label, team.crest)) : null;
   const settled = useDeferredValue(choice);
-  const { name, theme, colors } = settled;
+  const { theme, colors, lines } = settled;
+  const people = useMemo(() => (kit.list ? classOf(settled.names ?? "") : null), [kit, settled.names]);
+  /** De quem são as peças na tela, num kit de lista. */
+  const [at, setAt] = useState(0);
+  const seen = people ? Math.min(at, Math.max(0, people.rows.length - 1)) : 0;
+  const name = people ? (people.rows[seen]?.name ?? kit.example) : settled.name;
 
   // Todas as peças, marcadas ou não: a lista mostra a miniatura das que estão de fora também.
-  const made = useMemo(() => kitParts(kit, { name, theme, colors }, crest, products, fonts), [kit, products, fonts, name, theme, colors, crest]);
+  const made = useMemo(() => kitParts(kit, { name, theme, colors, lines }, crest, products, fonts), [kit, products, fonts, name, theme, colors, lines, crest]);
   const inside = (slug: string) => (settled.counts[slug] ?? 0) > 0;
   const chosen = made.filter(({ piece }) => inside(piece.slug));
   const chosenKey = chosen.map(({ piece }) => piece.slug).join();
@@ -128,7 +135,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
       const own = kit.by === "team" ? ownCrestOf(team.label) : undefined;
       await deliver({
         slug,
-        recipe: { name: settled.name.trim(), theme, colors, counts: settled.counts, ...(own ? { crest: own } : {}) },
+        recipe: { ...(kit.list ? { name: "", names: settled.names } : { name: settled.name.trim() }), theme, colors, lines, counts: settled.counts, ...(own ? { crest: own } : {}) },
         material,
         thumb: () => engine?.snapshot(...THUMB) ?? null,
       });
@@ -137,9 +144,10 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
     }
   }
 
-  const total = items.length;
+  const total = items.length * (people?.total ?? 1);
+  const excess = total > MAX_PIECES;
   const palette = kitColors(kit, choice);
-  const setCount = (slug: string, count: number) => change({ counts: { ...choice.counts, [slug]: Math.min(MAX_COUNT, Math.max(0, count)) } });
+  const setCount = (slug: string, count: number) => change({ counts: { ...choice.counts, [slug]: Math.min(maxCount(kit), Math.max(0, count)) } });
 
   return (
     <div className="st-page">
@@ -164,10 +172,28 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
         </header>
         <div className="st-panel-body">
           <p className="st-muted st-kit-lead">{kit.description}</p>
-          <label className="st-kit-name">
-            Nome em todas as peças
-            <input type="text" value={choice.name} maxLength={MAX_NAME} placeholder={kit.example} onChange={(event) => change({ name: event.target.value })} />
-          </label>
+          {people ? (
+            <ClassList text={choice.names ?? ""} list={people} limit={MAX_CLASS} at={seen} onPick={setAt} onChange={(names) => change({ names })} />
+          ) : (
+            <label className="st-kit-name">
+              Nome em todas as peças
+              <input type="text" value={choice.name} maxLength={MAX_NAME} placeholder={kit.example} onChange={(event) => change({ name: event.target.value })} />
+            </label>
+          )}
+
+          {kit.asks && (
+            <div className="st-kit-lines">
+              {kit.asks.map((key) => {
+                const { label, placeholder, max, type } = KIT_LINES[key];
+                return (
+                  <label key={key} className="st-kit-name">
+                    {label}
+                    <input type={type} value={choice.lines?.[key] ?? ""} maxLength={max} placeholder={placeholder} autoComplete="off" onChange={(event) => change({ lines: { ...choice.lines, [key]: event.target.value } })} />
+                  </label>
+                );
+              })}
+            </div>
+          )}
 
           <details className="st-group" open>
             <summary>{kit.by === "team" ? "Time" : "Estilo"}</summary>
@@ -203,6 +229,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
             </div>
           </details>
 
+          {people && <h2 className="st-color-label">Para cada nome</h2>}
           <ul className="st-kit-pieces" aria-label="Peças do kit">
             {made.map(({ piece, product, project }) => {
               const count = choice.counts[piece.slug] ?? 0;
@@ -222,7 +249,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
                       −
                     </button>
                     <output>{count}</output>
-                    <button type="button" aria-label={`Mais ${product.name}`} disabled={count === MAX_COUNT} onClick={() => setCount(piece.slug, count + 1)}>
+                    <button type="button" aria-label={`Mais ${product.name}`} disabled={count === maxCount(kit)} onClick={() => setCount(piece.slug, count + 1)}>
                       +
                     </button>
                   </div>
@@ -239,10 +266,11 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
             <button type="button" className="st-second" disabled={waiting || !built.length || !engine} onClick={() => setPhoto(engine!.view())}>
               📷 Foto do kit
             </button>
-            <ShareButton slug={slug} title={kit.name} value={() => choice} />
+            <ShareButton slug={slug} title={kit.name} value={() => ({ ...choice, names: undefined, lines: { ...choice.lines, phone: "" } })} />
           </div>
-          <button type="button" className="st-download" disabled={!total || downloading} onClick={() => void handleDownload()}>
-            {downloading ? "Gerando o arquivo…" : `⬇ Baixar kit (${total} ${total === 1 ? "peça" : "peças"})${price}`}
+          {excess && <p className="st-warning">{`São ${total} peças, e cabem ${MAX_PIECES} por vez. Tire um modelo ou divida a lista.`}</p>}
+          <button type="button" className="st-download" disabled={!total || excess || downloading} onClick={() => void handleDownload()}>
+            {downloading ? "Gerando o arquivo…" : people && !people.total ? "Cole a lista para baixar" : `⬇ Baixar kit (${total} ${total === 1 ? "peça" : "peças"})${price}`}
           </button>
         </footer>
       </aside>

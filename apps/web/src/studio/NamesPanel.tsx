@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
-import { useToast } from "../components/Toast";
-import { batches, MAX_PIECES, readSheet, type NameList } from "./names";
+import { useState } from "react";
+import { SheetTools } from "./ClassList";
+import { batches, MAX_PIECES, type NameList } from "./names";
 
 const people = (count: number) => (count === 1 ? "1 peça" : `${count} peças`);
 
@@ -20,23 +20,9 @@ export function NamesPanel({
   hasTeam: boolean;
   onChange: (text: string) => void;
 }) {
-  const { showToast } = useToast();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(list.total > 0);
   const files = batches(Array(list.total).fill(0), perFile).length;
   const extras = ["quantidade", ...(hasColor ? ["cor"] : []), ...(hasTeam ? ["time"] : [])];
-
-  async function read(file: File) {
-    if (/\.(xlsx?|ods|numbers)$/i.test(file.name)) {
-      showToast("Copie as células da planilha e cole aqui, ou salve como CSV.", "info");
-      return;
-    }
-    try {
-      onChange(await readSheet(file));
-    } catch {
-      showToast("Não consegui ler este arquivo. Copie as células da planilha e cole aqui.", "error");
-    }
-  }
 
   return (
     <details className="st-group" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
@@ -45,27 +31,7 @@ export function NamesPanel({
         Um nome por linha, ou cole as colunas da planilha
         <textarea rows={5} value={text} placeholder={"Ana\nJoão\nMaria"} onChange={(event) => onChange(event.target.value)} />
       </label>
-      <div className="st-names-tools">
-        <button type="button" className="st-mini" onClick={() => fileRef.current?.click()}>
-          Abrir CSV
-        </button>
-        {text !== "" && (
-          <button type="button" className="st-mini" onClick={() => onChange("")}>
-            Limpar
-          </button>
-        )}
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".csv,.tsv,.txt,text/csv,text/plain"
-          hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) void read(file);
-          }}
-        />
-      </div>
+      <SheetTools text={text} onChange={onChange} />
       {list.total > 0 ? (
         <>
           <p className="st-muted">

@@ -87,9 +87,12 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
 - `/estante`: o que a conta já baixou. Guarda o desenho, não o arquivo, que é gerado de novo.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 220 tipos de peça, em cinco seções (`FAMILIES`, em `studio/catalog.ts`), cada uma com os seus
+São 227 tipos de peça, em seis seções (`FAMILIES`, em `studio/catalog.ts`), cada uma com os seus
 grupos. Apontar o mouse para um card troca a imagem pela peça em 3D (`studio/turntable.ts`). Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças em cada arquivo. O código fica em `apps/web/src/studio`:
+
+`/volta-as-aulas` é o catálogo da época: os dois kits de escola, os modelos do grupo `escola` e as coleções do mesmo
+assunto. O kit da turma recebe uma lista de até 40 nomes e entrega um `.zip` com um arquivo por modelo.
 
 - `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
 - `design.ts`: o desenho que o editor produz. `trace.ts`: separa PNG/JPG em cores chapadas e

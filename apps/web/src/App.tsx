@@ -50,6 +50,7 @@ const KitPage = lazy(() => import("./studio/KitPage"));
 const StudioShell = lazy(() => import("./studio/StudioShell").then((module) => ({ default: module.StudioShell })));
 const CollectionsPage = lazy(() => import("./pages/studio/CollectionsPage"));
 const CollectionPage = lazy(() => import("./pages/studio/CollectionPage"));
+const SchoolPage = lazy(() => import("./pages/studio/SchoolPage"));
 const ShelfPage = lazy(() => import("./pages/studio/ShelfPage"));
 const CreditsPage = lazy(() => import("./pages/studio/CreditsPage"));
 const WorkshopPage = lazy(() => import("./pages/studio/WorkshopPage"));
@@ -98,6 +99,7 @@ export function App() {
             <Route path="/personalizados/:slug" element={later(<StudioPage />, "Abrindo o estúdio...")} />
             <Route path="/colecoes" element={later(<CollectionsPage />)} />
             <Route path="/colecoes/:slug" element={later(<CollectionPage />, "Abrindo a coleção...")} />
+            <Route path="/volta-as-aulas" element={later(<SchoolPage />)} />
             <Route path="/estante" element={later(<ShelfPage />)} />
             <Route path="/creditos" element={later(<CreditsPage />)} />
             <Route path="/oficina" element={later(<WorkshopPage />)} />

@@ -4,6 +4,8 @@ import { designRegion, renameFirstText, type Design, type DesignObject, type Des
 import { area, boundsOf, intersect, normalize, offset, rect, shape, strokeLines, subtract, transform, union, unite, type Point, type Poly } from "./geometry";
 import { choice, circle, clean, EMPTY, field, fillHoles, fitText, iconAt, INLAY, mirror, moods, NO_SUPPORT, num, NUMBER_FONT, on, paint, patternGroup, patternRegion, PATTERN_DEFAULTS, ringTab, textAt, topTab, type Built, type BuiltObject, type Params, type Slab, type SlabColor, type StudioModel } from "./model-kit";
 import { ANTON, LOBSTER } from "./models-mug";
+import { FREDOKA } from "./models-school";
+import { renameBeside, snug } from "./snug";
 
 const RING_NOTE = "A argola não vem no arquivo: é de metal, comprada à parte.";
 const CUT = "Parte do desenho passa da peça e foi cortada. Diminua ou mude de lugar no editor.";
@@ -420,6 +422,8 @@ function tagShape(kind: string): Tag {
   const plate = soft(union([...rr(82, 44, 9, 0, -3), ...eyelet(23)]), 2);
   return { plate, panel: offset(rr(82, 44, 9, 0, -3), -2.4), extras: [], slot: slot(0, 24) };
 }
+/** Largura livre para o nome em cada formato. */
+const TAG_ROOM: Record<string, number> = { backpack: 58, pencil: 44, bus: 72, cloud: 70, rocket: 46 };
 const tagText = (text: string, icon: string, line: string): DesignObject[] => [
   ...(icon ? [iconAt(icon, -27.4, 0, 16)] : []),
   textAt(LOBSTER, text, icon ? 9 : 0, line ? 2.6 : -1, fitText(text, icon ? 55 : 74, 19)),
@@ -439,11 +443,11 @@ export const schoolTag: StudioModel = {
   elevation: 0.12,
   azimuth: -0.25,
   canvas: 170,
-  presets: { size: 80, keep: () => false, own: [tagPreset("Estrela", "star", "2º ANO B"), tagPreset("Foguete", "rocket", "3º ANO A"), tagPreset("Borboleta", "butterfly", "JARDIM II"), tagPreset("Bola", "ball", "FUTEBOL"), tagPreset("Livro", "book", "5º ANO C"), tagPreset("Coroa", "crown", "MATERNAL"), tagPreset("Controle", "gamepad", "6º ANO"), tagPreset("Só o nome", "", "")] },
+  presets: { size: 80, keep: () => false, own: [tagPreset("Estrela", "star", "2º ANO B"), { key: "emergency", label: "Emergência", objects: ({ text }) => [textAt(FREDOKA, "CONTATO DE EMERGÊNCIA", 0, 10, 5.2), textAt(FREDOKA, text, 0, -1.6, fitText(text, 66, 13)), textAt(FREDOKA, "ENCOSTE O CELULAR", 0, -14, 4.6), textAt(ANTON, "SE ME ENCONTRAR, LIGUE:", 0, VERSO_Y + 6.6, 6), textAt(ANTON, "(11) 90000-0000", 0, VERSO_Y - 3.6, 7.6)] }, tagPreset("Foguete", "rocket", "3º ANO A"), tagPreset("Borboleta", "butterfly", "JARDIM II"), tagPreset("Bola", "ball", "FUTEBOL"), tagPreset("Livro", "book", "5º ANO C"), tagPreset("Coroa", "crown", "MATERNAL"), tagPreset("Controle", "gamepad", "6º ANO"), tagPreset("Só o nome", "", "")] },
   // Os lugares deixam livres o bolso, as janelas, a borracha e o vidro.
   place: { key: "tag", only: (object) => !onVerso(object), at: { backpack: [0.74, 0, 9.4], pencil: [0.56, -0.6, 2.6], bus: [0.72, 0, -1.4], cloud: [0.84, 0, -4], rocket: [0.62, 1.4, 2.8] } },
   defaults: {
-    tag: "soft", size: 1, depth: 3, relief: 1, trim: true, verso: true, ...PATTERN_DEFAULTS,
+    tag: "soft", size: 1, depth: 3, relief: 1, trim: true, verso: true, nfc: false, ...PATTERN_DEFAULTS,
     colorA: "#FFC93C", colorB: "#2B2350", colorC: "#2B2350", colorD: "#FFFFFF", colorE: "#FF6B6B", colorP: "#FFE08A",
   },
   groups: [
@@ -454,6 +458,7 @@ export const schoolTag: StudioModel = {
         choice("tag", "Formato", art(TAGS, (kind) => { const one = tagShape(kind); return subtract(one.plate, one.slot); })),
         { kind: "toggle", key: "trim", label: "Filete em volta" },
         { kind: "toggle", key: "verso", label: "Telefone no verso", hint: "O texto de baixo na mesa do editor. Sai embutido e liso." },
+        { kind: "toggle", key: "nfc", label: "Vão para etiqueta NFC", hint: "Encostou o celular, abre o contato. Recebe a etiqueta redonda de 25 mm, posta durante a impressão." },
       ],
     },
     {
@@ -471,8 +476,10 @@ export const schoolTag: StudioModel = {
     patternGroup(),
   ],
   defaultDesign: (_, text) => ({ format: { kind: "rectangle", size: 80 }, objects: tagText(text, "star", "2º ANO B"), border: noBorder }),
+  rename: renameBeside(55, 19),
   printNotes: ["PETG aguenta melhor o tranco e o sol do que PLA.", "Passe a alça da mochila ou uma cinta de até 18 mm pelo rasgo.", "Troque o telefone do verso antes de imprimir.", NO_SUPPORT],
-  build(design, params): Built {
+  build(wanted, params): Built {
+    const design = snug(wanted, TAG_ROOM[String(params.tag)] ?? 76);
     const { plate, panel, extras, slot } = tagShape(String(params.tag));
     const [s, T, rise] = [num(params, "size"), num(params, "depth"), num(params, "relief")];
     const big = (region: Poly[]) => transform(region, s, 0, 0, 0);
@@ -492,11 +499,16 @@ export const schoolTag: StudioModel = {
     // O verso encolhe para caber no formato, em vez de ser cortado.
     const fit = versoBox ? Math.min(1, ((box.maxX - box.minX) * (params.tag === "pencil" || params.tag === "rocket" ? 0.52 : 0.82)) / (versoBox.maxX - versoBox.minX), ((params.tag === "pencil" || params.tag === "rocket" ? 19 : 32)) / (versoBox.maxY - versoBox.minY)) : 1;
     const verso = mirror(intersect(transform(versoDrawn, fit, 0, -mid[0], mid[1]), mirror(room)));
+    // O disco vai no meio do painel, com parede em volta e teto fino para o celular ler pela frente.
+    const pocket = on(params, "nfc") ? circle(25.6, mid[0] * s, mid[1] * s) : [];
+    const outside = pocket.length ? area(subtract(pocket, offset(big(slotted), -1.2))) > 0.5 : false;
     const slabs = clean([
       { part: "Tag", color: "a", region: big(subtract(offset(slotted, -0.3), verso)), z0: 0, z1: 0.3 },
       { part: "Tag", color: "a", region: big(subtract(slotted, verso)), z0: 0.3, z1: INLAY },
       { part: "Verso", color: "b", region: big(verso), z0: 0, z1: INLAY },
-      { part: "Tag", color: "a", region: big(slotted), z0: INLAY, z1: T },
+      ...(pocket.length
+        ? [{ part: "Tag", color: "a", region: big(slotted), z0: INLAY, z1: T - 1.4 }, { part: "Tag", color: "a", region: subtract(big(slotted), pocket), z0: T - 1.4, z1: T - 0.8 }, { part: "Tag", color: "a", region: big(slotted), z0: T - 0.8, z1: T }] as Slab[]
+        : [{ part: "Tag", color: "a", region: big(slotted), z0: INLAY, z1: T } as Slab]),
       ...extras.map((extra): Slab => ({ part: extra.part, color: extra.color, region: big(subtract(extra.region, [...kept, ...offset(slot, 1)])), z0: T, z1: T + rise * (extra.part === "Zíper" ? 1.5 : 0.8) })),
       { part: "Filete", color: "c", region: big(subtract(trim, offset(kept, 0.6))), z0: T, z1: T + rise * 0.8 },
       { part: "Estampa", color: "p", region: big(print), z0: T, z1: T + num(params, "patternHeight") },
@@ -505,7 +517,8 @@ export const schoolTag: StudioModel = {
     const whole = boundsOf(big(plate))!;
     return {
       objects: [{ name: "Tag", slabs }],
-      warnings: cutWarning(drawn, kept),
+      warnings: [...cutWarning(drawn, kept), ...(outside ? ["A etiqueta NFC não cabe com parede em volta. Aumente a tag ou troque o formato."] : [])],
+      notes: pocket.length ? [`Para a etiqueta NFC, coloque uma pausa no fatiador na altura de ${(T - 0.8).toFixed(1).replace(".", ",")} mm: ponha a etiqueta no vão e continue.`] : [],
       ground: whole.minY,
       flat: clean([
         { part: "Tag", color: "a", region: slotted, z0: 0, z1: 1 },

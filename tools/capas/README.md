@@ -65,3 +65,17 @@ blender -b -P cenas.py -- estante,qr-link
 magick cenas/estante.png -quality 84 ../../apps/web/src/assets/estante.webp
 magick cenas/qr-link.png -trim +repage -quality 84 ../../apps/web/src/assets/recortes/qr-link.webp
 ```
+
+`escola` e `turma` (catálogo de volta às aulas) usam as peças como saem dos kits. A variável `KIT` diz o kit, o
+estilo, o nome, a turma e, se quiser, as três cores:
+
+```bash
+P="volta-as-aulas;party;Marina;2º ano B"
+KIT="$P;#FFC93C;#2B2350;#FF7D5C" node exportar.cjs 0 1 tag-de-mochila-com-nome,regua-com-nome
+KIT="$P;#6B49D6;#FFFFFF;#FFC93C" node exportar.cjs 0 1 porta-canetas,identificador-de-garrafinha
+KIT="$P;#FF7D5C;#FFFFFF;#FFC93C" node exportar.cjs 0 1 estojo-com-nome,ponteira-de-lapis-com-nome
+KIT="volta-as-aulas;party;ABC;;#6B49D6;#FFFFFF;#FF7D5C" node exportar.cjs 0 1 letras-e-numeros-de-tracar
+for n in Ana Bento Helena Theo Lívia Davi; do
+  AS="turma-$n-" KIT="turma;rocket;$n;2º ano B" node exportar.cjs 0 1 tag-de-mochila-com-nome,ponteira-de-lapis-com-nome
+done
+```

@@ -33,12 +33,12 @@ const plain = (text: string) =>
 
 const HEADER = /^(nomes?|names?|alun[oa]s?|convidad[oa]s?|pessoas?|criancas?|jogador(es)?)( completos?)?$/;
 
-export function readNames(text: string, colors: { name: string; hex: string }[], teams: string[]): NameList {
+export function readNames(text: string, colors: { name: string; hex: string }[], teams: string[], limit = MAX_PIECES): NameList {
   const colorOf = (cell: string) => (/^#[0-9a-f]{6}$/i.test(cell) ? cell.toUpperCase() : colors.find((color) => plain(color.name) === plain(cell))?.hex.toUpperCase());
   const teamOf = (cell: string) => teams.find((team) => plain(team) === plain(cell));
   const list: NameList = { rows: [], total: 0, ignored: [], cut: 0 };
   const add = (row: NameRow) => {
-    if (list.total + row.count > MAX_PIECES) list.cut++;
+    if (list.total + row.count > limit) list.cut++;
     else {
       list.rows.push(row);
       list.total += row.count;

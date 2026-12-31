@@ -1,7 +1,7 @@
 # blender -b -P cenas.py -- [cenas, por vírgula] [res%] [amostras]
 # Imagens das telas Oficina, Estante e Créditos, em cenas/. Cenas: estante, vetor, caderno, caderno-(grid|dots|lines|blank),
-# qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica),
-# logo-3d, foto-que-acende, gaveta, raio-x, cortar, pintar, separar-cores, quanto-cobrar, quanto-resta, etiqueta. A da estante usa as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
+# escola, turma, qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica),
+# logo-3d, foto-que-acende, gaveta, raio-x, cortar, pintar, separar-cores, quanto-cobrar, quanto-resta, etiqueta. A da estante e a escola usam as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
 import sys,os,math,random,subprocess
 D=os.path.dirname(os.path.abspath(__file__));arg=sys.argv[sys.argv.index("--")+1:]
 SCENES=arg[0].split(",");PCT=int(arg[1]) if len(arg)>1 else 100;SPP=int(arg[2]) if len(arg)>2 else 128
@@ -78,6 +78,46 @@ def estante():
     area((1,-8,5),(3.4,0,2.2),3,620,(1,.96,.93))
     tg=Vector((1.75,0,2.16));look(tg,0,.045,15);cam.data.lens=36/(12.6/15)
     S.view_settings.exposure=-.1;cam.data.dof.use_dof=True;cam.data.dof.focus_distance=14.9;cam.data.dof.aperture_fstop=.5;save("estante")
+# ---- Volta às aulas ----
+def escola():
+    """Mesa de estudo com o kit montado. O lado esquerdo fica na sombra: é onde entra o texto da tela."""
+    reset(2560,1040,False);wt.nodes["Background"].inputs[0].default_value=(.3,.24,.5,1);wt.nodes["Background"].inputs[1].default_value=.2
+    plane(60,Matrix.Translation((0,2.3,0))@Matrix.Rotation(math.radians(90),4,"X"),plaster("#3a3348"))
+    box((40,5.4,.2),Matrix.Translation((0,-.4,-.1)),wood("walnut_veneer",.4,(.85,.9)),.03)
+    F=Matrix.Rotation(math.radians(-90),4,"X")
+    def at(x,y,z=0,turn=0,k=1):return Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(turn),4,"Z")@Matrix.Scale(k/100,4)
+    def book(x,y,z,w,l,t,turn,cover):
+        M=Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(turn),4,"Z");c=paper(cover,.5)
+        for q in(.012,t-.012):box((w,l,.024),M@Matrix.Translation((0,0,q)),c,.01)
+        box((.024,l,t),M@Matrix.Translation((-w/2+.012,0,t/2)),c,.01);box((w-.05,l-.05,t-.05),M@Matrix.Translation((.01,0,t/2)),paper("#f3ecdc"),.004);return M
+    # Fundo: letras de traçar encostadas nos livros, copo de lápis e garrafinha.
+    z=0
+    for w,l,t,turn,c in((2.5,1.5,.2,3,"#3b2d73"),(2.3,1.4,.16,-2,"#e9a83a"),(2.1,1.3,.18,2,"#d86f55")):book(2.55,1.15,z,w,l,t,turn,c);z+=t
+    model("kit-letras-e-numeros-de-tracar",Matrix.Translation((2.5,.95,z))@Matrix.Rotation(math.radians(-14),4,"X")@Matrix.Scale(.0128,4))
+    model("kit-porta-canetas",at(.95,.78,0,2,1.05))
+    # Lápis no copo, com a ponteira para cima.
+    for x,y,tilt,lean,spin in((.78,.86,-9,4,14),(1.0,.98,3,-3,-10),(1.16,.8,12,5,8)):
+        model("kit-ponteira-de-lapis-com-nome",Matrix.Translation((x,y,.92))@Matrix.Rotation(math.radians(tilt),4,"Y")@Matrix.Rotation(math.radians(lean),4,"X")@Matrix.Rotation(math.radians(spin),4,"Z")@Matrix.Rotation(math.radians(90),4,"Y")@Matrix.Scale(.0105,4)@Matrix.Translation((0,0,-8)))
+    model("kit-identificador-de-garrafinha",at(4.32,.8,0,-8,1.12))
+    model("carimbo-da-professora",at(5.3,.2,0,-16,1.15),{"#ffc93c":"#f2b632","#ff6b6b":"#ff7d5c","#f0ddbb":"#fff4e4"})
+    # Frente: caderno com a régua e o separador, a tag e o estojo.
+    M=book(1.5,-.86,0,2.1,1.62,.13,-8,"#3b2d73")
+    model("kit-regua-com-nome",Matrix.Translation((1.5,-1.3,.131))@Matrix.Rotation(math.radians(-5),4,"Z")@F@Matrix.Scale(.0108,4)@Matrix.Translation((0,0,-18)))
+    model("kit-tag-de-mochila-com-nome",Matrix.Translation((1.6,-.56,.131))@Matrix.Rotation(math.radians(-13),4,"Z")@F@Matrix.Scale(.0142,4)@Matrix.Translation((0,0,-27)))
+    model("kit-estojo-com-nome",at(3.8,-.86,0,-13,1.06))
+    # Luz de janela pela direita e o contorno roxo da casa.
+    area((7.2,-3.4,5),(2.8,.1,.4),1.8,760,(1,.92,.82));area((-.6,-5,3.6),(2.6,0,.5),3,110,(.9,.88,1));area((4.8,2,3.2),(3,0,.6),1.6,90,(.6,.42,1));area((2.6,1.9,3.3),(2.6,2.3,1.4),1.4,42,(.66,.52,1))
+    tg=Vector((1.72,-.02,.5));look(tg,0,.38,15);cam.data.lens=36/(8.7/15)
+    S.view_settings.exposure=-.05;cam.data.dof.use_dof=True;cam.data.dof.focus_distance=15.3;cam.data.dof.aperture_fstop=.4;save("escola")
+def turma():
+    """As peças da turma arrumadas para entregar: um conjunto para cada nome."""
+    reset(1600,1160,True);F=Matrix.Rotation(math.radians(-90),4,"X")
+    def lay(slug,x,y,turn,k,z=0):model(slug,Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(turn),4,"Z")@F@Matrix.Scale(k/100,4))
+    for i,n in enumerate(("Ana","Bento","Helena","Theo","Lívia","Davi")):
+        c,r=i%3,i//3;x,y=(c-1)*1.12,.62-r*1.42;t=(-5,3,-2,4,-3,5)[i]
+        lay(f"turma-{n}-tag-de-mochila-com-nome",x,y,t,1.18);lay(f"turma-{n}-ponteira-de-lapis-com-nome",x+.02,y-.62,-t*.8,.64,.02)
+    tg=Vector((0,-.35,0));look(tg,math.radians(-7),math.radians(64),9);frame(.97)
+    lamps(tg,math.radians(-7),2.1,.45);area(tg+Vector((-1,-3.5,4.5)),tg,2.5,150,(1,.97,.93));save("turma")
 # ---- Vetor ----
 BG,SUN,FAR,NEAR,SNOW="#5a37d8","#ffb547","#a88bff","#2a1f52","#ffffff"
 top=lambda x,p:max(y0+(y1-y0)*(x-x0)/(x1-x0) if x0<=x<=x1 else -9 for(x0,y0),(x1,y1) in zip(p,p[1:]))
@@ -334,6 +374,8 @@ os.makedirs(D+"/cenas",exist_ok=True)
 for s in SCENES:
     if s in OFICINA:reset(1200,900,True);OFICINA[s]()
     elif s in("estante","vetor"):globals()[s]()
+    elif s=="escola":escola()
+    elif s=="turma":turma()
     elif s=="caderno":cadernos()
     elif s.startswith("caderno-"):caderno(s[8:])
     elif s.startswith("qr-"):qr(s[3:])

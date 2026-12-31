@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { usePrice } from "../../studio/account";
-import { Grid, Premiere, searchable, Section, SideIndex, spanOf, Tile, type IndexLine } from "../../studio/gallery";
+import { Premiere, searchable, Section, SideIndex, type IndexLine } from "../../studio/gallery";
 import { Cutout, pieceCount, pieces, useOpen } from "../../studio/pack-piece";
 import { READY, READY_GROUPS, type ReadyGroup, type ReadyPack } from "../../studio/ready";
 import type { Turntable } from "../../studio/turntable";
 import { Masthead } from "./Masthead";
+import { PackCard, Packs } from "./PackCard";
 
 /** O que a busca olha em cada coleção. */
 const TEXTS = new Map(READY.map((pack) => [pack, searchable([pack.name, pack.description, ...pack.groups.map((key) => READY_GROUPS[key]), ...pack.pieces.map((piece) => piece.title)].join(" "))]));
@@ -17,33 +18,6 @@ const [FIRST, ...FEATURED] = pick("podio-de-medalhas", "trio-de-vasos", "torre-d
 /** Conjuntos compridos, que ficam melhor num card de dois lugares. */
 const LONG = new Set(pick("varal-feliz-aniversario", "varal-boas-festas", "damas", "jogo-da-velha", "safari-e-dinossauros", "caixinhas-de-presente", "chaveiros-de-profissao", "numeros-de-mesa", "avisos-de-macaneta", "marcadores-de-leitura", "cantinho-do-cafe"));
 const longFirst = (packs: ReadyPack[]) => [...packs.filter((pack) => LONG.has(pack)), ...packs.filter((pack) => !LONG.has(pack))];
-
-function PackCard({ pack, index, className }: { pack: ReadyPack; index: number; className?: string }) {
-  const price = usePrice(`pronto/${pack.slug}`);
-  const open = useOpen();
-  return (
-    <Tile
-      to={`/colecoes/${pack.slug}`}
-      title={pack.name}
-      sub={`${pieces(pack)}${price}`}
-      hint={pack.description}
-      index={index}
-      className={className}
-      show={(table, host) => table.showPack(host, pack)}
-      onClick={(event) => open(event as React.MouseEvent<HTMLAnchorElement>, pack, event.currentTarget.querySelector("img"))}
-    >
-      <Cutout pack={pack} />
-    </Tile>
-  );
-}
-
-const Packs = ({ packs }: { packs: ReadyPack[] }) => (
-  <Grid className="mosaic">
-    {packs.map((pack, index) => (
-      <PackCard key={pack.slug} pack={pack} index={index} className={spanOf(index, packs.length)} />
-    ))}
-  </Grid>
-);
 
 const showFirst = (table: Turntable, host: HTMLElement) => table.showPack(host, FIRST, true);
 

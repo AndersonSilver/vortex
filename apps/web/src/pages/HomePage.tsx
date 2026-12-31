@@ -6,6 +6,7 @@ import { ProductCard } from "../components/ProductCard";
 import { usePersonalizedProducts } from "../hooks/usePersonalization";
 import { useProductCategories } from "../hooks/useProductCategories";
 import { useProducts } from "../hooks/useProducts";
+import deskPicture from "../assets/escola.webp";
 import { coverOf, cutoutOf } from "../studio/catalog";
 import { calm, useSeen } from "../studio/motion";
 import { TOOL_GROUPS, TOOLS } from "../studio/workshop/list";
@@ -148,6 +149,20 @@ function Models() {
       <Drift items={rows[0]} />
       <Drift items={rows[1]} back />
     </section>
+  );
+}
+
+/** A chamada da época. */
+function Season() {
+  return (
+    <Link to="/volta-as-aulas" className="hm-season">
+      <img src={deskPicture} alt="" loading="lazy" decoding="async" />
+      <div>
+        <h2>Volta às aulas</h2>
+        <p>O material de um aluno, ou da turma inteira, com o nome de cada um.</p>
+        <span className="key">Abrir o catálogo</span>
+      </div>
+    </Link>
   );
 }
 
@@ -301,6 +316,7 @@ export default function HomePage() {
     <>
       <Opening />
       <Models />
+      <Season />
       <How />
       <section className="hm-packs">
         <header className="hm-head">

@@ -499,6 +499,13 @@ export const PREVIEW_TEMPLATES = [
   "neon_sign",
   "articulated_doll",
   "controller_wall",
+  "pencil_topper",
+  "name_ruler",
+  "bottle_tag",
+  "subject_clip",
+  "teacher_stamp",
+  "pencil_case",
+  "trace_letters",
 ] as const;
 export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
 
@@ -723,6 +730,13 @@ export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
   neon_sign: "Letreiro neon de LED",
   articulated_doll: "Robô articulado com nome",
   controller_wall: "Suporte de parede para controles",
+  pencil_topper: "Ponteira de lápis",
+  name_ruler: "Régua com nome",
+  bottle_tag: "Identificador de garrafinha",
+  subject_clip: "Separador de matéria",
+  teacher_stamp: "Carimbo da professora",
+  pencil_case: "Estojo com nome",
+  trace_letters: "Letras e números de traçar",
 };
 
 

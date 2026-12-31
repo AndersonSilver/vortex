@@ -6,7 +6,7 @@ import { useCartCount } from "../hooks/useCart";
 import { Logo } from "./Logo";
 
 /** Início e telas do estúdio: ele põe o próprio menu no meio da barra (`StudioShell`). */
-const STUDIO = /^\/($|personalizados|colecoes|oficina|estante|creditos)(\/|$)/;
+const STUDIO = /^\/($|personalizados|colecoes|oficina|estante|creditos|volta-as-aulas)(\/|$)/;
 
 export function Navbar() {
   const navigate = useNavigate();

@@ -1864,6 +1864,47 @@ span.st-import-swatch {
   color: var(--text);
   font-size: 1rem;
 }
+.st-kit-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0 0.7rem;
+}
+.st-class {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+.st-class .st-names > span {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+.st-class .st-names output {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.st-class-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  max-height: 148px;
+  overflow-y: auto;
+}
+.st-class-names button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg2);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.st-class-names button:hover,
+.st-class-names button[aria-pressed="true"] {
+  border-color: var(--purple-light);
+  color: var(--text);
+}
 .st-kit-looks {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
