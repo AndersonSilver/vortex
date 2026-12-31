@@ -41,7 +41,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
       {
         path: "gaveta",
         name: "Organizador de gaveta",
-        about: "A gaveta medida vira caixinhas que se encaixam.",
+        about: "Caixinhas que se encaixam na sua gaveta.",
         gives: ".3mf",
         art: "gaveta",
         icon: ["M3 5h26v22H3z", "M12 5v22M12 14h17M20 14v13", "M3 18h9"],
@@ -71,7 +71,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
       {
         path: "cortar",
         name: "Cortar peça grande",
-        about: "Divide o que não cabe na mesa, com pino de encaixe.",
+        about: "Divide o que não cabe, com pino de encaixe.",
         gives: ".3mf",
         art: "cortar",
         icon: ["M3 8h9v16H3zM20 8h9v16h-9z", "M16 3v5M16 11.5v3M16 18v3M16 24.5V29", "M12 16h2M18 16h2"],

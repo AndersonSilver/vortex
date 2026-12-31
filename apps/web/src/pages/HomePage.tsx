@@ -8,48 +8,13 @@ import { useProductCategories } from "../hooks/useProductCategories";
 import { useProducts } from "../hooks/useProducts";
 import { coverOf, cutoutOf } from "../studio/catalog";
 import { calm, useSeen } from "../studio/motion";
+import { TOOL_GROUPS, TOOLS } from "../studio/workshop/list";
 import { KINDS } from "./home/kinds";
 import "./home/home.css";
 
 // O 3D pesa: o texto da abertura aparece antes dele.
 const NameStage = lazy(() => import("./home/NameStage"));
 const Packs = lazy(() => import("./home/Packs"));
-
-/** Uma ferramenta por card: o ícone, o que ela entrega e a peça dela. `pathLength` deixa o traço se desenhar. */
-const TOOLS = [
-  {
-    to: "/oficina/svg",
-    name: "Imagem vira vetor",
-    about: "PNG ou foto entra, SVG limpo sai.",
-    gives: "SVG",
-    art: "vetor",
-    icon: ["M4 25C4 12 12 7 16 7s12 5 12 18", "M4 7h9M19 7h9", "M13 4h6v6h-6zM1 25h6v6H1zM25 25h6v6h-6z"],
-  },
-  {
-    to: "/oficina/qr-code",
-    name: "QR code na hora",
-    about: "Link, Pix, Wi-Fi ou WhatsApp.",
-    gives: "PNG, SVG ou 3D",
-    art: "qr-link",
-    icon: ["M3 3h10v10H3zM19 3h10v10H19zM3 19h10v10H3z", "M7.5 8h1M23.5 8h1M7.5 24h1", "M19 19h4v4M29 19v4M19 29v-3M24 29h5v-2"],
-  },
-  {
-    to: "/oficina/caderno",
-    name: "Folhas de caderno",
-    about: "Miolo no tamanho certo da capa.",
-    gives: "PDF",
-    art: "caderno",
-    icon: ["M8 3h18a2 2 0 0 1 2 2v22a2 2 0 0 1-2 2H8z", "M4 8h7M4 16h7M4 24h7", "M15 11h8M15 16h8M15 21h5"],
-  },
-  {
-    to: "/oficina/testes",
-    name: "Peças de teste",
-    about: "Para acertar a impressora antes da peça boa.",
-    gives: ".3mf",
-    art: "testes",
-    icon: ["M16 3l11 6.2v12.6L16 28 5 21.8V9.2z", "M5 9.2l11 6.300 11-6.300M16 15.5V28", "M8.5 15v2M8.5 19.5v2M12 17v2"],
-  },
-];
 
 const STEPS = [
   { name: "Escolha", about: "Um modelo do estúdio ou uma coleção já pronta." },
@@ -228,20 +193,34 @@ function How() {
   );
 }
 
+/** Uma ferramenta por card: o ícone, o que ela entrega e a peça dela. `pathLength` deixa o traço se desenhar. */
 function Tools() {
   const ref = useSeen<HTMLUListElement>();
+  const [open, setOpen] = useState<number | null>(null);
+  const group = TOOL_GROUPS[open ?? 0];
   return (
     <section className="hm-tools">
       <header className="hm-head">
         <h2>Oficina, grátis e sem conta</h2>
         <Link to="/oficina" className="key-line">
-          Abrir a Oficina
+          Ver as {TOOLS.length} ferramentas
         </Link>
       </header>
-      <ul ref={ref}>
-        {TOOLS.map(({ to, name, about, gives, art, icon }, index) => (
-          <li key={to} style={{ "--i": index } as CSSProperties}>
-            <Link to={to}>
+      <div className="hm-tabs">
+        <div className="field-groups" role="group" aria-label="Tipo de ferramenta">
+          {TOOL_GROUPS.map(({ name }, index) => (
+            <button key={name} type="button" aria-pressed={group.name === name} onClick={() => setOpen(index)}>
+              {name}
+              {group.name === name && <i />}
+            </button>
+          ))}
+        </div>
+        <p>{group.lead}</p>
+      </div>
+      <ul ref={ref} data-swap={open === null ? undefined : ""}>
+        {group.tools.map(({ path, name, about, gives, art, icon }, index) => (
+          <li key={path} style={{ "--i": index } as CSSProperties}>
+            <Link to={`/oficina/${path}`}>
               <svg viewBox="0 0 32 32" aria-hidden="true">
                 {icon.map((d) => (
                   <path key={d} d={d} pathLength={1} />

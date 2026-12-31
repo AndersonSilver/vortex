@@ -67,8 +67,12 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   ficar em pé: arraste na mesa ou use o ajuste em milímetros. A bancada avisa quando a letra
   grande encosta pouco na mesa ou tende a tombar.
 - `/colecoes` e `/colecoes/<slug>`: conjuntos prontos (`studio/ready.ts`), baixados de uma vez.
-- `/oficina`: ferramentas grátis, sem conta: imagem para SVG, QR code, folhas de caderno em PDF e
-  arquivos de teste da impressora.
+- `/oficina`: 12 ferramentas grátis, sem conta, em três grupos (a lista fica em
+  `studio/workshop/list.ts`): imagem para SVG, QR code, logo em peça 3D, foto que acende, folhas de
+  caderno em PDF, organizador de gaveta (Gridfinity), raio-x do arquivo (.3mf ou STL), cortar peça
+  grande com pinos, arquivos de teste da impressora, quanto cobrar, quanto resta no rolo e etiqueta
+  de rolo. Peso e tempo são estimativas (`studio/workshop/estimate.ts` e `thin.ts`); as taxas de
+  venda são digitadas pela pessoa.
 - `/estante`: o que a conta já baixou. Guarda o desenho, não o arquivo, que é gerado de novo.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 

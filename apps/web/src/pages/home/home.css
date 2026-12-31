@@ -259,6 +259,28 @@
 .hm-tools {
   padding: 3rem 0 9rem;
 }
+.hm-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 2rem;
+  padding: 0 var(--edge) clamp(1rem, 1.3vw, 1.8rem);
+}
+.hm-tabs .field-groups {
+  margin: 0 0 0 -0.85rem;
+  padding: 0;
+}
+.hm-tabs .field-groups i {
+  view-transition-name: none;
+}
+.hm-tabs button {
+  font-size: clamp(0.95rem, 0.3vw + 0.68rem, 1.15rem);
+}
+.hm-tabs p {
+  color: var(--s);
+  font-size: clamp(0.92rem, 0.3vw + 0.66rem, 1.1rem);
+}
 .hm-tools ul {
   display: flex;
   gap: clamp(0.8rem, 1.1vw, 1.75rem);
@@ -334,7 +356,7 @@
 }
 .hm-tools strong {
   grid-column: 1 / -1;
-  font: 300 clamp(1.15rem, 1.5vw, 2.35rem) / 1.2 var(--face);
+  font: 300 clamp(1.1rem, 1.36vw, 2.2rem) / 1.2 var(--face);
   letter-spacing: -0.05em;
   white-space: nowrap;
 }
@@ -471,12 +493,18 @@
     opacity: 0;
     transform: translateY(34px);
   }
+  .hm-tools ul[data-swap] li {
+    animation: arrive 0.6s calc(var(--i) * 0.06s) var(--ease) backwards;
+  }
   .hm-tools ul.seen path {
     animation: draw 1.2s calc(var(--i) * 0.09s + 0.25s) var(--ease) backwards;
   }
   .hm-tools ul.seen a:is(:hover, :focus-visible) path {
     animation: redraw 0.9s var(--ease);
   }
+}
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(22px); }
 }
 @keyframes draw {
   from { stroke-dashoffset: 1; }
