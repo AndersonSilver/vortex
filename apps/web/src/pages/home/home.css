@@ -8,34 +8,11 @@
   min-height: clamp(560px, calc(100dvh - 64px), 1500px);
   overflow: hidden;
 }
-/* O ateliê cobre a luz do cursor da tela, então tem a dele. O recorte segura essa luz aqui dentro. */
-.hm-set {
-  position: absolute;
-  inset: 0;
-  clip-path: inset(0);
-  pointer-events: none;
-  background: #0d0720;
-}
-.hm-set img {
-  position: absolute;
-  inset: -14px -26px;
-  width: calc(100% + 52px);
-  height: calc(100% + 28px);
-  object-fit: cover;
-  object-position: 71% 100%;
-  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.hm-set .sh-plate {
-  z-index: 1;
-}
-/* Escurece o lado do texto e termina na cor da página. */
-.hm-set::after {
+.hm-open::before {
   content: "";
   position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(transparent 80%, var(--bg)),
-    linear-gradient(90deg, rgba(11, 6, 28, 0.82) 8%, rgba(11, 6, 28, 0.6) 36%, transparent 62%);
+  inset: 4% 0 14% 38%;
+  background: radial-gradient(closest-side, rgba(150, 132, 200, 0.3), rgba(120, 100, 180, 0.09) 55%, transparent);
 }
 .hm-stage {
   position: absolute;
@@ -46,9 +23,6 @@
   display: block;
   width: 100%;
   height: 100%;
-  /* A sombra da peça passa do quadro: some aos poucos, para não riscar o fundo. */
-  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(#000 98.5%, transparent);
-  mask-composite: intersect;
 }
 .hm-open h1 {
   position: relative;
@@ -57,7 +31,6 @@
   padding: 0 0 4vh var(--edge);
   font: 300 clamp(2.1rem, 4.1vw, 7rem) / 1.14 var(--face);
   letter-spacing: -0.055em;
-  filter: drop-shadow(0 0 1.2rem rgba(11, 6, 28, 0.7));
   pointer-events: none;
 }
 .hm-open h1 span,
@@ -102,7 +75,7 @@
   padding: 0.8rem 0.9rem;
   border: none;
   background: none;
-  color: #cfc8e2;
+  color: var(--s);
   font: 500 clamp(0.92rem, 0.4vw + 0.6rem, 1.15rem) "Inter", sans-serif;
   white-space: nowrap;
   cursor: pointer;
@@ -477,9 +450,6 @@
   .hm-stage {
     bottom: 16.5rem;
   }
-  .hm-set {
-    bottom: 9rem;
-  }
 }
 @media (max-width: 760px) {
   .hm-open {
@@ -510,13 +480,8 @@
   .hm-stage {
     inset: 7rem 0 19rem;
   }
-  .hm-set {
-    bottom: 12rem;
-  }
-  .hm-set::after {
-    background:
-      linear-gradient(transparent 78%, var(--bg)),
-      linear-gradient(rgba(11, 6, 28, 0.8), transparent 45%);
+  .hm-open::before {
+    inset: 14% -20% 40%;
   }
   .hm-models {
     padding: 5rem 0;
