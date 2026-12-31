@@ -5,7 +5,7 @@ import { homePathFor } from "../state/auth-store";
 const KEY = "vortex-voltar";
 
 /** Só caminho deste site: um link de login não pode mandar a pessoa para outro lugar. */
-const safe = (path: string | null): string | null => (path && /^\/(?![/\\])[\w\-./]*$/.test(path) ? path : null);
+const safe = (path: string | null): string | null => (path && /^\/(?![/\\])[\w\-./]*(\?[\w\-.=&%]*)?$/.test(path) ? path : null);
 
 export const loginPath = (from: string) => `/entrar?voltar=${encodeURIComponent(from)}`;
 

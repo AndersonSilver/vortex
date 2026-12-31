@@ -1,12 +1,14 @@
 import { useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PREVIEW_TEMPLATE_LABELS, type PersonalizationFontDTO, type PersonalizedProductDTO } from "@vortex/shared";
+import { Waiting } from "../components/PageGuard";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../hooks/usePersonalization";
-import { coverOf, FAMILIES, GROUPS, isGroup, newestFirst, pieceOf, recentDownloads, TEMPLATE_GROUPS, type Group } from "../studio/catalog";
+import { catalogOf, coverOf, FAMILIES, GROUPS, isGroup, pieceOf, recentDownloads, TEMPLATE_GROUPS, type Group } from "../studio/catalog";
 import { Grid, Picture, Premiere, searchable, SideIndex, Tile, type IndexLine } from "../studio/gallery";
 import { KITS, type Kit } from "../studio/kit-list";
 import { ModelArt, ModelCard } from "../studio/ModelCard";
 import type { Turntable } from "../studio/turntable";
+import { SearchBox } from "../studio/SearchBox";
 import { Masthead } from "./studio/Masthead";
 
 type Product = PersonalizedProductDTO;
@@ -65,10 +67,9 @@ function GroupLinks({ family, view, sizes }: { family: Family; view: string | nu
  */
 export default function PersonalizedShowcasePage() {
   const { data: listed, isLoading, isError } = usePersonalizedProducts();
-  // Produto de um modelo que esta versão do site ainda não conhece fica de fora, em vez de derrubar a página.
-  const products = useMemo(() => newestFirst((listed ?? []).filter((product) => product.previewTemplate in TEMPLATE_GROUPS)), [listed]);
+  const products = useMemo(() => catalogOf(listed), [listed]);
   const { data: fonts = [] } = usePersonalizationFonts();
-  const [query, setQuery] = useSearchParams();
+  const [query] = useSearchParams();
   const asked = query.get("ver");
   const search = query.get("busca") ?? "";
   const term = searchable(search.trim());
@@ -111,31 +112,13 @@ export default function PersonalizedShowcasePage() {
     <div className="ct">
       <SideIndex label="Seções" lines={lines} />
       <div className="ct-main">
-        <Masthead key={title} title={title} lead={lead}>
+        <Masthead title={title} lead={lead}>
           {view !== "kits" && (
-            <input
-              className="mast-search"
-              type="search"
-              value={search}
-              placeholder={pool.length ? `Buscar em ${count(pool.length)}` : "Buscar modelo"}
-              aria-label="Buscar modelo"
-              onChange={(event) => {
-                const { value } = event.target;
-                setQuery(
-                  (current) => {
-                    const next = new URLSearchParams(current);
-                    if (value) next.set("busca", value);
-                    else next.delete("busca");
-                    return next;
-                  },
-                  { replace: true },
-                );
-              }}
-            />
+            <SearchBox label="Buscar modelo" placeholder={pool.length ? `Buscar em ${count(pool.length)}` : "Buscar modelo"} />
           )}
         </Masthead>
         {isLoading ? (
-          <p className="pz-empty">Carregando modelos...</p>
+          <Waiting>Carregando modelos...</Waiting>
         ) : isError ? (
           <p className="pz-empty">Não foi possível carregar os modelos. Confira se a API está no ar.</p>
         ) : products.length === 0 ? (

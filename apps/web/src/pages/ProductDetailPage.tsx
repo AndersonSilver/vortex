@@ -189,15 +189,17 @@ export function ProductDetailPage() {
           <div className="detail-info">
             <div className="product-cat">{categoryLabel(product.category)}</div>
             <h1>{product.name}</h1>
-            <div className="detail-rating">
-              <span className="stars">
-                {"★".repeat(Math.floor(product.rating))}
-                {"☆".repeat(5 - Math.floor(product.rating))}
-              </span>
-              <span>
-                {product.rating} ({product.reviewsCount} avaliações)
-              </span>
-            </div>
+            {product.reviewsCount > 0 && (
+              <div className="detail-rating">
+                <span className="stars">
+                  {"★".repeat(Math.floor(product.rating))}
+                  {"☆".repeat(5 - Math.floor(product.rating))}
+                </span>
+                <span>
+                  {product.rating} ({product.reviewsCount === 1 ? "1 avaliação" : `${product.reviewsCount} avaliações`})
+                </span>
+              </div>
+            )}
             <div className="detail-price">
               {brl(product.price)} {product.oldPrice && <span>{brl(product.oldPrice)}</span>}
             </div>

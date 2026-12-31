@@ -25,13 +25,8 @@
   height: 100%;
 }
 .hm-open h1 {
-  position: relative;
-  align-self: center;
-  max-width: 46%;
-  padding: 0 0 4vh var(--edge);
   font: 300 clamp(2.1rem, 4.1vw, 7rem) / 1.14 var(--face);
   letter-spacing: -0.055em;
-  pointer-events: none;
 }
 .hm-open h1 span,
 .hm-open h1 b {
@@ -630,30 +625,28 @@
   .hm-open {
     grid-template-rows: auto 1fr auto;
   }
-  .hm-open h1 {
-    grid-row: 1;
-    max-width: none;
-    padding: 1.6rem var(--edge) 0;
-  }
   .hm-desk {
     grid-row: 3;
     grid-template-columns: minmax(0, 1fr);
   }
   .hm-kinds {
     grid-row: auto;
-    margin: 0 -0.45rem;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin: 0 -0.15rem;
   }
   .hm-kinds button {
-    padding-inline: 0.45rem;
-    font-size: 0.88rem;
+    padding-inline: 0.15rem;
+    font-size: clamp(0.76rem, 3.5vw, 0.95rem);
   }
   .hm-kinds button::after {
-    inset-inline: 0.45rem;
+    inset-inline: 0.15rem;
+  }
+  .hm-open h1 {
+    font-size: clamp(1.7rem, 8.4vw, 2.6rem);
   }
   .hm-stage {
-    inset: 7rem 0 19rem;
+    inset: 10.4rem 0 19rem;
   }
   .hm-open::before {
     inset: 14% -20% 40%;

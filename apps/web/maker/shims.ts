@@ -9,8 +9,8 @@ import type { Task } from "../src/studio/sculptor";
 
 /** Marca a thread que só esculpe. */
 export const CARVER = "carver";
-/** Quantas esculpem ao mesmo tempo. Uma CPU fica livre para a API. */
-const CARVERS = Math.min(4, Math.max(1, availableParallelism() - 1));
+/** Quantas esculpem ao mesmo tempo. Com duas CPUs usam as duas: elas cedem a vez para a API (worker.ts). */
+const CARVERS = Math.min(4, Math.max(2, availableParallelism() - 1));
 
 /** O `Worker` do navegador, com as threads do Node. Todas rodam este mesmo módulo. */
 class BrowserWorker {
@@ -29,5 +29,5 @@ class BrowserWorker {
   }
 }
 
-const world = { Worker: BrowserWorker, DOMParser, navigator: { hardwareConcurrency: CARVERS + 1 } };
+const world = { Worker: BrowserWorker, DOMParser, /* O `sculptor.ts` deixa duas de folga. */ navigator: { hardwareConcurrency: CARVERS + 2 } };
 for (const [name, value] of Object.entries(world)) Object.defineProperty(globalThis, name, { value, configurable: true });

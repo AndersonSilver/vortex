@@ -37,7 +37,7 @@ export function ToolFrame({ title, lead, className = "", children }: { title: st
     <div className="ct ct-tools">
       <WorkshopIndex />
       <div className={`ct-main ${className}`}>
-        <Masthead key={title} title={title} lead={lead} />
+        <Masthead title={title} lead={lead} />
         {children}
       </div>
     </div>

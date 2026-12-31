@@ -4,6 +4,10 @@ import { env } from "./config/env";
 import { AppDataSource } from "./config/data-source";
 import { installDataScope } from "./config/data-scope";
 import { ensureBucketExists } from "./config/storage";
+import { prepareModels } from "./modules/studio/studio.service";
+
+/** Primeiro o site atende quem estava esperando ele voltar. */
+const PREPARE_AFTER_MS = 20_000;
 
 async function main() {
   await AppDataSource.initialize();
@@ -25,6 +29,11 @@ async function main() {
   app.listen(env.apiPort, () => {
     console.log(`[api] Servidor rodando em http://localhost:${env.apiPort}`);
   });
+
+  // Esculpir ocupa a máquina: no computador de quem desenvolve, só com pedido.
+  if (process.env.NODE_ENV === "production" || process.env.STUDIO_PREPARE) {
+    setTimeout(() => prepareModels().catch((error: Error) => console.error("[estúdio] Preparo dos modelos parou:", error.message)), PREPARE_AFTER_MS).unref();
+  }
 }
 
 main().catch((error) => {

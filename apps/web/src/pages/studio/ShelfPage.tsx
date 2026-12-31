@@ -2,13 +2,14 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { PersonalizedProductDetailDTO, StudioAccountDTO, StudioDownloadDTO } from "@vortex/shared";
 import shelfPicture from "../../assets/estante.webp";
+import { Waiting } from "../../components/PageGuard";
 import { useToast } from "../../components/Toast";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../../hooks/usePersonalization";
 import { api, extractErrorMessage } from "../../lib/api-client";
 import { loginPath } from "../../lib/return-to";
 import { useAuthStore } from "../../state/auth-store";
 import { downloadAgain, plainCredits, recipeOf, useDeleteDownload, useDownloads, useStudioAccount, type ShelfKind } from "../../studio/account";
-import { cutoutOf, newestFirst, recentDownloads, TEMPLATE_GROUPS } from "../../studio/catalog";
+import { catalogOf, cutoutOf, recentDownloads } from "../../studio/catalog";
 import { Grid, Picture, Section, SideIndex, Tile, type IndexLine } from "../../studio/gallery";
 import { useMaterial } from "../../studio/MaterialSelect";
 import { ModelCard } from "../../studio/ModelCard";
@@ -17,6 +18,7 @@ import { StudioDialog } from "../../studio/parts";
 import type { Project } from "../../studio/produce";
 import { projectOf } from "../../studio/recipe";
 import { Refusal } from "../../studio/refusal";
+import { SearchBox } from "../../studio/SearchBox";
 import { Masthead } from "./Masthead";
 import "../../studio/studio.css";
 
@@ -153,7 +155,7 @@ function Balance({ account }: { account: StudioAccountDTO }) {
           Extrato
         </button>
         {account.charging && (
-          <Link to="/creditos" className="key">
+          <Link to="/planos" className="key">
             Comprar
           </Link>
         )}
@@ -204,7 +206,7 @@ function EmptyShelf({ title, text, to, action }: { title: string; text: string; 
 function Suggestions({ recent: withRecent }: { recent: boolean }) {
   const { data: listed = [] } = usePersonalizedProducts();
   const { data: fonts = [] } = usePersonalizationFonts();
-  const products = useMemo(() => newestFirst(listed.filter((product) => product.previewTemplate in TEMPLATE_GROUPS)), [listed]);
+  const products = useMemo(() => catalogOf(listed), [listed]);
   const recent = useMemo(() => (withRecent ? recentDownloads().flatMap((slug) => products.find((product) => product.slug === slug) ?? []) : []), [products, withRecent]);
   if (products.length === 0) return null;
   return (
@@ -242,7 +244,7 @@ export default function ShelfPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const user = useAuthStore((state) => state.user);
-  const [query, setQuery] = useSearchParams();
+  const [query] = useSearchParams();
   const kind = KIND_KEYS.find((key) => key === query.get("tipo"));
   const search = query.get("busca") ?? "";
   const term = useDeferredValue(search.trim());
@@ -304,29 +306,11 @@ export default function ShelfPage() {
     <div className={`ct${stocked ? "" : " ct-alone"}`}>
       {stocked && <SideIndex label="Origem" lines={lines} />}
       <div className="ct-main">
-        <Masthead key={title} title={title} lead="Cada arquivo que você baixa vira uma peça aqui. Pegue uma para baixar de novo ou partir dela para outra.">
+        <Masthead title={title} lead="Cada arquivo que você baixa vira uma peça aqui. Pegue uma para baixar de novo ou partir dela para outra.">
           {stocked && (
             <div className="sf-tools">
               {account && <Balance account={account} />}
-              <input
-                className="mast-search"
-                type="search"
-                value={search}
-                placeholder={all ? `Buscar em ${files(all)}` : "Buscar na estante"}
-                aria-label="Buscar na estante"
-                onChange={(event) => {
-                  const { value } = event.target;
-                  setQuery(
-                    (current) => {
-                      const next = new URLSearchParams(current);
-                      if (value) next.set("busca", value);
-                      else next.delete("busca");
-                      return next;
-                    },
-                    { replace: true },
-                  );
-                }}
-              />
+              <SearchBox label="Buscar na estante" placeholder={all ? `Buscar em ${files(all)}` : "Buscar na estante"} />
             </div>
           )}
         </Masthead>
@@ -338,7 +322,7 @@ export default function ShelfPage() {
         ) : isError ? (
           <p className="pz-empty">Não foi possível carregar a sua estante. Tente de novo em instantes.</p>
         ) : isLoading || !data ? (
-          <p className="pz-empty">Carregando…</p>
+          <Waiting>Carregando…</Waiting>
         ) : data.total === 0 && !filtered ? (
           <>
             <EmptyShelf title="Falta a primeira peça" text="Escolha um modelo, faça o seu desenho e baixe. Ele aparece aqui." to="/personalizados" action="Escolher um modelo" />

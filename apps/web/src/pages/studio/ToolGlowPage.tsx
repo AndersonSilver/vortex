@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useDelivery } from "../../studio/account";
+import { useDelivery, useMaking } from "../../studio/account";
 import { MaterialSelect, useMaterial } from "../../studio/MaterialSelect";
 import { MmSlider } from "../../studio/parts";
 import { PhotoField } from "../../studio/PhotoField";
@@ -16,6 +16,7 @@ export default function ToolGlowPage() {
   const [lit, setLit] = useState(true);
   const [material, setMaterial] = useMaterial();
   const deliver = useDelivery();
+  const making = useMaking();
   const [saving, setSaving] = useState(false);
 
   // Arrastar a foto refaz a peça inteira: a tela não espera por ela.
@@ -69,7 +70,7 @@ export default function ToolGlowPage() {
               setSaving(false);
             }}
           >
-            {saving ? "Gerando…" : own ? "Baixar .3mf" : "Envie uma foto para baixar"}
+            {saving ? making : own ? "Baixar .3mf" : "Envie uma foto para baixar"}
           </button>
           <p className="st-muted">
             Use filamento branco. O arquivo já vem com camada de 0,12 mm, peça maciça e brim. Quer moldura, luminária ou caixa de luz? Estão nos{" "}

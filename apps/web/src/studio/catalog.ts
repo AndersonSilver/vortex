@@ -1,4 +1,4 @@
-import type { PersonalizedProductDTO, PreviewTemplate } from "@vortex/shared";
+import { FREE_TEMPLATES, type PersonalizedProductDTO, type PreviewTemplate } from "@vortex/shared";
 
 /** Grupos da lista de modelos, na ordem em que aparecem. A chave vai no endereço da página. */
 export const GROUPS = {
@@ -22,7 +22,7 @@ export const GROUPS = {
   marcadores: "Marcadores de página",
   gamer: "Gamer e jogos",
   colorir: "Colorir e brincar",
-  botton: "Botton e testes",
+  botton: "Botton",
 } as const;
 export type Group = keyof typeof GROUPS;
 export const GROUP_KEYS = Object.keys(GROUPS) as Group[];
@@ -296,9 +296,13 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   barrel_mug: ["canecas", "times", "lembrancinhas"],
 };
 
-/** Os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o começo. */
-export const newestFirst = (products: PersonalizedProductDTO[]) =>
-  [...products].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.sortOrder - a.sortOrder);
+/**
+ * Os modelos do catálogo, os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o
+ * começo. Produto de um modelo que esta versão do site ainda não conhece fica de fora, em vez de derrubar a página.
+ * As peças de teste moram na Oficina.
+ */
+export const catalogOf = (products: PersonalizedProductDTO[] = []) =>
+  products.filter(({ previewTemplate: template }) => template in TEMPLATE_GROUPS && !FREE_TEMPLATES.includes(template)).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.sortOrder - a.sortOrder);
 
 const DOWNLOADS_KEY = "vortex-studio:baixados";
 const MAX_DOWNLOADS = 24;

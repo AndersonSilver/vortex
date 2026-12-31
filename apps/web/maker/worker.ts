@@ -1,6 +1,9 @@
 /** A thread que monta os arquivos. Quem abre, vigia e fecha é a API (modules/studio/maker.ts). */
+// Precisa vir antes de tudo: o `sculptor.ts` olha se há `Worker` assim que é lido.
 import { CARVER } from "./shims";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { setPriority } from "node:os";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parentPort, workerData } from "node:worker_threads";
@@ -9,8 +12,12 @@ import { readFontsWith } from "../src/studio/font-file";
 import { Refusal } from "../src/studio/refusal";
 import { keepShellsOn } from "../src/studio/sculptor";
 import type { Task } from "../src/studio/sculptor";
-import { make, type MakeOrder } from "./make";
+import { enter, Heavy, noteMiss, type Mode } from "./lane";
+import { make, prepareModel, type MakeOrder } from "./make";
 import { diskShelf } from "./shell-shelf";
+
+/** Quanto o gerador cede a vez para o resto do servidor, de 0 a 19. */
+const NICE = 10;
 
 if (workerData === CARVER) startCarver();
 else startMaker(workerData as { storage: { shown: string; real: string } });
@@ -27,11 +34,20 @@ function startCarver() {
   });
 }
 
+/** `step`: no preparo de um modelo, qual opção trocar. */
+export interface Wanted {
+  order: MakeOrder;
+  mode: Mode;
+  step?: number;
+}
+
 function startMaker({ storage }: { storage: { shown: string; real: string } }) {
   /** Este arquivo roda de `maker/dist`. */
   const PUBLIC = fileURLToPath(new URL("../../public/", import.meta.url));
   const FONTS = resolve(PUBLIC, "fonts") + sep;
-  keepShellsOn(diskShelf(fileURLToPath(new URL("./shells/", import.meta.url)), fileURLToPath(import.meta.url)));
+  // A loja vem primeiro. No Linux isto vale só para esta thread e para as ajudantes que ela abrir.
+  setPriority(NICE);
+  keepShellsOn(diskShelf(fileURLToPath(new URL("./shells/", import.meta.url)), readFileSync(new URL("./sculpt-version.txt", import.meta.url), "utf8"), noteMiss));
 
   readFontsWith(async (url) => {
     if (url.startsWith("/")) {
@@ -47,13 +63,17 @@ function startMaker({ storage }: { storage: { shown: string; real: string } }) {
     return answer.arrayBuffer();
   });
 
-  parentPort!.on("message", async (order: MakeOrder) => {
+  parentPort!.on("message", async ({ order, mode, step }: Wanted) => {
     try {
+      enter(mode);
+      if (step !== undefined) return parentPort!.postMessage({ prepared: true, more: await prepareModel(order, step) });
       const { bytes, ...rest } = await make(order);
-      // Cópia do tamanho exato: o buffer do compactador pode ter sobra.
-      const file = bytes.slice();
+      if (mode === "prepare") return parentPort!.postMessage({ prepared: true, more: false });
+      // Cópia do tamanho exato: arquivo pequeno mora num pedaço de memória que o Node divide com outros.
+      const file = new Uint8Array(bytes);
       parentPort!.postMessage({ made: { ...rest, bytes: file } }, [file.buffer]);
     } catch (error) {
+      if (error instanceof Heavy) return parentPort!.postMessage({ heavy: true });
       parentPort!.postMessage(error instanceof Refusal ? { refused: error.message } : { failed: error instanceof Error ? (error.stack ?? error.message) : String(error) });
     }
   });

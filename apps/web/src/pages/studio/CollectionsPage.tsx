@@ -5,6 +5,7 @@ import { Premiere, searchable, Section, SideIndex, type IndexLine } from "../../
 import { Cutout, pieceCount, pieces, useOpen } from "../../studio/pack-piece";
 import { READY, READY_GROUPS, type ReadyGroup, type ReadyPack } from "../../studio/ready";
 import type { Turntable } from "../../studio/turntable";
+import { SearchBox } from "../../studio/SearchBox";
 import { Masthead } from "./Masthead";
 import { PackCard, Packs } from "./PackCard";
 
@@ -56,7 +57,7 @@ function Showcase() {
 
 /** Coleções fechadas: abrir, baixar e imprimir, sem personalizar nada. O filtro fica no endereço. */
 export default function CollectionsPage() {
-  const [query, setQuery] = useSearchParams();
+  const [query] = useSearchParams();
   const asked = query.get("ver");
   const search = query.get("busca") ?? "";
   const group = GROUP_KEYS.find((key) => key === asked);
@@ -76,26 +77,8 @@ export default function CollectionsPage() {
     <div className="ct ct-sets">
       <SideIndex label="Assuntos" lines={lines} />
       <div className="ct-main">
-        <Masthead key={title} title={title} lead={view === null ? "Conjuntos fechados: abra, baixe o .3mf e imprima. Não precisa personalizar nada." : count(found.length)}>
-          <input
-            className="mast-search"
-            type="search"
-            value={search}
-            placeholder={`Buscar em ${count(pool.length)}`}
-            aria-label="Buscar coleção"
-            onChange={(event) => {
-              const { value } = event.target;
-              setQuery(
-                (current) => {
-                  const next = new URLSearchParams(current);
-                  if (value) next.set("busca", value);
-                  else next.delete("busca");
-                  return next;
-                },
-                { replace: true },
-              );
-            }}
-          />
+        <Masthead title={title} lead={view === null ? "Conjuntos fechados: abra, baixe o .3mf e imprima. Não precisa personalizar nada." : count(found.length)}>
+          <SearchBox label="Buscar coleção" placeholder={`Buscar em ${count(pool.length)}`} />
         </Masthead>
         {view === null ? (
           <Showcase />

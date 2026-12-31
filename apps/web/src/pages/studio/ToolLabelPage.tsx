@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useToast } from "../../components/Toast";
 import { downloadBlob } from "../../lib/three-mf";
-import { useDelivery } from "../../studio/account";
+import { useDelivery, useMaking } from "../../studio/account";
 import { ensureFont, newId } from "../../studio/design";
 import { MaterialSelect, useMaterial } from "../../studio/MaterialSelect";
 import { has, record, TOOL_FONT } from "../../studio/workshop/kit";
@@ -33,6 +33,7 @@ export default function ToolLabelPage() {
   const [view, setView] = useState<"paper" | "solid">("paper");
   const [material, setMaterial] = useMaterial();
   const deliver = useDelivery();
+  const making = useMaking();
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -146,7 +147,7 @@ export default function ToolLabelPage() {
               setSaving(false);
             }}
           >
-            {saving ? "Gerando…" : "Baixar esta em 3D (.3mf)"}
+            {saving ? making : "Baixar esta em 3D (.3mf)"}
           </button>
         </div>
         <div className="wb-result">

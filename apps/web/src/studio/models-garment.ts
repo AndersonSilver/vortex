@@ -290,8 +290,8 @@ function dressApart(outfit: Outfit, design: Design, params: Params): Built {
       const across = [edge.minX, edge.maxX].map((value) => value * (GARMENT.around / radius));
       const crosses = !isBack && across[0] < 6 && across[1] > -6;
       if (crosses) rows.push([edge.minY / grow, edge.maxY / grow]);
-      // De 3 em 3 mm: mudar uma letra não obriga a esculpir a roupa de novo.
-      const step = (value: number, up: boolean) => (up ? Math.ceil(value / 3) : Math.floor(value / 3)) * 3;
+      // De 6 em 6 mm: mudar uma letra não obriga a esculpir a roupa de novo, e mais nomes dividem a mesma malha.
+      const step = (value: number, up: boolean) => (up ? Math.ceil(value / 6) : Math.floor(value / 6)) * 6;
       if (puffed || isBack || crosses || String(params.skin ?? "smooth") !== "smooth") flats.push([step(across[0], false), step(across[1], true), step(edge.minY / grow, false), step(edge.maxY / grow, true), isBack ? 1 : 0].join(","));
     }
     return rows;

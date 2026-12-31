@@ -3217,6 +3217,35 @@ footer {
 }
 
 /* ESTÚDIO: lista de modelos e cadastro no admin. A bancada e o editor têm folha própria (studio/studio.css). */
+/* Espera ou falha de uma página inteira. */
+.page-wait {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.2rem;
+  min-height: 62vh;
+  padding: 3rem 1rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.6;
+}
+.page-wait i {
+  width: 38px;
+  height: 38px;
+  border: 2px solid rgba(167, 139, 255, 0.22);
+  border-top-color: #a78bff;
+  border-radius: 50%;
+  animation: page-wait 0.9s linear infinite;
+}
+@keyframes page-wait {
+  to { transform: rotate(1turn); }
+}
+.form-group small {
+  display: block;
+  margin-top: 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
 .pz-empty {
   color: var(--text-muted);
   text-align: center;

@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
+import { PageGuard, Waiting } from "./components/PageGuard";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
@@ -70,10 +71,16 @@ const ToolLabelPage = lazy(() => import("./pages/studio/ToolLabelPage"));
 const ToolRestPage = lazy(() => import("./pages/studio/ToolRestPage"));
 
 /** Tela que só baixa quando alguém abre. */
-const later = (page: ReactNode, waiting = "Carregando...") => <Suspense fallback={<p className="pz-empty">{waiting}</p>}>{page}</Suspense>;
+const later = (page: ReactNode, waiting = "Carregando...") => <Suspense fallback={<Waiting>{waiting}</Waiting>}>{page}</Suspense>;
 
 function RollLink() {
   return <Navigate to={{ pathname: "/oficina/quanto-resta", search: useLocation().search }} replace />;
+}
+
+/** O endereço antigo dos planos segue valendo: o Mercado Pago ainda devolve para ele quem assinou antes. */
+function OldPlansPath() {
+  const { search, state } = useLocation();
+  return <Navigate to={{ pathname: "/planos", search }} state={state} replace />;
 }
 
 function StorefrontLayout() {
@@ -85,148 +92,152 @@ function StorefrontLayout() {
 }
 
 export function App() {
+  const { pathname } = useLocation();
   return (
     <>
       <Navbar />
-      <Routes>
-        <Route element={<StorefrontLayout />}>
-          <Route path="/produtos/:slug" element={<ProductDetailPage />} />
-          {/* Estúdio: aberto a todos, sem login. O cadastro dos modelos segue só no admin. */}
-          <Route element={later(<StudioShell />)}>
-            <Route path="/" element={later(<HomePage />)} />
-            <Route path="/personalizados" element={later(<PersonalizedShowcasePage />, "Carregando modelos...")} />
-            <Route path="/personalizados/kit/:kit" element={later(<KitPage />, "Abrindo o kit...")} />
-            <Route path="/personalizados/:slug" element={later(<StudioPage />, "Abrindo o estúdio...")} />
-            <Route path="/colecoes" element={later(<CollectionsPage />)} />
-            <Route path="/colecoes/:slug" element={later(<CollectionPage />, "Abrindo a coleção...")} />
-            <Route path="/volta-as-aulas" element={later(<SchoolPage />)} />
-            <Route path="/estante" element={later(<ShelfPage />)} />
-            <Route path="/creditos" element={later(<CreditsPage />)} />
-            <Route path="/oficina" element={later(<WorkshopPage />)} />
-            <Route path="/oficina/svg" element={later(<ToolSvgPage />)} />
-            <Route path="/oficina/qr-code" element={later(<ToolQrPage />)} />
-            <Route path="/oficina/caderno" element={later(<ToolNotebookPage />)} />
-            <Route path="/oficina/testes" element={later(<ToolTestsPage />)} />
-            <Route path="/oficina/quanto-cobrar" element={later(<ToolPricePage />)} />
-            <Route path="/oficina/raio-x" element={later(<ToolXrayPage />)} />
-            <Route path="/oficina/gaveta" element={later(<ToolDrawerPage />)} />
-            <Route path="/oficina/cortar" element={later(<ToolCutPage />)} />
-            <Route path="/oficina/pintar" element={later(<ToolPaintPage />)} />
-            <Route path="/oficina/separar-cores" element={later(<ToolSplitPage />)} />
-            <Route path="/oficina/logo-3d" element={later(<ToolReliefPage />)} />
-            <Route path="/oficina/foto-que-acende" element={later(<ToolGlowPage />)} />
-            <Route path="/oficina/etiqueta" element={later(<ToolLabelPage />)} />
-            <Route path="/oficina/quanto-resta" element={later(<ToolRestPage />)} />
-            {/* O QR code da etiqueta usa este endereço, curto para o código sair com menos quadradinhos. */}
-            <Route path="/rolo" element={<RollLink />} />
+      <PageGuard at={pathname}>
+        <Routes>
+          <Route element={<StorefrontLayout />}>
+            <Route path="/produtos/:slug" element={<ProductDetailPage />} />
+            {/* Estúdio: aberto a todos, sem login. O cadastro dos modelos segue só no admin. */}
+            <Route element={later(<StudioShell />)}>
+              <Route path="/" element={later(<HomePage />)} />
+              <Route path="/personalizados" element={later(<PersonalizedShowcasePage />, "Carregando modelos...")} />
+              <Route path="/personalizados/kit/:kit" element={later(<KitPage />, "Abrindo o kit...")} />
+              <Route path="/personalizados/:slug" element={later(<StudioPage />, "Abrindo o estúdio...")} />
+              <Route path="/colecoes" element={later(<CollectionsPage />)} />
+              <Route path="/colecoes/:slug" element={later(<CollectionPage />, "Abrindo a coleção...")} />
+              <Route path="/volta-as-aulas" element={later(<SchoolPage />)} />
+              <Route path="/estante" element={later(<ShelfPage />)} />
+              <Route path="/planos" element={later(<CreditsPage />)} />
+              <Route path="/creditos" element={<OldPlansPath />} />
+              <Route path="/oficina" element={later(<WorkshopPage />)} />
+              <Route path="/oficina/svg" element={later(<ToolSvgPage />)} />
+              <Route path="/oficina/qr-code" element={later(<ToolQrPage />)} />
+              <Route path="/oficina/caderno" element={later(<ToolNotebookPage />)} />
+              <Route path="/oficina/testes" element={later(<ToolTestsPage />)} />
+              <Route path="/oficina/quanto-cobrar" element={later(<ToolPricePage />)} />
+              <Route path="/oficina/raio-x" element={later(<ToolXrayPage />)} />
+              <Route path="/oficina/gaveta" element={later(<ToolDrawerPage />)} />
+              <Route path="/oficina/cortar" element={later(<ToolCutPage />)} />
+              <Route path="/oficina/pintar" element={later(<ToolPaintPage />)} />
+              <Route path="/oficina/separar-cores" element={later(<ToolSplitPage />)} />
+              <Route path="/oficina/logo-3d" element={later(<ToolReliefPage />)} />
+              <Route path="/oficina/foto-que-acende" element={later(<ToolGlowPage />)} />
+              <Route path="/oficina/etiqueta" element={later(<ToolLabelPage />)} />
+              <Route path="/oficina/quanto-resta" element={later(<ToolRestPage />)} />
+              {/* O QR code da etiqueta usa este endereço, curto para o código sair com menos quadradinhos. */}
+              <Route path="/rolo" element={<RollLink />} />
+            </Route>
+            <Route path="/carrinho" element={<CartPage />} />
+            <Route
+              path="/checkout"
+              element={
+                <RequireAuth>
+                  <CheckoutPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/pedido/:orderId/pagamento"
+              element={
+                <RequireAuth>
+                  <PaymentPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/pedido/:orderId/sucesso"
+              element={
+                <RequireAuth>
+                  <SuccessPage />
+                </RequireAuth>
+              }
+            />
+            <Route path="/entrar" element={<LoginPage />} />
+            <Route path="/cadastrar" element={<RegisterPage />} />
+            <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
+            <Route
+              path="/conta"
+              element={
+                <RequireAuth>
+                  <AccountPage />
+                </RequireAuth>
+              }
+            />
           </Route>
-          <Route path="/carrinho" element={<CartPage />} />
-          <Route
-            path="/checkout"
-            element={
-              <RequireAuth>
-                <CheckoutPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/pedido/:orderId/pagamento"
-            element={
-              <RequireAuth>
-                <PaymentPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/pedido/:orderId/sucesso"
-            element={
-              <RequireAuth>
-                <SuccessPage />
-              </RequireAuth>
-            }
-          />
-          <Route path="/entrar" element={<LoginPage />} />
-          <Route path="/cadastrar" element={<RegisterPage />} />
-          <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
-          <Route
-            path="/conta"
-            element={
-              <RequireAuth>
-                <AccountPage />
-              </RequireAuth>
-            }
-          />
-        </Route>
 
-        <Route
-          path="/admin"
-          element={
-            <RequireAdmin>
-              <AdminLayout />
-            </RequireAdmin>
-          }
-        >
-          <Route index element={<AdminDashboardPage />} />
-          <Route path="pedidos" element={<AdminOrdersPage />} />
-          <Route path="produtos" element={<AdminProductsPage />} />
-          <Route path="cupons" element={<AdminCouponsPage />} />
-          <Route path="clientes" element={<AdminCustomersPage />} />
-          <Route path="acessos" element={<AdminAccessPage />} />
-          <Route path="personalizados" element={<AdminPersonalizedPage />} />
-          <Route path="orcamentos" element={<AdminQuotesPage />} />
-          <Route path="estoque" element={<AdminFilamentsPage />} />
-          <Route path="fornecedores" element={<AdminSuppliersPage />} />
-          <Route path="compras" element={<AdminPurchaseOrdersPage />} />
-          <Route path="insumos" element={<AdminSuppliesPage />} />
-          <Route path="ativos" element={<AdminAssetsPage />} />
-          <Route path="despesas" element={<AdminExpensesPage />} />
-          <Route path="producao" element={<AdminProductionPage />} />
-          <Route path="precificacao" element={<AdminPricingCalculatorPage />} />
-          <Route path="financeiro" element={<AdminFinancialReportsPage />} />
-          <Route path="configuracoes" element={<AdminSettingsPage />} />
-          <Route path="consignados" element={<AdminConsignmentStoresPage />} />
-          <Route path="consignados/reposicoes" element={<AdminConsignmentRequestsPage />} />
-          <Route path="consignados/:id" element={<AdminConsignmentStorePage />} />
-        </Route>
+          <Route
+            path="/admin"
+            element={
+              <RequireAdmin>
+                <AdminLayout />
+              </RequireAdmin>
+            }
+          >
+            <Route index element={<AdminDashboardPage />} />
+            <Route path="pedidos" element={<AdminOrdersPage />} />
+            <Route path="produtos" element={<AdminProductsPage />} />
+            <Route path="cupons" element={<AdminCouponsPage />} />
+            <Route path="clientes" element={<AdminCustomersPage />} />
+            <Route path="acessos" element={<AdminAccessPage />} />
+            <Route path="personalizados" element={<AdminPersonalizedPage />} />
+            <Route path="orcamentos" element={<AdminQuotesPage />} />
+            <Route path="estoque" element={<AdminFilamentsPage />} />
+            <Route path="fornecedores" element={<AdminSuppliersPage />} />
+            <Route path="compras" element={<AdminPurchaseOrdersPage />} />
+            <Route path="insumos" element={<AdminSuppliesPage />} />
+            <Route path="ativos" element={<AdminAssetsPage />} />
+            <Route path="despesas" element={<AdminExpensesPage />} />
+            <Route path="producao" element={<AdminProductionPage />} />
+            <Route path="precificacao" element={<AdminPricingCalculatorPage />} />
+            <Route path="financeiro" element={<AdminFinancialReportsPage />} />
+            <Route path="configuracoes" element={<AdminSettingsPage />} />
+            <Route path="consignados" element={<AdminConsignmentStoresPage />} />
+            <Route path="consignados/reposicoes" element={<AdminConsignmentRequestsPage />} />
+            <Route path="consignados/:id" element={<AdminConsignmentStorePage />} />
+          </Route>
 
-        {/* Painel próprio: as telas de gestão do admin, com os dados de quem está logado. */}
-        <Route
-          path="/painel"
-          element={
-            <RequirePanel>
-              <PanelLayout />
-            </RequirePanel>
-          }
-        >
-          <Route index element={<PanelHomePage />} />
-          <Route path="produtos" element={<AdminProductsPage />} />
-          <Route path="estoque" element={<AdminFilamentsPage />} />
-          <Route path="fornecedores" element={<AdminSuppliersPage />} />
-          <Route path="compras" element={<AdminPurchaseOrdersPage />} />
-          <Route path="insumos" element={<AdminSuppliesPage />} />
-          <Route path="ativos" element={<AdminAssetsPage />} />
-          <Route path="despesas" element={<AdminExpensesPage />} />
-          <Route path="producao" element={<AdminProductionPage />} />
-          <Route path="precificacao" element={<AdminPricingCalculatorPage />} />
-          <Route path="financeiro" element={<AdminFinancialReportsPage />} />
-          <Route path="configuracoes" element={<AdminSettingsPage />} />
-        </Route>
+          {/* Painel próprio: as telas de gestão do admin, com os dados de quem está logado. */}
+          <Route
+            path="/painel"
+            element={
+              <RequirePanel>
+                <PanelLayout />
+              </RequirePanel>
+            }
+          >
+            <Route index element={<PanelHomePage />} />
+            <Route path="produtos" element={<AdminProductsPage />} />
+            <Route path="estoque" element={<AdminFilamentsPage />} />
+            <Route path="fornecedores" element={<AdminSuppliersPage />} />
+            <Route path="compras" element={<AdminPurchaseOrdersPage />} />
+            <Route path="insumos" element={<AdminSuppliesPage />} />
+            <Route path="ativos" element={<AdminAssetsPage />} />
+            <Route path="despesas" element={<AdminExpensesPage />} />
+            <Route path="producao" element={<AdminProductionPage />} />
+            <Route path="precificacao" element={<AdminPricingCalculatorPage />} />
+            <Route path="financeiro" element={<AdminFinancialReportsPage />} />
+            <Route path="configuracoes" element={<AdminSettingsPage />} />
+          </Route>
 
-        <Route
-          path="/consignado"
-          element={
-            <RequireRole roles={["consignado"]}>
-              <ConsignadoLayout />
-            </RequireRole>
-          }
-        >
-          <Route index element={<ConsignadoDashboardPage />} />
-          <Route path="produtos" element={<ConsignadoProductsPage />} />
-          <Route path="reposicao" element={<ConsignadoRequestsPage />} />
-          <Route path="financeiro" element={<ConsignadoFinancialPage />} />
-          <Route path="historico" element={<ConsignadoHistoryPage />} />
-        </Route>
-      </Routes>
+          <Route
+            path="/consignado"
+            element={
+              <RequireRole roles={["consignado"]}>
+                <ConsignadoLayout />
+              </RequireRole>
+            }
+          >
+            <Route index element={<ConsignadoDashboardPage />} />
+            <Route path="produtos" element={<ConsignadoProductsPage />} />
+            <Route path="reposicao" element={<ConsignadoRequestsPage />} />
+            <Route path="financeiro" element={<ConsignadoFinancialPage />} />
+            <Route path="historico" element={<ConsignadoHistoryPage />} />
+          </Route>
+        </Routes>
+      </PageGuard>
     </>
   );
 }

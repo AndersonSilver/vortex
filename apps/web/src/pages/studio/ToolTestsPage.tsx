@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { useDelivery } from "../../studio/account";
+import { useDelivery, useMaking } from "../../studio/account";
 import { cutoutOf } from "../../studio/catalog";
 import { ensureFont } from "../../studio/design";
 import { calm } from "../../studio/motion";
@@ -16,6 +16,7 @@ const itemOf = async (test: TestFile) => {
 };
 
 function TestCard({ test, busy, onDownload }: { test: TestFile; busy: boolean; onDownload: () => void }) {
+  const making = useMaking();
   const [image, setImage] = useState<string | null | undefined>(cutoutOf(`teste-${test.key}`));
   useEffect(() => {
     if (image || !test.build) return;
@@ -44,7 +45,7 @@ function TestCard({ test, busy, onDownload }: { test: TestFile; busy: boolean; o
         </Link>
       ) : (
         <button type="button" className="key" disabled={busy} onClick={onDownload}>
-          {busy ? "Gerando…" : "Baixar .3mf"}
+          {busy ? making : "Baixar .3mf"}
         </button>
       )}
     </article>

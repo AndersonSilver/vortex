@@ -3,9 +3,10 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import type { PersonalizedProductDetailDTO } from "@vortex/shared";
 import { usePersonalizedProduct } from "../hooks/usePersonalization";
 import { PreviewEngine } from "../components/personalizer/engine";
+import { Waiting } from "../components/PageGuard";
 import { useToast } from "../components/Toast";
 import { useAuthStore, useIsAdmin } from "../state/auth-store";
-import { THUMB, useDelivery, usePrice } from "./account";
+import { THUMB, useDelivery, useMaking, usePreparing, usePrice } from "./account";
 import { DEFAULT_BED } from "./design";
 import { coverOf, pieceOf, rememberDownload } from "./catalog";
 import { initialProject } from "./looks";
@@ -14,6 +15,7 @@ import { placeCrest, refreshCrests, type Crest } from "./crests";
 import { DesignEditor } from "./DesignEditor";
 import { buildPreviewGroup, type PrintItem } from "./mesh";
 import { MaterialSelect, useMaterial } from "./MaterialSelect";
+import { NameField } from "./NameField";
 import { NamesPanel } from "./NamesPanel";
 import { PhotoDialog } from "./PhotoDialog";
 import { PricePanel } from "./PricePanel";
@@ -189,18 +191,21 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
     .filter((group) => group.fields.length > 0);
 
   const [downloading, setDownloading] = useState(false);
+  const recipe = useMemo(() => project && { design: project.design, params: project.params, names: batch, crests: batch && crestsIn(names) }, [project, batch, names]);
+  usePreparing(product.slug, recipe);
 
   const deliver = useDelivery();
+  const making = useMaking();
   const price = usePrice(product.slug, { names: batch, template: product.previewTemplate });
 
   async function handleDownload() {
-    if (!project || !built || built.objects.length === 0 || downloading) return;
+    if (!recipe || !built || built.objects.length === 0 || downloading) return;
     setDownloading(true);
     try {
       const delivered = await deliver({
         slug: product.slug,
         template: product.previewTemplate,
-        recipe: { design: project.design, params: project.params, names: batch, crests: batch && crestsIn(names) },
+        recipe,
         material,
         thumb: () => engineRef.current?.snapshot(...THUMB) ?? null,
       });
@@ -248,6 +253,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
             <p className="st-muted">Este produto não tem fonte ativa. Marque ao menos uma em Personalizados &gt; Produtos.</p>
           ) : (
             <>
+              <NameField model={model} design={design} label={product.textFields[0]?.label || "Nome"} onChange={(next) => setProject((prev) => prev && { ...prev, design: next })} />
               <section className="st-design-card">
                 <div className="st-design-thumb">
                   <ModelThumb model={model} design={design} params={params} />
@@ -337,7 +343,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
             <ShareButton slug={product.slug} title={product.name} photo={Boolean(params.photo)} value={() => ({ design: project?.design, params: project?.params })} />
           </div>
           <button type="button" className="st-download" disabled={!built || built.objects.length === 0 || downloading} onClick={() => void handleDownload()}>
-            {downloading ? "Gerando o arquivo…" : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
+            {downloading ? making : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
           </button>
         </footer>
       </aside>
@@ -385,7 +391,7 @@ export default function StudioPage() {
   const { data: product, isLoading, isError } = usePersonalizedProduct(slug);
   const incoming = useIncoming(slug ?? "");
 
-  if (isLoading || incoming.status === "loading") return <p className="pz-empty">Abrindo o estúdio...</p>;
+  if (isLoading || incoming.status === "loading") return <Waiting>Abrindo o estúdio...</Waiting>;
   if (isError || !product) {
     return (
       <p className="pz-empty">

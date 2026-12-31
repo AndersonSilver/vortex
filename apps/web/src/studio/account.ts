@@ -1,9 +1,9 @@
 /** A conta da pessoa no estúdio: créditos, downloads guardados e a entrega de um arquivo. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { useEffect } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { downloadCost, FREE_TEMPLATES, STUDIO_FILE_HEADER, type PreviewTemplate, type StudioFileInfo, type CreditPurchaseDTO, type CreditPurchaseInput, type StudioAccountDTO, type StudioDownloadDTO, type StudioDownloadInput, type SubscriptionDTO, type SubscriptionInput } from "@vortex/shared";
+import { downloadCost, FREE_TEMPLATES, STUDIO_FILE_HEADER, STUDIO_TICKET_HEADER, type PreviewTemplate, type StudioFileInfo, type StudioQueueDTO, type CreditPurchaseDTO, type CreditPurchaseInput, type StudioAccountDTO, type StudioDownloadDTO, type StudioDownloadInput, type SubscriptionDTO, type SubscriptionInput } from "@vortex/shared";
 import { useToast } from "../components/Toast";
 import { useStoreSettings } from "../hooks/useSettings";
 import { api, extractErrorMessage } from "../lib/api-client";
@@ -13,6 +13,7 @@ import { downloadBlob } from "../lib/three-mf";
 import { useAuthStore } from "../state/auth-store";
 import { canonical } from "./produce";
 import { expand, squeeze } from "./recipe";
+import { onShelfMiss, shelfMisses } from "./shell-shelf";
 
 const KEY = "studio";
 /** Tamanho do retrato que vai para a estante. */
@@ -115,10 +116,76 @@ export function usePrice(slug: string, { names, template }: { names?: string; te
   return ` · ${plainCredits(downloadCost(slug, names))}`;
 }
 
+// ---- A fila do servidor ----
+
+let queue: StudioQueueDTO | null = null;
+const watchers = new Set<() => void>();
+const tell = (next: StudioQueueDTO | null) => {
+  queue = next;
+  watchers.forEach((watcher) => watcher());
+};
+const about = (seconds: number) => (seconds < 60 ? `${Math.max(5, Math.ceil(seconds / 5) * 5)} s` : `${Math.ceil(seconds / 60)} min`);
+
+/** O que o botão de baixar diz enquanto o arquivo não vem: o lugar na fila e quanto falta. */
+export function useMaking(): string {
+  const place = useSyncExternalStore(
+    (watcher) => {
+      watchers.add(watcher);
+      return () => void watchers.delete(watcher);
+    },
+    () => queue,
+  );
+  if (!place) return "Gerando o arquivo…";
+  const { stage, ahead, seconds } = place;
+  if (stage === "waiting" && ahead > 0) return `Na fila: ${ahead} na sua frente, cerca de ${about(seconds)}`;
+  return `${stage === "carving" ? "Esculpindo em alta" : "Gerando o arquivo"}, cerca de ${about(seconds)}`;
+}
+
+/** Arquivo simples sai antes disto e nem chega a perguntar. */
+const ASK_AFTER_MS = 1500;
+const ASK_EVERY_MS = 2500;
+/** Faz o pedido e, enquanto ele não volta, pergunta em que pé está. */
+async function follow<T>(send: (headers: Record<string, string>) => Promise<T>): Promise<T> {
+  const ticket = newTicket();
+  let over = false;
+  let timer: ReturnType<typeof setTimeout>;
+  const ask = async () => {
+    const { data, status } = await api.get<StudioQueueDTO>(`/studio/queue/${ticket}`).catch(() => ({ data: null, status: 0 }));
+    if (over) return;
+    if (status === 200) tell(data);
+    timer = setTimeout(() => void ask(), ASK_EVERY_MS);
+  };
+  timer = setTimeout(() => void ask(), ASK_AFTER_MS);
+  try {
+    return await send({ [STUDIO_TICKET_HEADER]: ticket });
+  } finally {
+    over = true;
+    clearTimeout(timer);
+    tell(null);
+  }
+}
+const newTicket = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/** O desenho parou nesta forma, e o servidor não tinha a malha dela: ele adianta a conta para quando a pessoa baixar. */
+export function usePreparing(slug: string, recipe: unknown) {
+  const misses = useSyncExternalStore(onShelfMiss, shelfMisses);
+  const answered = useRef(misses);
+  useEffect(() => {
+    if (misses === answered.current) return;
+    const timer = setTimeout(async () => {
+      answered.current = misses;
+      // É só um adiantamento: se falhar, o arquivo demora mais e pronto.
+      await api.post("/studio/prepare", { slug, data: await squeeze(canonical(recipe)) }).catch(() => undefined);
+    }, SETTLED_MS);
+    return () => clearTimeout(timer);
+  }, [misses, slug, recipe]);
+}
+const SETTLED_MS = 5000;
+
 /** Pede um arquivo ao servidor. */
 async function fetchFile(path: string, input: object): Promise<StudioFileInfo & { blob: Blob }> {
   try {
-    const answer = await api.post<Blob>(path, input, { responseType: "blob" });
+    const answer = await follow((headers) => api.post<Blob>(path, input, { responseType: "blob", headers }));
     return { ...(JSON.parse(decodeURIComponent(answer.headers[STUDIO_FILE_HEADER.toLowerCase()])) as StudioFileInfo), blob: answer.data };
   } catch (error) {
     // Com o corpo pedido como arquivo, o aviso de erro também chega como um.
@@ -180,7 +247,7 @@ export function useDelivery() {
       // 402 vale mesmo que esta aba ainda não saiba que a cobrança foi ligada.
       if (status === 402) {
         showToast(`${extractErrorMessage(error, "Faltam créditos.")} O desenho fica guardado neste navegador.`, "info");
-        navigate("/creditos", { state: { from: here.pathname } });
+        navigate("/planos", { state: { from: here.pathname } });
       } else showToast(extractErrorMessage(error, "Não consegui gerar o arquivo. Veja a sua conexão e tente de novo: o mesmo desenho não é cobrado duas vezes."), "error");
       return false;
     } finally {

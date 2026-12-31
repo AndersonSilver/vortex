@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import type { EntityManager } from "typeorm";
-import { downloadCost, FREE_TEMPLATES, type StudioDownloadInput } from "@vortex/shared";
+import { downloadCost, FREE_TEMPLATES, type StudioDownloadInput, type StudioPrepareInput } from "@vortex/shared";
 import { AppDataSource } from "../../config/data-source";
+import { runInScope } from "../../config/data-scope";
 import { CreditEntry, StudioDownload, User } from "../../entities";
 import { HttpError } from "../../utils/async-handler";
 import { listFonts, listProducts, readProduct } from "../personalization/catalog";
 import { getSettingsEntity } from "../settings/settings.service";
-import { makeFile, type Made, type MakeOrder } from "./maker";
+import { makeFile, prepareShop, prepareSoon, type Made, type MakeOrder } from "./maker";
 import { bringPlanUpToDate } from "./plan-credits";
 
 /** Desenho aberto maior que isto não é de uso normal; protege de arquivo feito para estourar a memória. */
@@ -67,6 +68,8 @@ export interface Asker {
   userId: string | null;
   admin: boolean;
   key: string;
+  /** A senha com que a tela acompanha a fila. */
+  ticket?: string;
 }
 
 /** Confere se a pessoa pode pagar. O mesmo desenho já baixado antes não custa de novo. */
@@ -88,7 +91,7 @@ async function settle(manager: EntityManager, userId: string, fingerprint: strin
  * cobra depois: quem não tem crédito não ocupa o gerador, e quem não consegue gerar não paga.
  * `gone`: a pessoa desistiu no meio; nada é cobrado e a resposta é nula.
  */
-export async function deliverDownload({ userId, admin, key }: Asker, { slug, data, material, thumb }: StudioDownloadInput, gone: () => boolean): Promise<{ made: Made; charged: number; balance: number | null } | null> {
+export async function deliverDownload({ userId, admin, key, ticket }: Asker, { slug, data, material, thumb }: StudioDownloadInput, gone: () => boolean): Promise<{ made: Made; charged: number; balance: number | null } | null> {
   const recipe = readRecipe(slug, data);
   const order = await orderOf(slug, recipe.value, material, admin);
   // Peça de teste e ferramenta da Oficina: grátis, e não vão para a estante.
@@ -100,7 +103,7 @@ export async function deliverDownload({ userId, admin, key }: Asker, { slug, dat
     await AppDataSource.transaction((manager) => settle(manager, userId, recipe.fingerprint, price));
   }
 
-  const made = await makeFile(order, key, gone);
+  const made = await makeFile(order, key, gone, ticket);
   if (!made || gone()) return null;
   if (!userId || workshop) return { made, charged: 0, balance: null };
 
@@ -116,8 +119,23 @@ export async function deliverDownload({ userId, admin, key }: Asker, { slug, dat
 }
 
 /** Gera de novo o que está na estante da pessoa. Já foi pago. */
-export async function remake({ slug, data }: StudioDownload, material: string, { admin, key }: Asker, gone: () => boolean): Promise<Made | null> {
-  return makeFile(await orderOf(slug, readRecipe(slug, data).value, material, admin), key, gone);
+export async function remake({ slug, data }: StudioDownload, material: string, { admin, key, ticket }: Asker, gone: () => boolean): Promise<Made | null> {
+  return makeFile(await orderOf(slug, readRecipe(slug, data).value, material, admin), key, gone, ticket);
+}
+
+/** Adianta a malha de um desenho aberto na tela. */
+export async function prepareDrawing({ slug, data }: StudioPrepareInput, { admin, key }: Asker): Promise<void> {
+  prepareSoon(await orderOf(slug, readRecipe(slug, data).value, "petg", admin), key);
+}
+
+/** Deixa esculpidos os modelos da loja, um de cada vez e só na folga. */
+export async function prepareModels(): Promise<void> {
+  const orders = await runInScope(null, async () => {
+    const list: MakeOrder[] = [];
+    for (const { slug } of await listProducts()) list.push(await orderOf(slug, null, "petg", false));
+    return list;
+  });
+  await prepareShop(orders);
 }
 
 /** O admin dá (ou, com número negativo, tira) créditos. O saldo nunca fica abaixo de zero. */
