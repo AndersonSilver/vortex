@@ -2,9 +2,11 @@
 import { useEffect, useMemo } from "react";
 import type { MaterialKey } from "../../lib/bambu-project";
 import type { CutResult, Cuts, PinRule } from "./mesh-cut";
-import type { Sliced, Solid } from "./mesh-file";
+import type { Paint, PlateMap, Sliced, Solid } from "./mesh-file";
 import type { Axis, Report } from "./mesh-measure";
+import type { PlateCost } from "./mesh-print";
 import type { Written } from "./mesh-write";
+import type { Filament, Recipe } from "./recipe";
 
 /** Qual peça do arquivo, virada e aumentada como. */
 export interface Pose {
@@ -13,13 +15,32 @@ export interface Pose {
   scale: number;
 }
 export interface Opened {
-  items: { name: string; count: number; triangles: number; size: [number, number, number] }[];
+  items: { name: string; count: number; triangles: number; size: [number, number, number]; /** Os filamentos que ele usa. */ tints: number[]; own: Partial<Recipe> }[];
   sliced: Sliced | null;
+  /** Vazio quando o arquivo não diz a cor. */
+  filaments: Filament[];
+  recipe: Partial<Recipe> | null;
+  plates: PlateMap[];
+}
+export interface Shown {
+  solid: Solid;
+  paint: Paint | null;
+  tint: number;
+}
+/** Como a pessoa quer imprimir: o que ela mudou por cima do que veio no arquivo. */
+export interface Wish {
+  filaments: Filament[];
+  recipe: Partial<Recipe>;
 }
 export interface MeshTasks {
   open: { in: { name: string; bytes: ArrayBuffer }; out: Opened };
-  view: { in: Pose; out: Solid };
-  measure: { in: { pose: Pose; material: MaterialKey; infill: number }; out: Report };
+  view: { in: Pose; out: Shown };
+  /** A peça sozinha na mesa. */
+  measure: { in: Wish & { pose: Pose }; out: { report: Report; cost: PlateCost } };
+  /** Todas as peças de uma placa do arquivo, para desenhar. */
+  layout: { in: { plate: number }; out: { item: number; shown: Shown }[] };
+  /** O que as peças gastam juntas. */
+  plate: { in: Wish & { items: { item: number; count: number }[]; scale: number }; out: PlateCost };
   cut: { in: { pose: Pose; cuts: Cuts; rule: PinRule | null }; out: CutResult };
   write: { in: { title: string; bed: number; material: MaterialKey }; out: Written };
 }

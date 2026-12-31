@@ -70,7 +70,8 @@ function disposeGroup(group: Group) {
   group.traverse((object) => {
     if (object instanceof Mesh) {
       object.geometry.dispose();
-      materials.add(object.material as Material);
+      // Peça de várias cores numa malha só tem um material por cor.
+      for (const material of [object.material as Material | Material[]].flat()) materials.add(material);
     }
   });
   for (const material of materials) material.dispose();

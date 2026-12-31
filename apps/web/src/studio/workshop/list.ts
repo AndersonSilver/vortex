@@ -63,7 +63,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
       {
         path: "raio-x",
         name: "Raio-x do arquivo",
-        about: "Tamanho, peso, tempo e furos na malha.",
+        about: "Cores, peso, tempo, purga e torre de cada placa.",
         gives: "Relatório",
         art: "raio-x",
         icon: ["M3 10V3h7M22 3h7v7M29 22v7h-7M10 29H3v-7", "M16 8l7 4v8l-7 4-7-4v-8z", "M9 12l7 4 7-4M16 16v8"],

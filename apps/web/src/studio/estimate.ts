@@ -7,7 +7,7 @@
 import { purge, type MaterialKey, type Packing } from "../lib/bambu-project";
 import type { MfObject, MfPart } from "../lib/three-mf";
 
-const DENSITY: Record<MaterialKey, number> = { petg: 1.25, pla: 1.26, "pla-matte": 1.31 };
+export const DENSITY: Record<MaterialKey, number> = { petg: 1.25, pla: 1.26, "pla-matte": 1.31 };
 const LAYER = 0.2;
 /** Paredes, topo e fundo cheios do perfil "0.20mm Standard", em mm. */
 export const SHELL = { side: 0.87, up: 1, down: 0.6 };

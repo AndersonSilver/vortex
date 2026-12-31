@@ -1,6 +1,6 @@
 /** O palco em 3D das ferramentas da Oficina e a conta de peso do que está nele. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from "three";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
@@ -9,6 +9,7 @@ import type { MaterialKey } from "../../lib/bambu-project";
 import { estimate } from "../../studio/estimate";
 import { skinOf } from "../../studio/workshop/thin";
 import { buildPreviewGroup, layOut, PREVIEW_SCALE, type PrintItem } from "../../studio/mesh";
+import type { Shown } from "../../studio/workshop/mesh-desk";
 import type { Solid } from "../../studio/workshop/mesh-file";
 
 /** Luz de cima e malha de um tom só, com as facetas à mostra. Ponto em mm, com a mesa em z = 0. */
@@ -17,6 +18,37 @@ export function solidMesh({ points, faces }: Solid, hex: string): Mesh {
   geometry.setAttribute("position", new BufferAttribute(points, 3));
   geometry.setIndex(new BufferAttribute(faces, 1));
   return new Mesh(geometry, new MeshStandardMaterial({ color: hex, roughness: 0.52, flatShading: true }));
+}
+const plastic = (hex: string) => new MeshStandardMaterial({ color: hex, roughness: 0.52, flatShading: true });
+/** A malha com as cores do arquivo, uma por filamento. */
+export function paintedMesh({ solid, paint, tint }: Shown, hexes: string[]): Mesh {
+  if (!paint) return solidMesh(solid, hexes[tint]);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(paint.points, 3));
+  for (const run of paint.runs) geometry.addGroup(run.from * 3, run.count * 3, run.tint);
+  return new Mesh(geometry, hexes.map(plastic));
+}
+/** A torre de limpeza, com a cor que fecha cada camada. */
+export function towerMesh(bands: number[], layer: number, side: number, [x, y]: [number, number], hexes: string[]): Group {
+  const tower = new Group();
+  const tones = hexes.map(plastic);
+  // Listra de uma camada só vira chuvisco de longe: cada uma tem perto de 1,5 mm.
+  const least = Math.max(1, Math.round(1.5 / layer));
+  for (let from = 0; from < bands.length; ) {
+    let to = Math.min(bands.length, from + least);
+    while (to < bands.length && bands[to] === bands[from]) to++;
+    const slab = new Mesh(new BoxGeometry(side, side, (to - from) * layer), tones[bands[from]]);
+    slab.position.set(x + side / 2, y + side / 2, ((from + to) / 2) * layer);
+    tower.add(slab);
+    from = to;
+  }
+  return tower;
+}
+/** A mesa da impressora embaixo da placa. */
+export function bedMesh(side: number): Mesh {
+  const bed = new Mesh(new BoxGeometry(side, side, 1.6), new MeshStandardMaterial({ color: "#3a3547", roughness: 0.85 }));
+  bed.position.set(side / 2, side / 2, -0.82);
+  return bed;
 }
 /** Arestas em traço grosso, por cima de tudo: é o que a pessoa precisa achar na peça. */
 export function edgeLines(ends: Float32Array, hex: string): LineSegments2 {

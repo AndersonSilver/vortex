@@ -71,8 +71,11 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   `studio/workshop/list.ts`): imagem para SVG, QR code, logo em peça 3D, foto que acende, folhas de
   caderno em PDF, organizador de gaveta (Gridfinity), raio-x do arquivo (.3mf ou STL), cortar peça
   grande com pinos, arquivos de teste da impressora, quanto cobrar, quanto resta no rolo e etiqueta
-  de rolo. Peso e tempo são estimativas (`studio/workshop/estimate.ts` e `thin.ts`); as taxas de
-  venda são digitadas pela pessoa.
+  de rolo. Peso e tempo são estimativas (`studio/estimate.ts`); as taxas de venda são digitadas
+  pela pessoa. O raio-x lê do .3mf as cores pintadas, as placas e os ajustes (`mesh-3mf.ts` e
+  `recipe.ts`, em `studio/workshop`) e calcula peso, tempo, purga e torre de limpeza por filamento
+  (`mesh-print.ts`). Os coeficientes saíram da comparação com placas fatiadas no Bambu Studio: em
+  peças acima de 10 g, o peso fica em média a 5% do dele, e o tempo, a 12%.
 - `/estante`: o que a conta já baixou. Guarda o desenho, não o arquivo, que é gerado de novo.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 

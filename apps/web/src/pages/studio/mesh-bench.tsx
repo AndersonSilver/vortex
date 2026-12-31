@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useToast } from "../../components/Toast";
 import { MmSlider } from "../../studio/parts";
-import { useMeshDesk, type MeshDesk, type Opened, type Pose } from "../../studio/workshop/mesh-desk";
+import { useMeshDesk, type MeshDesk, type Opened, type Pose, type Shown } from "../../studio/workshop/mesh-desk";
 import type { Solid } from "../../studio/workshop/mesh-file";
 import type { Axis } from "../../studio/workshop/mesh-measure";
 import { FileDrop, plain } from "./bench";
@@ -27,6 +27,8 @@ export interface MeshState {
   setPose: (pose: Pose) => void;
   /** O objeto escolhido, já virado e na medida. */
   solid: Solid | null;
+  /** O mesmo, com as cores do arquivo. */
+  shown: Shown | null;
   /** A malha na tela é a da pose pedida? */
   fresh: boolean;
 }
@@ -39,7 +41,7 @@ export function useMeshFile(): MeshState {
   const [state, setState] = useState<{ file: File; opened: Opened } | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [pose, setPose] = useState<Pose>({ item: 0, turns: [], scale: 1 });
-  const [seen, setSeen] = useState<{ solid: Solid; pose: Pose; of: Opened } | null>(null);
+  const [seen, setSeen] = useState<{ look: Shown; pose: Pose; of: Opened } | null>(null);
   const asked = useRef(0);
 
   async function open(file: File) {
@@ -77,7 +79,7 @@ export function useMeshFile(): MeshState {
     const timer = window.setTimeout(() => {
       desk
         .ask("view", pose)
-        .then((solid) => alive && setSeen({ solid, pose, of: opened }))
+        .then((look) => alive && setSeen({ look, pose, of: opened }))
         .catch((error: Error) => alive && showToast(error.message, "error"));
     }, 60);
     return () => {
@@ -88,7 +90,7 @@ export function useMeshFile(): MeshState {
   }, [desk, opened, pose]);
 
   const shown = seen && seen.of === opened ? seen : null;
-  return { desk, file: state?.file ?? null, opened, opening, open: (file) => void open(file), pose, setPose, solid: shown?.solid ?? null, fresh: shown?.pose === pose };
+  return { desk, file: state?.file ?? null, opened, opening, open: (file) => void open(file), pose, setPose, solid: shown?.look.solid ?? null, shown: shown?.look ?? null, fresh: shown?.pose === pose };
 }
 
 export function MeshDrop({ mesh, art, title }: { mesh: MeshState; art: string; title: string }) {
@@ -120,23 +122,53 @@ export function MeshSwap({ mesh }: { mesh: MeshState }) {
   );
 }
 
-export function PoseFields({ mesh: { opened, pose, setPose } }: { mesh: MeshState }) {
+/** Escolher o que olhar: uma placa inteira, quando a ferramenta aceita, ou um objeto. */
+export function MeshList({ mesh: { opened, pose, setPose }, plate, onPlate }: { mesh: MeshState; plate?: number | null; onPlate?: (plate: number | null) => void }) {
+  const { items, plates, filaments } = opened!;
+  const whole = onPlate ? plates : [];
+  if (items.length + whole.length < 2) return null;
+  return (
+    <ul className="wb-list" aria-label="O que há no arquivo">
+      {whole.map(({ places }, index) => (
+        <li key={`placa ${index}`}>
+          <button type="button" aria-pressed={plate === index} onClick={() => onPlate!(index)}>
+            <span>Placa {index + 1}</span>
+            <small>{places.length === 1 ? "1 peça" : `${places.length} peças`}</small>
+          </button>
+        </li>
+      ))}
+      {items.map(({ name, count, size, tints }, index) => (
+        <li key={index}>
+          <button
+            type="button"
+            aria-pressed={(plate ?? null) === null && pose.item === index}
+            onClick={() => {
+              onPlate?.(null);
+              setPose({ item: index, turns: [], scale: pose.scale });
+            }}
+          >
+            <span>{name}</span>
+            <small>{count > 1 ? `${count} iguais` : ""}</small>
+            <small>{mm(size)}</small>
+            {filaments.length > 0 && (
+              <i className="wb-dots" aria-hidden="true">
+                {tints.map((tint) => (
+                  <b key={tint} style={{ background: filaments[tint].hex }} />
+                ))}
+              </i>
+            )}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function PoseFields({ mesh }: { mesh: MeshState }) {
+  const { pose, setPose } = mesh;
   const turn = (axis: Axis) => setPose({ ...pose, turns: [...pose.turns, axis] });
   return (
     <>
-      {opened!.items.length > 1 && (
-        <ul className="wb-list" aria-label="Objetos do arquivo">
-          {opened!.items.map(({ name, count, size }, index) => (
-            <li key={index}>
-              <button type="button" aria-pressed={pose.item === index} onClick={() => setPose({ item: index, turns: [], scale: pose.scale })}>
-                <span>{name}</span>
-                <small>{count > 1 ? `${count} iguais` : ""}</small>
-                <small>{mm(size)}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       <MmSlider label="Tamanho" unit="%" value={Math.round(pose.scale * 100)} range={[10, 400, 1]} onChange={(percent) => setPose({ ...pose, scale: percent / 100 })} />
       <div className="wb-choice">
         <span>Virar um quarto de volta</span>

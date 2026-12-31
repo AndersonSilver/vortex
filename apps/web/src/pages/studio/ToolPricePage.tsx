@@ -10,6 +10,8 @@ export interface PricedPiece {
   name: string;
   grams: number;
   hours: number;
+  /** Quantas saem juntas nesse peso e tempo. */
+  pieces?: number;
 }
 
 export default function ToolPricePage() {
@@ -20,7 +22,7 @@ export default function ToolPricePage() {
   useEffect(() => {
     const piece = (location.state as { piece?: PricedPiece } | null)?.piece;
     if (!piece) return;
-    change({ name: piece.name, grams: Math.round(piece.grams * 10) / 10, hours: Math.round(piece.hours * 100) / 100, pieces: 1 });
+    change({ name: piece.name, grams: Math.round(piece.grams * 10) / 10, hours: Math.round(piece.hours * 100) / 100, pieces: piece.pieces ?? 1 });
     navigate(".", { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

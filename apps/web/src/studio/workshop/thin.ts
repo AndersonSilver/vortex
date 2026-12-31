@@ -42,7 +42,16 @@ function firstFrom(sorted: number[], value: number): number {
   return low;
 }
 
-export function skinOf(vertices: ArrayLike<number>, triangles: ArrayLike<number>, shell: { side: number; up: number; down: number }): Skin & { contact: number } {
+/** O que mais uma ferramenta pode querer saber da mesma passada. */
+export interface Deep {
+  /** Os vãos embaixo do que está no ar: chão, teto e área, de três em três. */
+  gaps: number[];
+  /** Área das paredes e sombra da peça na mesa, em mm². */
+  sides: number;
+  shadow: number;
+}
+
+export function skinOf(vertices: ArrayLike<number>, triangles: ArrayLike<number>, shell: { side: number; up: number; down: number }, deep?: Deep): Skin & { contact: number } {
   const [min, max] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
   for (let i = 0; i < vertices.length; i++) {
     min[i % 3] = Math.min(min[i % 3], vertices[i]);
@@ -88,7 +97,8 @@ export function skinOf(vertices: ArrayLike<number>, triangles: ArrayLike<number>
         }
       }
     }
-    lines.forEach((line) =>
+    lines.forEach((line) => {
+      let below = min[2];
       spans(line, (from, to) => {
         const length = to.at - from.at;
         volume += (length * cell) / 3;
@@ -98,14 +108,24 @@ export function skinOf(vertices: ArrayLike<number>, triangles: ArrayLike<number>
           // Só o que olha para baixo de verdade: 45 graus exatos ainda sai sem suporte.
           if (from.front > 0.712) {
             if (from.at < min[2] + 0.25) contact += cell / from.front;
-            else overhang += cell / from.front;
+            else {
+              overhang += cell / from.front;
+              deep?.gaps.push(below, from.at, cell);
+            }
           }
+          if (deep && below === min[2]) deep.shadow += cell;
+          below = to.at;
           return;
         }
         // A outra direção deitada vê melhor a parede que está de lado para esta.
-        for (const { front, upright } of [from, to]) if (upright && front > 0) skin += share(front) * (cell / front) * Math.min(shell.side, (length * front) / 2);
-      }),
-    );
+        for (const { front, upright } of [from, to]) {
+          if (!upright || !(front > 0)) continue;
+          const area = share(front) * (cell / front);
+          skin += area * Math.min(shell.side, (length * front) / 2);
+          if (deep) deep.sides += area;
+        }
+      });
+    });
   }
   return { volume, shell: Math.min(volume, skin), overhang, contact };
 }

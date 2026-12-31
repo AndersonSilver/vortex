@@ -524,6 +524,96 @@ i.profit { background: #ece6ff; }
   color: var(--s);
   font-size: 0.82rem;
 }
+.wb-dots {
+  display: flex;
+  gap: 4px;
+  justify-self: end;
+}
+.wb-dots b,
+.wb-swatch {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+.wb-link {
+  margin-left: 0.4rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--light);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.wb-spend {
+  display: grid;
+  gap: 1.1rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--hair);
+  overflow-x: auto;
+  transition: opacity 0.3s;
+}
+.wb-spend.busy {
+  opacity: 0.45;
+}
+.wb-spend h3 {
+  font: 300 clamp(1.1rem, 1.35vw, 1.7rem) / 1.2 var(--face);
+  letter-spacing: -0.05em;
+}
+.wb-spend-bar {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+}
+.wb-spend-bar i {
+  min-width: 3px;
+  border-radius: 3px;
+  transition: flex-grow 0.6s var(--ease);
+}
+.wb-spend i.piece { background: #8f6bfa; }
+.wb-spend i.support { background: #56448f; }
+.wb-spend i.purge { background: #ece6ff; }
+.wb-spend i.tower { background: #a49cb8; }
+.wb-spend table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(0.86rem, 0.3vw + 0.66rem, 1.04rem);
+  font-variant-numeric: tabular-nums;
+}
+.wb-spend :is(th, td) {
+  padding: 0.62rem 0 0.62rem 1rem;
+  border-top: 1px solid var(--hair);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+.wb-spend :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.wb-spend thead th {
+  border-top: none;
+  color: var(--s);
+  font-size: 0.86rem;
+}
+.wb-spend thead i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 0.5rem;
+  border-radius: 2px;
+}
+.wb-spend .wb-swatch {
+  display: inline-block;
+  margin-right: 0.7rem;
+  vertical-align: -1px;
+}
+.wb-spend :is(td:last-child, tfoot th, tfoot td) {
+  font-weight: 600;
+}
 .wb-checks {
   display: grid;
   gap: 0;

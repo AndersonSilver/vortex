@@ -1,8 +1,5 @@
 /** O que se sabe de uma malha sem abrir o fatiador: tamanho, volume, furos, suporte e onde ela cabe. */
-import { packPlates, type MaterialKey } from "../../lib/bambu-project";
-import { estimate, SHELL } from "../estimate";
 import { extent, looseEdges, type Solid } from "./mesh-file";
-import { skinOf } from "./thin";
 
 export type Axis = 0 | 1 | 2;
 
@@ -23,8 +20,6 @@ export interface Report {
   overhang: number;
   /** Área que encosta na mesa, em cm². */
   contact: number;
-  grams: number;
-  hours: number;
 }
 
 /** Quem é ligado a quem: devolve o grupo de cada ponto. */
@@ -38,7 +33,7 @@ export function groups(count: number, links: ArrayLike<number>, step: 2 | 3): In
   return parent.map((_, i) => root(i));
 }
 
-export function measureMesh(solid: Solid, material: MaterialKey, infill: number): Report {
+export function measureMesh(solid: Solid, { overhang, contact }: { overhang: number; contact: number }): Report {
   const { points, faces } = solid;
   const { min, max } = extent(points);
   let [volume, surface] = [0, 0];
@@ -58,11 +53,6 @@ export function measureMesh(solid: Solid, material: MaterialKey, infill: number)
   const size: Report["size"] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
   const rims = loose.length ? groups(total, loose, 2) : null;
   const kin = groups(total, faces, 3);
-  // A conta de peso lê uma peça assentada na mesa, com o canto em (0, 0).
-  const vertices = Array.from(points, (value, i) => value - min[i % 3]);
-  const packing = packPlates([{ width: size[0], depth: size[1], colors: ["#FFFFFF"], touches: () => true }], Math.max(256, size[0] + 1, size[1] + 1));
-  const { overhang, contact } = skinOf(points, faces, SHELL);
-  const { grams, hours } = estimate([{ name: "", parts: [{ name: "", colorHex: "#FFFFFF", vertices, triangles: Array.from(faces) }], support: overhang > contact * 0.25 && overhang > 150 }], packing, material, infill, skinOf);
   return {
     size,
     triangles: faces.length / 3,
@@ -73,8 +63,6 @@ export function measureMesh(solid: Solid, material: MaterialKey, infill: number)
     bodies: new Set(faces.length ? Array.from(faces, (at) => kin[at]) : []).size,
     overhang: overhang / 100,
     contact: contact / 100,
-    grams,
-    hours,
   };
 }
 

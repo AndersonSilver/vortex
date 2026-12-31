@@ -8,7 +8,7 @@ import { evenCuts, type CutResult, type Cuts, type PinRule } from "../../studio/
 import { extent } from "../../studio/workshop/mesh-file";
 import { fitOf, MACHINES, type Axis } from "../../studio/workshop/mesh-measure";
 import { Check, Figures, Part, plain, Stepper } from "./bench";
-import { MeshDrop, MeshSwap, mm, PoseFields, titleOf, useMeshFile, type MeshState } from "./mesh-bench";
+import { MeshDrop, MeshList, MeshSwap, mm, PoseFields, titleOf, useMeshFile, type MeshState } from "./mesh-bench";
 import { solidMesh, Stage3D, standing } from "./stage";
 import { ToolFrame } from "./ToolFrame";
 
@@ -103,6 +103,7 @@ function Cutting({ mesh }: { mesh: MeshState }) {
       <div className="tool-form">
         <Part title="A peça">
           <MeshSwap mesh={mesh} />
+          <MeshList mesh={mesh} />
           <PoseFields mesh={mesh} />
           <label>
             Impressora
