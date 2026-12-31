@@ -63,17 +63,30 @@ nav.app-nav {
   height: 64px;
 }
 .nav-logo {
-  font-family: "Orbitron", monospace;
-  font-weight: 900;
-  font-size: 1.3rem;
-  background: linear-gradient(135deg, var(--purple), var(--cyan));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  --logo: 46px;
+  color: #f6f5fb;
   cursor: pointer;
-  letter-spacing: 2px;
   text-decoration: none;
-  white-space: nowrap;
   flex-shrink: 0;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--logo) * 0.24);
+}
+.logo svg {
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.logo-symbol {
+  height: var(--logo);
+  aspect-ratio: 512 / 516;
+}
+/* A caixa inclui o acento e a seta do X: as letras ocupam metade desta altura. */
+.logo-word {
+  height: calc(var(--logo) * 0.7);
+  aspect-ratio: 1244 / 202;
 }
 .nav-links {
   display: flex;
@@ -846,10 +859,6 @@ footer {
   gap: 2rem;
   max-width: 1200px;
   margin: 0 auto 2rem;
-}
-.footer-brand .nav-logo {
-  display: inline-block;
-  margin-bottom: 1rem;
 }
 .footer-brand p {
   font-size: 0.85rem;
@@ -3010,7 +3019,8 @@ footer {
     padding: 0 1rem;
   }
   .nav-logo {
-    font-size: 1.05rem;
+    --logo: clamp(30px, 9.2vw, 36px);
+    margin-right: 0.6rem;
   }
   .nav-actions {
     gap: 0.4rem;

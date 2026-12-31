@@ -51,9 +51,6 @@ export function SidebarLayout({
     <div className="admin-layout">
       <div id="admin-sidebar" className={`admin-sidebar${menuOpen ? " open" : ""}`}>
         <div className="admin-sidebar-logo">
-          <div className="nav-logo" style={{ fontSize: "1rem" }}>
-            VÓRTEX 3D
-          </div>
           <span>{subtitle}</span>
         </div>
         <nav className="admin-nav">
