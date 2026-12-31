@@ -1,10 +1,11 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { PersonalizationFontDTO, PersonalizedProductDTO } from "@vortex/shared";
+import { Waiting } from "../components/PageGuard";
 import { PreviewEngine } from "../components/personalizer/engine";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../hooks/usePersonalization";
 import { useIsAdmin } from "../state/auth-store";
-import { THUMB, useDelivery, usePrice } from "./account";
+import { THUMB, useDelivery, useMaking, usePrice } from "./account";
 import { onFloor, shelf } from "./arrange";
 import { ownCrestOf, teamCrest, useOwnCrests } from "./crests";
 import { DEFAULT_BED, type Design } from "./design";
@@ -41,6 +42,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
   const isAdmin = useIsAdmin();
   const slug = `kit/${kit.key}`;
   const deliver = useDelivery();
+  const making = useMaking();
   const price = usePrice(slug);
   const own = useOwnCrests();
   const [choice, setChoice] = useState(() => choiceOf(kit, incoming) ?? loadChoice(kit));
@@ -270,7 +272,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
           </div>
           {excess && <p className="st-warning">{`São ${total} peças, e cabem ${MAX_PIECES} por vez. Tire um modelo ou divida a lista.`}</p>}
           <button type="button" className="st-download" disabled={!total || excess || downloading} onClick={() => void handleDownload()}>
-            {downloading ? "Gerando o arquivo…" : people && !people.total ? "Cole a lista para baixar" : `⬇ Baixar kit (${total} ${total === 1 ? "peça" : "peças"})${price}`}
+            {downloading ? making : people && !people.total ? "Cole a lista para baixar" : `⬇ Baixar kit (${total} ${total === 1 ? "peça" : "peças"})${price}`}
           </button>
         </footer>
       </aside>
@@ -293,6 +295,6 @@ export default function KitPage() {
       </p>
     );
   }
-  if (!products || !fonts || incoming.status === "loading") return <p className="pz-empty">Abrindo o kit...</p>;
+  if (!products || !fonts || incoming.status === "loading") return <Waiting>Abrindo o kit...</Waiting>;
   return <KitBench key={incoming.status === "ready" ? incoming.key : kit.key} incoming={incoming.status === "ready" ? incoming.value : null} kit={kit} products={products} fonts={fonts} />;
 }

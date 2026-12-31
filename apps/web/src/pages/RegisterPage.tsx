@@ -36,7 +36,7 @@ export function RegisterPage() {
     <div className="auth-page">
       <div className="auth-card">
         <h1>Criar conta</h1>
-        <p className="auth-sub">Cadastre-se para acompanhar seus pedidos.</p>
+        <p className="auth-sub">Guarde os seus desenhos na Estante e acompanhe os pedidos.</p>
         <form onSubmit={handleSubmit}>
           <div className="form-group">
             <label>Nome</label>
@@ -48,7 +48,8 @@ export function RegisterPage() {
           </div>
           <div className="form-group">
             <label>Senha</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input type="password" autoComplete="new-password" minLength={8} aria-describedby="password-rule" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <small id="password-rule">Pelo menos 8 caracteres.</small>
           </div>
           <button className="btn-primary" style={{ width: "100%" }} type="submit" disabled={register.isPending}>
             Criar conta

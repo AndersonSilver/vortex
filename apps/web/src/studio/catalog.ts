@@ -296,9 +296,12 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   barrel_mug: ["canecas", "times", "lembrancinhas"],
 };
 
-/** Os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o começo. */
-export const newestFirst = (products: PersonalizedProductDTO[]) =>
-  [...products].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.sortOrder - a.sortOrder);
+/**
+ * Os modelos do catálogo, os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o
+ * começo. Produto de um modelo que esta versão do site ainda não conhece fica de fora, em vez de derrubar a página.
+ */
+export const catalogOf = (products: PersonalizedProductDTO[] = []) =>
+  products.filter((product) => product.previewTemplate in TEMPLATE_GROUPS).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.sortOrder - a.sortOrder);
 
 const DOWNLOADS_KEY = "vortex-studio:baixados";
 const MAX_DOWNLOADS = 24;

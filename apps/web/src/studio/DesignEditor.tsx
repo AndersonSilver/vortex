@@ -109,7 +109,8 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   /** Última edição de campo: digitar no mesmo campo emenda a mesma entrada do histórico. */
   const lastEdit = useRef("");
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Abre com o primeiro texto escolhido: o campo dele já aparece, sem procurar.
+  const [selectedId, setSelectedId] = useState<string | null>(() => initial.objects.find((object) => object.kind === "text")?.id ?? null);
   const [tool, setTool] = useState<Tool>("select");
   const [measure, setMeasure] = useState<{ from: Point; to: Point } | null>(null);
   const measuring = useRef(false);
@@ -679,7 +680,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
           >
             ↷
           </button>
-          <button type="button" onClick={saveAsModel}>
+          <button type="button" onClick={saveAsModel} title="Guardar este desenho neste navegador">
             💾 Salvar modelo
           </button>
         </div>
@@ -704,7 +705,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
             Balde: clique dentro de uma área fechada do desenho para preencher. Esc sai do balde.
           </span>
         ) : !selected ? (
-          <span className="st-muted">Selecione um objeto para editar, ou adicione um pela barra à esquerda.</span>
+          <span className="st-muted">Selecione um objeto para editar, ou adicione um pela barra de ferramentas.</span>
         ) : (
           <>
             {selected.kind === "text" && (

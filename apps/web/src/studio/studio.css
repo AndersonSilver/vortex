@@ -165,6 +165,23 @@
   line-height: 1.5;
   margin-bottom: 1rem;
 }
+.st-name {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+.st-name input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg3);
+  color: #fff;
+  font: 500 1.1rem "Inter", sans-serif;
+}
 .st-design-card {
   margin-bottom: 1rem;
 }
@@ -839,18 +856,6 @@
     margin: 0 0.75rem 0.75rem;
   }
   .st-panel-body {
-    overflow: visible;
-  }
-  .st-editor-main {
-    grid-template-columns: 64px minmax(0, 1fr);
-    grid-template-rows: 55vh auto auto;
-    overflow-y: auto;
-  }
-  .st-layers,
-  .st-models {
-    grid-column: 1 / -1;
-    border-left: none;
-    border-top: 1px solid var(--border);
     overflow: visible;
   }
 }
@@ -2187,5 +2192,146 @@ span.st-import-swatch {
   }
   .st-photo-side {
     overflow: visible;
+  }
+}
+
+/* Editor em tela estreita: a mesa fica presa em cima e o resto rola embaixo dela, em uma coluna. */
+@media (max-width: 900px) {
+  .st-editor {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden auto;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .st-editor > *,
+  .st-editor-main > * {
+    flex: none;
+  }
+  .st-editor-main {
+    display: contents;
+  }
+  .st-editor-top {
+    order: 0;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.8rem;
+    padding: 0.6rem 0.9rem;
+  }
+  .st-editor-title {
+    display: contents;
+  }
+  .st-editor-title strong {
+    flex: 1 1 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .st-editor-title label {
+    order: 2;
+    margin: 0;
+  }
+  .st-editor-title select {
+    min-height: 36px;
+    font-size: 0.8rem;
+  }
+  .st-editor-actions {
+    order: 1;
+    flex: 1 1 100%;
+  }
+  .st-editor-actions button {
+    flex: 0 0 52px;
+    min-height: 42px;
+  }
+  .st-editor-actions button:last-child {
+    flex: 1;
+  }
+  .st-editor-thin {
+    order: 3;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.5rem;
+    margin-left: auto;
+    padding: 0.4rem 0;
+    border: none;
+    font-size: 0.8rem;
+  }
+  .st-canvas {
+    order: 1;
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    height: 42dvh;
+    border-bottom: 1px solid var(--border);
+  }
+  .st-props {
+    order: 2;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: end;
+    padding: 0.8rem 0.9rem;
+  }
+  .st-props > * {
+    grid-column: span 4;
+  }
+  .st-props > :is(.st-muted, .st-prop-text, .st-toggle) {
+    grid-column: 1 / -1;
+  }
+  .st-props > .st-prop:has(.st-font-button) {
+    grid-column: 1 / -1;
+  }
+  /* X e Y dividem a linha, e os três botões ficam juntos na de baixo. */
+  .st-props > label:nth-last-of-type(-n + 2) {
+    grid-column: span 6;
+  }
+  .st-props input:not([type="checkbox"]),
+  .st-props .st-font-button {
+    width: 100%;
+    max-width: none;
+    min-height: 44px;
+    font-size: 1rem;
+  }
+  .st-props .st-mini {
+    min-height: 44px;
+    padding-inline: 0.3rem;
+  }
+  .st-tools {
+    order: 3;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0.6rem;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .st-tools hr {
+    display: none;
+  }
+  .st-popover {
+    position: static;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fill, 44px);
+    justify-content: center;
+    box-shadow: none;
+  }
+  .st-layers,
+  .st-models {
+    order: 4;
+    border-left: none;
+    border-bottom: 1px solid var(--border);
+    overflow: visible;
+  }
+  .st-layer li button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .st-models-actions {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 6;
+    flex-direction: row-reverse;
+    margin: 0;
+    padding: 0.7rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--bg2);
+  }
+  .st-models-actions .st-secondary {
+    flex: 0 1 34%;
   }
 }

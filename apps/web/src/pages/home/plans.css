@@ -1,0 +1,264 @@
+/* Convite para assinar: a chamada da abertura e a régua dos planos. */
+.hm-lead {
+  position: relative;
+  align-self: center;
+  max-width: 46%;
+  padding: 0 0 4vh var(--edge);
+  pointer-events: none;
+}
+.hm-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.2rem 1.8rem;
+  margin-top: clamp(1.2rem, 1.8vw, 2.8rem);
+  pointer-events: auto;
+}
+.hm-call p {
+  max-width: 36ch;
+  color: var(--s);
+  font-size: clamp(1rem, 0.5vw + 0.65rem, 1.45rem);
+  line-height: 1.55;
+}
+.hm-call .narrow {
+  display: none;
+}
+.hm-call b {
+  color: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hm-plans {
+  padding: 7rem 0 8rem;
+  scroll-margin-top: 64px;
+}
+.hm-plans .field-groups small {
+  margin-left: 0.3em;
+  color: var(--light);
+  font-size: 0.86em;
+}
+.hm-plans .field-groups button {
+  font-size: clamp(0.95rem, 0.3vw + 0.68rem, 1.15rem);
+}
+.hm-plans .field-groups i {
+  view-transition-name: none;
+}
+.hm-plans ul {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0 var(--edge);
+  list-style: none;
+}
+.hm-plans li button {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0 0.6rem 1.8rem;
+  border: none;
+  background: none;
+  color: var(--s);
+  font: 400 clamp(0.94rem, 0.3vw + 0.66rem, 1.15rem) "Inter", sans-serif;
+  text-align: center;
+  cursor: pointer;
+}
+.pl-art {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  height: clamp(180px, 17vw, 440px);
+  margin-bottom: 1.4rem;
+}
+.pl-art::before {
+  content: "";
+  position: absolute;
+  inset: -10% 0 -12%;
+  background: radial-gradient(closest-side, rgba(150, 118, 255, 0.4), transparent);
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.pl-art img {
+  position: relative;
+  width: 82%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  object-position: 50% 100%;
+  filter: saturate(0.35) brightness(0.62);
+  transform: scale(0.82);
+  transform-origin: 50% 100%;
+  transition: transform 0.7s var(--ease), filter 0.5s;
+}
+.hm-plans li button:hover .pl-art img {
+  filter: none;
+}
+.hm-plans button[aria-pressed="true"] .pl-art::before {
+  opacity: 1;
+}
+.hm-plans button[aria-pressed="true"] .pl-art img {
+  filter: none;
+  transform: none;
+}
+.hm-plans li strong {
+  color: #fff;
+  font: 300 clamp(1.4rem, 2vw, 2.9rem) / 1.2 var(--face);
+  letter-spacing: -0.05em;
+}
+.hm-plans li b {
+  color: #fff;
+  font-size: 1.2em;
+  font-weight: 600;
+}
+.hm-plans li b small {
+  color: var(--s);
+  font-size: 0.74em;
+  font-weight: 400;
+}
+.hm-plans li em {
+  font-style: normal;
+}
+
+/* A régua: o fio aceso vai até o bico, embaixo do plano que cobre. */
+.hm-plans input[type="range"] {
+  display: block;
+  width: calc(100% - 2 * var(--edge));
+  height: 44px;
+  margin: 0 var(--edge);
+  appearance: none;
+  background: linear-gradient(90deg, transparent, var(--light)) 0 50% / calc(var(--at) * 100%) 2px no-repeat, linear-gradient(var(--hair), var(--hair)) 0 50% / 100% 2px no-repeat;
+  cursor: grab;
+}
+.hm-plans input[type="range"]:active {
+  cursor: grabbing;
+}
+.hm-plans input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 7px rgba(167, 139, 255, 0.24), 0 0 34px 4px rgba(150, 110, 255, 0.75);
+}
+.hm-plans input[type="range"]::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 7px rgba(167, 139, 255, 0.24), 0 0 34px 4px rgba(150, 110, 255, 0.75);
+}
+.pl-sum {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.4rem clamp(2rem, 4vw, 6rem);
+  padding: clamp(1.4rem, 2vw, 3rem) var(--edge) 0;
+}
+.pl-sum p {
+  max-width: 74ch;
+  color: var(--s);
+  font-size: clamp(0.96rem, 0.3vw + 0.7rem, 1.2rem);
+  line-height: 1.6;
+}
+.pl-sum .pl-files {
+  min-width: 12em;
+  color: #fff;
+  font: 300 clamp(1.2rem, 1.7vw, 2.4rem) / 1.25 var(--face);
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hm-call {
+    animation: appear 0.9s 0.7s both;
+  }
+  .hm-plans li {
+    transition: opacity 0.7s calc(var(--i) * 0.09s), transform 0.9s calc(var(--i) * 0.09s) var(--ease);
+  }
+  .hm-plans ul:not(.seen) li {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+}
+@media (max-width: 1100px) {
+  .pl-sum {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pl-sum .pl-files {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .hm-lead {
+    grid-row: 1;
+    max-width: none;
+    padding: 1.6rem var(--edge) 0;
+  }
+  .hm-call {
+    gap: 0.8rem;
+    margin-top: 0.8rem;
+  }
+  .hm-call {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  .hm-call .wide {
+    display: none;
+  }
+  .hm-call .narrow {
+    display: inline;
+  }
+  .hm-call p {
+    font-size: 0.94rem;
+    line-height: 1.4;
+  }
+  .hm-call .key-line {
+    min-height: 44px;
+    padding: 0.5rem 0.9rem;
+  }
+  .hm-plans {
+    padding: 4rem 0 5rem;
+  }
+  /* Só a figura do plano escolhido aparece, em cima dos quatro nomes. */
+  .hm-plans ul {
+    padding-top: 230px;
+  }
+  .hm-plans li button {
+    padding: 0.5rem 0 0.7rem;
+  }
+  .hm-plans .pl-art {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 210px;
+    margin: 0;
+    opacity: 0;
+    transition: opacity 0.35s;
+    pointer-events: none;
+  }
+  .hm-plans button[aria-pressed="true"] .pl-art {
+    opacity: 1;
+  }
+  .hm-plans li strong {
+    color: inherit;
+    font-size: 0.86rem;
+    letter-spacing: -0.03em;
+  }
+  .hm-plans button[aria-pressed="true"] strong {
+    color: #fff;
+  }
+  .hm-plans li b {
+    font-size: 0.88rem;
+  }
+  .hm-plans li b small,
+  .hm-plans li em {
+    display: none;
+  }
+  .pl-sum {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

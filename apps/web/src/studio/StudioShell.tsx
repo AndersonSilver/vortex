@@ -1,8 +1,6 @@
 /** Moldura das telas do estúdio: o menu fica no meio da barra do site e, em tela estreita, flutua embaixo. */
 import type { CSSProperties, ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { useStoreSettings } from "../hooks/useSettings";
-import { useAuthStore } from "../state/auth-store";
 import { useStudioAccount } from "./account";
 import { Plate } from "./Plate";
 import "./shell.css";
@@ -18,6 +16,7 @@ const ITEMS = [
   { to: "/colecoes", label: "Coleções", art: icon(<><path d="M12 12c0-1.4 2.2-1.4 2.2.4 0 2.6-4.6 2.8-4.9-.5C9 7.6 15.8 6.8 17 11.6c1.3 5.4-7 8.4-11 4.4" /><circle cx="6.5" cy="7" r="1.6" /></>) },
   { to: "/oficina", label: "Oficina", art: icon(<path d="M14.6 6.4a4.2 4.2 0 0 1 5.3-1.2l-2.9 2.9.3 1.6 1.6.3 2.4-2.4a4.2 4.2 0 0 1-5.8 5.2L8.2 20.1a2.05 2.05 0 0 1-2.9-2.9l7.3-7.3a4.2 4.2 0 0 1 2-3.5z" />) },
   { to: "/estante", label: "Estante", art: icon(<><path d="M3 11h18M3 20.5h18M6 11V5.5h3.5V11M13 11l1.6-6 3.2.9L16.4 11M7 20.5V15h6v5.5" /></>) },
+  { to: "/planos", label: "Planos", art: icon(<><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2.6" /><path d="M12 3.5v5.9M19.4 16.2l-5.1-2.9M4.6 16.2l5.1-2.9" /></>) },
 ];
 
 /** Na bancada, em tela estreita, o menu cobriria o botão de baixar. */
@@ -27,14 +26,12 @@ export function StudioShell() {
   const { pathname } = useLocation();
   const { data: account } = useStudioAccount();
   const credits = account && !account.exempt && (account.charging || account.balance > 0) ? account.balance : null;
-  const { data: settings } = useStoreSettings();
-  const visitor = useAuthStore((state) => !state.user);
   const at = ITEMS.findIndex(({ to }) => pathname.startsWith(to));
   return (
     <div className={`sh${BENCH.test(pathname) ? " sh-bench" : ""}`}>
       {!BENCH.test(pathname) && <Plate />}
       <nav className="sh-dock" aria-label="Estúdio">
-        <div className={`sh-tabs${at < 0 ? " none" : ""}`} style={{ "--at": at } as CSSProperties}>
+        <div className={`sh-tabs${at < 0 ? " none" : ""}`} style={{ "--at": at, "--tabs": ITEMS.length } as CSSProperties}>
           {ITEMS.map(({ to, label, art }) => (
             <NavLink key={to} to={to}>
               {art}
@@ -43,13 +40,8 @@ export function StudioShell() {
           ))}
         </div>
         {credits !== null && (
-          <Link to="/creditos" className="sh-credits">
+          <Link to="/planos" className="sh-credits">
             <strong>{credits}</strong> {credits === 1 ? "crédito" : "créditos"}
-          </Link>
-        )}
-        {visitor && settings?.creditsEnabled && (
-          <Link to="/creditos" className="sh-credits">
-            Créditos
           </Link>
         )}
       </nav>

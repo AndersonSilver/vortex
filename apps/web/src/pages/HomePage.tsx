@@ -7,10 +7,11 @@ import { usePersonalizedProducts } from "../hooks/usePersonalization";
 import { useProductCategories } from "../hooks/useProductCategories";
 import { useProducts } from "../hooks/useProducts";
 import deskPicture from "../assets/escola.webp";
-import { coverOf, cutoutOf } from "../studio/catalog";
+import { catalogOf, coverOf, cutoutOf } from "../studio/catalog";
 import { calm, useSeen } from "../studio/motion";
 import { TOOL_GROUPS, TOOLS } from "../studio/workshop/list";
 import { KINDS } from "./home/kinds";
+import { Plans, PlansCall } from "./home/Plans";
 import "./home/home.css";
 
 // O 3D pesa: o texto da abertura aparece antes dele.
@@ -29,6 +30,7 @@ function Opening() {
   const [at, setAt] = useState(0);
   const [typed, setTyped] = useState<string | null>(null);
   const [text, setText] = useState(KINDS[0].sample);
+  /** A demonstração para no primeiro toque, para a peça não trocar debaixo do dedo. */
   const [touched, setTouched] = useState(false);
   const project = useRef<unknown>(null);
   const section = useRef<HTMLElement>(null);
@@ -53,20 +55,24 @@ function Opening() {
     navigate(`/personalizados/${kind.slug}`, ready ? { state: { project: ready } } : undefined);
   };
   return (
-    <section ref={section} className="hm-open">
+    <section ref={section} className="hm-open" onPointerDown={() => setTouched(true)}>
       <Suspense fallback={null}>
         <NameStage kind={kind} text={text} project={project} />
       </Suspense>
-      <h1>
-        <span>
-          <b>Escreva um nome.</b>
-        </span>
-        <span>
-          <b>Ele vira peça.</b>
-        </span>
-      </h1>
+      <div className="hm-lead">
+        <h1>
+          <span>
+            <b>Escreva um nome.</b>
+          </span>
+          <span>
+            <b>Ele vira peça.</b>
+          </span>
+        </h1>
+        <PlansCall />
+      </div>
       <form
         className="hm-desk"
+        onPointerEnter={() => setTouched(true)}
         onSubmit={(event) => {
           event.preventDefault();
           open();
@@ -129,13 +135,14 @@ function Drift({ items, back }: { items: PersonalizedProductDTO[]; back?: boolea
 }
 
 function Models() {
-  const { data = [] } = usePersonalizedProducts();
+  const { data } = usePersonalizedProducts();
   const { rows, total } = useMemo(() => {
-    const listed = data.filter((item) => item.active && (item.imageUrl ?? coverOf(item.slug)));
+    const catalog = catalogOf(data);
+    const listed = catalog.filter((item) => item.imageUrl ?? coverOf(item.slug));
     // De tantos em tantos, para as fileiras misturarem os grupos.
     const step = Math.max(1, Math.floor(listed.length / 36));
     const picked = listed.filter((_, index) => index % step === 0).slice(0, 36);
-    return { rows: [picked.filter((_, index) => index % 2 === 0), picked.filter((_, index) => index % 2 === 1)], total: listed.length };
+    return { rows: [picked.filter((_, index) => index % 2 === 0), picked.filter((_, index) => index % 2 === 1)], total: catalog.length };
   }, [data]);
   if (total === 0) return null;
   return (
@@ -316,8 +323,9 @@ export default function HomePage() {
     <>
       <Opening />
       <Models />
-      <Season />
       <How />
+      <Plans />
+      <Season />
       <section className="hm-packs">
         <header className="hm-head">
           <h2>Coleções prontas, é só imprimir</h2>
@@ -344,6 +352,7 @@ export default function HomePage() {
         <Link to="/colecoes">Coleções</Link>
         <Link to="/oficina">Oficina</Link>
         <Link to="/estante">Estante</Link>
+        <Link to="/planos">Planos</Link>
       </div>
       <CustomQuoteModal open={quoting} onClose={() => setQuoting(false)} />
     </>

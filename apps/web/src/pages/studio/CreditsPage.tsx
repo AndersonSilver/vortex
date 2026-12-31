@@ -220,9 +220,11 @@ interface Offer {
   mine?: boolean;
 }
 
-/** Venda de créditos: planos e pacotes de um lado, o caixa do outro. */
+/** Planos e pacotes de um lado, o caixa do outro. Com a cobrança desligada os preços aparecem, mas nada é vendido. */
 export default function CreditsPage() {
-  const { pathname, state } = useLocation();
+  const { pathname, search, state } = useLocation();
+  /** Depois do login a pessoa volta com o plano ou o pacote que escolheu. */
+  const signIn = loginPath(pathname + search);
   const [query, setQuery] = useSearchParams();
   const { data: settings } = useStoreSettings();
   const user = useAuthStore((store) => store.user);
@@ -277,23 +279,13 @@ export default function CreditsPage() {
   return (
     <div className="ct ct-alone cr">
       <div className="ct-main">
-        <Masthead title="Créditos" lead={`${plainCredits(CREDITS_PER_FILE)} baixa um arquivo pronto para imprimir. Assine e receba todo mês, ou compre só quando precisar.`}>
+        <Masthead title="Planos" lead={`Assine e receba créditos todo mês, ou compre só quando precisar. ${plainCredits(CREDITS_PER_FILE)} baixa um arquivo pronto para imprimir.`}>
           {account && !account.exempt && (
             <p className="cr-balance">
               <strong>{account.balance}</strong> {Math.abs(account.balance) === 1 ? "crédito" : "créditos"} na conta
             </p>
           )}
         </Masthead>
-        {free ? (
-          <div className="cr-state cr-free">
-            <h2>Baixar está liberado</h2>
-            <p>Por enquanto nenhum arquivo gasta crédito, então não há nada para comprar.</p>
-            <Link to="/personalizados" className="key">
-              Escolher um modelo
-            </Link>
-          </div>
-        ) : (
-          <>
             <div className="st-segment cr-mode" role="group" aria-label="Como comprar">
               {(Object.keys(MODES) as Mode[]).map((key) => (
                 <button key={key} type="button" className={key === mode ? "active" : ""} aria-pressed={key === mode} onClick={() => go({ modo: key, ...(key !== "avulso" && query.has("plano") && { plano: plan.key }) })}>
@@ -325,11 +317,19 @@ export default function CreditsPage() {
                 ))}
               </div>
               <section ref={till} className="cr-till" aria-label="Pagamento">
-                {!user ? (
+                {free ? (
+                  <div className="cr-state">
+                    <h2>Baixar está liberado</h2>
+                    <p>Os planos ainda não abriram: por enquanto nenhum arquivo gasta crédito e não há nada para pagar.{user ? "" : " Crie a sua conta para guardar tudo o que baixar."}</p>
+                    <Link to={user ? "/personalizados" : signIn} className="key">
+                      {user ? "Escolher um modelo" : "Entrar ou criar conta"}
+                    </Link>
+                  </div>
+                ) : !user ? (
                   <div className="cr-state">
                     <h2>{cycle ? "Entre para assinar" : "Entre para comprar"}</h2>
                     <p>Os créditos ficam na sua conta e valem em qualquer aparelho.</p>
-                    <Link to={loginPath(pathname)} className="key">
+                    <Link to={signIn} className="key">
                       Entrar ou criar conta
                     </Link>
                   </div>
@@ -357,8 +357,6 @@ export default function CreditsPage() {
                 </dl>
               </section>
             </div>
-          </>
-        )}
       </div>
     </div>
   );

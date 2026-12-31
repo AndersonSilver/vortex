@@ -212,16 +212,8 @@
   align-content: center;
   min-height: 340px;
 }
-.cr-free {
-  justify-items: start;
-  max-width: 46ch;
-}
 .cr-state > h2 {
   font-size: clamp(1.5rem, 1.8vw, 2.5rem);
-}
-.cr-free p {
-  color: var(--s);
-  line-height: 1.6;
 }
 /* O formulário do Mercado Pago não dá respiro abaixo do nome e deixa o botão estreito. */
 .cr-card input[name="HOLDER_NAME"] {

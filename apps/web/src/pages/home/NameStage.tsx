@@ -55,8 +55,8 @@ export default function NameStage({ kind, text, project: out }: { kind: Kind; te
     out.current = project;
     if (!engine) return;
     const built = buildPiece(model, project.design, project.params);
-    // Sem objetos, a letra ainda está chegando: fontTick chama de novo.
-    if (!built?.objects.length) return;
+    // Sem objetos, a letra ainda está chegando: fontTick chama de novo. A peça de antes sai, para a tela não mostrar outra que não a escolhida.
+    if (!built?.objects.length) return engine.show(null, "");
     const { elevation, azimuth } = { ...model, ...built.view, ...kind.view };
     engine.show(buildPreviewGroup(built, project.params), kind.slug, elevation ?? 0.1, azimuth ?? 0, "tight");
     engine.print(2400);

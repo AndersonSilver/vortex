@@ -5,7 +5,8 @@ export function Masthead({ title, lead, children }: { title: string; lead: strin
   let step = 0;
   return (
     <header className="mast">
-      <h1 aria-label={title}>
+      {/* Só o nome recomeça ao mudar: o que vem em `children` fica, com o foco e o texto digitado. */}
+      <h1 key={title} aria-label={title}>
         {title.split(" ").map((word, at) => (
           <i key={at} aria-hidden="true">
             {[...word].map((letter, index) => (
