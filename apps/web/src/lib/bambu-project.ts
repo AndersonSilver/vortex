@@ -65,6 +65,8 @@ export interface Size {
   colors: string[];
   /** Altura de camada própria. A torre de limpeza exige a mesma em toda a placa. */
   layer?: number;
+  /** Só divide placa com quem tem a mesma. */
+  tray?: string;
   /** A peça ocupa algum ponto deste retângulo? Medidas a partir do canto dela. */
   touches: (minX: number, minY: number, maxX: number, maxY: number) => boolean;
 }
@@ -140,7 +142,7 @@ export function packPlates(sizes: Size[], bed: number): Packing {
   let current: number[] = [];
   let [fits, tower] = [true, true];
   sizes.forEach((size, item) => {
-    const together = current.length > 0 && sizes[current[0]].layer === size.layer ? arrange(sizes, [...current, item], bed) : null;
+    const together = current.length > 0 && sizes[current[0]].layer === size.layer && sizes[current[0]].tray === size.tray ? arrange(sizes, [...current, item], bed) : null;
     if (together) {
       current.push(item);
       plates[plates.length - 1] = together;

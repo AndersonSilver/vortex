@@ -6,7 +6,7 @@ import type { PersonalizationFontDTO, PersonalizedProductDetailDTO, Personalized
 import { MATERIALS, type MaterialKey } from "../src/lib/bambu-project";
 import { fileNameFor } from "../src/lib/three-mf";
 import { placeCrest, teamCrest, type Crest } from "../src/studio/crests";
-import { DEFAULT_BED, renameFirstText, requireFonts } from "../src/studio/design";
+import { DEFAULT_BED, ensureFont, renameFirstText, requireFonts } from "../src/studio/design";
 import { KITS } from "../src/studio/kit-list";
 import { choiceOf, kitParts } from "../src/studio/kits";
 import type { PrintItem } from "../src/studio/mesh";
@@ -18,10 +18,12 @@ import { READY } from "../src/studio/ready";
 import { crestOf, projectOf } from "../src/studio/recipe";
 import { Refusal } from "../src/studio/refusal";
 import { TESTS } from "../src/studio/tests";
+import { TOOL_BUILDS } from "../src/studio/workshop/builds";
+import { TOOL_FONT } from "../src/studio/workshop/kit";
 import { buildStudioFile, bundle, type StudioPrintFile } from "./write-3mf";
 
 export interface MakeOrder {
-  /** "modelo", "kit/…", "pronto/…" ou "teste/…". */
+  /** "modelo", "kit/…", "pronto/…", "teste/…" ou "ferramenta/…". */
   slug: string;
   recipe: unknown;
   material: string;
@@ -140,11 +142,23 @@ async function makeTest(key: string, material: MaterialKey): Promise<Made> {
   return { modelName: title, ...(await pack(title, [() => [{ title, built: test.build!(), params: test.params }]], DEFAULT_BED, material)) };
 }
 
+/** Ferramenta da Oficina: a receita são os números que a pessoa preencheu. */
+async function makeTool(key: string, recipe: unknown, material: MaterialKey): Promise<Made> {
+  const tool = Object.hasOwn(TOOL_BUILDS, key) ? TOOL_BUILDS[key] : undefined;
+  if (!tool) throw new Refusal("Esta ferramenta saiu da Oficina.");
+  await ensureFont(TOOL_FONT.url);
+  const made = tool.build(recipe);
+  if (!made) throw new Refusal("Não consegui entender este pedido. Recarregue a página e tente de novo.");
+  if (!made.items.length) throw new Refusal("Não há nada para imprimir ainda.");
+  return { modelName: tool.name, ...(await pack(made.title, [() => made.items], made.bed, material)) };
+}
+
 export async function make(order: MakeOrder): Promise<Made> {
   const material = Object.hasOwn(MATERIALS, order.material) ? (order.material as MaterialKey) : "petg";
   const [kind, key] = order.slug.includes("/") ? order.slug.split("/") : ["", order.slug];
   if (kind === "pronto") return makeReady(key, material);
   if (kind === "teste") return makeTest(key, material);
+  if (kind === "ferramenta") return makeTool(key, order.recipe, material);
   if (kind === "kit") return makeKit(key, order, material);
   const { product, recipe } = order;
   const model = product && MODELS[product.previewTemplate];

@@ -128,6 +128,8 @@ export interface BuiltObject {
   support?: boolean;
   /** Ajustes de impressão só deste objeto, com os nomes que o Bambu Studio usa. */
   print?: { layerHeight?: number; thinWalls?: boolean; solid?: boolean; brim?: boolean };
+  /** Objetos de bandejas diferentes não dividem a mesma placa: cada cor imprime sozinha, sem troca. */
+  tray?: string;
   /** Só para a prévia: aceso, na cor da fatia, sem sombra. */
   glow?: boolean;
   /** Só para a prévia: vai para o arquivo, mas não aparece montado. */

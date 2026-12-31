@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Outlet, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { CartPage } from "./pages/CartPage";
@@ -57,9 +57,21 @@ const ToolSvgPage = lazy(() => import("./pages/studio/ToolSvgPage"));
 const ToolQrPage = lazy(() => import("./pages/studio/ToolQrPage"));
 const ToolNotebookPage = lazy(() => import("./pages/studio/ToolNotebookPage"));
 const ToolTestsPage = lazy(() => import("./pages/studio/ToolTestsPage"));
+const ToolPricePage = lazy(() => import("./pages/studio/ToolPricePage"));
+const ToolXrayPage = lazy(() => import("./pages/studio/ToolXrayPage"));
+const ToolDrawerPage = lazy(() => import("./pages/studio/ToolDrawerPage"));
+const ToolCutPage = lazy(() => import("./pages/studio/ToolCutPage"));
+const ToolReliefPage = lazy(() => import("./pages/studio/ToolReliefPage"));
+const ToolGlowPage = lazy(() => import("./pages/studio/ToolGlowPage"));
+const ToolLabelPage = lazy(() => import("./pages/studio/ToolLabelPage"));
+const ToolRestPage = lazy(() => import("./pages/studio/ToolRestPage"));
 
 /** Tela que só baixa quando alguém abre. */
 const later = (page: ReactNode, waiting = "Carregando...") => <Suspense fallback={<p className="pz-empty">{waiting}</p>}>{page}</Suspense>;
+
+function RollLink() {
+  return <Navigate to={{ pathname: "/oficina/quanto-resta", search: useLocation().search }} replace />;
+}
 
 function StorefrontLayout() {
   return (
@@ -91,6 +103,16 @@ export function App() {
             <Route path="/oficina/qr-code" element={later(<ToolQrPage />)} />
             <Route path="/oficina/caderno" element={later(<ToolNotebookPage />)} />
             <Route path="/oficina/testes" element={later(<ToolTestsPage />)} />
+            <Route path="/oficina/quanto-cobrar" element={later(<ToolPricePage />)} />
+            <Route path="/oficina/raio-x" element={later(<ToolXrayPage />)} />
+            <Route path="/oficina/gaveta" element={later(<ToolDrawerPage />)} />
+            <Route path="/oficina/cortar" element={later(<ToolCutPage />)} />
+            <Route path="/oficina/logo-3d" element={later(<ToolReliefPage />)} />
+            <Route path="/oficina/foto-que-acende" element={later(<ToolGlowPage />)} />
+            <Route path="/oficina/etiqueta" element={later(<ToolLabelPage />)} />
+            <Route path="/oficina/quanto-resta" element={later(<ToolRestPage />)} />
+            {/* O QR code da etiqueta usa este endereço, curto para o código sair com menos quadradinhos. */}
+            <Route path="/rolo" element={<RollLink />} />
           </Route>
           <Route path="/carrinho" element={<CartPage />} />
           <Route

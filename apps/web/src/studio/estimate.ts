@@ -89,7 +89,7 @@ function measure({ vertices, triangles }: MfPart, layer: number) {
   return { volume: Math.abs(volume) / 6, shell, steep, down, ups, downs, present };
 }
 
-export function platesWork(objects: MfObject[], packing: Packing): PlateEstimate[] {
+export function platesWork(objects: MfObject[], packing: Packing, infill = INFILL): PlateEstimate[] {
   return packing.plates.map((plate) => {
     const work: PlateEstimate = { shell: 0, infill: 0, steep: 0, layers: 0, changes: 0, purged: 0, visits: 0, support: 0 };
     const colorsAt: Set<string>[] = [];
@@ -107,7 +107,7 @@ export function platesWork(objects: MfObject[], packing: Packing): PlateEstimate
         const shell = object.print?.solid ? volume : Math.min(volume, skin);
         work.shell += sign * (part.hole ? volume : shell);
         if (part.hole) continue;
-        work.infill += (volume - shell) * INFILL;
+        work.infill += (volume - shell) * infill;
         work.steep += steep;
         if (object.support) work.support += down;
         present.forEach((there, step) => {
@@ -136,11 +136,11 @@ export function platesWork(objects: MfObject[], packing: Packing): PlateEstimate
 }
 
 /** Na conferência com o fatiador, o peso erra uns 5% e o tempo uns 10%; em peça cheia de detalhe, até 30%. */
-export function estimate(objects: MfObject[], packing: Packing, material: MaterialKey): Estimate {
+export function estimate(objects: MfObject[], packing: Packing, material: MaterialKey, infill = INFILL): Estimate {
   const density = DENSITY[material] / 1000;
   const { grams: g, seconds: s } = FIT;
   const total: Estimate = { grams: 0, wasted: 0, hours: 0, changing: 0, changes: 0, plates: packing.plates.length };
-  for (const work of platesWork(objects, packing)) {
+  for (const work of platesWork(objects, packing, infill)) {
     const wasted = work.purged * density * g.purged;
     const changing = (work.changes * s.change * PACE[material]) / 3600;
     const printing = work.shell * s.shell + work.infill * s.infill + work.layers * s.layer + work.visits * s.visit + work.support * s.support + work.steep * s.steep + s.plate;

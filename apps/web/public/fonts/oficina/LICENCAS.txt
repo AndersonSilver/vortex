@@ -1,0 +1,5 @@
+Fonte que as ferramentas da Oficina usam para escrever em peça e em PDF. Veio do Google Fonts
+(fonts.google.com), no recorte latino, sem alteração nos desenhos.
+
+SIL Open Font License 1.1 (https://openfontlicense.org):
+  Poppins Bold
