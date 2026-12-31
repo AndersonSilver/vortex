@@ -158,10 +158,13 @@ export class PreviewEngine {
   private swaying: boolean;
   private swayStart = performance.now();
   private framedFor = "";
-  private closeness = 1;
+  private closeness: number | "tight" = 1;
   /** Impressão em curso: o plano que corta a peça na altura da camada, a luz da camada e o bico. */
   private printing: { start: number; duration: number; box: Box3; cut: Plane; tools: Group; glow: Mesh; head: Group } | null = null;
   private facing: { x: number; y: number } | null = null;
+  private reach = 0.6;
+  /** Desligado, a peça flutua: sem a mancha de sombra embaixo. */
+  floor = true;
 
   constructor(
     private container: HTMLElement,
@@ -230,7 +233,7 @@ export class PreviewEngine {
     const sphere = new Box3().setFromObject(this.piece).getBoundingSphere(new Sphere());
     const vertical = (this.camera.fov * Math.PI) / 180;
     const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
-    const distance = (sphere.radius / Math.sin(Math.min(vertical, horizontal) / 2)) * 1.1 * this.closeness;
+    const distance = (sphere.radius / Math.sin(Math.min(vertical, horizontal) / 2)) * 1.1 * (this.closeness === "tight" ? 1 : this.closeness);
 
     this.controls.target.copy(sphere.center);
     this.controls.minDistance = distance * 0.55;
@@ -247,17 +250,37 @@ export class PreviewEngine {
       this.camera.position.copy(sphere.center).addScaledVector(direction, distance);
     }
     this.controls.update();
+    if (this.closeness === "tight") this.fillFrame();
     const footprint = sphere.radius * 2.6;
     this.shadow.scale.set(footprint, footprint * 0.55, 1);
     this.shadow.position.x = sphere.center.x;
   }
 
+  /** Aproxima até a peça ocupar 92% do quadro. A perspectiva muda com a distância, daí as voltas. */
+  private fillFrame() {
+    const box = new Box3().setFromObject(this.piece!);
+    for (let turn = 0; turn < 4; turn++) {
+      this.camera.updateMatrixWorld();
+      let widest = 0;
+      for (let corner = 0; corner < 8; corner++) {
+        const point = new Vector3(corner & 1 ? box.max.x : box.min.x, corner & 2 ? box.max.y : box.min.y, corner & 4 ? box.max.z : box.min.z).project(this.camera);
+        widest = Math.max(widest, Math.abs(point.x), Math.abs(point.y));
+      }
+      this.camera.position.sub(this.controls.target).multiplyScalar(widest / 0.92).add(this.controls.target);
+    }
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    this.controls.minDistance = distance * 0.55;
+    this.controls.maxDistance = distance * 1.6;
+    this.controls.update();
+  }
+
   /**
    * Troca a peça em cena. `viewKey` diz de que "tipo" de peça se trata: quando muda, a câmera
    * volta para o ângulo de apresentação; quando é o mesmo, o ângulo que a pessoa escolheu fica.
-   * `closeness` abaixo de 1 aproxima a câmera, para conjunto largo e baixo. O motor passa a ser dono do grupo e o descarta na próxima troca.
+   * `closeness` abaixo de 1 aproxima a câmera, para conjunto largo e baixo; "tight" enche o quadro com
+   * a peça. O motor passa a ser dono do grupo e o descarta na próxima troca.
    */
-  show(group: Group | null, viewKey: string, elevation = 0.12, azimuth = 0, closeness = 1): void {
+  show(group: Group | null, viewKey: string, elevation = 0.12, azimuth = 0, closeness: number | "tight" = 1): void {
     if (this.disposed) {
       if (group) disposeGroup(group);
       return;
@@ -278,7 +301,7 @@ export class PreviewEngine {
       this.closeness = closeness;
       this.frameCamera(resetAngle, elevation, azimuth);
     }
-    this.shadow.visible = !!group;
+    this.shadow.visible = !!group && this.floor;
     this.dirty = true;
   }
 
@@ -329,8 +352,9 @@ export class PreviewEngine {
     this.dirty = true;
   }
 
-  /** Vira a peça para o cursor: de -1 a 1 em cada eixo. `null` volta para a frente. */
-  face(at: { x: number; y: number } | null) {
+  /** Vira a peça para o cursor: de -1 a 1 em cada eixo, até `reach` radianos. `null` volta para a frente. */
+  face(at: { x: number; y: number } | null, reach = 0.6) {
+    this.reach = reach;
     this.swaying = false;
     this.facing = at;
   }
@@ -395,7 +419,7 @@ export class PreviewEngine {
       if (done === 1) this.finishPrint();
     }
     if (this.facing) {
-      const turn = this.facing.x * 0.6 - this.pivot.rotation.y;
+      const turn = this.facing.x * this.reach - this.pivot.rotation.y;
       const tilt = (this.printing ? 0 : this.facing.y * 0.16) - this.pivot.rotation.x;
       if (Math.abs(turn) + Math.abs(tilt) > 0.0008) {
         this.pivot.rotation.y += turn * 0.07;

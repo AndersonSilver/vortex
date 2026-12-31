@@ -24,7 +24,7 @@
   border-bottom-color: rgba(255, 255, 255, 0.07);
   backdrop-filter: blur(14px);
 }
-.sh-nozzle {
+.sh-plate {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -215,8 +215,14 @@
 }
 .mast h1 {
   display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.28em;
   font: 300 clamp(2.6rem, 6.6vw, 6rem) / 1.12 var(--face);
   letter-spacing: -0.055em;
+}
+.mast h1 i {
+  display: flex;
+  font-style: inherit;
 }
 .mast h1 span {
   overflow: hidden;
@@ -256,52 +262,6 @@
 .mast-search::placeholder,
 .field-bar input::placeholder {
   color: #9f98b0;
-}
-
-/* Modelos */
-.sh .pz-showcase {
-  padding: 0 var(--edge) 4rem;
-}
-.sh .pz-wide {
-  max-width: none;
-}
-.sh .pz-track .pz-tile {
-  flex-basis: clamp(156px, 5.5vw + 133px, 290px);
-}
-.sh .pz-grid {
-  grid-template-columns: repeat(auto-fill, minmax(clamp(144px, 4.5vw + 131px, 270px), 1fr));
-}
-.sh .pz-tile-name {
-  font-size: clamp(0.9rem, 0.35vw + 0.65rem, 1.15rem);
-}
-.sh .pz-shelf-head h2 {
-  font: 400 clamp(1.1rem, 0.5vw + 0.7rem, 1.5rem) var(--face);
-  letter-spacing: -0.02em;
-}
-.sh .pz-tile-img {
-  overflow: hidden;
-  border: none;
-  border-radius: 6px;
-  transition: none;
-}
-.sh .pz-shelf:hover .pz-tile-img img {
-  will-change: transform;
-}
-.sh .pz-tile-img img {
-  transition: transform 0.9s var(--ease);
-}
-.sh .pz-tile:hover .pz-tile-img {
-  transform: none;
-  box-shadow: 0 0 0 2px var(--light);
-}
-.sh .pz-tile:hover .pz-tile-img img {
-  transform: scale(1.07);
-}
-.sh .pz-more {
-  color: var(--light);
-}
-.sh .pz-arrow {
-  border-radius: 8px;
 }
 
 /* Coleções: a impressão de abertura */

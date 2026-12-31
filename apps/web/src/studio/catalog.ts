@@ -26,6 +26,15 @@ export type Group = keyof typeof GROUPS;
 export const GROUP_KEYS = Object.keys(GROUPS) as Group[];
 export const isGroup = (key: string | null): key is Group => (GROUP_KEYS as (string | null)[]).includes(key);
 
+/** Seções da tela de modelos. Cada grupo mora em uma só. */
+export const FAMILIES: { key: string; name: string; about: string; groups: Group[] }[] = [
+  { key: "festas", name: "Festas e datas", about: "Do topo do bolo à lembrancinha.", groups: ["aniversario", "confeitaria", "lembrancinhas", "natal"] },
+  { key: "nomes", name: "Nomes e letras", about: "O nome da pessoa vira a peça.", groups: ["letreiros", "letra-grande", "chaveiros", "marcadores"] },
+  { key: "lar", name: "Para a casa", about: "Vasos, luz e o que organiza o dia.", groups: ["vasos", "casa", "luminarias", "fios", "pets"] },
+  { key: "negocio", name: "Loja e escritório", about: "Balcão, mesa e sinalização.", groups: ["qr-code", "escritorio", "botton"] },
+  { key: "diversao", name: "Diversão", about: "Jogos, times e peças para pintar.", groups: ["times", "gamer", "colorir"] },
+];
+
 /**
  * Em que grupos cada tipo de peça aparece. Pode ser mais de um: o topo de bolo serve a quem procura
  * confeitaria e a quem procura festa. O primeiro grupo é o rótulo do card.
@@ -269,6 +278,10 @@ export function rememberDownload(slug: string) {
 /** Capas prontas, uma por endereço de modelo. Foram feitas no Blender com a própria peça (`tools/capas`). */
 const COVERS = import.meta.glob<string>("../assets/capas/*.webp", { eager: true, query: "?url", import: "default" });
 export const coverOf = (slug: string): string | undefined => COVERS[`../assets/capas/${slug}.webp`];
+
+/** O modelo solto, sem cenário, todos com a mesma luz (`tools/capas/render.py`, com "solta"). */
+const PIECES = import.meta.glob<string>("../assets/soltas/*.webp", { eager: true, query: "?url", import: "default" });
+export const pieceOf = (slug: string): string | undefined => PIECES[`../assets/soltas/${slug}.webp`];
 
 /** Peças recortadas, sem fundo, para as coleções e a oficina (`tools/capas/recortes.py`). */
 const CUTOUTS = import.meta.glob<string>("../assets/recortes/*.webp", { eager: true, query: "?url", import: "default" });

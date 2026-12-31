@@ -18,6 +18,18 @@ placa de vídeo (OptiX). Uma foto real enviada no cadastro do modelo substitui a
 
 Vaso sai com ramos de eucalipto, feitos no próprio `render.py`: o exportador mede onde fica a boca de cada um.
 
+## Peças soltas da lista de modelos
+
+`apps/web/src/assets/soltas/<endereço-do-modelo>.webp` é o modelo sem cenário, de frente e com fundo transparente,
+usado nos cards de `/personalizados`. A luz é a mesma para todos. Usa os arquivos que `exportar.cjs` deixou:
+
+```bash
+blender -b -P render.py -- endereco-do-modelo 100 64 solta
+magick soltas/endereco-do-modelo.png -trim +repage -resize '600x600>' -quality 82 ../../apps/web/src/assets/soltas/endereco-do-modelo.webp
+```
+
+Modelo novo sem a peça solta mostra a capa; sem as duas, o desenho dele.
+
 ## Recortes das coleções e dos testes
 
 `apps/web/src/assets/recortes/<endereço>.webp` é a peça sem fundo, usada nas telas Coleções, Oficina e

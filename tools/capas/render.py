@@ -1,9 +1,10 @@
-# blender -b -P capa.py -- [slugs|k/n] [res%] [amostras]
+# blender -b -P render.py -- [slugs|k/n] [res%] [amostras] [solta]
+# Com "solta", a peça sai sem cenário, de frente e com fundo transparente, em soltas/.
 import bpy,sys,json,os,math,random
 import numpy as np
 from mathutils import Matrix,Vector
 D=os.path.dirname(os.path.abspath(__file__));A=D+"/assets/"
-arg=sys.argv[sys.argv.index("--")+1:];sel=arg[0];pct=int(arg[1]) if len(arg)>1 else 100;spp=int(arg[2]) if len(arg)>2 else 128
+arg=sys.argv[sys.argv.index("--")+1:];sel=arg[0];pct=int(arg[1]) if len(arg)>1 else 100;spp=int(arg[2]) if len(arg)>2 else 128;SOLTA="solta" in arg
 LIST=json.load(open(D+"/list.json"))
 if "/" in sel:k,n=map(int,sel.split("/"));LIST=LIST[k::n]
 else:LIST=[x for x in LIST if x[0] in sel.split(",")]
@@ -14,6 +15,7 @@ for d in pr.devices:d.use=d.type=="OPTIX"
 S.cycles.device="GPU";S.cycles.samples=spp;S.cycles.use_denoising=True;S.cycles.denoiser="OPENIMAGEDENOISE";S.cycles.max_bounces=8
 S.render.resolution_x=880;S.render.resolution_y=660;S.render.resolution_percentage=pct;S.view_settings.view_transform="Khronos PBR Neutral"
 S.render.image_settings.file_format="PNG";S.render.use_persistent_data=False
+if SOLTA:S.render.resolution_x=S.render.resolution_y=880;S.render.film_transparent=True;S.render.image_settings.color_mode="RGBA"
 def lin(h):
     h=h.lstrip("#");return tuple(((c/12.92) if c<=.04045 else ((c+.055)/1.055)**2.4) for c in(int(h[i:i+2],16)/255 for i in(0,2,4)))+(1,)
 def mat(name):
@@ -122,7 +124,7 @@ def plane(size,M,m):
 def area(loc,to,size,power,color):
     L=bpy.data.lights.new("a","AREA");L.size=size;L.energy=power;L.color=color;o=bpy.data.objects.new("a",L);S.collection.objects.link(o);o.location=loc;o.rotation_euler=(Vector(to)-Vector(loc)).to_track_quat("-Z","Y").to_euler();return o
 W=bpy.data.worlds.new("w");S.world=W;W.use_nodes=True;wt=W.node_tree;env=wt.nodes.new("ShaderNodeTexEnvironment");wt.links.new(env.outputs[0],wt.nodes["Background"].inputs[0])
-cam=bpy.data.objects.new("cam",bpy.data.cameras.new("cam"));S.collection.objects.link(cam);S.camera=cam;cam.data.lens=70;cam.data.dof.use_dof=True
+cam=bpy.data.objects.new("cam",bpy.data.cameras.new("cam"));S.collection.objects.link(cam);S.camera=cam;cam.data.lens=70;cam.data.dof.use_dof=not SOLTA
 WM={}
 # Os ramos entram no quadro só até a metade: o assunto é o vaso.
 H0=lambda tips,h:h+(max(t.z for t in tips)-h)*.8
@@ -168,6 +170,18 @@ def branches(slug,P,mo,lo,hi):
     me=bpy.data.meshes.new("ramo");me.from_pydata(vs,[],fs);me.update();ca=me.color_attributes.new("cor","FLOAT_COLOR","POINT");ca.data.foreach_set("color",[v for q in cs for v in q]);me.materials.append(m)
     me.polygons.foreach_set("use_smooth",np.ones(len(me.polygons),bool));o=bpy.data.objects.new("ramo",me);S.collection.objects.link(o);o.matrix_world=P
     return tips
+def studio(slug,ov,J,P,lo,hi,w,h,d):
+    """Peça solta, de frente. Mesma luz para todas, com o contorno roxo da casa, para o catálogo parecer um só."""
+    bg=wt.nodes["Background"];[wt.links.remove(l) for l in list(bg.inputs[0].links)];bg.inputs[0].default_value=(.82,.79,1,1);bg.inputs[1].default_value=.42
+    thin=d<.16*max(w,h);az=ov.get("az",J.get("az") or (-.44 if thin else .34));el=max(.16,J.get("elev") or .16)
+    tg=P@Vector(((lo+hi)/2).tolist());cam.location=tg+4.2*Vector((math.sin(az)*math.cos(el),-math.cos(az)*math.cos(el),math.sin(el)));cam.rotation_euler=(tg-cam.location).to_track_quat("-Z","Y").to_euler()
+    pts=[P@Vector((x,y,z)) for x in(lo[0],hi[0]) for y in(lo[1],hi[1]) for z in(lo[2],hi[2])]
+    bpy.context.view_layer.update();I=cam.matrix_world.inverted();q=[I@p for p in pts];xs=[-p.x/p.z for p in q];ys=[-p.y/p.z for p in q]
+    half=max(max(xs)-min(xs),max(ys)-min(ys))/2/.96;cam.data.sensor_width=36;cam.data.lens=18/half;cam.data.shift_x=(max(xs)+min(xs))/4/half;cam.data.shift_y=(max(ys)+min(ys))/4/half
+    rad=max((p-tg).length for p in pts);turn=Matrix.Rotation(az,3,"Z")
+    for at,size,power,color in(((-1.7,-2.2,2.3),1.6,95,(1,.97,.93)),((2.4,-2,.4),2.4,24,(.88,.86,1)),((2,1.7,1.4),1.1,120,(.52,.28,1)),((-2.2,1.6,-.6),1.1,70,(.8,.4,1))):area(tg+turn@Vector(at)*rad,tg,size*rad,power*rad*rad,color)
+    S.view_settings.exposure=ov.get("luz",-.2 if ov.get("acende") else .1);S.render.filepath=f"{D}/soltas/{slug}.png";bpy.ops.render.render(write_still=True)
+    MATS.clear();[bpy.data.meshes.remove(m) for m in list(bpy.data.meshes) if m.users==0];print("PRONTO",slug,flush=True)
 def run(slug,tpl):
     ov=OV.get(slug,{})
     for o in list(S.collection.objects):
@@ -175,6 +189,7 @@ def run(slug,tpl):
     J=json.load(open(f"{D}/mesh/{slug}.json"));V=np.fromfile(f"{D}/mesh/{slug}.bin","<f4").reshape(-1,3)
     lo,hi=V.min(0),V.max(0);w,h,d=hi-lo
     lie=ov.get("deita",bool(d<=17 and not any(m["y"] for m in J["meta"])))
+    if SOLTA:lie=False
     size=float(max(w,h*1.15 if not lie else h*1.25,d*.8));k=1/size
     C=Matrix.Translation((-(lo[0]+hi[0])/2,-(lo[1]+hi[1])/2 if lie else -lo[1],-lo[2] if lie else -(lo[2]+hi[2])/2))
     R=Matrix.Rotation(math.radians(ov.get("giro",-9)),4,"Z") if lie else Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
@@ -191,6 +206,7 @@ def run(slug,tpl):
         me.materials.append(plastic(c,ax,size,kd))
         me.polygons.foreach_set("use_smooth",np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=math.radians(50 if sm else 32))
         o=bpy.data.objects.new("x",me);S.collection.objects.link(o);o.matrix_world=P
+    if SOLTA:return studio(slug,ov,J,P,lo,hi,w*k,h*k,d*k)
     tips=[]
     if J.get("mouth"):
         # Na mesa do estúdio a peça de pé tem o z para cima; aqui ela chega deitada para trás.

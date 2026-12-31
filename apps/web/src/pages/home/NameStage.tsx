@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { Box3, Vector3 } from "three";
 import { PreviewEngine } from "../../components/personalizer/engine";
 import { buildPreviewGroup } from "../../studio/mesh";
 import { buildPiece, MODELS } from "../../studio/models";
@@ -44,11 +43,7 @@ export default function NameStage({ kind, text, project: out }: { kind: Kind; te
     const built = buildPiece(model, project.design, project.params);
     // Sem objetos, a letra ainda está chegando: fontTick chama de novo.
     if (!built?.objects.length) return;
-    const group = buildPreviewGroup(built, project.params);
-    const size = new Box3().setFromObject(group).getSize(new Vector3());
-    const { clientWidth, clientHeight } = stage.current!;
-    const fit = Math.max(size.y, (size.x / clientWidth) * clientHeight) / size.length();
-    engine.show(group, kind.slug, built.view?.elevation ?? model.elevation ?? 0.1, built.view?.azimuth ?? model.azimuth ?? 0, Math.min(1, fit * 1.12));
+    engine.show(buildPreviewGroup(built, project.params), kind.slug, built.view?.elevation ?? model.elevation ?? 0.1, built.view?.azimuth ?? model.azimuth ?? 0, "tight");
     engine.print(2400);
   }, [engine, project, fontTick, kind, model, out]);
 
