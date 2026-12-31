@@ -16,10 +16,11 @@ import "./school.css";
 
 /** Onde cada modelo é usado, na ordem em que aparece. */
 const PLACES: { name: string; templates: PreviewTemplate[] }[] = [
-  { name: "No estojo", templates: ["pencil_topper", "name_ruler", "pencil_case", "tube_case", "pen_holder"] },
-  { name: "Na mochila", templates: ["school_tag", "bottle_tag", "icon_keychain", "name_keychain", "flexi_pet"] },
-  { name: "No caderno", templates: ["subject_clip", "bookmark", "side_bookmark", "paper_clip"] },
-  { name: "Na sala de aula", templates: ["teacher_stamp", "trace_letters", "medal", "job_trophy", "coloring_name", "routine_board", "sticker_box"] },
+  { name: "No estojo", templates: ["pencil_topper", "pencil_case", "pencil_tube", "name_ruler", "geometry_set", "eraser_sleeve", "shape_stencil", "name_cup", "tube_case", "pen_holder"] },
+  { name: "Na mochila", templates: ["school_tag", "bottle_tag", "lunch_tag", "zipper_pull", "bag_hook"] },
+  { name: "No caderno", templates: ["notebook_label", "subject_clip", "open_bookmark", "bookmark", "page_holder", "book_stand", "paper_clip"] },
+  { name: "Para aprender", templates: ["times_wheel", "learning_clock", "fraction_set", "place_abacus", "trace_letters"] },
+  { name: "Na sala de aula", templates: ["class_sign", "teacher_stamp"] },
 ];
 /** Primeiro o que é só de escola; o que serve a outras ocasiões vem depois. */
 const ORDER = PLACES.flatMap(({ templates }) => templates);

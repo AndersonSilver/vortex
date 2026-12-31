@@ -250,6 +250,107 @@ export const READY: ReadyPack[] = [
     })),
   },
   {
+    slug: "kit-de-matematica",
+    name: "Kit de matemática",
+    groups: ["escola", "jogos"],
+    description: "Roda da tabuada, barras de fração, ábaco e esquadros com transferidor, nas mesmas cores.",
+    pieces: [
+      { template: "times_wheel", title: "Roda da tabuada", text: "Tabuada", params: { colorA: BLUE, colorB: WHITE, colorC: SUN, colorD: INK } },
+      { template: "fraction_set", title: "Barras de fração", text: "Frações", params: { kind: "bars", ink: false, colorA: INK, colorB: WHITE } },
+      { template: "place_abacus", title: "Ábaco", text: "Ábaco", params: { colorA: WHITE, colorB: INK, colorC: BLUE, colorD: PINK, colorE: SUN, colorP: INK } },
+      { template: "geometry_set", title: "Esquadros e transferidor", text: "Geometria", params: { colorA: PINK, colorB: INK, colorC: SUN, colorD: BLUE }, edit: icons("ruler") },
+    ],
+  },
+  {
+    slug: "marcadores-vazados",
+    name: "Marcadores vazados",
+    groups: ["escola", "presentes"],
+    description: "Cinco rendas finas para o livro: ramo de flores, escamas, colmeia, corações e estrelas.",
+    pieces: (
+      [
+        ["Era uma vez", "branch", PINK],
+        ["Só mais um", "scales", BLUE],
+        ["Capítulo", "honey", INK],
+        ["Amo ler", "hearts", PINK],
+        ["Boa leitura", "stars", BLUE],
+      ] as const
+    ).map(([text, body, colorA]) => ({ template: "open_bookmark" as const, title: text, text, params: { body, colorA, colorB: WHITE, colorC: SUN } })),
+  },
+  {
+    slug: "etiquetas-das-materias",
+    name: "Etiquetas das matérias",
+    groups: ["escola"],
+    description: "Oito plaquinhas para colar na capa: Português, Matemática, Ciências, História e mais quatro.",
+    pieces: ["Português", "Matemática", "Ciências", "História", "Geografia", "Inglês", "Arte", "Agenda"].map((text, index) => ({
+      template: "notebook_label" as const,
+      title: text,
+      text,
+      params: { body: ["classic", "clouds", "book", "bar"][index % 4], line: false, colorA: [WHITE, SUN][index % 2], colorB: INK, colorC: PINK },
+      edit: all(say(null, "Caderno de", ""), placed("notebook_label", { body: ["classic", "clouds", "book", "bar"][index % 4] }), text === "Agenda" ? say(null, "") : (design) => design),
+    })),
+  },
+  {
+    slug: "gabaritos-de-desenho",
+    name: "Gabaritos de desenho",
+    groups: ["escola", "jogos"],
+    description: "Cinco placas com oito figuras vazadas cada: formas, espaço, jardim, brincar e festa.",
+    pieces: (
+      [
+        ["Formas", "shapes", "bar", "ruler"],
+        ["Espaço", "space", "waves", "rocket"],
+        ["Jardim", "garden", "clouds", "flower"],
+        ["Brincar", "play", "bar", "ball"],
+        ["Festa", "party", "clouds", "gift"],
+      ] as const
+    ).map(([text, set, body, icon], index) => ({ template: "shape_stencil" as const, title: text, text, params: { set, body, colorA: [BLUE, INK, PINK][index % 3], colorB: WHITE, colorC: SUN }, edit: icons(icon) })),
+  },
+  {
+    slug: "placas-da-escola",
+    name: "Placas da escola",
+    groups: ["escola", "trabalho"],
+    description: "Biblioteca, Laboratório, Sala de artes, Quadra e Secretaria, em quadro, caderno, lápis e nuvem.",
+    pieces: (
+      [
+        ["Biblioteca", "Leia sem pressa", "notebook"],
+        ["Laboratório", "Use os óculos", "board"],
+        ["Artes", "Pode sujar a mão", "cloud"],
+        ["Quadra", "Educação física", "pencil"],
+        ["Secretaria", "Bem-vindos", "cloud"],
+      ] as const
+    ).map(([text, line, body], index) => ({
+      template: "class_sign" as const,
+      title: text,
+      text: text.toLocaleUpperCase("pt-BR"),
+      params: { body, hang: "none", ...(body === "notebook" ? { colorA: "#FFFDF6", colorB: INK, colorC: PINK, colorP: "#BFD6F0" } : body === "board" ? {} : { colorA: [PINK, BLUE][index % 2], colorB: WHITE, colorC: SUN }) },
+      edit: all(say(null, line), placed("class_sign", { body })),
+    })),
+  },
+  {
+    slug: "alertas-de-lancheira",
+    name: "Alertas de lancheira",
+    groups: ["escola"],
+    description: "Seis tags prontas: leite, amendoim, ovo, glúten, castanhas e frutos do mar. Escreva o telefone atrás com caneta permanente.",
+    pieces: ["Leite", "Amendoim", "Ovo", "Glúten", "Castanhas", "Camarão"].map((food, index) => ({
+      template: "lunch_tag" as const,
+      title: `Sem ${food.toLowerCase()}`,
+      text: "Alergia",
+      params: { body: ["box", "apple", "bread"][index % 3], colorA: BLUE, colorB: WHITE, colorC: "#E23B3B", colorD: INK },
+      edit: all(say(null, [`SEM ${food.toLocaleUpperCase("pt-BR")}`, fitText(`Sem ${food}`, 60, 9)]), placed("lunch_tag", { body: ["box", "apple", "bread"][index % 3] })),
+    })),
+  },
+  {
+    slug: "puxadores-de-mochila",
+    name: "Puxadores de mochila",
+    groups: ["escola", "chaveiros"],
+    description: "Seis puxadores que dizem o que cada bolso leva: livros, lanche, estojo, casaco, chaves e agenda.",
+    pieces: ["Livros", "Lanche", "Estojo", "Casaco", "Chaves", "Agenda"].map((text, index) => ({
+      template: "zipper_pull" as const,
+      title: text,
+      text,
+      params: { body: ["pencil", "pill", "clouds"][index % 3], colorA: [SUN, BLUE, PINK][index % 3], colorB: index % 3 ? WHITE : INK, colorC: [PINK, WHITE, WHITE][index % 3], colorD: WHITE },
+    })),
+  },
+  {
     slug: "topos-de-aniversario",
     name: "Topos de aniversário",
     groups: ["festa", "confeitaria"],
@@ -582,7 +683,7 @@ export const READY: ReadyPack[] = [
   {
     slug: "safari-e-dinossauros",
     name: "Safári e dinossauros para colorir",
-    groups: ["colorir", "jogos", "escola"],
+    groups: ["colorir", "jogos"],
     description: "Duas coleções em relevo para pintar com canetinha ou tinta.",
     pieces: [
       { template: "coloring_safari", title: "Safári" },
@@ -592,7 +693,7 @@ export const READY: ReadyPack[] = [
   {
     slug: "mar-e-espaco",
     name: "Fundo do mar e espaço para colorir",
-    groups: ["colorir", "jogos", "escola"],
+    groups: ["colorir", "jogos"],
     description: "Bichos do mar, foguete e planetas em relevo para pintar.",
     pieces: [
       { template: "coloring_sea", title: "Fundo do mar" },

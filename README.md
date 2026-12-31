@@ -87,7 +87,7 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
 - `/estante`: o que a conta já baixou. Guarda o desenho, não o arquivo, que é gerado de novo.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 227 tipos de peça, em seis seções (`FAMILIES`, em `studio/catalog.ts`), cada uma com os seus
+São 244 tipos de peça, em seis seções (`FAMILIES`, em `studio/catalog.ts`), cada uma com os seus
 grupos. Apontar o mouse para um card troca a imagem pela peça em 3D (`studio/turntable.ts`). Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças em cada arquivo. O código fica em `apps/web/src/studio`:
 

@@ -22,8 +22,9 @@ export function ModelArt({ product, fonts }: { product: PersonalizedProductDTO; 
 /** Um modelo na lista. `view`: o grupo que a tela já está mostrando. */
 export function ModelCard({ product, fonts, index, view = null }: { product: PersonalizedProductDTO; fonts: PersonalizationFontDTO[]; index: number; view?: string | null }) {
   // Dentro de um grupo, o nome dele em cada card não diria nada.
-  const [group] = TEMPLATE_GROUPS[product.previewTemplate];
-  const about = [group !== view && GROUPS[group], !product.active && "inativo"].filter(Boolean).join(" · ");
+  const groups = TEMPLATE_GROUPS[product.previewTemplate];
+  const inView = groups.some((group) => group === view);
+  const about = [!inView && GROUPS[groups[0]], !product.active && "inativo"].filter(Boolean).join(" · ");
   const { pathname, search } = useLocation();
   return (
     <Tile

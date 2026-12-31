@@ -59,6 +59,8 @@ import { neonSign } from "./models-neon";
 import { articulatedDoll } from "./models-robot";
 import { controllerWall } from "./models-wallgame";
 import { bottleTag, nameRuler, pencilCase, pencilTopper, subjectClip, teacherStamp } from "./models-school";
+import { bagHook, eraserSleeve, geometrySet, lunchTag, nameCup, notebookLabel, pencilTube, shapeStencil, zipperPull } from "./models-class";
+import { bookStand, classSign, fractionSet, learningClock, openBookmark, pageHolder, placeAbacus, timesWheel } from "./models-learn";
 import { traceLetters } from "./models-trace";
 import { overlapKeychain, roundStamp } from "./models-overlap";
 import { piggyBank } from "./models-bank";
@@ -888,6 +890,23 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   teacher_stamp: teacherStamp,
   pencil_case: pencilCase,
   trace_letters: traceLetters,
+  pencil_tube: pencilTube,
+  name_cup: nameCup,
+  eraser_sleeve: eraserSleeve,
+  geometry_set: geometrySet,
+  shape_stencil: shapeStencil,
+  zipper_pull: zipperPull,
+  lunch_tag: lunchTag,
+  bag_hook: bagHook,
+  notebook_label: notebookLabel,
+  open_bookmark: openBookmark,
+  page_holder: pageHolder,
+  book_stand: bookStand,
+  times_wheel: timesWheel,
+  fraction_set: fractionSet,
+  learning_clock: learningClock,
+  place_abacus: placeAbacus,
+  class_sign: classSign,
   articulated_doll: articulatedDoll,
   neon_sign: neonSign,
   month_plaques: monthPlaques,

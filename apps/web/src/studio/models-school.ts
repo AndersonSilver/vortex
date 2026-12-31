@@ -8,22 +8,22 @@ import { likely, renameBeside, snug } from "./snug";
 
 /** Letra redonda e grossa: criança lê de longe e o bico dá conta mesmo pequena. */
 export const FREDOKA = { name: "Fredoka", url: "/fonts/biblioteca/Fredoka-700.ttf" };
-const LILITA = { name: "Lilita One", url: "/fonts/biblioteca/LilitaOne-400.ttf" };
+export const LILITA = { name: "Lilita One", url: "/fonts/biblioteca/LilitaOne-400.ttf" };
 
-const CUT = "Parte do desenho passa da peça e foi cortada. Diminua ou mude de lugar no editor.";
-const SMALL = "Peça pequena: não é indicada para menores de 3 anos.";
-const CLASS = "Para a turma toda, cole a lista em “Vários nomes de uma vez” ou use o Kit da turma.";
+export const CUT = "Parte do desenho passa da peça e foi cortada. Diminua ou mude de lugar no editor.";
+export const SMALL = "Peça pequena: não é indicada para menores de 3 anos.";
+export const CLASS = "Para a turma toda, cole a lista em “Vários nomes de uma vez” ou use o Kit da turma.";
 const noBorder = { enabled: false, width: 1.6 };
-const cutWarning = (drawn: Poly[], kept: Poly[]) => (area(subtract(drawn, kept)) > 0.6 ? [CUT] : []);
-const art = (options: Record<string, string>, draw: (kind: string) => Poly[]) => Object.fromEntries(Object.entries(options).map(([kind, name]) => [kind, [name, () => draw(kind)]])) as Record<string, [string, () => Poly[]]>;
-const color = (key: "colorA" | "colorB" | "colorC" | "colorD" | "colorE", label: string, hint = "", when?: (params: Params) => boolean): Field => ({ kind: "color", key, label, hint, when });
+export const cutWarning = (drawn: Poly[], kept: Poly[]) => (area(subtract(drawn, kept)) > 0.6 ? [CUT] : []);
+export const art = (options: Record<string, string>, draw: (kind: string) => Poly[]) => Object.fromEntries(Object.entries(options).map(([kind, name]) => [kind, [name, () => draw(kind)]])) as Record<string, [string, () => Poly[]]>;
+export const color = (key: "colorA" | "colorB" | "colorC" | "colorD" | "colorE", label: string, hint = "", when?: (params: Params) => boolean): Field => ({ kind: "color", key, label, hint, when });
 /** Número escrito pela própria peça. A letra dele está sempre carregada. */
-const figure = (text: string, height: number, x: number, y: number) => objectOutline(textAt(NUMBER_FONT, text, x, y, height));
+export const figure = (text: string, height: number, x: number, y: number) => objectOutline(textAt(NUMBER_FONT, text, x, y, height));
 /** Quantos nomes de peça pequena cabem num arquivo: uma turma inteira. */
-const CLASSROOM = 40;
+export const CLASSROOM = 40;
 
 /** Cores que combinam no material todo. A, letras, detalhe, estampa. */
-const TONES: Record<string, string[]> = {
+export const TONES: Record<string, string[]> = {
   Sol: ["#FFC93C", "#2B2350", "#FF6B6B", "#FFE08A"],
   Céu: ["#3E9BE0", "#FFFFFF", "#FFD34E", "#7FC1F0"],
   Chiclete: ["#F0558C", "#FFFFFF", "#FFD1E0", "#F985AE"],
@@ -32,13 +32,13 @@ const TONES: Record<string, string[]> = {
   Floresta: ["#2E7D4F", "#FFF3D6", "#F2B632", "#5AA277"],
   Noite: ["#232A55", "#FFFFFF", "#FF8A3D", "#3F4A86"],
 };
-const tones = moods(["colorA", "colorB", "colorC", "colorP"], TONES);
+export const tones = moods(["colorA", "colorB", "colorC", "colorP"], TONES);
 
 // ---- Contornos com borda divertida ----
 
-const EDGES = { bar: "Reto", clouds: "Nuvens", dino: "Dino", waves: "Ondas" } as const;
+export const EDGES = { bar: "Reto", clouds: "Nuvens", dino: "Dino", waves: "Ondas" } as const;
 /** Uma faixa de `w` por `h` centrada na origem. `trim` são os enfeites da beira de cima, que levam a cor do detalhe. */
-function band(kind: string, w: number, h: number, r: number): { plate: Poly[]; trim: Poly[] } {
+export function band(kind: string, w: number, h: number, r: number): { plate: Poly[]; trim: Poly[] } {
   const body = rr(w, h, r);
   const top = h / 2;
   if (kind === "clouds") {
@@ -69,8 +69,8 @@ function band(kind: string, w: number, h: number, r: number): { plate: Poly[]; t
 function spindle(rings: [number, number][], sides: number, y: number, z: number): Shell {
   return stitch(rings.map(([x, r]) => Array.from({ length: sides }, (_, i): [number, number, number] => { const a = ((i + 0.5) / sides) * Math.PI * 2; return [x, y + Math.cos(a) * r, z + Math.sin(a) * r]; })), false);
 }
-const turnedPart = (part: string, hex: SlabColor, shell: Shell): Slab => ({ part, color: hex, region: [], z0: 0, z1: 1, shell: () => shell });
-function pencilGhost(from: number, to: number, r: number, z: number, eraser: boolean): BuiltObject {
+export const turnedPart = (part: string, hex: SlabColor, shell: Shell): Slab => ({ part, color: hex, region: [], z0: 0, z1: 1, shell: () => shell });
+export function pencilGhost(from: number, to: number, r: number, z: number, eraser: boolean): BuiltObject {
   const hex = r / Math.cos(Math.PI / 6);
   return {
     name: "Lápis",
@@ -102,7 +102,7 @@ function bored(part: string, tone: SlabColor, region: Poly[], z0: number, z1: nu
 
 const TOPPERS = { contour: "Contorno do nome", ...EDGES } as const;
 /** Figura e nome lado a lado, juntos no meio, qualquer que seja o tamanho do nome. */
-function pair(text: string, icon: string, y: number, width: number, high: number, side: number): DesignObject[] {
+export function pair(text: string, icon: string, y: number, width: number, high: number, side: number): DesignObject[] {
   const gap = side * 0.3;
   const size = fitText(text, icon ? width - side - gap : width, high);
   if (!icon) return [textAt(FREDOKA, text, 0, y, size)];
@@ -267,7 +267,7 @@ export const nameRuler: StudioModel = {
     const slot = on(params, "slot") ? rr(long - 6, 2.6, 1.2, 0, SHELF + 3.4) : [];
     // As formas ocupam a metade da direita; em régua curta entram menos.
     const room = { from: cm === 10 ? 12 : 4, to: long / 2 + (kind === "pencil" ? -1 : 2) };
-        const count = cm === 10 ? 2 : CUTOUTS.length;
+    const count = cm === 10 ? 2 : CUTOUTS.length;
     const each = Math.min(17, H - SHELF - (slot.length ? 8 : 3.4) - 1, (room.to - room.from) / count - 1.4);
     const midY = (SHELF + (slot.length ? 6 : 0.6) + H) / 2;
     const holes = on(params, "shapes") ? CUTOUTS.slice(0, count).flatMap((one, i) => fitted(shape(one), each - 2, each - 2, room.to - (count - i - 0.5) * ((room.to - room.from) / count), midY)) : [];
@@ -322,7 +322,7 @@ const bottleText = (text: string, icon: string) => pair(text, icon, 0, 64, 13, 1
 const drink = (label: string, icon: string): DesignPreset => ({ key: label, label, objects: ({ text }) => bottleText(text, icon) });
 /** Garrafa de mentira: [altura, raio]. */
 const bottle = (R: number): [number, number][] => [[-54, R - 5], [-52, R - 1], [-47, R], [38, R], [50, R - 3], [58, R - 12], [60, R - 13]];
-const standing = (rings: [number, number][], sides = 72): Shell => stitch(rings.map(([z, r]) => Array.from({ length: sides }, (_, i): [number, number, number] => { const a = (i / sides) * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, z]; })), false);
+export const standing = (rings: [number, number][], sides = 72): Shell => stitch(rings.map(([z, r]) => Array.from({ length: sides }, (_, i): [number, number, number] => { const a = (i / sides) * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, z]; })), false);
 
 export const bottleTag: StudioModel = {
   label: "Identificador de garrafinha",
@@ -467,7 +467,7 @@ function dividerShape(kind: string, H: number): { plate: Poly[]; trim: Poly[] } 
   return { plate: soft(unite(body, rr(30, 9, 4, 0, top + 1)), 1.6, 2.4), trim: [] };
 }
 /** Ícone que cabe num quadrado de lado `side`: a medida de um ícone é a largura, e há os compridos. */
-const iconIn = (icon: string, x: number, y: number, side: number) => { const box = boundsOf(iconOutline(icon)); return iconAt(icon, x, y, side * Math.min(1, box ? (box.maxX - box.minX) / (box.maxY - box.minY) : 1)); };
+export const iconIn = (icon: string, x: number, y: number, side: number) => { const box = boundsOf(iconOutline(icon)); return iconAt(icon, x, y, side * Math.min(1, box ? (box.maxX - box.minX) / (box.maxY - box.minY) : 1)); };
 export const subjectText = (text: string, icon: string): DesignObject[] => [textAt(LILITA, text.toLocaleUpperCase("pt-BR"), 0, 25.6, fitText(text, 33, 8.6)), ...(icon ? [iconIn(icon, 0, -6.4, 17)] : [])];
 export const SUBJECTS: Record<string, [text: string, icon: string]> = { Português: ["Português", "book"], Matemática: ["Matemática", "ruler"], História: ["História", "crown"], Geografia: ["Geografia", "planet"], Ciências: ["Ciências", "butterfly"], Inglês: ["Inglês", "star"], Arte: ["Arte", "palette"], "Educação Física": ["Ed. Física", "ball"], Música: ["Música", "note"], Informática: ["Informática", "laptop"] };
 
@@ -661,7 +661,7 @@ const caseText = (text: string, icon: string): DesignObject[] => {
   const spots: [number, number, number, number][] = [[-59, 11, 10, 12], [-52, -13, 7.5, -14], [-66, -6, 5.5, 20], [46, 15, 7.5, -10], [50, -13, 10, 14], [59, 4, 6, -16]];
   return [textAt(PACIFICO, text, -5, 0, size), ...(icon ? spots.map(([x, y, d, turn]) => iconAt(icon, x, y, d, turn)) : [])];
 };
-const PACIFICO = { name: "Pacifico", url: "/fonts/personalizados/Pacifico-Regular.ttf" };
+export const PACIFICO = { name: "Pacifico", url: "/fonts/personalizados/Pacifico-Regular.ttf" };
 const cased = (label: string, icon: string): DesignPreset => ({ key: label, label, objects: ({ text }) => caseText(text, icon) });
 
 export const pencilCase: StudioModel = {
