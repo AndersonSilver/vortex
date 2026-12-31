@@ -95,6 +95,8 @@ function modelSettings(numbered: Numbered[], plates: Plate[]): string {
       // Parede fina sai em linhas inteiras, sem remendo no meio.
       ...(object.print?.thinWalls ? [meta("wall_generator", "arachne")] : []),
       ...(object.print?.solid ? [meta("sparse_infill_density", "100%"), meta("sparse_infill_pattern", "zig-zag")] : []),
+      // O que se perde na troca de cor vira recheio da peça.
+      ...(object.print?.purgeInside ? [meta("flush_into_infill", 1)] : []),
       ...(object.print?.brim ? [meta("brim_type", "outer_only"), meta("brim_width", 6)] : []),
       ...parts.flatMap(({ id: partId, part, filament }) => [
         `<part id="${partId}" subtype="${part.hole ? "negative_part" : "normal_part"}">`,

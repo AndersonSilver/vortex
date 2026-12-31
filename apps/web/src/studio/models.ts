@@ -76,6 +76,7 @@ import { teamCoaster, teamOpener } from "./models-teams";
 import { jersey, perpetualCalendar, routineBoard, starMap } from "./models-keepsakes";
 import { sceneLamp } from "./models-scene";
 import { canHolder } from "./models-figures";
+import { barrelMug, hoodieMug, jerseyMug, pufferMug, suitMug, varsityMug } from "./models-garment";
 import { proposalBox } from "./models-proposal";
 import { familyTopper } from "./models-topper";
 import { babyRattle, candyNumber, photoBook } from "./models-party";
@@ -999,6 +1000,12 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   routine_board: routineBoard,
   scene_lamp: sceneLamp,
   can_holder: canHolder,
+  hoodie_mug: hoodieMug,
+  varsity_mug: varsityMug,
+  puffer_mug: pufferMug,
+  jersey_mug: jerseyMug,
+  suit_mug: suitMug,
+  barrel_mug: barrelMug,
   proposal_box: proposalBox,
   family_topper: familyTopper,
   candy_number: candyNumber,

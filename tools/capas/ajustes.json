@@ -460,5 +460,29 @@
  },
  "estojo-em-forma-de-lapis": {
   "tema": "trabalho"
+ },
+ "caneca-barril": {
+  "tema": "escuro",
+  "zoom": 0.9
+ },
+ "caneca-terno": {
+  "tema": "claro",
+  "zoom": 0.9
+ },
+ "caneca-camisa-de-time": {
+  "tema": "casa",
+  "zoom": 0.9
+ },
+ "caneca-jaqueta-puffer": {
+  "tema": "casa",
+  "zoom": 0.9
+ },
+ "caneca-jaqueta-college": {
+  "tema": "trabalho",
+  "zoom": 0.9
+ },
+ "caneca-moletom": {
+  "tema": "casa",
+  "zoom": 0.9
  }
 }

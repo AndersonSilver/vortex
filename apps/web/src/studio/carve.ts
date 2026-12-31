@@ -23,7 +23,7 @@ export async function carve(task: Task): Promise<TaskResult> {
     const shell = stitch(task.parts, task.pieces);
     return { type: "shell", shell, shown: lit(shell), closed: closed(shell.faces) };
   }
-  const { volume, box } = relief(hostOf(task.order), task.order.scale, task.order.region, task.order.height, task.cell);
+  const { volume, box } = relief(hostOf(task.order), task.order.scale, task.order.region, task.order.height, task.cell, task.order.bend);
   const shell = await sculpt(volume, box, task.cell, task.error, true);
   return { type: "shell", shell, shown: lit(shell), closed: true };
 }

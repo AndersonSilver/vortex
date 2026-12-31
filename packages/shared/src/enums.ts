@@ -523,6 +523,12 @@ export const PREVIEW_TEMPLATES = [
   "learning_clock",
   "place_abacus",
   "class_sign",
+  "hoodie_mug",
+  "varsity_mug",
+  "puffer_mug",
+  "jersey_mug",
+  "suit_mug",
+  "barrel_mug",
 ] as const;
 export type PreviewTemplate = (typeof PREVIEW_TEMPLATES)[number];
 
@@ -771,6 +777,12 @@ export const PREVIEW_TEMPLATE_LABELS: Record<PreviewTemplate, string> = {
   learning_clock: "Relógio de aprender",
   place_abacus: "Ábaco de casas",
   class_sign: "Placa da sala de aula",
+  hoodie_mug: "Caneca moletom",
+  varsity_mug: "Caneca jaqueta college",
+  puffer_mug: "Caneca jaqueta puffer",
+  jersey_mug: "Caneca camisa de time",
+  suit_mug: "Caneca terno",
+  barrel_mug: "Caneca barril",
 };
 
 

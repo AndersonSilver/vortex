@@ -31,11 +31,29 @@ const SHUFFLE = Uint8Array.from({ length: 512 }, (_, i) => chance(i & 255, 5) * 
 const LEVEL = Float32Array.from({ length: 256 }, (_, i) => chance(i, 9) * 2 - 1);
 /** Ruído macio de -1 a 1, com um caroço a cada unidade. */
 export const noise: Field = (x, y, z) => {
-  const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
-  const [a, b, c] = [x - i, y - j, z - k];
-  const [u, v, w] = [a * a * (3 - 2 * a), b * b * (3 - 2 * b), c * c * (3 - 2 * c)];
-  const at = (di: number, dj: number, dk: number) => LEVEL[SHUFFLE[SHUFFLE[SHUFFLE[(i + di) & 255] + ((j + dj) & 255)] + ((k + dk) & 255)]];
-  return mix(mix(mix(at(0, 0, 0), at(1, 0, 0), u), mix(at(0, 1, 0), at(1, 1, 0), u), v), mix(mix(at(0, 0, 1), at(1, 0, 1), u), mix(at(0, 1, 1), at(1, 1, 1), u), v), w);
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const k = Math.floor(z);
+  const a = x - i;
+  const b = y - j;
+  const c = z - k;
+  const u = a * a * (3 - 2 * a);
+  const v = b * b * (3 - 2 * b);
+  const w = c * c * (3 - 2 * c);
+  // Os oito cantos, lidos sem criar nada: esta conta roda milhões de vezes por peça.
+  const p = SHUFFLE[i & 255];
+  const q = SHUFFLE[(i + 1) & 255];
+  const j0 = j & 255;
+  const j1 = (j + 1) & 255;
+  const k0 = k & 255;
+  const k1 = (k + 1) & 255;
+  const p0 = SHUFFLE[p + j0];
+  const p1 = SHUFFLE[p + j1];
+  const q0 = SHUFFLE[q + j0];
+  const q1 = SHUFFLE[q + j1];
+  const low = mix(mix(LEVEL[SHUFFLE[p0 + k0]], LEVEL[SHUFFLE[q0 + k0]], u), mix(LEVEL[SHUFFLE[p1 + k0]], LEVEL[SHUFFLE[q1 + k0]], u), v);
+  const high = mix(mix(LEVEL[SHUFFLE[p0 + k1]], LEVEL[SHUFFLE[q0 + k1]], u), mix(LEVEL[SHUFFLE[p1 + k1]], LEVEL[SHUFFLE[q1 + k1]], u), v);
+  return mix(low, high, w);
 };
 
 // ---- Juntar e cortar ----

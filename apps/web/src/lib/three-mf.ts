@@ -24,7 +24,7 @@ export interface MfObject {
   /** O objeto tem parte no ar e já vai com suporte em árvore ligado, só para ele. */
   support?: boolean;
   /** Altura de camada e tipo de parede só deste objeto. */
-  print?: { layerHeight?: number; thinWalls?: boolean; /** Sem miolo oco: peça que a luz atravessa. */ solid?: boolean; /** Aba na mesa, para peça alta e fina não soltar. */ brim?: boolean };
+  print?: { layerHeight?: number; thinWalls?: boolean; /** Sem miolo oco: peça que a luz atravessa. */ solid?: boolean; /** Aba na mesa, para peça alta e fina não soltar. */ brim?: boolean; /** Limpa o bico no recheio da peça, para perder menos filamento na torre. */ purgeInside?: boolean };
 }
 
 /**

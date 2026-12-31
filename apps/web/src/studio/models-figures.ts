@@ -9,7 +9,7 @@ import { choice, circle, clean, field, fitText, iconAt, num, on, paint, textAt, 
 import { ANTON, LOBSTER } from "./models-mug";
 import { teamField } from "./models-teams";
 
-const CUT = "Parte do desenho passa da peça e foi cortada. Diminua ou mude de lugar no editor.";
+export const CUT = "Parte do desenho passa da peça e foi cortada. Diminua ou mude de lugar no editor.";
 const lifted = (design: Design, y: number): Design => ({ ...design, objects: design.objects.map((object) => ({ ...object, y: object.y + y })) });
 /** Desenho enrolado numa parede redonda. `y` é a altura em que fica o meio dele. */
 const wrapped = (part: string, region: Poly[], design: Design, radius: number, y: number, height: number): Slab[] =>
@@ -18,13 +18,13 @@ const wrapped = (part: string, region: Poly[], design: Design, radius: number, y
 // ---- Porta-lata ----
 
 /** Diâmetro do corpo e altura da lata; `sleeve` é até onde a luva sobe. */
-const CANS = {
+export const CANS = {
   can350: { label: "Lata 350 ml", across: 66.2, tall: 122, sleeve: 100 },
   can473: { label: "Latão 473 ml", across: 66.2, tall: 157, sleeve: 126 },
   slim: { label: "Lata fina 269 ml", across: 57.6, tall: 130, sleeve: 106 },
   longneck: { label: "Long neck", across: 61, tall: 226, sleeve: 118 },
 } as const;
-const canOf = (params: Params) => CANS[params.can as keyof typeof CANS] ?? CANS.can350;
+export const canOf = (params: Params) => CANS[params.can as keyof typeof CANS] ?? CANS.can350;
 const CAN_CREST: CrestSpot = { xs: [0], y: 13, width: 40, height: 42, inside: (object) => object.kind !== "text" && object.y > -6 };
 const ALU = "#C9CED6" as SlabColor;
 
@@ -139,7 +139,7 @@ export const canHolder: StudioModel = {
 };
 
 /** A lata ou a garrafa, só na tela. */
-function tin(bottle: boolean, r: number, tall: number): Slab[] {
+export function tin(bottle: boolean, r: number, tall: number): Slab[] {
   const cut = (part: string, color: SlabColor, radius: number, z0: number, z1: number, taper = 1): Slab => ({ part, color, region: circle(radius * 2), z0, z1, taper });
   if (bottle)
     return [

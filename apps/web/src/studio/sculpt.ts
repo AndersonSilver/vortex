@@ -409,6 +409,19 @@ export function stitch(parts: Storey[], pieces = false): Shell & { normals: Floa
   }
   // Pelo tamanho no espaço, não pela contagem: parte lisa tem pouco triângulo.
   const spans = new Map<number, [number, number, number, number]>();
+  // Película sem espessura e bolha (volume negativo) também saem.
+  const volumes = new Map<number, number>();
+  if (pieces) {
+    const { points } = whole;
+    for (let i = 0; i < faces.length; i += 3) {
+      const [a, b, c] = [faces[i] * 3, faces[i + 1] * 3, faces[i + 2] * 3];
+      const [ax, ay, az] = [points[a], points[a + 1], points[a + 2]];
+      const [bx, by, bz] = [points[b], points[b + 1], points[b + 2]];
+      const [cx, cy, cz] = [points[c], points[c + 1], points[c + 2]];
+      const id = root(faces[i]);
+      volumes.set(id, (volumes.get(id) ?? 0) + (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6);
+    }
+  }
   for (let v = 0; v < count; v++) {
     const id = root(v);
     const span = spans.get(id) ?? [Infinity, -Infinity, Infinity, -Infinity];
@@ -416,7 +429,7 @@ export function stitch(parts: Storey[], pieces = false): Shell & { normals: Floa
     spans.set(id, [Math.min(span[0], x), Math.max(span[1], x), Math.min(span[2], z), Math.max(span[3], z)]);
   }
   const sizes = [...spans].map(([id, s]) => [id, Math.hypot(s[1] - s[0], s[3] - s[2])]).sort((a, b) => b[1] - a[1]);
-  const keep = new Set((pieces ? sizes.filter(([, span]) => span > 1.2) : sizes.slice(0, 1)).map(([id]) => id));
+  const keep = new Set((pieces ? sizes.filter(([id, span]) => span > 1.2 && volumes.get(id)! > 0.4) : sizes.slice(0, 1)).map(([id]) => id));
   if (keep.size < sizes.length) {
     const kept: number[] = [];
     for (let i = 0; i < faces.length; i += 3) if (keep.has(root(faces[i]))) kept.push(faces[i], faces[i + 1], faces[i + 2]);

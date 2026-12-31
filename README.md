@@ -87,7 +87,7 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
 - `/estante`: o que a conta já baixou. Guarda o desenho, não o arquivo, que é gerado de novo.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 244 tipos de peça, em seis seções (`FAMILIES`, em `studio/catalog.ts`), cada uma com os seus
+São 250 tipos de peça, em sete seções (`FAMILIES`, em `studio/catalog.ts`), cada uma com os seus
 grupos. Apontar o mouse para um card troca a imagem pela peça em 3D (`studio/turntable.ts`). Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças em cada arquivo. O código fica em `apps/web/src/studio`:
 
@@ -125,6 +125,8 @@ assunto. O kit da turma recebe uma lista de até 40 nomes e entrega um `.zip` co
   e a do arquivo são a mesma.
 - `forms.ts`: as peças esculpidas que mudam com as medidas da bancada (cofrinho, comedouro, base do suporte de
   celular), no mesmo esquema dos vasos. `carved.ts` as transforma em fatias e cola nome e placa na superfície.
+- `forms-garment.ts` e `forms-barrel.ts`: as canecas de roupa e a de barril, com o pano do `cloth.ts` (dobra, prega, malha
+  canelada, manga). `models-garment.ts` traz as opções de cada uma. O desenho dá a volta na peça pelo `Bend`, no `relief.ts`.
 - `models-litho.ts`, `litho.ts` e `photo.ts`: a litofania. A foto vira relevo no navegador; ao baixar, o
   relevo vai para o servidor gerar o arquivo, e só fica guardado para quem tem conta.
 - `models-teams.ts`: porta-copo e abridor de time. `samples.ts`: os modelos prontos do editor para nome em faixa.

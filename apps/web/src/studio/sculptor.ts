@@ -5,7 +5,7 @@
  */
 import type { Poly } from "./geometry";
 import type { Shell } from "./mug";
-import { relief } from "./relief";
+import { relief, type Bend } from "./relief";
 import { lit, surface, type Storey } from "./sculpt";
 import { hostOf, volumeOf, type FormKey, type Spec } from "./forms";
 import type { VaseKey } from "./vases";
@@ -14,7 +14,7 @@ export type Order =
   | { kind: "body"; key: VaseKey; /** No tamanho de desenho, em mm. */ wall: number; floor: number; drain: number }
   /** Peça de medidas livres, do forms.ts. `cell` é a grade, em mm; `storeys`, em quantos pedaços a conta é dividida. */
   | { kind: "form"; key: FormKey; spec: Spec; cell?: number; storeys?: number; careful?: boolean; pieces?: boolean }
-  | { kind: "relief"; key: VaseKey | FormKey; spec?: Spec; scale: number; region: Poly[]; height: number; /** Placa e nome são relevos da mesma peça: um não dispensa o outro. */ slot?: string };
+  | { kind: "relief"; key: VaseKey | FormKey; spec?: Spec; scale: number; region: Poly[]; height: number; /** Placa e nome são relevos da mesma peça: um não dispensa o outro. */ slot?: string; bend?: Bend };
 
 export type Task =
   | { type: "storey"; order: Exclude<Order, { kind: "relief" }>; cell: number; error: number; index: number; count: number; careful: boolean }
@@ -235,7 +235,7 @@ const quick = (order: Order, fine: boolean): Shell => {
     const cell = order.kind === "form" ? (order.cell ?? BODY.cell) : BODY.cell;
     return surface(field, box, cell * (fine ? 1.35 : 2.9), order.kind === "form" && order.pieces);
   }
-  const { volume, box } = relief(hostOf(order), order.scale, order.region, order.height, fine ? 0.6 : 1.1);
+  const { volume, box } = relief(hostOf(order), order.scale, order.region, order.height, fine ? 0.6 : 1.1, order.bend);
   return surface(volume, box, fine ? 0.6 : 1.1, true);
 };
 

@@ -2,6 +2,7 @@ import type { PersonalizedProductDTO, PreviewTemplate } from "@vortex/shared";
 
 /** Grupos da lista de modelos, na ordem em que aparecem. A chave vai no endereço da página. */
 export const GROUPS = {
+  canecas: "Canecas",
   escola: "Volta às aulas",
   natal: "Natal",
   chaveiros: "Chaveiros",
@@ -29,6 +30,7 @@ export const isGroup = (key: string | null): key is Group => (GROUP_KEYS as (str
 
 /** Seções da tela de modelos. Cada grupo mora em uma só. `page`: a que tem catálogo próprio. */
 export const FAMILIES: { key: string; name: string; about: string; groups: Group[]; page?: string }[] = [
+  { key: "canecas", name: "Canecas", about: "Moletom, jaqueta, camisa, terno e barril para vestir a lata.", groups: ["canecas"] },
   { key: "escola", name: "Volta às aulas", about: "Do lápis à mochila, tudo com nome.", groups: ["escola"], page: "/volta-as-aulas" },
   { key: "festas", name: "Festas e datas", about: "Do topo do bolo à lembrancinha.", groups: ["aniversario", "confeitaria", "lembrancinhas", "natal"] },
   { key: "nomes", name: "Nomes e letras", about: "O nome da pessoa vira a peça.", groups: ["letreiros", "letra-grande", "chaveiros", "marcadores"] },
@@ -159,7 +161,7 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   carrot_keychain: ["chaveiros"],
   scratch_counter: ["escritorio"],
   button_test: ["botton"],
-  mug: ["casa", "times", "lembrancinhas"],
+  mug: ["canecas", "times", "casa", "lembrancinhas"],
   gift_box: ["lembrancinhas", "times", "aniversario"],
   overlap_keychain: ["chaveiros"],
   round_stamp: ["confeitaria", "lembrancinhas"],
@@ -223,7 +225,7 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   jersey: ["times", "lembrancinhas"],
   routine_board: ["casa", "colorir"],
   scene_lamp: ["luminarias", "casa"],
-  can_holder: ["times", "casa", "lembrancinhas"],
+  can_holder: ["canecas", "times", "casa", "lembrancinhas"],
   proposal_box: ["lembrancinhas", "casa"],
   family_topper: ["confeitaria", "aniversario", "lembrancinhas"],
   candy_number: ["aniversario", "confeitaria"],
@@ -286,6 +288,12 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   learning_clock: ["escola"],
   place_abacus: ["escola"],
   class_sign: ["escola"],
+  hoodie_mug: ["canecas", "lembrancinhas"],
+  varsity_mug: ["canecas", "lembrancinhas"],
+  puffer_mug: ["canecas", "lembrancinhas"],
+  jersey_mug: ["canecas", "times", "lembrancinhas"],
+  suit_mug: ["canecas", "aniversario", "lembrancinhas"],
+  barrel_mug: ["canecas", "times", "lembrancinhas"],
 };
 
 /** Os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o começo. */
