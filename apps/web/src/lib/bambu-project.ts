@@ -178,7 +178,8 @@ export function purge(from: string, to: string): number {
   return from === to ? 0 : Math.round(160 + 300 * Math.sqrt(Math.max(0, luminance(to) - luminance(from))));
 }
 
-export function projectSettings(colors: string[], { plates, tower }: Packing, bed: number, material: MaterialKey): string {
+/** `process`: ajustes de impressão que fogem do perfil, no nome que o Bambu Studio usa. */
+export function projectSettings(colors: string[], { plates, tower }: Packing, bed: number, material: MaterialKey, process: Record<string, string> = {}): string {
   const printer = PRINTERS[bed] ?? PRINTERS[256];
   const filament = MATERIALS[material];
   const each = (value: string) => colors.map(() => value);
@@ -204,9 +205,10 @@ export function projectSettings(colors: string[], { plates, tower }: Packing, be
       layer_height: "0.2",
       // Sem lugar livre, a torre cairia em cima da peça e o fatiador recusaria a placa.
       enable_prime_tower: tower ? "1" : "0",
+      ...process,
       // O Bambu Studio volta ao valor do perfil tudo que não estiver declarado aqui como diferente:
       // primeiro o processo, depois cada filamento e, por último, a impressora.
-      different_settings_to_system: [tower ? "" : "enable_prime_tower", ...each(""), ""],
+      different_settings_to_system: [[...(tower ? [] : ["enable_prime_tower"]), ...Object.keys(process)].join(";"), ...each(""), ""],
       wipe_tower_x: plates.map((plate) => String(plate.tower[0])),
       wipe_tower_y: plates.map((plate) => String(plate.tower[1])),
       flush_volumes_matrix: colors.flatMap((from) => colors.map((to) => String(purge(from, to)))),

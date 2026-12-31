@@ -61,6 +61,8 @@ const ToolPricePage = lazy(() => import("./pages/studio/ToolPricePage"));
 const ToolXrayPage = lazy(() => import("./pages/studio/ToolXrayPage"));
 const ToolDrawerPage = lazy(() => import("./pages/studio/ToolDrawerPage"));
 const ToolCutPage = lazy(() => import("./pages/studio/ToolCutPage"));
+const ToolPaintPage = lazy(() => import("./pages/studio/ToolPaintPage"));
+const ToolSplitPage = lazy(() => import("./pages/studio/ToolSplitPage"));
 const ToolReliefPage = lazy(() => import("./pages/studio/ToolReliefPage"));
 const ToolGlowPage = lazy(() => import("./pages/studio/ToolGlowPage"));
 const ToolLabelPage = lazy(() => import("./pages/studio/ToolLabelPage"));
@@ -107,6 +109,8 @@ export function App() {
             <Route path="/oficina/raio-x" element={later(<ToolXrayPage />)} />
             <Route path="/oficina/gaveta" element={later(<ToolDrawerPage />)} />
             <Route path="/oficina/cortar" element={later(<ToolCutPage />)} />
+            <Route path="/oficina/pintar" element={later(<ToolPaintPage />)} />
+            <Route path="/oficina/separar-cores" element={later(<ToolSplitPage />)} />
             <Route path="/oficina/logo-3d" element={later(<ToolReliefPage />)} />
             <Route path="/oficina/foto-que-acende" element={later(<ToolGlowPage />)} />
             <Route path="/oficina/etiqueta" element={later(<ToolLabelPage />)} />

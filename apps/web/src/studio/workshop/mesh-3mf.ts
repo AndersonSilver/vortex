@@ -6,6 +6,7 @@ import { strFromU8, unzipSync } from "three/examples/jsm/libs/fflate.module.js";
 import { plateOrigin } from "../../lib/bambu-project";
 import { MAX_TRIANGLES, MeshProblem, type Loaded, type LoadedItem, type Paint, type PlateMap, type Run, type Sliced, type Solid } from "./mesh-file";
 import { densityOf, flowOf, hexOf, ownRecipe, projectRecipe, type Filament, type Recipe } from "./recipe";
+import { eachLeaf, leafOf, readMarks, type Cell, type Point } from "./paint-tree";
 
 /** Linha a linha do 3MF: x' = x·m0 + y·m3 + z·m6 + m9, e assim por diante. */
 type Turn = number[];
@@ -126,58 +127,6 @@ function readModel(text: string, home: string, pieces: Map<string, Piece>, dyes:
   return [...text.matchAll(/<(?:\w+:)?item\b[^>]*>/g)].filter(([tag]) => attribute(tag, "printable") !== "0").map(([tag]) => ({ id: attribute(tag, "objectid") ?? "", path: attribute(tag, "path")?.replace(/^\//, "") ?? home, turn: turnOf(attribute(tag, "transform")) }));
 }
 
-type Corner = [number, number, number];
-const middle = (a: Corner, b: Corner): Corner => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-
-/**
- * Desenha um triângulo pintado. O texto é lido de trás para a frente, quatro bits por letra: os dois de
- * baixo dizem em quantos lados o triângulo foi cortado; os de cima, a cor (0 é a do objeto) ou qual é o
- * lado especial do corte. Os pedaços vêm do último para o primeiro.
- */
-export function strokes(text: string, corners: [Corner, Corner, Corner], put: (tint: number, a: Corner, b: Corner, c: Corner) => void) {
-  let at = text.length;
-  const next = () => (at > 0 ? parseInt(text[--at], 16) || 0 : 0);
-  const draw = (a: Corner, b: Corner, c: Corner, depth: number) => {
-    const code = next();
-    const cuts = code & 3;
-    if (!cuts || depth > 24) {
-      let tint = code >> 2;
-      if (tint === 3) {
-        let more = next();
-        while (more === 15) {
-          tint += 15;
-          more = next();
-        }
-        tint += more;
-      }
-      return put(tint, a, b, c);
-    }
-    const [p, q, r] = [
-      [a, b, c],
-      [b, c, a],
-      [c, a, b],
-      [a, b, c],
-    ][code >> 2];
-    if (cuts === 1) {
-      const m = middle(q, r);
-      draw(m, r, p, depth + 1);
-      draw(p, q, m, depth + 1);
-    } else if (cuts === 2) {
-      const [m, n] = [middle(p, q), middle(p, r)];
-      draw(q, r, n, depth + 1);
-      draw(m, q, n, depth + 1);
-      draw(p, m, n, depth + 1);
-    } else {
-      const [m, n, o] = [middle(p, q), middle(q, r), middle(r, p)];
-      draw(m, n, o, depth + 1);
-      draw(n, r, o, depth + 1);
-      draw(m, q, n, depth + 1);
-      draw(p, m, o, depth + 1);
-    }
-  };
-  draw(...corners, 0);
-}
-
 /** Tempo e peso que o Bambu Studio (ou o Orca) gravou ao fatiar. */
 function slicedOf(text: string | undefined): Sliced | null {
   if (!text) return null;
@@ -280,6 +229,9 @@ export function read3mf(title: string, bytes: Uint8Array, tidy: (soup: Float32Ar
   const gather = (link: Link, note: ObjectNote | undefined) => {
     const [whole, painted] = [new Heap(), new Heap()];
     const [owners, tints]: [number[], number[]] = [[], []];
+    // A mesma pintura, triângulo por triângulo, para quem vai continuar a pintar.
+    const bases: number[] = [];
+    const cells: [number, Cell][] = [];
     let brushed = 0;
     const place = ({ id, path, turn }: Link, depth: number, above: number) => {
       const piece = pieces.get(`${path}#${id}`);
@@ -293,29 +245,35 @@ export function read3mf(title: string, bytes: Uint8Array, tidy: (soup: Float32Ar
         const { points, faces, brush, dye } = piece;
         // Parte pintada é um sólido só, com várias cores; as lisas da mesma cor se juntam.
         const shell = brush || dye ? 100 + brushed++ : base;
-        const seat = (corner: number): Corner => {
+        const seat = (corner: number): Point => {
           const at = faces[corner] * 3;
           const [x, y, z] = [points[at], points[at + 1], points[at + 2]];
-          return [0, 1, 2].map((k) => (x * turn[k] + y * turn[3 + k] + z * turn[6 + k] + turn[9 + k]) * unit) as Corner;
+          return [0, 1, 2].map((k) => (x * turn[k] + y * turn[3 + k] + z * turn[6 + k] + turn[9 + k]) * unit) as Point;
         };
-        const put = (tint: number, ...corners: [Corner, Corner, Corner]) => {
+        const put = (tint: number, ...corners: [Point, Point, Point]) => {
           for (const at of mirrored ? [0, 2, 1] : [0, 1, 2]) for (const value of corners[at]) painted.push(value);
           owners.push(shell);
           tints.push(tint);
         };
         for (let t = 0; t < faces.length / 3; t++) {
-          const corners: [Corner, Corner, Corner] = [seat(t * 3), seat(t * 3 + 1), seat(t * 3 + 2)];
+          const corners: [Point, Point, Point] = [seat(t * 3), seat(t * 3 + 1), seat(t * 3 + 2)];
           for (const at of mirrored ? [0, 2, 1] : [0, 1, 2]) for (const value of corners[at]) whole.push(value);
           const marks = listed && brush?.get(t);
-          if (marks) strokes(marks, corners, (tint, ...own) => put(tint ? Math.min(last, tint - 1) : base, ...own));
-          else put(!listed && dye && dye[t] >= 0 ? dye[t] : base, ...corners);
+          const plainly = !listed && dye && dye[t] >= 0 ? dye[t] : base;
+          if (marks) {
+            const cell = readMarks(marks, (tint) => (tint ? Math.min(last, tint - 1) : base));
+            // Na peça espelhada os cantos trocam de ordem, e o desenho dos cortes não vale mais: fica a cor do meio.
+            cells.push([bases.length, mirrored && typeof cell !== "number" ? leafOf(cell) : cell]);
+            eachLeaf(cell, ...corners, put);
+          } else put(plainly, ...corners);
+          bases.push(plainly);
         }
         if (painted.size / 9 > MAX_TRIANGLES * 1.5) throw new MeshProblem("A pintura deste arquivo tem pedaços demais para abrir no navegador.");
       }
       for (const inner of piece.inner) place({ ...inner, turn: join(inner.turn, turn) }, depth + 1, base);
     };
     place(link, 0, 0);
-    return { soup: whole.data.slice(0, whole.size), points: painted.data.subarray(0, painted.size), owners, tints };
+    return { soup: whole.data.slice(0, whole.size), points: painted.data.subarray(0, painted.size), owners, tints, marks: { base: Uint8Array.from(bases), cells } };
   };
 
   // Do que o objeto é feito. Dois objetos que usam a mesma malha, do mesmo jeito, são a mesma peça.
@@ -336,7 +294,7 @@ export function read3mf(title: string, bytes: Uint8Array, tidy: (soup: Float32Ar
     let known = found.get(key);
     if (known) items[known.item].count++;
     else {
-      const { soup, points, owners, tints } = gather({ ...link, turn: [...link.turn.slice(0, 9), 0, 0, 0] }, note);
+      const { soup, points, owners, tints, marks } = gather({ ...link, turn: [...link.turn.slice(0, 9), 0, 0, 0] }, note);
       if (!soup.length || !soup.every(Number.isFinite)) continue;
       const solid = tidy(soup);
       if (!solid.faces.length) continue;
@@ -351,7 +309,7 @@ export function read3mf(title: string, bytes: Uint8Array, tidy: (soup: Float32Ar
       const name = (note?.name || pieces.get(`${link.path}#${link.id}`)?.name || "").replace(/\.(stl|3mf|obj|step|stp)$/i, "");
       known = { item: items.length, middle: [-move[0], -move[1]] };
       found.set(key, known);
-      items.push({ name, count: 1, solid, paint, tint: tints[0], own: note?.own ?? {} });
+      items.push({ name, count: 1, solid, paint, marks: several ? marks : null, tint: tints[0], own: note?.own ?? {} });
     }
     placed.push({ id: link.id, item: known.item, x: known.middle[0] + link.turn[9] * unit, y: known.middle[1] + link.turn[10] * unit });
   }

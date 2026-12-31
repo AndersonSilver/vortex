@@ -196,6 +196,11 @@ function Reading({ mesh }: { mesh: MeshState }) {
           <button type="button" className="key-line" onClick={() => navigate("/oficina/cortar", { state: { file } })}>
             Cortar
           </button>
+          {opened.items.some(({ tints }) => tints.length > 1) && (
+            <button type="button" className="key-line" onClick={() => navigate("/oficina/separar-cores", { state: { file } })}>
+              Separar por cor
+            </button>
+          )}
         </div>
       </div>
       <div className="wb-result">

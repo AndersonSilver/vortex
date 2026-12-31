@@ -1,10 +1,14 @@
 /** A malha da pessoa fica aqui, fora da tela: arquivo grande não trava a página. */
+import type { ManifoldToplevel } from "manifold-3d/manifold";
+import kitUrl from "manifold-3d/manifold.wasm?url";
+import { forgetSplit, split, splitBill, wholeBill, writeSplit } from "./color-split";
 import { cutMesh, pinSheet, type CutResult } from "./mesh-cut";
 import { MeshProblem, readMesh, rest, extent, type Loaded, type Paint, type Solid } from "./mesh-file";
 import { measureMesh, turnSolid } from "./mesh-measure";
 import { loadOf, plateCost, type Load, type Seat } from "./mesh-print";
-import { writeSolids } from "./mesh-write";
+import { ONE_COLOR, writeSheets } from "./mesh-write";
 import type { MeshTask, MeshTasks, Pose, Shown, Wish } from "./mesh-desk";
+import { finderOf } from "./paint-find";
 import { recipeOf } from "./recipe";
 
 const EMPTY: Loaded = { items: [], sliced: null, filaments: [], recipe: null, plates: [] };
@@ -49,10 +53,20 @@ function seatAt(pose: Pose, { filaments, recipe }: Wish, count: number): Seat {
   return { load, count, recipe: asked };
 }
 
-const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTasks[Kind]["out"] } = {
+let kit: Promise<ManifoldToplevel> | null = null;
+/** O cortador de sólidos pesa: só baixa quando alguém separa cores. */
+const kitOf = () =>
+  (kit ??= import("manifold-3d").then(async ({ default: load }) => {
+    const made = await load({ locateFile: () => kitUrl });
+    made.setup();
+    return made;
+  }));
+
+const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTasks[Kind]["out"] | Promise<MeshTasks[Kind]["out"]> } = {
   open({ name, bytes }) {
     file = readMesh(name, new Uint8Array(bytes));
     posed = cut = null;
+    forgetSplit();
     loads = new Map();
     const items = file.items.map(({ name: title, count, solid, paint, tint, own }) => ({
       name: title,
@@ -81,11 +95,33 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
     cut = { result, pins: rule && result.pins ? pinSheet(result.pins, rule) : null };
     return { ...result, parts: result.parts.map(({ solid, place }) => ({ solid: copy(solid), place })) };
   },
+  async split({ pose, rule }) {
+    const { solid, paint } = poseOf(pose);
+    if (!paint) throw new MeshProblem("Esta peça tem uma cor só. Pinte antes de separar.");
+    return split(await kitOf(), keyOf(pose), solid, paint, rule);
+  },
+  splitBill({ pose, rule, copies, bed, ...wish }) {
+    const seat = seatAt(pose, wish, copies);
+    return { before: wholeBill(plateCost([seat], seat.recipe, wish.filaments)), after: splitBill("", rule, copies, seat.recipe, wish.filaments, bed) };
+  },
+  splitWrite: ({ title, rule, copies, bed, material, pose, filaments, recipe }) => writeSplit(title, rule, copies, seatAt(pose, { filaments, recipe }, 1).recipe, filaments, bed, material),
+  canvas(pose) {
+    const { solid: { kept }, marks } = file.items[pose.item];
+    const seat = kept && new Map([...kept].map((from, to) => [from, to]));
+    return {
+      finder: finderOf(poseOf(pose).solid),
+      marks: marks && {
+        base: kept ? Uint8Array.from(kept, (from) => marks.base[from]) : marks.base.slice(),
+        cells: seat ? marks.cells.flatMap(([from, cell]) => (seat.has(from) ? [[seat.get(from)!, cell] as (typeof marks.cells)[number]] : [])) : marks.cells,
+      },
+    };
+  },
+  paintWrite: ({ title, pose, colors, base, tints, marks, bed, material }) => writeSheets(title, [{ name: title, bodies: [{ solid: poseOf(pose).solid, tint: base, marks, tints }] }], colors, bed, material),
   write({ title, bed, material }) {
     if (!cut) throw new MeshProblem("Corte a peça antes de baixar.");
     const { parts } = cut.result;
-    const solids = parts.map(({ solid }, i) => ({ name: `${title} ${i + 1} de ${parts.length}`, solid }));
-    return writeSolids(title, cut.pins ? [...solids, { name: "Pinos", solid: cut.pins }] : solids, bed, material);
+    const sheets = parts.map(({ solid }, i) => ({ name: `${title} ${i + 1} de ${parts.length}`, bodies: [{ solid, tint: 0 }] }));
+    return writeSheets(title, cut.pins ? [...sheets, { name: "Pinos", bodies: [{ solid: cut.pins, tint: 0 }] }] : sheets, [ONE_COLOR], bed, material);
   },
 };
 
@@ -94,9 +130,9 @@ const buffersIn = (value: unknown): ArrayBuffer[] => {
   return typeof value === "object" && value !== null ? Object.values(value).flatMap(buffersIn) : [];
 };
 
-self.onmessage = ({ data: { id, kind, input } }: MessageEvent<MeshTask>) => {
+self.onmessage = async ({ data: { id, kind, input } }: MessageEvent<MeshTask>) => {
   try {
-    const result = (DO[kind] as (given: unknown) => unknown)(input);
+    const result = await (DO[kind] as (given: unknown) => unknown)(input);
     self.postMessage({ id, result }, { transfer: buffersIn(result) });
   } catch (error) {
     self.postMessage({ id, failed: error instanceof MeshProblem ? error.message : "Não consegui trabalhar com essa malha. Ela pode ser grande demais para este aparelho." });

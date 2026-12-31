@@ -1,8 +1,10 @@
 /** A porta da tela para o worker que guarda e trabalha a malha da pessoa. */
 import { useEffect, useMemo } from "react";
 import type { MaterialKey } from "../../lib/bambu-project";
+import type { Bill, SplitRule, SplitView } from "./color-split";
 import type { CutResult, Cuts, PinRule } from "./mesh-cut";
-import type { Paint, PlateMap, Sliced, Solid } from "./mesh-file";
+import type { Finder } from "./paint-find";
+import type { Marks, Paint, PlateMap, Sliced, Solid } from "./mesh-file";
 import type { Axis, Report } from "./mesh-measure";
 import type { PlateCost } from "./mesh-print";
 import type { Written } from "./mesh-write";
@@ -42,6 +44,15 @@ export interface MeshTasks {
   /** O que as peças gastam juntas. */
   plate: { in: Wish & { items: { item: number; count: number }[]; scale: number }; out: PlateCost };
   cut: { in: { pose: Pose; cuts: Cuts; rule: PinRule | null }; out: CutResult };
+  /** As partes de cada cor. */
+  split: { in: { pose: Pose; rule: SplitRule }; out: SplitView };
+  /** O gasto da peça inteira e o das partes, para a mesma quantidade. */
+  splitBill: { in: Wish & { pose: Pose; rule: SplitRule; copies: number; bed: number }; out: { before: Bill; after: Bill } };
+  splitWrite: { in: Wish & { title: string; rule: SplitRule; copies: number; bed: number; material: MaterialKey; pose: Pose }; out: Written };
+  /** O que a pintura precisa: achar triângulo depressa e a cor que ele já tem. */
+  canvas: { in: Pose; out: { finder: Finder; marks: Marks | null } };
+  /** `base` é a cor do corpo e `marks`, o que foi pintado por cima. */
+  paintWrite: { in: { title: string; pose: Pose; colors: string[]; base: number; tints: number[]; marks: Map<number, string>; bed: number; material: MaterialKey }; out: Written };
   write: { in: { title: string; bed: number; material: MaterialKey }; out: Written };
 }
 export interface MeshTask {

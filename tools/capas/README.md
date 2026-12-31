@@ -57,7 +57,7 @@ Coleção sem posição gravada aparece com as peças lado a lado.
 `cenas.py` monta as imagens que não são de um modelo só: `estante` (a capa da Estante vazia), `vetor`, `caderno` e
 `caderno-(grid|dots|lines|blank)`, `qr-(link|wifi|pix|whatsapp)`, `creditos-(10|30|80)` (as moedas da página de créditos, tantas
 quantos os créditos do pacote), `plano-(camada|bobina|atelie|fabrica)` (as bobinas dos planos) e as oito das ferramentas
-da Oficina: `logo-3d`, `foto-que-acende`, `gaveta`, `raio-x`, `cortar`, `quanto-cobrar`, `quanto-resta` e `etiqueta`. Precisa do `qrencode` instalado e de uma cópia de
+da Oficina: `logo-3d`, `foto-que-acende`, `gaveta`, `raio-x`, `cortar`, `pintar`, `separar-cores`, `quanto-cobrar`, `quanto-resta` e `etiqueta`. Precisa do `qrencode` instalado e de uma cópia de
 `public/fonts/biblioteca/Poppins-700.ttf` nesta pasta, com o nome `letra.ttf`.
 
 ```bash

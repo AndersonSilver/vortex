@@ -1,6 +1,6 @@
 /** O palco em 3D das ferramentas da Oficina e a conta de peso do que está nele. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, type Intersection } from "three";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
@@ -75,9 +75,22 @@ export interface StageProps {
   azimuth?: number;
   close?: number;
   busy?: string | null;
+  /** Ajusta a cena pronta a cada mudança, sem montar de novo. */
+  tune?: (scene: Group) => void;
+  /** Clique na peça, sem arrastar. */
+  onPick?: (hit: Intersection | null) => void;
+  /** A mão da pessoa em cima da peça, para pintar. Fora da peça, arrastar gira como sempre. */
+  hand?: Hand;
   children?: ReactNode;
 }
-export function Stage3D({ make, view, label, elevation = 0.5, azimuth = 0.5, close = 0.92, busy, children }: StageProps) {
+export interface Hand {
+  /** Apertou. Devolve se o arrasto é dela, e não do giro. */
+  press: (hit: Intersection) => boolean;
+  /** Passou por cima, apertando ou não. */
+  glide: (hit: Intersection | null, pressed: boolean) => void;
+  lift: () => void;
+}
+export function Stage3D({ make, view, label, elevation = 0.5, azimuth = 0.5, close = 0.92, busy, tune, onPick, hand, children }: StageProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [engine, setEngine] = useState<PreviewEngine | null>(null);
@@ -99,9 +112,68 @@ export function Stage3D({ make, view, label, elevation = 0.5, azimuth = 0.5, clo
   useEffect(() => {
     engine?.show(make?.() ?? null, view, elevation, azimuth, close);
   }, [engine, make, view, elevation, azimuth, close]);
+  useEffect(() => {
+    if (tune) engine?.adjust(tune);
+  }, [engine, make, tune]);
+  const acting = useRef(hand);
+  acting.current = hand;
+  const handy = !!hand;
+  useEffect(() => {
+    const [box, screen] = [host.current, canvas.current];
+    if (!engine || !handy || !box || !screen) return;
+    engine.still();
+    let last: [number, number] | null = null;
+    let turning = false;
+    const press = (event: PointerEvent) => {
+      if (event.target !== screen || event.button || !event.isPrimary) return;
+      const hit = engine.pick(event.clientX, event.clientY);
+      last = hit && acting.current?.press(hit) ? [event.clientX, event.clientY] : null;
+      turning = !last;
+      // Chega antes do giro, que escuta o próprio quadro.
+      engine.turning = turning;
+      if (last) screen.setPointerCapture(event.pointerId);
+    };
+    const glide = (event: PointerEvent) => {
+      if (turning || (event.target !== screen && !last)) return;
+      const [x, y] = last ?? [event.clientX, event.clientY];
+      // O cursor pula vários pontos entre um aviso e outro; o traço não pode falhar no meio.
+      const steps = last ? Math.min(60, Math.max(1, Math.ceil(Math.hypot(event.clientX - x, event.clientY - y) / 5))) : 1;
+      for (let step = 1; step <= steps; step++) acting.current?.glide(engine.pick(x + ((event.clientX - x) * step) / steps, y + ((event.clientY - y) * step) / steps), !!last);
+      if (last) last = [event.clientX, event.clientY];
+    };
+    const lift = () => {
+      if (last) acting.current?.lift();
+      last = null;
+      turning = false;
+      engine.turning = true;
+    };
+    const leave = () => !last && acting.current?.glide(null, false);
+    box.addEventListener("pointerdown", press, true);
+    box.addEventListener("pointermove", glide, true);
+    box.addEventListener("pointerup", lift, true);
+    box.addEventListener("pointercancel", lift, true);
+    screen.addEventListener("pointerleave", leave);
+    return () => {
+      box.removeEventListener("pointerdown", press, true);
+      box.removeEventListener("pointermove", glide, true);
+      box.removeEventListener("pointerup", lift, true);
+      box.removeEventListener("pointercancel", lift, true);
+      screen.removeEventListener("pointerleave", leave);
+    };
+  }, [engine, handy]);
+  const down = useRef<[number, number] | null>(null);
   return (
     <div className="wb-stage" ref={host}>
-      <canvas ref={canvas} role="img" aria-label={label} />
+      <canvas
+        ref={canvas}
+        role="img"
+        aria-label={label}
+        onPointerDown={(event) => (down.current = [event.clientX, event.clientY])}
+        onPointerUp={(event) => {
+          const from = down.current;
+          if (onPick && engine && from && Math.hypot(event.clientX - from[0], event.clientY - from[1]) < 5) onPick(engine.pick(event.clientX, event.clientY));
+        }}
+      />
       {failed && <p className="wb-stage-note">Este navegador não abriu a prévia em 3D. O resto da ferramenta funciona.</p>}
       {busy && (
         <p className="wb-stage-busy" role="status">

@@ -1,7 +1,7 @@
 # blender -b -P cenas.py -- [cenas, por vírgula] [res%] [amostras]
 # Imagens das telas Oficina, Estante e Créditos, em cenas/. Cenas: estante, vetor, caderno, caderno-(grid|dots|lines|blank),
 # qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica),
-# logo-3d, foto-que-acende, gaveta, raio-x, cortar, quanto-cobrar, quanto-resta, etiqueta. A da estante usa as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
+# logo-3d, foto-que-acende, gaveta, raio-x, cortar, pintar, separar-cores, quanto-cobrar, quanto-resta, etiqueta. A da estante usa as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
 import sys,os,math,random,subprocess
 D=os.path.dirname(os.path.abspath(__file__));arg=sys.argv[sys.argv.index("--")+1:]
 SCENES=arg[0].split(",");PCT=int(arg[1]) if len(arg)>1 else 100;SPP=int(arg[2]) if len(arg)>2 else 128
@@ -281,6 +281,26 @@ def cortar():
             slab([arc(0,0,.125)],-.004,.012,hole,T(sg*(gap-.0),0,z)@Matrix.Rotation(math.radians(-90*sg),4,"Y"),.001)
     for z in(-.62,.02):slab([arc(0,0,.1)],-.3,.3,pin,T(0,0,z)@Matrix.Rotation(math.radians(90),4,"Y"),.03)
     shot("cortar",(0,0,-.1),-34,14,11,1.7,.8,.02)
+def pintar():
+    """Metade da peça já com tinta e o pincel no meio do traço."""
+    p=paint("#f3f0fa",.36);t=p.node_tree;b=next(n for n in t.nodes if n.type=="BSDF_PRINCIPLED");x=N(t,"ShaderNodeSeparateXYZ");t.links.new(N(t,"ShaderNodeTexCoord").outputs["Object"],x.inputs[0])
+    turn=math_(t,"ARCTAN2",x.outputs[1],x.outputs[0]);wavy=math_(t,"MULTIPLY",math_(t,"SINE",math_(t,"MULTIPLY",turn,3)),.13);edge=math_(t,"ADD",x.outputs[2],wavy)
+    r=N(t,"ShaderNodeValToRGB");r.color_ramp.interpolation="CONSTANT";r.color_ramp.elements[0].color=lin("#7548f5");r.color_ramp.elements[1].color=lin("#f3f0fa");r.color_ramp.elements[1].position=.5;t.links.new(math_(t,"DIVIDE",edge,2.5),r.inputs[0]);t.links.new(r.outputs[0],b.inputs["Base Color"])
+    lathe(VASE,p,n=280,wave=twist)
+    M=T(.5,-1.04,1.2)@Rz(24)@Matrix.Rotation(math.radians(62),4,"X")@Matrix.Rotation(math.radians(20),4,"Y")
+    hair=[(.0,-.02)]+[(.15*math.sin(q/20*math.pi*.5)**.8+.035*math.sin(q/20*math.pi),.5*q/20) for q in range(1,21)]
+    lathe(hair,paint("#7548f5",.5),M,wave=lambda a,z:1+.03*math.cos(26*a))
+    lathe([(.0,.46),(.155,.46),(.165,.5),(.165,.56),(.15,.58),(.15,.7),(.162,.72),(.162,.78),(.15,.8),(.135,1),(0,1)],paint("#d8d4e6",.2,1),M)
+    lathe([(0,.96),(.13,.96)]+[(.13+.055*math.sin(q/24*math.pi)-.075*(q/24)**2,.98+1.75*q/24) for q in range(1,25)]+[(.03,2.76),(0,2.77)],paint("#c9b8ff",.28),M)
+    shot("pintar",(0,-.3,1.15),-20,14,11,1.8,.8,.02)
+def separarcores():
+    """Uma peça de três cores, aberta: cada cor é uma parte e tem o seu lugar na outra."""
+    star=lambda r,k=.52:[(q*math.cos(a),q*math.sin(a)) for i in range(10) for q,a in((r if i%2==0 else r*k,math.pi/2+i*math.pi/5),)]
+    M=UP;P,L,W=paint("#7548f5",.32),paint("#a88bff",.34),paint("#f6f3fd",.36);deep=paint("#3a1fa0",.5)
+    slab([arc(0,0,1.32)],-1.3,-1.02,L,M,.04);slab([arc(0,0,.98)],-1.03,-.9,L,M,.02)
+    slab([arc(0,0,1.32),arc(0,0,1.02)],-.2,.2,P,M,.03);slab([arc(0,0,1.05),star(.76)],-.12,.12,P,M,.02);slab([star(.79)],-.14,-.05,deep,M,.002)
+    slab([star(.73)],.95,1.25,W,M,.035)
+    shot("separar-cores",(0,0,0),-48,16,12,2,.8,.02)
 def quantocobrar():
     tag=[(-1.25,-.72),(.62,-.72),(1.3,0),(.62,.72),(-1.25,.72)];rounded=[]
     for i,(x,y) in enumerate(tag):
@@ -309,7 +329,7 @@ def etiqueta():
             while e<n and l[e*2]=="#":e+=1
             box(((e-x)*s+.002,s+.002,.02),M@T(.58+(x+e)/2*s-.44,.44-(y+.5)*s,.078),d,.001);x=e
     shot("etiqueta",(0,0,.9),-14,14,11,1.8,.8,.02)
-OFICINA={"logo-3d":logo3d,"foto-que-acende":fotoqueacende,"gaveta":gaveta,"raio-x":raiox,"cortar":cortar,"quanto-cobrar":quantocobrar,"quanto-resta":quantoresta,"etiqueta":etiqueta}
+OFICINA={"logo-3d":logo3d,"foto-que-acende":fotoqueacende,"gaveta":gaveta,"raio-x":raiox,"cortar":cortar,"pintar":pintar,"separar-cores":separarcores,"quanto-cobrar":quantocobrar,"quanto-resta":quantoresta,"etiqueta":etiqueta}
 os.makedirs(D+"/cenas",exist_ok=True)
 for s in SCENES:
     if s in OFICINA:reset(1200,900,True);OFICINA[s]()

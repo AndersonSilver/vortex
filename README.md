@@ -67,7 +67,7 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   ficar em pé: arraste na mesa ou use o ajuste em milímetros. A bancada avisa quando a letra
   grande encosta pouco na mesa ou tende a tombar.
 - `/colecoes` e `/colecoes/<slug>`: conjuntos prontos (`studio/ready.ts`), baixados de uma vez.
-- `/oficina`: 12 ferramentas grátis, sem conta, em três grupos (a lista fica em
+- `/oficina`: 14 ferramentas grátis, sem conta, em quatro grupos (a lista fica em
   `studio/workshop/list.ts`): imagem para SVG, QR code, logo em peça 3D, foto que acende, folhas de
   caderno em PDF, organizador de gaveta (Gridfinity), raio-x do arquivo (.3mf ou STL), cortar peça
   grande com pinos, arquivos de teste da impressora, quanto cobrar, quanto resta no rolo e etiqueta
@@ -76,6 +76,11 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   `recipe.ts`, em `studio/workshop`) e calcula peso, tempo, purga e torre de limpeza por filamento
   (`mesh-print.ts`). Os coeficientes saíram da comparação com placas fatiadas no Bambu Studio: em
   peças acima de 10 g, o peso fica em média a 5% do dele, e o tempo, a 12%.
+  Pintar peça dá cor a um STL ou a um .3mf (área até a quina, pincel e faixa de altura) e grava no
+  mesmo formato de pintura do Bambu Studio (`paint-tree.ts`). Separar por cor transforma a peça
+  pintada em partes de uma cor só, com folga e pino, uma cor por placa: `color-grid.ts` acha as
+  manchas, `color-plan.ts` decide a forma e a ordem de montar, e `color-cut.ts` corta a malha com o
+  `manifold-3d` (Apache-2.0), que só é baixado nessa hora. Malha com furo não separa.
 - `/estante`: o que a conta já baixou. Guarda o desenho, não o arquivo, que é gerado de novo.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 

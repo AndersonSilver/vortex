@@ -84,6 +84,28 @@ export const TOOL_GROUPS: ToolGroup[] = [
         art: "testes",
         icon: ["M16 3l11 6.2v12.6L16 28 5 21.8V9.2z", "M5 9.2l11 6.3 11-6.3M16 15.5V28", "M8.5 15v2M8.5 19.5v2M12 17v2"],
       },
+    ],
+  },
+  {
+    name: "Trabalhar as cores",
+    lead: "Do STL sem cor à peça colorida, com ou sem AMS.",
+    tools: [
+      {
+        path: "pintar",
+        name: "Pintar peça",
+        about: "Dê cor a um STL com um clique por área, pincel ou faixa.",
+        gives: ".3mf",
+        art: "pintar",
+        icon: ["M27 4c-6 3-11 8-14 13l3 3c5-3 9-9 11-16z", "M12 18c-4 0-6 2.5-6 5.5 0 2-1 3.5-3 4.5 5 1.5 12 0 12-6 0-2-1.2-3.5-3-4z"],
+      },
+      {
+        path: "separar-cores",
+        name: "Separar por cor",
+        about: "Peça pintada vira partes que se encaixam, sem purga.",
+        gives: ".3mf",
+        art: "separar-cores",
+        icon: ["M4 6h10v7h3a2.5 2.5 0 0 1 0 5h-3v8H4z", "M20 6h8v20h-8v-5.5M20 6v4.5"],
+      },
       {
         path: "svg",
         name: "Imagem vira vetor",

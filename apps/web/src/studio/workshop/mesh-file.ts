@@ -4,6 +4,7 @@
  * repetidos já juntos, que é o que permite dizer se a malha está fechada.
  */
 import { read3mf } from "./mesh-3mf";
+import type { Cell } from "./paint-tree";
 import type { Filament, Recipe } from "./recipe";
 
 export interface Solid {
@@ -11,6 +12,14 @@ export interface Solid {
   points: Float32Array;
   /** Três índices por triângulo. */
   faces: Uint32Array;
+  /** De que triângulo do arquivo veio cada um, quando algum ficou de fora. */
+  kept?: Uint32Array;
+}
+
+/** A cor de cada triângulo do arquivo: a lisa em `base` e, por cima, as que a pintura divide. */
+export interface Marks {
+  base: Uint8Array;
+  cells: [number, Cell][];
 }
 
 /** O que o fatiador já escreveu num arquivo fatiado: vale mais que qualquer conta nossa. */
@@ -43,6 +52,7 @@ export interface LoadedItem {
   solid: Solid;
   /** Só quando o objeto tem mais de uma cor. */
   paint: Paint | null;
+  marks: Marks | null;
   /** A cor do objeto, quando é uma só. */
   tint: number;
   /** Ajuste que vale só para este objeto. */
@@ -115,15 +125,17 @@ export function weldSoup(soup: Float32Array, grid = 0): Solid {
   }
   // Triângulo com dois cantos no mesmo ponto não tem área: fora.
   const faces = new Uint32Array(index.length);
+  const kept = new Uint32Array(index.length / 3);
   let used = 0;
   for (let i = 0; i < index.length; i += 3) {
     const [a, b, c] = [index[i], index[i + 1], index[i + 2]];
     if (a === b || b === c || a === c) continue;
+    kept[used / 3] = i / 3;
     faces[used++] = a;
     faces[used++] = b;
     faces[used++] = c;
   }
-  return { points: points.slice(0, count * 3), faces: faces.slice(0, used) };
+  return { points: points.slice(0, count * 3), faces: faces.slice(0, used), ...(used < index.length && { kept: kept.slice(0, used / 3) }) };
 }
 
 function readStl(bytes: Uint8Array): Float32Array {
@@ -170,7 +182,7 @@ function tidy(soup: Float32Array): Solid {
     const closer = weldSoup(soup, 0.002);
     if (looseEdges(closer).length < open) solid = closer;
   }
-  return rest(solid);
+  return { ...rest(solid), kept: solid.kept };
 }
 
 /** Abre o arquivo. Cada peça sai com o canto de baixo em z = 0 e o meio em x = y = 0. */
@@ -182,7 +194,7 @@ export function readMesh(name: string, bytes: Uint8Array): Loaded {
   const soup = kind === "stl" ? readStl(bytes) : readObj(bytes);
   const solid = soup.length && soup.every(Number.isFinite) ? tidy(soup) : null;
   if (!solid?.faces.length) throw new MeshProblem("Não achei nenhum triângulo neste arquivo.");
-  return { items: [{ name: title, count: 1, solid, paint: null, tint: 0, own: {} }], sliced: null, filaments: [], recipe: null, plates: [] };
+  return { items: [{ name: title, count: 1, solid, paint: null, marks: null, tint: 0, own: {} }], sliced: null, filaments: [], recipe: null, plates: [] };
 }
 
 /** Assenta a peça na mesa, com o meio dela em (0, 0). */
