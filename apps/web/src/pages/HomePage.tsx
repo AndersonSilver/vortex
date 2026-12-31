@@ -8,6 +8,7 @@ import { useProductCategories } from "../hooks/useProductCategories";
 import { useProducts } from "../hooks/useProducts";
 import { coverOf, cutoutOf } from "../studio/catalog";
 import { calm, useSeen } from "../studio/motion";
+import { Backdrop } from "./home/Backdrop";
 import { KINDS } from "./home/kinds";
 import "./home/home.css";
 
@@ -59,6 +60,7 @@ function Opening() {
   };
   return (
     <section ref={section} className="hm-open">
+      <Backdrop tone={kind.tone} />
       <Suspense fallback={null}>
         <NameStage kind={kind} text={text} project={project} />
       </Suspense>

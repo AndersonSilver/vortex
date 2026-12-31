@@ -14,6 +14,17 @@
   inset: 4% 0 14% 38%;
   background: radial-gradient(closest-side, rgba(150, 132, 200, 0.3), rgba(120, 100, 180, 0.09) 55%, transparent);
 }
+/* O clarão acima é a reserva de quem não tem WebGL 2; com o facho aceso ele sai. */
+.hm-open.lit::before {
+  content: none;
+}
+.hm-light {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .hm-stage {
   position: absolute;
   inset: 0 1% 8.5rem 43%;
@@ -23,6 +34,8 @@
   display: block;
   width: 100%;
   height: 100%;
+  /* A sombra da peça passa do quadro: some aos poucos, para não riscar o fundo. */
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
 }
 .hm-open h1 {
   position: relative;
