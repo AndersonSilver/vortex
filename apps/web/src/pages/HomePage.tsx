@@ -15,11 +15,40 @@ import "./home/home.css";
 const NameStage = lazy(() => import("./home/NameStage"));
 const Packs = lazy(() => import("./home/Packs"));
 
+/** Uma ferramenta por card: o ícone, o que ela entrega e a peça dela. `pathLength` deixa o traço se desenhar. */
 const TOOLS = [
-  { to: "/oficina/svg", name: "Imagem vira vetor", about: "PNG ou foto entra, SVG limpo sai." },
-  { to: "/oficina/qr-code", name: "QR code na hora", about: "Link, Pix ou Wi-Fi, em PNG, SVG ou peça 3D." },
-  { to: "/oficina/caderno", name: "Folhas de caderno", about: "Miolo em PDF, no tamanho certo da capa." },
-  { to: "/oficina/testes", name: "Peças de teste", about: "Para acertar a impressora antes da peça boa." },
+  {
+    to: "/oficina/svg",
+    name: "Imagem vira vetor",
+    about: "PNG ou foto entra, SVG limpo sai.",
+    gives: "SVG",
+    art: "vetor",
+    icon: ["M4 25C4 12 12 7 16 7s12 5 12 18", "M4 7h9M19 7h9", "M13 4h6v6h-6zM1 25h6v6H1zM25 25h6v6h-6z"],
+  },
+  {
+    to: "/oficina/qr-code",
+    name: "QR code na hora",
+    about: "Link, Pix, Wi-Fi ou WhatsApp.",
+    gives: "PNG, SVG ou 3D",
+    art: "qr-link",
+    icon: ["M3 3h10v10H3zM19 3h10v10H19zM3 19h10v10H3z", "M7.5 8h1M23.5 8h1M7.5 24h1", "M19 19h4v4M29 19v4M19 29v-3M24 29h5v-2"],
+  },
+  {
+    to: "/oficina/caderno",
+    name: "Folhas de caderno",
+    about: "Miolo no tamanho certo da capa.",
+    gives: "PDF",
+    art: "caderno",
+    icon: ["M8 3h18a2 2 0 0 1 2 2v22a2 2 0 0 1-2 2H8z", "M4 8h7M4 16h7M4 24h7", "M15 11h8M15 16h8M15 21h5"],
+  },
+  {
+    to: "/oficina/testes",
+    name: "Peças de teste",
+    about: "Para acertar a impressora antes da peça boa.",
+    gives: ".3mf",
+    art: "testes",
+    icon: ["M16 3l11 6.2v12.6L16 28 5 21.8V9.2z", "M5 9.2l11 6.300 11-6.300M16 15.5V28", "M8.5 15v2M8.5 19.5v2M12 17v2"],
+  },
 ];
 
 const STEPS = [
@@ -205,11 +234,21 @@ function Tools() {
     <section className="hm-tools">
       <header className="hm-head">
         <h2>Oficina, grátis e sem conta</h2>
+        <Link to="/oficina" className="key-line">
+          Abrir a Oficina
+        </Link>
       </header>
       <ul ref={ref}>
-        {TOOLS.map(({ to, name, about }, index) => (
+        {TOOLS.map(({ to, name, about, gives, art, icon }, index) => (
           <li key={to} style={{ "--i": index } as CSSProperties}>
             <Link to={to}>
+              <svg viewBox="0 0 32 32" aria-hidden="true">
+                {icon.map((d) => (
+                  <path key={d} d={d} pathLength={1} />
+                ))}
+              </svg>
+              <em aria-label={`Sai em ${gives}`}>{gives}</em>
+              <img src={cutoutOf(art)} alt="" loading="lazy" decoding="async" draggable={false} />
               <strong>{name}</strong>
               <span>{about}</span>
             </Link>
