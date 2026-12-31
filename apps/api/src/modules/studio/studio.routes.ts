@@ -2,12 +2,16 @@ import { Router } from "express";
 import {
   creditGrantSchema,
   creditPurchaseSchema,
+  planChangeSchema,
   studioDownloadSchema,
+  subscriptionSchema,
   type CreditGrantInput,
   type CreditPurchaseInput,
+  type PlanChangeInput,
   type StudioAccountDTO,
   type StudioDownloadDTO,
   type StudioDownloadInput,
+  type SubscriptionInput,
 } from "@vortex/shared";
 import { AppDataSource } from "../../config/data-source";
 import { CreditEntry, StudioDownload } from "../../entities";
@@ -17,7 +21,8 @@ import { validateBody } from "../../middleware/validate";
 import { asyncHandler, HttpError } from "../../utils/async-handler";
 import { getSettingsEntity } from "../settings/settings.service";
 import { buyCredits, findPurchase, refreshOpenPurchases, toPurchaseDTO } from "./purchases.service";
-import { balanceOf, grantCredits, registerDownload } from "./studio.service";
+import { grantCredits, registerDownload } from "./studio.service";
+import { cancelSubscription, changePlan, lookSubscription, readAccount, refreshWaitingSubscription, subscribe } from "./subscriptions.service";
 
 /** A conta da pessoa no estúdio: o que ela baixou e os créditos dela. */
 export const studioRouter = Router();
@@ -52,20 +57,23 @@ studioRouter.get(
   "/me",
   asyncHandler(async (req, res) => {
     const { userId, role } = req.auth!;
-    const [settings, balance, entries] = await Promise.all([
+    // Primeiro o plano: pôr em dia pode acrescentar linhas ao extrato.
+    const { balance, subscription } = await readAccount(userId);
+    const [settings, entries] = await Promise.all([
       getSettingsEntity(),
-      balanceOf(userId),
       AppDataSource.getRepository(CreditEntry).find({ where: { userId }, order: { createdAt: "DESC" }, take: 50 }),
     ]);
     const account: StudioAccountDTO = {
       charging: settings.creditsEnabled,
       exempt: role === "admin",
       balance,
+      subscription,
       entries: entries.map(({ id, amount, kind, note, createdAt }) => ({ id, amount, kind, note, createdAt: createdAt.toISOString() })),
     };
     res.json(account);
     // Depois de responder: a tela não espera o Mercado Pago.
     refreshOpenPurchases(userId).catch((error: Error) => console.error("Compras de créditos em aberto:", error.message));
+    refreshWaitingSubscription(userId).catch((error: Error) => console.error("Assinatura em aberto:", error.message));
   }),
 );
 
@@ -151,5 +159,38 @@ studioRouter.get(
   "/purchases/:id",
   asyncHandler(async (req, res) => {
     res.json(toPurchaseDTO(await findPurchase(req.auth!.userId, req.params.id)));
+  }),
+);
+
+studioRouter.get(
+  "/subscription",
+  asyncHandler(async (req, res) => {
+    res.json(await lookSubscription(req.auth!.userId));
+  }),
+);
+
+studioRouter.post(
+  "/subscription",
+  rateLimit({ windowMs: 10 * 60 * 1000, max: 20, message: "Muitas tentativas de assinatura. Espere alguns minutos e tente de novo." }),
+  validateBody(subscriptionSchema),
+  asyncHandler(async (req, res) => {
+    const { userId, role } = req.auth!;
+    res.status(201).json(await subscribe(userId, role === "admin", req.body as SubscriptionInput));
+  }),
+);
+
+studioRouter.patch(
+  "/subscription",
+  rateLimit({ windowMs: 10 * 60 * 1000, max: 20, message: "Muitas trocas em pouco tempo. Espere alguns minutos e tente de novo." }),
+  validateBody(planChangeSchema),
+  asyncHandler(async (req, res) => {
+    res.json(await changePlan(req.auth!.userId, (req.body as PlanChangeInput).plan));
+  }),
+);
+
+studioRouter.delete(
+  "/subscription",
+  asyncHandler(async (req, res) => {
+    res.json(await cancelSubscription(req.auth!.userId));
   }),
 );

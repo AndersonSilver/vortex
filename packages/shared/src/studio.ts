@@ -1,8 +1,11 @@
 import { z } from "zod";
 import type { PaymentStatus, PreviewTemplate } from "./enums";
 
-/** `grant`: dado ou tirado pelo admin. `download`: gasto num arquivo. `purchase`: comprado. `refund`: compra devolvida. */
-export type CreditEntryKind = "grant" | "download" | "purchase" | "refund";
+/**
+ * `grant`: dado ou tirado pelo admin. `download`: gasto num arquivo. `purchase`: comprado. `refund`: compra devolvida.
+ * `plan`: créditos do mês de um plano. `expired`: créditos de plano que venceram.
+ */
+export type CreditEntryKind = "grant" | "download" | "purchase" | "refund" | "plan" | "expired";
 
 /** Quanto custa um arquivo de uma peça, e um que leva várias (lista de nomes ou kit). */
 export const CREDITS_PER_FILE = 1;
@@ -35,17 +38,19 @@ export const CREDIT_PACKS = [
 ] as const satisfies readonly CreditPack[];
 export type CreditPackKey = (typeof CREDIT_PACKS)[number]["key"];
 
+/** O número do cartão nunca passa por aqui: `token` é o que o Mercado Pago devolve no lugar dele. */
+const cardSchema = z.object({
+  token: z.string().min(8).max(100),
+  paymentMethodId: z.string().min(2).max(40),
+  issuerId: z.string().max(40).optional(),
+  document: z.object({ type: z.enum(["CPF", "CNPJ"]), number: z.string().regex(/^\d{11}(\d{3})?$/, "Documento inválido.") }),
+});
+export type CardInput = z.infer<typeof cardSchema>;
+
 export const creditPurchaseSchema = z.object({
   pack: z.enum(CREDIT_PACKS.map((pack) => pack.key) as [CreditPackKey, ...CreditPackKey[]]),
-  /** Com cartão. O número nunca passa por aqui: `token` é o que o Mercado Pago devolve no lugar dele. */
-  card: z
-    .object({
-      token: z.string().min(8).max(100),
-      paymentMethodId: z.string().min(2).max(40),
-      issuerId: z.string().max(40).optional(),
-      document: z.object({ type: z.enum(["CPF", "CNPJ"]), number: z.string().regex(/^\d{11}(\d{3})?$/, "Documento inválido.") }),
-    })
-    .optional(),
+  /** Sem cartão, é Pix. */
+  card: cardSchema.optional(),
 });
 export type CreditPurchaseInput = z.infer<typeof creditPurchaseSchema>;
 
@@ -60,6 +65,56 @@ export interface CreditPurchaseDTO {
   pixCode: string | null;
   expiresAt: string | null;
   /** Por que o cartão foi recusado, em português. */
+  problem: string | null;
+}
+
+export type PlanCycle = "month" | "year";
+export const CYCLE_MONTHS: Record<PlanCycle, number> = { month: 1, year: 12 };
+
+export interface StudioPlan {
+  key: string;
+  name: string;
+  about: string;
+  /** Créditos por mês, nos dois ciclos. É também quanto pode passar de um mês para o outro. */
+  credits: number;
+  /** Em reais, por cobrança: uma por mês ou uma por ano. O ano custa dez meses. */
+  price: Record<PlanCycle, number>;
+}
+export const STUDIO_PLANS = [
+  { key: "camada", name: "Camada", about: "Para imprimir de vez em quando", credits: 15, price: { month: 19.9, year: 199 } },
+  { key: "bobina", name: "Bobina", about: "Para dar presente o ano todo", credits: 40, price: { month: 39.9, year: 399 } },
+  { key: "atelie", name: "Ateliê", about: "Para quem já aceita encomenda", credits: 90, price: { month: 74.9, year: 749 } },
+  { key: "fabrica", name: "Fábrica", about: "Para impressora ligada todo dia", credits: 200, price: { month: 139.9, year: 1399 } },
+] as const satisfies readonly StudioPlan[];
+export type StudioPlanKey = (typeof STUDIO_PLANS)[number]["key"];
+export const planOf = (key: string): StudioPlan | undefined => STUDIO_PLANS.find((plan) => plan.key === key);
+
+const planKey = z.enum(STUDIO_PLANS.map((plan) => plan.key) as [StudioPlanKey, ...StudioPlanKey[]]);
+export const subscriptionSchema = z.object({ plan: planKey, cycle: z.enum(["month", "year"]), card: cardSchema });
+export type SubscriptionInput = z.infer<typeof subscriptionSchema>;
+export const planChangeSchema = z.object({ plan: planKey });
+export type PlanChangeInput = z.infer<typeof planChangeSchema>;
+
+export interface SubscriptionDTO {
+  id: string;
+  plan: string;
+  cycle: PlanCycle;
+  /** Créditos por mês e valor de cada cobrança, como foram contratados. */
+  credits: number;
+  amount: number;
+  /** `pending`: a primeira cobrança ainda não passou. `cancelled`: não renova, mas vale até `until`. */
+  status: "pending" | "active" | "cancelled";
+  /** Até quando está pago. */
+  until: string | null;
+  /** Quando entram os créditos do próximo mês, se já estiverem pagos. */
+  nextCreditsAt: string | null;
+  /** Plano que passa a valer na próxima cobrança. */
+  nextPlan: string | null;
+  /** Quantos créditos do saldo são do plano. */
+  left: number;
+  /** Já devia ter sido pago de novo e não foi. */
+  late: boolean;
+  /** Por que a última cobrança não passou, em português. */
   problem: string | null;
 }
 
@@ -105,6 +160,7 @@ export interface StudioAccountDTO {
   exempt: boolean;
   balance: number;
   entries: CreditEntryDTO[];
+  subscription: SubscriptionDTO | null;
 }
 
 export const creditGrantSchema = z.object({

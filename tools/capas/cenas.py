@@ -1,6 +1,6 @@
 # blender -b -P cenas.py -- [cenas, por vírgula] [res%] [amostras]
 # Imagens das telas Oficina, Estante e Créditos, em cenas/. Cenas: estante, vetor, caderno, caderno-(grid|dots|lines|blank),
-# qr-(link|wifi|pix|whatsapp), creditos-(10|30|80). A da estante usa as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
+# qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica). A da estante usa as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
 import sys,os,math,random,subprocess
 D=os.path.dirname(os.path.abspath(__file__));arg=sys.argv[sys.argv.index("--")+1:]
 SCENES=arg[0].split(",");PCT=int(arg[1]) if len(arg)>1 else 100;SPP=int(arg[2]) if len(arg)>2 else 128
@@ -183,6 +183,30 @@ def creditos(total):
         for k in range(n):coin(Matrix.Translation((x+random.uniform(-.05,.05),y+random.uniform(-.05,.05),k*.2))@Matrix.Rotation(random.uniform(0,6),4,"Z"),"#a88bff" if (k*7+i*3)%10==4 else "#7548f5")
     coin(Matrix.Translation((.62 if total==10 else .1,-1.62 if total!=80 else -1.45,.93))@Matrix.Rotation(math.radians(12),4,"Z")@Matrix.Rotation(math.radians(68),4,"X"),"#7548f5")
     az=math.radians(-20);tg=Vector((0,.4 if total==10 else 1,1));look(tg,az,math.radians(20),20);frame();lamps(tg,az,2.2 if total==10 else 3.2,.8);S.view_settings.exposure=.1;save(f"creditos-{total}")
+# ---- Planos ----
+def spool(M,hue):
+    """Bobina deitada, raio 1 e altura .72. Os vãos das abas são o redemoinho da marca."""
+    def blade(a0):
+        side=lambda sg,t:(.36+.46*t,a0+t*1.05+sg*(.1+.24*t));path=[side(1,i/24) for i in range(25)]+[(.82,a0+1.05+.34-.68*i/12) for i in range(1,12)]+[side(-1,1-i/24) for i in range(25)]
+        return [(r*math.cos(a),r*math.sin(a)) for r,a in path]
+    f=paint("#efeaff",.38)
+    for z in(0,.64):slab([arc(0,0,1),arc(0,0,.2)]+[blade(k*math.tau/6) for k in range(6)],z,z+.08,f,M,.014)
+    slab([arc(0,0,.3),arc(0,0,.2)],.05,.67,f,M,.004)
+    p=paint(hue,.3);slab([arc(0,0,.8),arc(0,0,.34)],.09,.63,p,M,.004)
+    for k in range(9):
+        c=bpy.data.curves.new("f","CURVE");c.dimensions="3D";c.bevel_depth=.034;c.bevel_resolution=4;q=c.splines.new("POLY");pts=arc(0,0,.86-.012*(k%2),n=160)[:160];q.points.add(159);q.use_cyclic_u=True
+        for a,(x,y) in zip(q.points,pts):a.co=(x,y,0,1)
+        c.materials.append(p);solid(bpy.data.objects.new("f",c),M@Matrix.Translation((0,0,.115+k*.0612)))
+def plano(name):
+    """Quanto maior o plano, mais bobinas."""
+    reset(1200,900,True);random.seed(name);P,L=("#7548f5","#a88bff")
+    stacks,front={"camada":([],(0,0,18)),"bobina":([(.72,1.15,[L])],(-.2,-.3,14)),"atelie":([(-.55,1,[P,L,P])],(.75,-.95,16)),"fabrica":([(-1.75,.9,[P,P,L]),(1.7,1.15,[L,P,P]),(-.05,1.95,[P,L,P,P])],(.15,-.95,14))}[name]
+    if name=="bobina":spool(Matrix.Translation((1.35,.8,1))@Matrix.Rotation(math.radians(-34),4,"Z")@Matrix.Rotation(math.radians(90),4,"X")@Matrix.Translation((0,0,-.36)),L)
+    else:
+        for x,y,pile in stacks:
+            for k,h in enumerate(pile):spool(Matrix.Translation((x+random.uniform(-.05,.05),y+random.uniform(-.05,.05),k*.725))@Matrix.Rotation(random.uniform(0,6),4,"Z"),h)
+    x,y,turn=front;spool(Matrix.Translation((x,y,1))@Matrix.Rotation(math.radians(turn),4,"Z")@Matrix.Rotation(math.radians(90),4,"X")@Matrix.Translation((0,0,-.36)),P)
+    az=math.radians(-22);tg=Vector((0,.6 if stacks else 0,1));look(tg,az,math.radians(17),18);frame();lamps(tg,az,{"camada":1.5,"bobina":1.8,"atelie":2.1,"fabrica":2.9}[name],.8);S.view_settings.exposure=-.1;save("plano-"+name)
 os.makedirs(D+"/cenas",exist_ok=True)
 for s in SCENES:
     if s in("estante","vetor"):globals()[s]()
@@ -190,3 +214,4 @@ for s in SCENES:
     elif s.startswith("caderno-"):caderno(s[8:])
     elif s.startswith("qr-"):qr(s[3:])
     elif s.startswith("creditos-"):creditos(int(s[9:]))
+    elif s.startswith("plano-"):plano(s[6:])

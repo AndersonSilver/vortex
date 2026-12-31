@@ -28,6 +28,8 @@ import {
   StudioDownload,
   CreditEntry,
   CreditPurchase,
+  CreditSubscription,
+  CreditSubscriptionCharge,
   PersonalizedProduct,
   PrintJob,
   Printer,
@@ -90,6 +92,8 @@ export const AppDataSource = new DataSource({
     StudioDownload,
     CreditEntry,
     CreditPurchase,
+    CreditSubscription,
+    CreditSubscriptionCharge,
   ],
   migrations: [__dirname + "/../migrations/*.{ts,js}"],
 });

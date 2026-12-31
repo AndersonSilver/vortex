@@ -44,7 +44,37 @@ const mp = vi.hoisted(() => {
     search: vi.fn(async ({ options }: { options: { external_reference: string } }) => ({ results: [...charges.values()].filter((item) => item.external_reference === options.external_reference) })),
   };
 });
-vi.mock("../payments/mercadopago.client", () => ({ mpPaymentApi: mp }));
+/** Assinaturas de mentira: o teste acrescenta as cobranças e muda a situação delas. */
+const plans = vi.hoisted(() => {
+  const made = new Map<string, Record<string, any>>(); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const invoices: Record<string, any>[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const state = { fail: null as unknown };
+  return {
+    made,
+    invoices,
+    state,
+    create: vi.fn(async ({ body }: { body: Record<string, unknown> }) => {
+      if (state.fail) throw state.fail;
+      const id = `sub-${made.size + 1}`;
+      made.set(id, { ...body, id });
+      return made.get(id);
+    }),
+    get: vi.fn(async ({ id }: { id: string }) => made.get(id)),
+    update: vi.fn(async ({ id, body }: { id: string; body: Record<string, unknown> }) => {
+      if (state.fail) throw state.fail;
+      return Object.assign(made.get(id)!, body);
+    }),
+    search: vi.fn(async ({ options }: { options: { external_reference: string } }) => ({ results: [...made.values()].filter((item) => item.external_reference === options.external_reference) })),
+  };
+});
+vi.mock("../payments/mercadopago.client", () => ({
+  mpPaymentApi: mp,
+  mpSubscriptionApi: plans,
+  mpInvoiceApi: {
+    get: async ({ id }: { id: string }) => plans.invoices.find((item) => item.id === id),
+    search: async ({ options }: { options: { preapproval_id: string } }) => ({ results: plans.invoices.filter((item) => item.preapproval_id === options.preapproval_id) }),
+  },
+}));
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 interface Reply {
@@ -467,6 +497,140 @@ describe.skipIf(!url)("painel próprio", () => {
       expect(await balance("bia")).toBe(before + 30);
       await charge(false);
       Object.assign(mp.state, { next: "pending", detail: "" });
+    });
+
+    const join = (who: string, plan: string, cycle = "month", over: Json = {}) => call(who, "POST", "/studio/subscription", { plan, cycle, card, ...over });
+    const mine = async (who: string) => (await call(who, "GET", "/studio/subscription")).body;
+    const account = async (who: string) => (await call(who, "GET", "/studio/me")).body;
+    /** Uma cobrança da assinatura mais nova, avisada pelo Mercado Pago. */
+    async function bill(sub: Json, amount: number, status = "approved", detail = "accredited") {
+      const id = `inv-${plans.invoices.length + 1}`;
+      plans.invoices.push({ id, preapproval_id: sub.id, transaction_amount: amount, status: "processed", debit_date: new Date(Date.now() + plans.invoices.length).toISOString(), payment: { id: `9${id}`, status, status_detail: detail } });
+      await call(null, "POST", "/webhooks/mercadopago", { type: "subscription_authorized_payment", data: { id } });
+      return plans.invoices.at(-1)!;
+    }
+    const newest = () => [...plans.made.values()].at(-1)!;
+    /** Faz o tempo passar para a assinatura da pessoa. */
+    const rewind = (who: string, by: string) =>
+      runInScope(null, () => db.query(`UPDATE credit_subscriptions SET period_start = period_start - $2::interval, period_end = period_end - $2::interval WHERE user_id = $1 AND status <> 'ended'`, [id[who], by]));
+    /** Zera a conta para o teste começar do nada. */
+    const clear = (who: string) => runInScope(null, async () => { await db.query(`DELETE FROM credit_subscriptions WHERE user_id = $1`, [id[who]]); await db.query(`DELETE FROM credit_entries WHERE user_id = $1`, [id[who]]); });
+
+    it("plano: não vende com a cobrança desligada; o valor é o da tabela; os créditos esperam a cobrança passar", async () => {
+      await clear("ana");
+      expect((await join("ana", "bobina")).status).toBe(409);
+      await charge(true);
+      expect((await join("ana", "gratis")).status).toBe(400);
+      expect((await call("ana", "POST", "/studio/subscription", { plan: "bobina", cycle: "month" })).status).toBe(400);
+      const { status, body } = await join("ana", "bobina", "month", { amount: 1, price: 1 });
+      expect(status).toBe(201);
+      expect(body).toMatchObject({ plan: "bobina", cycle: "month", credits: 40, amount: 39.9, status: "pending", until: null });
+      expect(newest()).toMatchObject({ card_token_id: card.token, status: "authorized", auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: 39.9, currency_id: "BRL" } });
+      expect((await account("ana")).balance).toBe(0);
+      expect((await join("ana", "fabrica")).status).toBe(409);
+      expect(await mine("bia")).toBeNull();
+
+      const paid = await bill(newest(), 39.9);
+      await Promise.all([...Array(4)].map(() => call(null, "POST", "/webhooks/mercadopago", { type: "subscription_authorized_payment", data: { id: paid.id } })));
+      expect(await account("ana")).toMatchObject({ balance: 40, subscription: { status: "active", left: 40, late: false } });
+    });
+
+    it("plano: gasta primeiro o do plano, sobra até um mês, e o comprado não vence", async () => {
+      await call("loja", "POST", `/studio/credits/${id.ana}`, { amount: 5, note: "presente" });
+      expect((await call("ana", "POST", "/studio/downloads", file("chaveiro", { text: "plano 1" }))).body.balance).toBe(44);
+      expect((await account("ana")).subscription.left).toBe(39);
+      // Mês seguinte pago: passam os 39 e entram 40.
+      await rewind("ana", "1 month");
+      await bill(newest(), 39.9);
+      expect(await account("ana")).toMatchObject({ balance: 84, subscription: { left: 79 } });
+      // Outro mês sem gastar: só 40 passam.
+      await rewind("ana", "1 month");
+      await bill(newest(), 39.9);
+      expect(await account("ana")).toMatchObject({ balance: 85, subscription: { left: 80 } });
+      // Renovação que não vem: espera uns dias e depois vence só o que é do plano.
+      await rewind("ana", "1 month 3 days");
+      expect(await account("ana")).toMatchObject({ balance: 85, subscription: { late: true } });
+      await bill(newest(), 39.9, "rejected", "cc_rejected_insufficient_amount");
+      expect((await mine("ana")).problem).toBe("O cartão não tem limite para esta compra.");
+      await rewind("ana", "10 days");
+      expect((await account("ana")).balance).toBe(5);
+      // Pagou depois: volta a valer a partir de agora.
+      await bill(newest(), 39.9);
+      expect(await account("ana")).toMatchObject({ balance: 45, subscription: { status: "active", late: false, problem: null } });
+    });
+
+    it("plano: a troca vale na cobrança seguinte; cancelar mantém o que foi pago até o fim", async () => {
+      expect((await call("ana", "PATCH", "/studio/subscription", { plan: "fabrica" })).body).toMatchObject({ plan: "bobina", nextPlan: "fabrica" });
+      expect(newest().auto_recurring.transaction_amount).toBe(139.9);
+      expect((await call("ana", "PATCH", "/studio/subscription", { plan: "bobina" })).body.nextPlan).toBeNull();
+      await call("ana", "PATCH", "/studio/subscription", { plan: "fabrica" });
+      await rewind("ana", "1 month");
+      await bill(newest(), 139.9);
+      expect(await account("ana")).toMatchObject({ balance: 245, subscription: { plan: "fabrica", credits: 200, amount: 139.9, nextPlan: null } });
+
+      plans.state.fail = new Error("timeout");
+      expect((await call("ana", "DELETE", "/studio/subscription")).status).toBe(502);
+      expect((await mine("ana")).status).toBe("active");
+      plans.state.fail = null;
+      expect((await call("ana", "DELETE", "/studio/subscription")).body).toMatchObject({ status: "cancelled", left: 240 });
+      expect(newest().status).toBe("cancelled");
+      expect((await call("ana", "DELETE", "/studio/subscription")).status).toBe(404);
+      // Assinar outro com o anterior ainda valendo: nada do que sobrou se perde na virada.
+      await join("ana", "camada");
+      await bill(newest(), 19.9);
+      expect(await account("ana")).toMatchObject({ balance: 260, subscription: { plan: "camada", left: 255 } });
+      await call("ana", "DELETE", "/studio/subscription");
+      await rewind("ana", "1 month");
+      expect(await account("ana")).toMatchObject({ balance: 5, subscription: null });
+    });
+
+    it("plano anual: cobra uma vez e entrega todo mês", async () => {
+      await clear("bia");
+      await join("bia", "camada", "year");
+      expect(newest().auto_recurring).toMatchObject({ frequency: 12, transaction_amount: 199 });
+      await bill(newest(), 199);
+      expect((await account("bia")).balance).toBe(15);
+      await rewind("bia", "1 month");
+      expect((await account("bia")).balance).toBe(30);
+      // Três meses sem entrar: chegam todos, e a sobra continua limitada a um mês.
+      await rewind("bia", "3 months");
+      const { balance: total, entries } = await account("bia");
+      expect(total).toBe(30);
+      expect(entries.filter((item: Json) => item.kind === "plan")).toHaveLength(5);
+      // Cancelado, o que foi pago continua chegando e não dá para assinar por cima.
+      await call("bia", "DELETE", "/studio/subscription");
+      expect((await join("bia", "fabrica")).status).toBe(409);
+      await rewind("bia", "1 month");
+      expect((await account("bia")).entries.filter((item: Json) => item.kind === "plan")).toHaveLength(6);
+      await rewind("bia", "7 months");
+      expect(await account("bia")).toMatchObject({ balance: 0, subscription: null });
+    });
+
+    it("plano: cartão recusado, resposta perdida, valor errado e devolução", async () => {
+      await clear("bia");
+      plans.state.fail = { status: 400, message: "cc_rejected" };
+      expect((await join("bia", "bobina")).status).toBe(422);
+      expect(await mine("bia")).toBeNull();
+      // Dois cliques ao mesmo tempo: uma assinatura só.
+      plans.state.fail = null;
+      const twice = await Promise.all([join("bia", "bobina"), join("bia", "bobina")]);
+      expect(twice.map(({ status }) => status).sort()).toEqual([201, 409]);
+      // A resposta se perdeu, mas a assinatura nasceu: a tela acha pela referência.
+      await runInScope(null, () => db.query(`UPDATE credit_subscriptions SET mp_id = NULL WHERE user_id = $1`, [id.bia]));
+      await bill(newest(), 1);
+      expect(await mine("bia")).toMatchObject({ status: "pending" });
+      expect((await account("bia")).balance).toBe(0);
+      const good = await bill(newest(), 39.9);
+      expect(await account("bia")).toMatchObject({ balance: 40, subscription: { status: "active" } });
+      await call("bia", "POST", "/studio/downloads", file("chaveiro", { text: "antes da devolução" }));
+      // Devolvido: saem os créditos, o que foi gasto vira dívida e a assinatura para de cobrar.
+      good.payment.status = "refunded";
+      mp.charges.set("8888", { id: "8888", status: "refunded", external_reference: newest().external_reference, transaction_amount: 39.9 });
+      await notify("8888");
+      await notify("8888");
+      expect(await account("bia")).toMatchObject({ balance: -1, subscription: null });
+      expect(newest().status).toBe("cancelled");
+      await charge(false);
     });
   });
 });

@@ -8,7 +8,7 @@ import { mapMpStatus } from "../payments/mp-status";
 import { getSettingsEntity } from "../settings/settings.service";
 
 const purchases = () => AppDataSource.getRepository(CreditPurchase);
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** Quanto tempo o Pix fica valendo. */
 const PIX_MINUTES = 30;
 /** Pix com menos que isto pela frente não é reaproveitado: a pessoa não teria tempo de pagar. */
@@ -26,7 +26,7 @@ interface MpPayment {
   point_of_interaction?: { transaction_data?: { qr_code?: string } };
 }
 
-const PROBLEMS: Record<string, string> = {
+export const PROBLEMS: Record<string, string> = {
   cc_rejected_insufficient_amount: "O cartão não tem limite para esta compra.",
   cc_rejected_bad_filled_security_code: "O código de segurança não confere.",
   cc_rejected_bad_filled_date: "A validade do cartão não confere.",

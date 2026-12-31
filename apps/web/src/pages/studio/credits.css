@@ -14,7 +14,27 @@
   font: 300 1.9rem var(--face);
 }
 
-/* Pacotes */
+/* Mensal, anual ou avulso */
+.cr-mode {
+  justify-self: start;
+  margin-bottom: clamp(1.6rem, 2vw, 2.8rem);
+}
+.cr-mode button {
+  min-height: 46px;
+  padding: 0 clamp(1rem, 1.3vw, 1.8rem);
+  font-size: clamp(0.95rem, 0.25vw + 0.75rem, 1.1rem);
+}
+.cr-mode small {
+  margin-left: 0.35em;
+  color: var(--light);
+  font-size: 0.82em;
+  font-weight: 500;
+}
+.cr-mode .active small {
+  color: #e4dbff;
+}
+
+/* Planos e pacotes */
 .cr-packs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -64,6 +84,42 @@
   font-weight: 600;
 }
 
+.cr-pack em {
+  color: var(--light);
+  font-style: normal;
+  font-weight: 500;
+}
+.cr-pack b small {
+  color: var(--s);
+  font-size: 0.72em;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.cr-pack .ct-art i {
+  position: absolute;
+  top: 0.9rem;
+  left: 0.9rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 99px;
+  background: var(--purple);
+  color: #fff;
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 600;
+}
+.cr-plans {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.cr-plans .cr-pack {
+  align-content: start;
+}
+.cr-plans .cr-pack strong {
+  font-size: clamp(1.5rem, 1.9vw, 2.7rem);
+}
+.cr-plans .cr-pack b {
+  margin-top: 0.5rem;
+}
+
 /* Caixa */
 .cr-till {
   position: sticky;
@@ -97,7 +153,14 @@
   font-size: clamp(1.15rem, 1.1vw, 1.5rem);
   font-weight: 600;
 }
-.cr-till :is(.cr-pay, .cr-pix, .cr-card, .cr-state) > p {
+.cr-till header small {
+  color: var(--s);
+  font-size: 0.7em;
+  font-weight: 400;
+}
+.cr-till :is(.cr-pay, .cr-pix, .cr-card, .cr-state, .cr-mine, .cr-ask) > p,
+.cr-note,
+.cr-loading {
   color: var(--s);
   font-size: clamp(0.94rem, 0.2vw + 0.75rem, 1.08rem);
   line-height: 1.6;
@@ -110,6 +173,8 @@
 .cr-pay,
 .cr-pix,
 .cr-card,
+.cr-mine,
+.cr-ask,
 .cr-state {
   display: grid;
   gap: 1.2rem;
@@ -171,11 +236,36 @@
   font-size: 0.88rem;
 }
 
-/* Tabela do que gasta */
+.cr-mine header strong {
+  color: var(--light);
+  font-size: 1rem;
+  font-weight: 500;
+}
+.cr-mine > p[role="alert"] {
+  color: #ffc9a8;
+}
+.cr-quit {
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: none;
+  background: none;
+  color: var(--s);
+  font: 400 0.94rem "Inter", sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.cr-quit:hover {
+  color: #fff;
+}
+
+/* Tabelas: o que gasta e o meu plano */
 .cr-costs dl {
   margin-top: 1rem;
 }
-.cr-costs dl > div {
+.cr-costs dl > div,
+.cr-mine dl > div {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -184,12 +274,22 @@
   border-top: 1px solid var(--hair);
   font-size: clamp(0.96rem, 0.32vw + 0.7rem, 1.2rem);
 }
-.cr-costs dt {
+.cr-costs dt,
+.cr-mine dt {
   color: var(--s);
 }
-.cr-costs dd {
+.cr-mine dl > div:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.cr-costs dd,
+.cr-mine dd {
   color: #fff;
   font-weight: 500;
+  text-align: right;
+}
+.cr-costs dd:not(.rule),
+.cr-mine dd {
   white-space: nowrap;
 }
 
@@ -214,6 +314,18 @@
   }
 }
 
+/* Aqui o texto do plano quebra em duas linhas em alguns cards; os preços continuam alinhados. */
+@media (min-width: 1321px) and (max-width: 1900px) {
+  .cr-plans .cr-pack strong + span {
+    min-height: 2.45em;
+  }
+}
+@media (max-width: 1320px) {
+  .cr-plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 2.4rem;
+  }
+}
 @media (max-width: 1100px) {
   .cr-shop {
     grid-template-columns: minmax(0, 1fr);
@@ -229,8 +341,27 @@
   }
 }
 @media (max-width: 640px) {
-  .cr-packs {
+  .cr-packs,
+  .cr-plans {
     grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.6rem;
+  }
+  .cr-mode {
+    display: flex;
+  }
+  .cr-mode button {
+    flex: 1 1 auto;
+    padding: 0.4rem 0.5rem;
+  }
+  .cr-mode small {
+    display: block;
+    margin: 0;
+  }
+  .cr-pack .ct-art i {
+    top: 0.4rem;
+    left: 0.4rem;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.68rem;
   }
   .cr-pack {
     grid-template-columns: 112px minmax(0, 1fr);
@@ -238,7 +369,8 @@
     align-content: center;
   }
   .cr-pack .ct-art {
-    grid-row: 1 / 5;
+    grid-row: 1 / span 5;
+    align-self: start;
     margin: 0;
   }
 }

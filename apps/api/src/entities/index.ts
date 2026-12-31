@@ -38,3 +38,4 @@ export * from "./SharedDesign";
 export * from "./StudioDownload";
 export * from "./CreditEntry";
 export * from "./CreditPurchase";
+export * from "./CreditSubscription";

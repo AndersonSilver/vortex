@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { downloadCost, FREE_TEMPLATES, type PreviewTemplate, type CreditPurchaseDTO, type CreditPurchaseInput, type StudioAccountDTO, type StudioDownloadDTO, type StudioDownloadInput } from "@vortex/shared";
+import { downloadCost, FREE_TEMPLATES, type PreviewTemplate, type CreditPurchaseDTO, type CreditPurchaseInput, type StudioAccountDTO, type StudioDownloadDTO, type StudioDownloadInput, type SubscriptionDTO, type SubscriptionInput } from "@vortex/shared";
 import { useToast } from "../components/Toast";
 import { useStoreSettings } from "../hooks/useSettings";
 import { api, extractErrorMessage } from "../lib/api-client";
@@ -25,8 +25,25 @@ export function useStudioAccount() {
     queryKey: [KEY, "me", userId],
     enabled: !!userId,
     queryFn: async () => (await api.get<StudioAccountDTO>("/studio/me")).data,
+    // Plano assinado e ainda sem a primeira cobrança: confere de tempos em tempos.
+    refetchInterval: ({ state }) => (state.data?.subscription?.status === "pending" && !state.data.subscription.problem ? 8000 : false),
   });
 }
+
+/** Um pedido sobre o plano da conta. A resposta já é o plano como ficou. */
+function usePlanRequest<T>(send: (input: T) => Promise<{ data: SubscriptionDTO | null }>) {
+  const client = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id);
+  return useMutation({
+    mutationFn: async (input: T) => (await send(input)).data,
+    onSuccess: (subscription) => client.setQueryData<StudioAccountDTO>([KEY, "me", userId], (account) => account && { ...account, subscription }),
+    // Também no erro: a resposta pode ter se perdido com o plano já criado.
+    onSettled: () => client.invalidateQueries({ queryKey: [KEY, "me"] }),
+  });
+}
+export const useSubscribe = () => usePlanRequest((input: SubscriptionInput) => api.post("/studio/subscription", input));
+export const useChangePlan = () => usePlanRequest((plan: string) => api.patch("/studio/subscription", { plan }));
+export const useCancelPlan = () => usePlanRequest((_: void) => api.delete("/studio/subscription"));
 
 /** Compra um pacote. Sem cartão, gera um Pix. */
 export function useBuyCredits() {

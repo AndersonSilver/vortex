@@ -6,6 +6,7 @@ import { AppDataSource } from "../../config/data-source";
 import { CreditEntry, PersonalizedProduct, StudioDownload, User } from "../../entities";
 import { HttpError } from "../../utils/async-handler";
 import { getSettingsEntity } from "../settings/settings.service";
+import { bringPlanUpToDate } from "./plan-credits";
 
 /** Desenho aberto maior que isto não é de uso normal; protege de arquivo feito para estourar a memória. */
 const MAX_OPEN_BYTES = 12_000_000;
@@ -23,17 +24,19 @@ function readRecipe(data: string): { text: string; names?: string } {
   }
 }
 
-export async function balanceOf(userId: string, manager: EntityManager = AppDataSource.manager): Promise<number> {
+/** O saldo da conta e quanto dele é de plano. */
+export async function walletOf(userId: string, manager: EntityManager = AppDataSource.manager): Promise<{ balance: number; plan: number }> {
   const row = await manager
     .createQueryBuilder(CreditEntry, "entry")
     .select("COALESCE(SUM(entry.amount), 0)", "balance")
+    .addSelect("COALESCE(SUM(entry.plan_amount), 0)", "plan")
     .where("entry.user_id = :userId", { userId })
-    .getRawOne<{ balance: string }>();
-  return Number(row?.balance ?? 0);
+    .getRawOne<{ balance: string; plan: string }>();
+  return { balance: Number(row?.balance ?? 0), plan: Number(row?.plan ?? 0) };
 }
 
 /** Segura a linha da conta: dois pedidos ao mesmo tempo não gastam o mesmo crédito. */
-async function lockUser(manager: EntityManager, userId: string): Promise<void> {
+export async function lockUser(manager: EntityManager, userId: string): Promise<void> {
   const user = await manager.findOne(User, { where: { id: userId }, select: { id: true }, lock: { mode: "pessimistic_write" } });
   if (!user) throw new HttpError(404, "Conta não encontrada.");
 }
@@ -49,21 +52,22 @@ export async function registerDownload(userId: string, exempt: boolean, input: S
 
   return AppDataSource.transaction(async (manager) => {
     await lockUser(manager, userId);
+    await bringPlanUpToDate(manager, userId);
     const before = await manager.findOneBy(StudioDownload, { userId, fingerprint });
-    if (before) return { download: before, charged: 0, balance: await balanceOf(userId, manager) };
+    if (before) return { download: before, charged: 0, balance: (await walletOf(userId, manager)).balance };
 
     let cost = 0;
     if (charging && !exempt) {
       const product = await manager.findOneBy(PersonalizedProduct, { slug: input.slug });
       cost = product && FREE_TEMPLATES.includes(product.previewTemplate) ? 0 : downloadCost(input.slug, recipe.names);
     }
-    const balance = await balanceOf(userId, manager);
+    const { balance, plan } = await walletOf(userId, manager);
     if (cost > balance) {
       throw new HttpError(402, `Este arquivo custa ${cost === 1 ? "1 crédito" : `${cost} créditos`} e você tem ${balance}.`);
     }
     const download = await manager.save(manager.create(StudioDownload, { ...input, userId, fingerprint, credits: cost }));
     if (cost > 0) {
-      await manager.insert(CreditEntry, { userId, amount: -cost, kind: "download", note: input.title });
+      await manager.insert(CreditEntry, { userId, amount: -cost, planAmount: -Math.min(cost, plan), kind: "download", note: input.title });
     }
     return { download, charged: cost, balance: balance - cost };
   });
@@ -73,11 +77,14 @@ export async function registerDownload(userId: string, exempt: boolean, input: S
 export async function grantCredits(userId: string, amount: number, note: string, createdBy: string): Promise<number> {
   return AppDataSource.transaction(async (manager) => {
     await lockUser(manager, userId);
-    const balance = await balanceOf(userId, manager);
+    await bringPlanUpToDate(manager, userId);
+    const { balance, plan } = await walletOf(userId, manager);
     if (balance + amount < 0) throw new HttpError(400, `Esta conta só tem ${balance} para tirar.`);
     await manager.insert(CreditEntry, {
       userId,
       amount,
+      // Tirando, sai primeiro o que não é de plano.
+      planAmount: Math.min(0, amount + Math.max(0, balance - plan)),
       kind: "grant",
       note: note || (amount > 0 ? "Créditos dados pela loja" : "Ajuste da loja"),
       createdBy,

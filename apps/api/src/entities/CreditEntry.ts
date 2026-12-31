@@ -13,6 +13,10 @@ export class CreditEntry {
   @Column({ type: "int" })
   amount!: number;
 
+  /** Quanto de `amount` é de plano. Crédito de plano sai primeiro e pode vencer; o comprado não vence. */
+  @Column({ name: "plan_amount", type: "int", default: 0 })
+  planAmount!: number;
+
   @Column({ type: "varchar", length: 20 })
   kind!: CreditEntryKind;
 

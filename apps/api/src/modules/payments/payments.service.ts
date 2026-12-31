@@ -3,6 +3,7 @@ import { AppDataSource } from "../../config/data-source";
 import { Order, Payment } from "../../entities";
 import { HttpError } from "../../utils/async-handler";
 import { settlePurchase } from "../studio/purchases.service";
+import { refreshFromPayment } from "../studio/subscriptions.service";
 import { mpPaymentApi } from "./mercadopago.client";
 import { mapMpStatus } from "./mp-status";
 
@@ -146,9 +147,9 @@ export async function handleWebhookNotification(mpPaymentId: string): Promise<vo
   }
 
   const payment = await paymentRepo().findOneBy({ mpPaymentId });
-  // Não é de pedido: pode ser de um pacote de créditos.
+  // Não é de pedido: pode ser de um pacote ou de um plano de créditos.
   if (!payment) {
-    await settlePurchase(mpResponse);
+    if (!(await settlePurchase(mpResponse))) await refreshFromPayment(mpResponse);
     return;
   }
 

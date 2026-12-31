@@ -1,35 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { CardPayment } from "@mercadopago/sdk-react";
-import { CREDIT_PACKS, CREDITS_PER_BATCH, CREDITS_PER_FILE, type CreditPack, type CreditPurchaseDTO } from "@vortex/shared";
+import { CREDIT_PACKS, CREDITS_PER_BATCH, CREDITS_PER_FILE, CYCLE_MONTHS, STUDIO_PLANS, type CardInput, type CreditPack, type CreditPurchaseDTO, type PlanCycle } from "@vortex/shared";
 import { useToast } from "../../components/Toast";
 import { useStoreSettings } from "../../hooks/useSettings";
 import { extractErrorMessage } from "../../lib/api-client";
 import { brl } from "../../lib/format";
-import { ensureMercadoPagoInitialized, takesCard } from "../../lib/mercadopago";
+import { takesCard } from "../../lib/mercadopago";
 import { loginPath } from "../../lib/return-to";
 import { useAuthStore } from "../../state/auth-store";
 import { plainCredits, useBuyCredits, usePurchase, useStudioAccount } from "../../studio/account";
 import { cutoutOf } from "../../studio/catalog";
 import { Picture } from "../../studio/gallery";
 import { qrImage } from "../../studio/qr-image";
+import { CardForm } from "./CardForm";
 import { Masthead } from "./Masthead";
+import { PlanTill } from "./PlanTill";
 import "../../studio/studio.css";
 import "./credits.css";
 
 type Method = "pix" | "card";
-
-/** O formulário de cartão é do Mercado Pago; aqui entram só as cores da casa. */
-const CARD_LOOK = {
-  paymentMethods: { maxInstallments: 1 },
-  visual: {
-    hideFormTitle: true,
-    style: {
-      theme: "dark",
-      customVariables: { baseColor: "#7548f5", baseColorFirstVariant: "#8b63ff", baseColorSecondVariant: "#5f35d8", buttonTextColor: "#ffffff", formBackgroundColor: "#16131e", inputBackgroundColor: "#1b1823", formPadding: "0px", borderRadiusMedium: "8px", borderRadiusLarge: "8px" },
-    },
-  },
-};
 
 const PRICES = [
   { what: "Baixar um arquivo", cost: CREDITS_PER_FILE },
@@ -37,6 +26,23 @@ const PRICES = [
   { what: "Baixar de novo um arquivo da Estante", cost: 0 },
   { what: "Ferramentas da Oficina e peças de teste", cost: 0 },
 ];
+
+const RULES = [
+  { what: "Crédito de plano que sobra", rule: "Passa para o mês seguinte, até um mês de plano" },
+  { what: "Crédito avulso", rule: "Não vence" },
+];
+
+type Mode = "mensal" | "anual" | "avulso";
+const MODES: Record<Mode, ReactNode> = {
+  mensal: "Mensal",
+  anual: (
+    <>
+      Anual <small>2 meses grátis</small>
+    </>
+  ),
+  avulso: "Avulso",
+};
+const CYCLES: Record<"mensal" | "anual", PlanCycle> = { mensal: "month", anual: "year" };
 
 /** Quanto falta, em minutos e segundos. Para em zero. */
 function useCountdown(until: string | null): string | null {
@@ -100,18 +106,13 @@ function PixCode({ purchase, onRenew }: { purchase: CreditPurchaseDTO; onRenew: 
 /** O caixa: escolhe como pagar, paga e vê os créditos entrarem. */
 function Till({ pack }: { pack: CreditPack }) {
   const { showToast } = useToast();
-  const { pathname, state } = useLocation();
+  const { state } = useLocation();
   const back = (state as { from?: string } | null)?.from;
-  const user = useAuthStore((store) => store.user);
   const { data: account } = useStudioAccount();
   const [query, setQuery] = useSearchParams();
   const [method, setMethod] = useState<Method>("pix");
-  /** Muda a cada recusa: o cartão já usado não vale para outra tentativa, então o formulário recomeça. */
-  const [attempt, setAttempt] = useState(0);
   const buy = useBuyCredits();
   const { data: purchase } = usePurchase(query.get("compra"));
-
-  useEffect(ensureMercadoPagoInitialized, []);
 
   const follow = useCallback(
     (id: string | null) =>
@@ -129,43 +130,8 @@ function Till({ pack }: { pack: CreditPack }) {
   const payPix = () =>
     buy.mutate({ pack: pack.key as never }, { onSuccess: (made) => follow(made.id), onError: (error) => showToast(extractErrorMessage(error, "Não consegui gerar o Pix. Tente de novo."), "error") });
 
-  // O Mercado Pago recria o formulário quando estes mudam; por isso ficam guardados.
-  const email = user?.email;
-  const initialization = useMemo(() => ({ amount: pack.price, ...(email && { payer: { email } }) }), [pack.price, email]);
-  const latest = useRef({ buy, follow, pack, showToast });
-  latest.current = { buy, follow, pack, showToast };
-  const payCard = useCallback(async (form: { token: string; payment_method_id: string; issuer_id?: string; payer: { identification?: { type?: string; number?: string } } }) => {
-    const { buy, follow, pack, showToast } = latest.current;
-    const { type, number } = form.payer.identification ?? {};
-    try {
-      const made = await buy.mutateAsync({
-        pack: pack.key as never,
-        card: {
-          token: form.token,
-          paymentMethodId: form.payment_method_id,
-          ...(form.issuer_id && { issuerId: String(form.issuer_id) }),
-          document: { type: type === "CNPJ" ? "CNPJ" : "CPF", number: (number ?? "").replace(/\D/g, "") },
-        },
-      });
-      follow(made.id);
-    } catch (error) {
-      showToast(extractErrorMessage(error, "Não consegui concluir o pagamento."), "error");
-      setAttempt((current) => current + 1);
-    }
-  }, []);
-  const cardFailed = useCallback((error: unknown) => console.error("Formulário de cartão do Mercado Pago:", error), []);
+  const payCard = async (card: CardInput) => follow((await buy.mutateAsync({ pack: pack.key as never, card })).id);
 
-  if (!user) {
-    return (
-      <div className="cr-state">
-        <h2>Entre para comprar</h2>
-        <p>Os créditos ficam na sua conta e valem em qualquer aparelho.</p>
-        <Link to={loginPath(pathname)} className="key">
-          Entrar ou criar conta
-        </Link>
-      </div>
-    );
-  }
   if (purchase?.status === "approved") {
     return (
       <div className="cr-state done">
@@ -191,10 +157,7 @@ function Till({ pack }: { pack: CreditPack }) {
         <button
           type="button"
           className="key"
-          onClick={() => {
-            setAttempt((current) => current + 1);
-            follow(null);
-          }}
+          onClick={() => follow(null)}
         >
           Tentar de novo
         </button>
@@ -239,7 +202,7 @@ function Till({ pack }: { pack: CreditPack }) {
             </div>
           ) : (
             <div className="cr-card">
-              <CardPayment key={`${pack.key}-${attempt}`} initialization={initialization} customization={CARD_LOOK} onSubmit={payCard as never} onError={cardFailed} />
+              <CardForm amount={pack.price} onPay={payCard} />
               <p>À vista. Os dados do cartão vão direto para o Mercado Pago e não passam pela Vórtex.</p>
             </div>
           )}
@@ -249,22 +212,72 @@ function Till({ pack }: { pack: CreditPack }) {
   );
 }
 
-/** Venda de créditos: os pacotes de um lado, o caixa do outro. */
+interface Offer {
+  key: string;
+  art: string;
+  title: ReactNode;
+  lines: ReactNode;
+  mine?: boolean;
+}
+
+/** Venda de créditos: planos e pacotes de um lado, o caixa do outro. */
 export default function CreditsPage() {
-  const { state } = useLocation();
+  const { pathname, state } = useLocation();
   const [query, setQuery] = useSearchParams();
   const { data: settings } = useStoreSettings();
   const user = useAuthStore((store) => store.user);
   const { data: account } = useStudioAccount();
   const { data: purchase } = usePurchase(query.get("compra"));
   const till = useRef<HTMLElement>(null);
-  const wanted = purchase?.pack ?? query.get("pacote");
-  const pack = CREDIT_PACKS.find(({ key }) => key === wanted) ?? CREDIT_PACKS[1];
+  const mine = account?.subscription;
   const free = settings?.creditsEnabled === false && user?.role !== "admin";
+
+  const asked = query.get("modo");
+  const mode: Mode = query.has("compra") ? "avulso" : asked && asked in MODES ? (asked as Mode) : mine?.cycle === "year" ? "anual" : "mensal";
+  const cycle = mode === "avulso" ? null : CYCLES[mode];
+  const pack = CREDIT_PACKS.find(({ key }) => key === (purchase?.pack ?? query.get("pacote"))) ?? CREDIT_PACKS[1];
+  const plan = STUDIO_PLANS.find(({ key }) => key === (query.get("plano") ?? mine?.plan)) ?? STUDIO_PLANS[1];
+  const go = (next: Record<string, string>) => setQuery(next, { replace: true, state });
+
+  const offers: Offer[] = cycle
+    ? STUDIO_PLANS.map(({ key, name, about, credits, price }) => ({
+        key,
+        art: `plano-${key}`,
+        title: name,
+        mine: mine?.plan === key && mine.cycle === cycle,
+        lines: (
+          <>
+            <span>{about}</span>
+            <b>
+              {brl(price[cycle])} <small>{cycle === "month" ? "por mês" : "por ano"}</small>
+            </b>
+            <em>{plainCredits(credits)} por mês</em>
+            <span>
+              {brl(price[cycle] / CYCLE_MONTHS[cycle] / credits)} por arquivo
+            </span>
+          </>
+        ),
+      }))
+    : CREDIT_PACKS.map(({ key, credits, price }) => ({
+        key,
+        art: `creditos-${key}`,
+        title: (
+          <>
+            {credits} <small>créditos</small>
+          </>
+        ),
+        lines: (
+          <>
+            <b>{brl(price)}</b>
+            <span>{brl(price / credits)} por arquivo</span>
+          </>
+        ),
+      }));
+
   return (
     <div className="ct ct-alone cr">
       <div className="ct-main">
-        <Masthead title="Créditos" lead={`${plainCredits(CREDITS_PER_FILE)} baixa um arquivo pronto para imprimir. Você só paga pelo que levar.`}>
+        <Masthead title="Créditos" lead={`${plainCredits(CREDITS_PER_FILE)} baixa um arquivo pronto para imprimir. Assine e receba todo mês, ou compre só quando precisar.`}>
           {account && !account.exempt && (
             <p className="cr-balance">
               <strong>{account.balance}</strong> {Math.abs(account.balance) === 1 ? "crédito" : "créditos"} na conta
@@ -280,46 +293,71 @@ export default function CreditsPage() {
             </Link>
           </div>
         ) : (
-          <div className="cr-shop">
-            <div className="cr-packs" role="group" aria-label="Pacotes">
-              {CREDIT_PACKS.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  className="cr-pack"
-                  aria-pressed={item.key === pack.key}
-                  onClick={() => {
-                    setQuery({ pacote: item.key }, { replace: true, state });
-                    // Em tela estreita o caixa fica embaixo dos pacotes.
-                    if (window.matchMedia("(max-width: 1100px)").matches) till.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                >
-                  <span className="ct-art">
-                    <Picture src={cutoutOf(`creditos-${item.key}`)!} />
-                  </span>
-                  <strong>
-                    {item.credits} <small>créditos</small>
-                  </strong>
-                  <b>{brl(item.price)}</b>
-                  <span>{brl(item.price / item.credits)} por arquivo</span>
+          <>
+            <div className="st-segment cr-mode" role="group" aria-label="Como comprar">
+              {(Object.keys(MODES) as Mode[]).map((key) => (
+                <button key={key} type="button" className={key === mode ? "active" : ""} aria-pressed={key === mode} onClick={() => go({ modo: key, ...(key !== "avulso" && query.has("plano") && { plano: plan.key }) })}>
+                  {MODES[key]}
                 </button>
               ))}
             </div>
-            <section ref={till} className="cr-till" aria-label="Pagamento">
-              <Till pack={pack} />
-            </section>
-            <section className="cr-costs">
-              <h2>Quanto gasta</h2>
-              <dl>
-                {PRICES.map(({ what, cost }) => (
-                  <div key={what}>
-                    <dt>{what}</dt>
-                    <dd>{cost === 0 ? "Grátis" : plainCredits(cost)}</dd>
-                  </div>
+            <div className="cr-shop">
+              <div key={cycle ? "planos" : "pacotes"} className={`cr-packs${cycle ? " cr-plans" : ""}`} role="group" aria-label={cycle ? "Planos" : "Pacotes"}>
+                {offers.map(({ key, art, title, lines, mine: owned }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className="cr-pack"
+                    aria-pressed={key === (cycle ? plan.key : pack.key)}
+                    onClick={() => {
+                      go(cycle ? { modo: mode, plano: key } : { modo: mode, pacote: key });
+                      // Em tela estreita o caixa fica embaixo dos cards.
+                      if (window.matchMedia("(max-width: 1100px)").matches) till.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                  >
+                    <span className="ct-art">
+                      <Picture src={cutoutOf(art)!} />
+                      {owned && <i>Seu plano</i>}
+                    </span>
+                    <strong>{title}</strong>
+                    {lines}
+                  </button>
                 ))}
-              </dl>
-            </section>
-          </div>
+              </div>
+              <section ref={till} className="cr-till" aria-label="Pagamento">
+                {!user ? (
+                  <div className="cr-state">
+                    <h2>{cycle ? "Entre para assinar" : "Entre para comprar"}</h2>
+                    <p>Os créditos ficam na sua conta e valem em qualquer aparelho.</p>
+                    <Link to={loginPath(pathname)} className="key">
+                      Entrar ou criar conta
+                    </Link>
+                  </div>
+                ) : cycle ? (
+                  <PlanTill plan={plan} cycle={cycle} onShowMine={() => mine && go({ modo: mine.cycle === "year" ? "anual" : "mensal", plano: mine.plan })} />
+                ) : (
+                  <Till pack={pack} />
+                )}
+              </section>
+              <section className="cr-costs">
+                <h2>Quanto gasta</h2>
+                <dl>
+                  {PRICES.map(({ what, cost }) => (
+                    <div key={what}>
+                      <dt>{what}</dt>
+                      <dd>{cost === 0 ? "Grátis" : plainCredits(cost)}</dd>
+                    </div>
+                  ))}
+                  {RULES.map(({ what, rule }) => (
+                    <div key={what}>
+                      <dt>{what}</dt>
+                      <dd className="rule">{rule}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            </div>
+          </>
         )}
       </div>
     </div>

@@ -214,7 +214,7 @@ export function AdminSettingsPage() {
               />
             </div>
             <p style={{ color: "var(--text-muted)", fontSize: ".85rem", lineHeight: 1.6, marginBottom: "1rem" }}>
-              Ligado, baixar pede login e gasta 1 crédito por arquivo, ou 3 com lista de nomes e kit. Baixar de novo o mesmo arquivo e os testes não custam nada. A pessoa compra em /creditos, por Pix ou cartão, e você também pode dar créditos em Clientes.
+              Ligado, baixar pede login e gasta 1 crédito por arquivo, ou 3 com lista de nomes e kit. Baixar de novo o mesmo arquivo e os testes não custam nada. A pessoa assina um plano ou compra créditos em /creditos, e você também pode dar créditos em Clientes. Desligar não cancela os planos já assinados: eles continuam cobrando até a pessoa cancelar.
             </p>
             <button className="btn-primary" onClick={handleSave}>
               Salvar
