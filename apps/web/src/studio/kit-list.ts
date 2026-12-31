@@ -1,5 +1,12 @@
 /** A lista dos kits, sem a parte que monta as peças (`kits.ts`): a tela de modelos só precisa dela. */
 
+/** O que o kit pergunta além do nome. Em branco, não sai na peça. */
+export const KIT_LINES = {
+  line: { label: "Turma", placeholder: "2º ano B", max: 16, type: "text" },
+  phone: { label: "Telefone no verso da tag", placeholder: "(11) 90000-0000", max: 20, type: "tel" },
+} as const;
+export type KitLine = keyof typeof KIT_LINES;
+
 export interface KitPiece {
   /** Endereço do modelo no estúdio. */
   slug: string;
@@ -9,6 +16,8 @@ export interface KitPiece {
   extra?: boolean;
   /** De que cor do estilo saem as cores que o modelo tem a mais: a corpo, b letras, c fundo, p estampa. */
   tint?: Partial<Record<"colorC" | "colorD" | "colorE", "a" | "b" | "c" | "p">>;
+  /** Que texto do desenho recebe cada resposta, e o ajuste que desliga quando ela fica em branco. */
+  lines?: Partial<Record<KitLine, { text: number; toggle?: string }>>;
 }
 
 export interface Kit {
@@ -19,10 +28,52 @@ export interface Kit {
   by: "team" | "look";
   start: string;
   example: string;
+  /** Uma lista de nomes no lugar de um só: sai um conjunto para cada pessoa, um arquivo por modelo. */
+  list?: boolean;
+  asks?: KitLine[];
   pieces: KitPiece[];
 }
 
+const TAG_LINES: KitPiece["lines"] = { line: { text: 1 }, phone: { text: 3, toggle: "verso" } };
+
 export const KITS: Kit[] = [
+  {
+    key: "volta-as-aulas",
+    name: "Kit volta às aulas",
+    description: "Tag da mochila, estojo, régua, garrafinha e ponteiras de lápis no mesmo estilo, com o mesmo nome.",
+    by: "look",
+    start: "sky",
+    example: "Marina",
+    asks: ["line", "phone"],
+    pieces: [
+      { slug: "tag-de-mochila-com-nome", count: 1, lines: TAG_LINES },
+      { slug: "estojo-com-nome", count: 1 },
+      { slug: "ponteira-de-lapis-com-nome", count: 3 },
+      { slug: "regua-com-nome", count: 1 },
+      { slug: "identificador-de-garrafinha", count: 1 },
+      { slug: "separador-de-materia", count: 1, extra: true },
+      { slug: "chaveiro-icone-e-nome", count: 1, extra: true },
+      { slug: "porta-canetas", count: 1, extra: true },
+    ],
+  },
+  {
+    key: "turma",
+    name: "Kit da turma",
+    description: "Cole a lista de chamada e baixe tudo de uma vez: um conjunto com o nome de cada aluno, até 40.",
+    by: "look",
+    start: "rocket",
+    example: "Ana",
+    list: true,
+    asks: ["line"],
+    pieces: [
+      { slug: "ponteira-de-lapis-com-nome", count: 1 },
+      { slug: "identificador-de-garrafinha", count: 1 },
+      { slug: "tag-de-mochila-com-nome", count: 1, lines: TAG_LINES },
+      { slug: "separador-de-materia", count: 1, extra: true },
+      { slug: "regua-com-nome", count: 1, extra: true },
+      { slug: "chaveiro-icone-e-nome", count: 1, extra: true },
+    ],
+  },
   {
     key: "torcedor",
     name: "Kit do torcedor",

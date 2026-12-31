@@ -167,7 +167,7 @@
 .live .ct-live {
   opacity: 1;
 }
-.ct-art.live img {
+.ct-art.live > :not(.ct-live) {
   opacity: 0;
 }
 .ct-card strong {
@@ -214,7 +214,8 @@
   height: 100%;
   aspect-ratio: auto;
 }
-.ct-first .ct-art img:not(.photo) {
+.ct-first .ct-art img:not(.photo),
+.ct-first .ct-art .st-thumb {
   inset: 5% 8% 27%;
   width: 84%;
   height: 68%;
@@ -224,7 +225,7 @@
   inset: 0 0 20%;
 }
 /* A foto sai antes, para não aparecer dobrada atrás da peça. */
-.ct-first .ct-art.live img {
+.ct-first .ct-art.live > :not(.ct-live) {
   transition-duration: 0.12s;
 }
 .ct-first-text {

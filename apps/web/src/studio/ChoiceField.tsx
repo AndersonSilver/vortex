@@ -16,13 +16,14 @@ function Art({ polys }: { polys: Poly[] }) {
 /** Botões de escolha única. Os que têm desenho saem em grade, com ele por cima do nome. */
 export function ChoiceField({ field, value, onChange }: { field: Extract<Field, { kind: "choice" }>; value: string; onChange: (key: string) => void }) {
   const drawn = field.options.some((option) => option.art);
+  const chosen = field.same?.[value] ?? value;
   return (
     <div className="st-color">
       <span className="st-color-label">{field.label}</span>
       {field.hint && <p>{field.hint}</p>}
       <div className={drawn ? "st-choice st-choice-art" : "st-choice"} role="radiogroup" aria-label={field.label}>
         {field.options.map((option) => (
-          <button key={option.key} type="button" role="radio" aria-checked={option.key === value} className={option.key === value ? "active" : ""} onClick={() => onChange(option.key)}>
+          <button key={option.key} type="button" role="radio" aria-checked={option.key === chosen} className={option.key === chosen ? "active" : ""} onClick={() => onChange(option.key)}>
             {drawn && (option.art ? <Art polys={option.art()} /> : <i aria-hidden="true">—</i>)}
             <span>{option.label}</span>
           </button>

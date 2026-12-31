@@ -42,6 +42,7 @@ def plastic(color,axis,size,kind):
     elif kind=="resin":b.inputs["Transmission Weight"].default_value=.55;b.inputs["Roughness"].default_value=.05;b.inputs["Coat Weight"].default_value=1
     elif kind=="tulle":b.inputs["Alpha"].default_value=.45;b.inputs["Roughness"].default_value=.7
     elif kind=="glow":b.inputs["Emission Color"].default_value=(1,.78,.5,1);b.inputs["Emission Strength"].default_value=1.25
+    elif kind=="neon":b.inputs["Emission Color"].default_value=lin(color);b.inputs["Emission Strength"].default_value=3.2;b.inputs["Roughness"].default_value=.5
     elif kind=="lit":
         # Litofania acesa: brilha com a cor de cada ponto e quase não reflete a sala.
         v=N(t,"ShaderNodeVertexColor",layer_name="cor");l.new(v.outputs[0],b.inputs["Emission Color"]);b.inputs["Emission Strength"].default_value=1.7;b.inputs["Base Color"].default_value=(.08,.07,.06,1);b.inputs["Roughness"].default_value=.7
@@ -196,7 +197,7 @@ def run(slug,tpl):
     P=R@Matrix.Scale(k,4)@C.to_4x4()
     groups={};at=0;tones={};T=np.fromfile(f"{D}/mesh/{slug}.cor","<f4").reshape(-1,3) if any("tint" in m for m in J["meta"]) else None
     for m in J["meta"]:
-        n=m["n"]//3;groups.setdefault((ov.get("cor",{}).get(m["color"],m["color"]),"y" if m["y"] else "z","lit" if "tint" in m else "glow" if ov.get("acende") and sum(lin(m["color"])[:3])>2.1 else "fine" if J.get("mouth") else kind(m),m["smooth"]),[]).append(V[at:at+n]);at+=n
+        n=m["n"]//3;groups.setdefault((ov.get("cor",{}).get(m["color"],m["color"]),"y" if m["y"] else "z","lit" if "tint" in m else "neon" if m.get("neon") else "glow" if ov.get("acende") and sum(lin(m["color"])[:3])>2.1 else "fine" if J.get("mouth") else kind(m),m["smooth"]),[]).append(V[at:at+n]);at+=n
         if "tint" in m:tones.setdefault(m["color"],[]).append(T[m["tint"]//3:m["tint"]//3+n])
     for(c,ax,kd,sm),vs in groups.items():
         v=np.concatenate(vs);u,ix=np.unique(v.round(4),axis=0,return_inverse=True);f=ix.reshape(-1,3);f=f[(f[:,0]!=f[:,1])&(f[:,1]!=f[:,2])&(f[:,0]!=f[:,2])]
@@ -227,7 +228,9 @@ def run(slug,tpl):
         table_z=-.012 if d<=17 else 0
     else:
         el,az,dist=max(.2,J.get("elev") or .2)*ov.get("el",1.05),ov.get("az",J.get("az") if J.get("az") is not None else (.32 if d>16 else .2)),3.25;tg=Vector((0,0,H*.48));table_z=0
-        plane(14,Matrix.Rotation(az,4,"Z")@Matrix.Translation((0,2.1,0))@Matrix.Rotation(math.radians(90),4,"X"),wm)
+        # Peça de parede: a parede encosta nas costas dela e a mesa fica lá embaixo.
+        if ov.get("parede"):table_z=-1.4;plane(14,Matrix.Translation((0,Dp/2+.002,0))@Matrix.Rotation(math.radians(90),4,"X"),wm)
+        else:plane(14,Matrix.Rotation(az,4,"Z")@Matrix.Translation((0,2.1,0))@Matrix.Rotation(math.radians(90),4,"X"),wm)
     if not lie and az:pass
     cam.location=tg+dist*Vector((math.sin(az)*math.cos(el),-math.cos(az)*math.cos(el),math.sin(el)))
     cam.rotation_euler=(tg-cam.location).to_track_quat("-Z","Y").to_euler()
@@ -250,7 +253,7 @@ def run(slug,tpl):
         l.y=min(l.y,2.1-rad);return Matrix.Rotation(az,3,"Z")@l
     if lie:
         put(props[0],at_frame(side*.86,.72,.24),.6,rnd.random()*6);put(props[1],at_frame(-side*.9,.78,.16),.42,rnd.random()*6)
-    else:
+    elif not ov.get("parede"):
         put(props[0],at_frame(side*.66,-.02,.36),.8*max(.8,min(1.1,H)),rnd.random()*6);put(props[1],at_frame(-side*.74,-.08,.22),.5*max(.8,min(1.1,H)),rnd.random()*6)
     warm=(1,.86,.7);area(cd(side*-2.2,-.6,2.3),(0,0,.2),.55 if lie else 1.0,95 if not dark else 115,warm if not dark else (1,.88,.74));area(cd(side*2.4,-1.6,1.4),(0,0,.3),1.8,22 if not dark else 26,(.85,.92,1));area(cd(side*1.2,1.6,2),(0,0,.4),.6,35 if not dark else 60,(1,.95,.9))
     if th=="natal":

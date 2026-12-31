@@ -245,6 +245,80 @@
   line-height: 1.6;
 }
 
+/* Chamada da época */
+.hm-season {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: clamp(420px, 36vw, 920px);
+  margin: 0 var(--edge) 7rem;
+  overflow: hidden;
+  border-radius: 10px;
+  color: #fff;
+  text-decoration: none;
+}
+.hm-season img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 100% 60%;
+  transition: transform 1.2s var(--ease);
+}
+.hm-season:hover img {
+  transform: scale(1.025);
+}
+.hm-season::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(11, 10, 16, 0.9), rgba(11, 10, 16, 0.5) 26%, transparent 44%);
+}
+.hm-season > div {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: 1.1rem;
+  max-width: 35%;
+  padding: clamp(1.4rem, 3.4vw, 5rem);
+  padding-right: 0;
+}
+.hm-season h2 {
+  font: 300 clamp(1.8rem, 3.3vw, 4.8rem) / 1.12 var(--face);
+  letter-spacing: -0.05em;
+}
+.hm-season p {
+  max-width: 32ch;
+  margin-bottom: 0.5rem;
+  color: #cfc9dd;
+  font-size: clamp(0.98rem, 0.35vw + 0.7rem, 1.25rem);
+  line-height: 1.6;
+}
+.hm-season:hover .key {
+  background-size: 100% 100%;
+  color: #0b0a10;
+}
+@media (max-width: 900px) {
+  .hm-season {
+    min-height: 0;
+    margin-bottom: 4rem;
+    background: #14111d;
+  }
+  .hm-season img {
+    position: static;
+    height: 58vw;
+    object-position: 74% 50%;
+  }
+  .hm-season::after {
+    display: none;
+  }
+  .hm-season > div {
+    max-width: none;
+    padding: 1.5rem 1.3rem 1.8rem;
+  }
+}
 .hm-packs {
   padding-top: 7rem;
 }
@@ -255,50 +329,119 @@
   height: 480px;
 }
 
-/* Ferramentas: uma por linha */
+/* Ferramentas: a primeira começa aberta, e a apontada toma o espaço das outras. */
 .hm-tools {
   padding: 3rem 0 9rem;
 }
+.hm-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 2rem;
+  padding: 0 var(--edge) clamp(1rem, 1.3vw, 1.8rem);
+}
+.hm-tabs .field-groups {
+  margin: 0 0 0 -0.85rem;
+  padding: 0;
+}
+.hm-tabs .field-groups i {
+  view-transition-name: none;
+}
+.hm-tabs button {
+  font-size: clamp(0.95rem, 0.3vw + 0.68rem, 1.15rem);
+}
+.hm-tabs p {
+  color: var(--s);
+  font-size: clamp(0.92rem, 0.3vw + 0.66rem, 1.1rem);
+}
 .hm-tools ul {
+  display: flex;
+  gap: clamp(0.8rem, 1.1vw, 1.75rem);
+  padding: 0 var(--edge);
   list-style: none;
 }
 .hm-tools li {
-  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  transition: flex-grow 0.8s var(--ease);
 }
-.hm-tools li::before,
-.hm-tools li:last-child::after {
-  content: "";
-  position: absolute;
-  inset: 0 var(--edge) auto;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.16);
-  transform-origin: 0 50%;
+.hm-tools ul:not(:has(a:is(:hover, :focus-visible))) li:first-child,
+.hm-tools li:has(a:is(:hover, :focus-visible)) {
+  flex-grow: 1.55;
 }
-.hm-tools li:last-child::after {
-  inset: auto var(--edge) 0;
-}
-.hm-tools a {
+.hm-tools li a {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  align-items: baseline;
-  gap: 0.4rem 2rem;
-  padding: clamp(1.3rem, 2.1vw, 3rem) var(--edge);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  height: clamp(380px, 27vw, 760px);
+  padding: clamp(1.1rem, 1.5vw, 2.3rem);
+  overflow: hidden;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 42%, #2d2839, #1d1927 52%, #16131e);
   color: #fff;
   text-decoration: none;
 }
-.hm-tools strong {
-  font: 300 clamp(1.25rem, 2.5vw, 3.6rem) / 1.2 var(--face);
-  letter-spacing: -0.05em;
-  transition: transform 0.6s var(--ease), color 0.3s;
+.hm-tools li a::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 44%, rgba(150, 118, 255, 0.34), transparent 62%);
+  opacity: 0;
+  transition: opacity 0.6s;
 }
-.hm-tools a span {
+.hm-tools li a:is(:hover, :focus-visible)::before {
+  opacity: 1;
+}
+.hm-tools li a > * {
+  position: relative;
+}
+.hm-tools svg {
+  width: clamp(34px, 2.1vw, 54px);
+  aspect-ratio: 1;
+  overflow: visible;
+  fill: none;
+  stroke: var(--light);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hm-tools path {
+  stroke-dasharray: 1;
+}
+.hm-tools em {
+  align-self: center;
   color: var(--s);
-  font-size: clamp(0.98rem, 0.4vw + 0.68rem, 1.25rem);
+  font: 500 clamp(0.86rem, 0.3vw + 0.6rem, 1.1rem) "Inter", sans-serif;
 }
-.hm-tools a:hover strong {
-  color: var(--light);
-  transform: translateX(1.6rem);
+.hm-tools img {
+  grid-column: 1 / -1;
+  align-self: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 7% 2%;
+  object-fit: contain;
+  transition: transform 0.8s var(--ease);
+}
+.hm-tools li a:is(:hover, :focus-visible) img {
+  transform: scale(1.05);
+}
+.hm-tools strong {
+  grid-column: 1 / -1;
+  font: 300 clamp(1.1rem, 1.36vw, 2.2rem) / 1.2 var(--face);
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+/* Largura fixa: o texto não se rearruma enquanto o card abre. */
+.hm-tools li a span {
+  grid-column: 1 / -1;
+  width: min(17vw, 26rem);
+  margin-top: 0.5rem;
+  color: var(--s);
+  font-size: clamp(0.92rem, 0.3vw + 0.66rem, 1.15rem);
+  line-height: 1.55;
 }
 
 /* Peças prontas */
@@ -417,14 +560,31 @@
   .hm-drift:is(:hover, :focus-within) ul {
     animation-play-state: paused;
   }
-  .hm-tools li::before,
-  .hm-tools li:last-child::after {
-    transition: transform 1.3s calc(var(--i) * 0.12s) var(--ease);
+  .hm-tools li {
+    transition: flex-grow 0.8s var(--ease), opacity 0.7s calc(var(--i) * 0.09s), transform 0.9s calc(var(--i) * 0.09s) var(--ease);
   }
-  .hm-tools ul:not(.seen) li::before,
-  .hm-tools ul:not(.seen) li:last-child::after {
-    transform: scaleX(0);
+  .hm-tools ul:not(.seen) li {
+    opacity: 0;
+    transform: translateY(34px);
   }
+  .hm-tools ul[data-swap] li {
+    animation: arrive 0.6s calc(var(--i) * 0.06s) var(--ease) backwards;
+  }
+  .hm-tools ul.seen path {
+    animation: draw 1.2s calc(var(--i) * 0.09s + 0.25s) var(--ease) backwards;
+  }
+  .hm-tools ul.seen a:is(:hover, :focus-visible) path {
+    animation: redraw 0.9s var(--ease);
+  }
+}
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(22px); }
+}
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+}
+@keyframes redraw {
+  from { stroke-dashoffset: 1; }
 }
 @keyframes drift {
   to { transform: translateX(-100%); }
@@ -449,6 +609,21 @@
   }
   .hm-stage {
     bottom: 16.5rem;
+  }
+}
+/* Aqui parte das frases quebra: a segunda linha fica reservada em todos os cards. */
+@media (min-width: 1101px) and (max-width: 1899px) {
+  .hm-tools li a span {
+    min-height: 3.1em;
+  }
+}
+@media (max-width: 1100px) {
+  .hm-tools ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hm-tools li a span {
+    width: auto;
   }
 }
 @media (max-width: 760px) {
@@ -500,8 +675,34 @@
   .hm-how h2 {
     font-size: 1.5rem;
   }
-  .hm-tools a {
+  .hm-tools ul {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .hm-tools li a {
+    grid-template-columns: minmax(0, 1fr) 42%;
+    grid-template-rows: auto auto auto;
+    column-gap: 1rem;
+    align-items: start;
+    height: auto;
+  }
+  .hm-tools em {
+    grid-area: 4 / 1;
+    margin-top: 0.7rem;
+    color: var(--light);
+  }
+  .hm-tools img {
+    grid-area: 1 / 2 / 5 / 3;
+    height: 132px;
+    padding: 0;
+  }
+  .hm-tools strong {
+    grid-column: 1;
+    margin-top: 0.9rem;
+    white-space: normal;
+  }
+  .hm-tools li a span {
+    grid-column: 1;
+    grid-row: 3;
   }
   .hm-foot {
     padding-bottom: 6.5rem;

@@ -392,8 +392,9 @@ describe.skipIf(!url)("painel próprio", () => {
       await save("topo-de-bolo", "Topo João");
       await save("pronto/trio-de-vasos", "Trio de vasos");
       await save("kit/festa", "Festa 100%");
-      // Peça de teste não vai para a estante.
+      // Peça de teste e ferramenta da Oficina não vão para a estante.
       expect((await save("teste/cubo", "Cubo")).body).toMatchObject({ charged: 0, balance: null });
+      expect((await save("ferramenta/gaveta", "Gaveta")).body).toMatchObject({ charged: 0, balance: null });
       const list = async (query: string, who = "ana") => (await call(who, "GET", `/studio/downloads?${query}`)).body;
       const ids = (await list("")).items.map((item: Json) => item.id);
       expect(await list("")).toMatchObject({ total: 3, kinds: { modelos: 1, colecoes: 1, kits: 1 } });
@@ -433,9 +434,10 @@ describe.skipIf(!url)("painel próprio", () => {
       expect(stranger.status).toBe(401);
       expect(stranger.body.file).toBeUndefined();
       expect(maker.orders.length).toBe(before);
-      // O que já foi pago sai de novo com o saldo zerado, e a peça de teste é de todos.
+      // O que já foi pago sai de novo com o saldo zerado, e a peça de teste e a Oficina são de todos.
       expect((await call("ana", "POST", "/studio/downloads", file("um"))).body).toMatchObject({ charged: 0, file: "arquivo um" });
       expect((await call(null, "POST", "/studio/downloads", { ...file("x"), slug: "teste/cubo" })).status).toBe(201);
+      expect((await call(null, "POST", "/studio/downloads", { ...file("x"), slug: "ferramenta/etiqueta" })).status).toBe(201);
     });
 
     it("o que não foi gerado ou não foi esperado não é cobrado", async () => {

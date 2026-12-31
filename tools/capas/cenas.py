@@ -1,6 +1,7 @@
 # blender -b -P cenas.py -- [cenas, por vírgula] [res%] [amostras]
 # Imagens das telas Oficina, Estante e Créditos, em cenas/. Cenas: estante, vetor, caderno, caderno-(grid|dots|lines|blank),
-# qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica). A da estante usa as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
+# escola, turma, qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica),
+# logo-3d, foto-que-acende, gaveta, raio-x, cortar, pintar, separar-cores, quanto-cobrar, quanto-resta, etiqueta. A da estante e a escola usam as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
 import sys,os,math,random,subprocess
 D=os.path.dirname(os.path.abspath(__file__));arg=sys.argv[sys.argv.index("--")+1:]
 SCENES=arg[0].split(",");PCT=int(arg[1]) if len(arg)>1 else 100;SPP=int(arg[2]) if len(arg)>2 else 128
@@ -77,6 +78,46 @@ def estante():
     area((1,-8,5),(3.4,0,2.2),3,620,(1,.96,.93))
     tg=Vector((1.75,0,2.16));look(tg,0,.045,15);cam.data.lens=36/(12.6/15)
     S.view_settings.exposure=-.1;cam.data.dof.use_dof=True;cam.data.dof.focus_distance=14.9;cam.data.dof.aperture_fstop=.5;save("estante")
+# ---- Volta às aulas ----
+def escola():
+    """Mesa de estudo com o kit montado. O lado esquerdo fica na sombra: é onde entra o texto da tela."""
+    reset(2560,1040,False);wt.nodes["Background"].inputs[0].default_value=(.3,.24,.5,1);wt.nodes["Background"].inputs[1].default_value=.2
+    plane(60,Matrix.Translation((0,2.3,0))@Matrix.Rotation(math.radians(90),4,"X"),plaster("#3a3348"))
+    box((40,5.4,.2),Matrix.Translation((0,-.4,-.1)),wood("walnut_veneer",.4,(.85,.9)),.03)
+    F=Matrix.Rotation(math.radians(-90),4,"X")
+    def at(x,y,z=0,turn=0,k=1):return Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(turn),4,"Z")@Matrix.Scale(k/100,4)
+    def book(x,y,z,w,l,t,turn,cover):
+        M=Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(turn),4,"Z");c=paper(cover,.5)
+        for q in(.012,t-.012):box((w,l,.024),M@Matrix.Translation((0,0,q)),c,.01)
+        box((.024,l,t),M@Matrix.Translation((-w/2+.012,0,t/2)),c,.01);box((w-.05,l-.05,t-.05),M@Matrix.Translation((.01,0,t/2)),paper("#f3ecdc"),.004);return M
+    # Fundo: letras de traçar encostadas nos livros, copo de lápis e garrafinha.
+    z=0
+    for w,l,t,turn,c in((2.5,1.5,.2,3,"#3b2d73"),(2.3,1.4,.16,-2,"#e9a83a"),(2.1,1.3,.18,2,"#d86f55")):book(2.55,1.15,z,w,l,t,turn,c);z+=t
+    model("kit-letras-e-numeros-de-tracar",Matrix.Translation((2.5,.95,z))@Matrix.Rotation(math.radians(-14),4,"X")@Matrix.Scale(.0128,4))
+    model("kit-porta-canetas",at(.95,.78,0,2,1.05))
+    # Lápis no copo, com a ponteira para cima.
+    for x,y,tilt,lean,spin in((.78,.86,-9,4,14),(1.0,.98,3,-3,-10),(1.16,.8,12,5,8)):
+        model("kit-ponteira-de-lapis-com-nome",Matrix.Translation((x,y,.92))@Matrix.Rotation(math.radians(tilt),4,"Y")@Matrix.Rotation(math.radians(lean),4,"X")@Matrix.Rotation(math.radians(spin),4,"Z")@Matrix.Rotation(math.radians(90),4,"Y")@Matrix.Scale(.0105,4)@Matrix.Translation((0,0,-8)))
+    model("kit-identificador-de-garrafinha",at(4.32,.8,0,-8,1.12))
+    model("carimbo-da-professora",at(5.3,.2,0,-16,1.15),{"#ffc93c":"#f2b632","#ff6b6b":"#ff7d5c","#f0ddbb":"#fff4e4"})
+    # Frente: caderno com a régua e o separador, a tag e o estojo.
+    M=book(1.5,-.86,0,2.1,1.62,.13,-8,"#3b2d73")
+    model("kit-regua-com-nome",Matrix.Translation((1.5,-1.3,.131))@Matrix.Rotation(math.radians(-5),4,"Z")@F@Matrix.Scale(.0108,4)@Matrix.Translation((0,0,-18)))
+    model("kit-tag-de-mochila-com-nome",Matrix.Translation((1.6,-.56,.131))@Matrix.Rotation(math.radians(-13),4,"Z")@F@Matrix.Scale(.0142,4)@Matrix.Translation((0,0,-27)))
+    model("kit-estojo-com-nome",at(3.8,-.86,0,-13,1.06))
+    # Luz de janela pela direita e o contorno roxo da casa.
+    area((7.2,-3.4,5),(2.8,.1,.4),1.8,760,(1,.92,.82));area((-.6,-5,3.6),(2.6,0,.5),3,110,(.9,.88,1));area((4.8,2,3.2),(3,0,.6),1.6,90,(.6,.42,1));area((2.6,1.9,3.3),(2.6,2.3,1.4),1.4,42,(.66,.52,1))
+    tg=Vector((1.72,-.02,.5));look(tg,0,.38,15);cam.data.lens=36/(8.7/15)
+    S.view_settings.exposure=-.05;cam.data.dof.use_dof=True;cam.data.dof.focus_distance=15.3;cam.data.dof.aperture_fstop=.4;save("escola")
+def turma():
+    """As peças da turma arrumadas para entregar: um conjunto para cada nome."""
+    reset(1600,1160,True);F=Matrix.Rotation(math.radians(-90),4,"X")
+    def lay(slug,x,y,turn,k,z=0):model(slug,Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(turn),4,"Z")@F@Matrix.Scale(k/100,4))
+    for i,n in enumerate(("Ana","Bento","Helena","Theo","Lívia","Davi")):
+        c,r=i%3,i//3;x,y=(c-1)*1.12,.62-r*1.42;t=(-5,3,-2,4,-3,5)[i]
+        lay(f"turma-{n}-tag-de-mochila-com-nome",x,y,t,1.18);lay(f"turma-{n}-ponteira-de-lapis-com-nome",x+.02,y-.62,-t*.8,.64,.02)
+    tg=Vector((0,-.35,0));look(tg,math.radians(-7),math.radians(64),9);frame(.97)
+    lamps(tg,math.radians(-7),2.1,.45);area(tg+Vector((-1,-3.5,4.5)),tg,2.5,150,(1,.97,.93));save("turma")
 # ---- Vetor ----
 BG,SUN,FAR,NEAR,SNOW="#5a37d8","#ffb547","#a88bff","#2a1f52","#ffffff"
 top=lambda x,p:max(y0+(y1-y0)*(x-x0)/(x1-x0) if x0<=x<=x1 else -9 for(x0,y0),(x1,y1) in zip(p,p[1:]))
@@ -207,9 +248,134 @@ def plano(name):
             for k,h in enumerate(pile):spool(Matrix.Translation((x+random.uniform(-.05,.05),y+random.uniform(-.05,.05),k*.725))@Matrix.Rotation(random.uniform(0,6),4,"Z"),h)
     x,y,turn=front;spool(Matrix.Translation((x,y,1))@Matrix.Rotation(math.radians(turn),4,"Z")@Matrix.Rotation(math.radians(90),4,"X")@Matrix.Translation((0,0,-.36)),P)
     az=math.radians(-22);tg=Vector((0,.6 if stacks else 0,1));look(tg,az,math.radians(17),18);frame();lamps(tg,az,{"camada":1.5,"bobina":1.8,"atelie":2.1,"fabrica":2.9}[name],.8);S.view_settings.exposure=-.1;save("plano-"+name)
+# ---- Oficina ----
+UP=Matrix.Rotation(math.radians(90),4,"X");T=lambda *p:Matrix.Translation(p);Rz=lambda a:Matrix.Rotation(math.radians(a),4,"Z")
+def words(text,size,m,M,deep=.03,align="CENTER"):
+    f=bpy.data.curves.new("t","FONT");f.body=text;f.size=size;f.extrude=deep;f.bevel_depth=.006 if size>.5 else 0;f.align_x=align;f.align_y="CENTER";f.font=bpy.data.fonts.load(next(p for p in(D+"/Poppins-Bold.ttf",D+"/../../apps/web/public/fonts/oficina/Poppins-Bold.ttf") if os.path.exists(p)),check_existing=True);f.materials.append(m);return solid(bpy.data.objects.new("t",f),M)
+def lathe(profile,m,M=Matrix(),n=128,wave=None):
+    """Gira o perfil (raio, altura). `wave` muda o raio conforme o ângulo e a altura."""
+    vs=[];k=len(profile)
+    for i in range(n):
+        a=math.tau*i/n
+        for r,z in profile:q=r*(wave(a,z) if wave and r>.02 else 1);vs.append((q*math.cos(a),q*math.sin(a),z))
+    fs=[(i*k+j,((i+1)%n)*k+j,((i+1)%n)*k+j+1,i*k+j+1) for i in range(n) for j in range(k-1)];me=bpy.data.meshes.new("v");me.from_pydata(vs,[],fs);me.polygons.foreach_set("use_smooth",np.ones(len(fs),bool));me.set_sharp_from_angle(angle=math.radians(40));me.materials.append(m);o=bpy.data.objects.new("v",me);S.collection.objects.link(o);o.matrix_world=M;return o
+def shot(name,tg,az,el,dist,rad,rim=.8,exp=0):
+    a=math.radians(az);tg=Vector(tg);look(tg,a,math.radians(el),dist);frame();lamps(tg,a,rad,rim);S.view_settings.exposure=exp;save(name)
+def logo3d():
+    """O mesmo desenho da imagem do vetor, já impresso: cada cor numa altura."""
+    M=Rz(-6)@UP;slab([arc(0,0,1.12)],0,.2,paint("#efeaff",.4),M,.03)
+    for q,(c,r) in enumerate([(BG,[arc(0,0,1)]),(SUN,[arc(.4,.44,.27)]),(FAR,[hill(FARP)]),(NEAR,[hill(NEARP)]),(SNOW,[CAP])]):slab(r,.16,.27+q*.075,paint(c,.34),M,.014)
+    shot("logo-3d",(0,-.2,0),-31,15,9,1.5,.7,.05)
+def picture():
+    """Uma paisagem em tons de luz, para a foto acesa."""
+    h,w=600,760;y,x=np.mgrid[0:h,0:w];u=x/w;v=1-y/h;tone=.2+.2*v+.5*np.exp(-((u-.66)**2+(v-.7)**2)*16);tone[(u-.66)**2*(w/h)**2+(v-.7)**2<.0105]=1
+    wave=lambda s,n:sum(math.sin(s*7.3+k*1.7)*0+np.sin(u*(5+k*6.1)+s*3.1+k)*(.5**k) for k in range(n))
+    for s,base,amp,t in((1,.5,.1,.5),(2.2,.36,.085,.27),(3.7,.2,.07,.09)):tone=np.where(v<base+amp*wave(s,5),t+.1*np.clip(v/base,0,1)**3,tone)
+    a=np.ones((h,w,4),"f4");a[...,0]=tone**1.05;a[...,1]=tone**1.75*.72;a[...,2]=tone**2.9*.36
+    im=bpy.data.images.new("p",w,h,float_buffer=True);im.colorspace_settings.name="Linear Rec.709";im.pixels.foreach_set(a[::-1].ravel());m,t,b=mat("p");i=N(t,"ShaderNodeTexImage",image=im);t.links.new(i.outputs[0],b.inputs["Emission Color"]);b.inputs["Emission Strength"].default_value=1.5;b.inputs["Base Color"].default_value=lin("#3a2c22");b.inputs["Roughness"].default_value=.7;return m
+def fotoqueacende():
+    R=2.1;half=math.radians(33);n=60
+    def bend(a0,a1,z0,z1,r,m,uv):
+        vs=[(r*math.sin(a0+(a1-a0)*i/n),r-r*math.cos(a0+(a1-a0)*i/n),z) for z in(z0,z1) for i in range(n+1)];me=bpy.data.meshes.new("b");me.from_pydata(vs,[],[(i,i+1,n+2+i,n+1+i) for i in range(n)]);L=me.uv_layers.new()
+        for p in me.polygons:
+            p.use_smooth=True
+            for li in p.loop_indices:k=me.loops[li].vertex_index;L.data[li].uv=((k%(n+1))/n,k//(n+1))
+        me.materials.append(m);o=bpy.data.objects.new("b",me);S.collection.objects.link(o)
+        if not uv:q=o.modifiers.new("s","SOLIDIFY");q.thickness=.12;q.offset=0;q=o.modifiers.new("b","BEVEL");q.width=.02;q.segments=3
+        o.matrix_world=Matrix.Translation((0,-.075 if uv else 0,0))
+    bend(-half*1.08,half*1.08,.12,2.1,R,paint("#b79a7c",.6),0);bend(-half,half,.2,2.02,R,picture(),1)
+    slab([arc(0,.45,1.32)],0,.13,paint("#5b34d6",.36),T(0,0,0),.03);box((.5,.3,.34),T(0,.75,.3),paint("#2a1f52",.4),.05);area((0,1.1,1.1),(0,0,1.1),1.2,26,(1,.72,.4))
+    shot("foto-que-acende",(0,.2,1),-24,14,10,1.7,.8,-.1)
+def gaveta():
+    W,L,H=4.2,3.1,.78;dark=paint("#3a2f66",.4);slab([rrect(W+.24,L+.24,.16),rrect(W,L,.06)],0,H,dark,T(0,0,0),.02);slab([rrect(W+.2,L+.2,.14)],-.06,.05,dark,T(0,0,0),.01)
+    slab([rrect(1.15,.15,.07)],H*.4,H*.56,paint("#d8d4e6",.22,1),T(0,-L/2-.24,0),.03)
+    for x in(-.48,.48):box((.1,.2,.1),T(x,-L/2-.17,H*.48),paint("#d8d4e6",.22,1),.02)
+    c=W/6;tone={0:"#a88bff",1:"#7548f5",2:"#c9b8ff"}
+    for x,y,w,d,k,div in((0,0,1,4,0,1),(1,2,2,2,1,1),(3,3,3,1,2,3),(1,0,3,1,0,3),(1,1,1,1,2,1),(2,1,2,1,1,2),(3,2,1,1,0,1),(4,1,2,2,0,1),(4,0,1,1,1,1),(5,0,1,1,2,1)):
+        e=L/4;w1,d1=w*c-.05,d*e-.05;M=T(-W/2+(x+w/2)*c,-L/2+(y+d/2)*e,.08);p=paint(tone[k],.36);slab([rrect(w1,d1,.09),rrect(w1-.1,d1-.1,.05)],0,.58,p,M,.012);slab([rrect(w1-.02,d1-.02,.08)],0,.07,p,M,.008)
+        for i in range(1,div):box((.045,d1-.06,.5),M@T(-w1/2+w1*i/div,0,.27),p,.008)
+    random.seed(4);metal=paint("#dcd8ea",.25,1)
+    for x0,y0,n,r in((-.55,.72,8,.075),(1.75,-.4,9,.07)):
+        for i in range(n):
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=r,segments=32,ring_count=16,location=(x0+random.uniform(-.42,.42),y0+random.uniform(-.42,.42),.15+r));o=bpy.context.object;o.data.materials.append(paint("#ffffff",.3) if i%3 else paint("#ffb547",.35));o.data.polygons.foreach_set("use_smooth",np.ones(len(o.data.polygons),bool))
+    for i in range(5):
+        M=T(-1.75+random.uniform(-.06,.06),-1.0+i*.45,.24)@Rz(90+random.uniform(-9,9))@Matrix.Rotation(math.radians(90),4,"Y");slab([arc(0,0,.05)],-.32,.3,metal,M,.006);slab([arc(0,0,.105,n=6)],.29,.38,metal,M,.01)
+    shot("gaveta",(0,0,.3),-27,47,14,2.3,.7,.08)
+VASE=[(.02,0),(.5,0),(.56,.03)]+[(.56+.42*math.sin(t*2.35)**1.3*(1-.18*t),.03+2.3*t) for t in(i/70 for i in range(1,71))]
+VASE=VASE+[(VASE[-1][0]-.05,2.35)]+[(r-.1,z) for r,z in VASE[:2:-1] if z>.12]+[(.02,.12)]
+twist=lambda a,z:1+.085*math.cos(7*(a+z*.55))
+def raiox():
+    """Embaixo a peça; em cima, o que o raio-x enxerga dela."""
+    cut=1.18;o=lathe(VASE,paint("#7548f5",.32),n=280,wave=twist);bpy.context.view_layer.update();bm=bmesh.new();bm.from_mesh(o.data);bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=(0,0,cut),plane_no=(0,0,1),clear_outer=True);bm.to_mesh(o.data);bm.free()
+    outer=[p for p in VASE[:73]][2::4];w=lathe(outer,paint("#cbbcff",.4,glow=.55),n=56,wave=twist);bm=bmesh.new();bm.from_mesh(w.data);bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=(0,0,cut),plane_no=(0,0,1),clear_inner=True);bmesh.ops.triangulate(bm,faces=bm.faces[:]);bm.to_mesh(w.data);bm.free();q=w.modifiers.new("w","WIREFRAME");q.thickness=.016;q.use_replace=True
+    slab([rrect(2.5,2.5,.2),rrect(2.38,2.38,.14)],cut-.02,cut+.02,paint("#b9a0ff",.4,glow=5),T(0,0,0),.006)
+    m,t,b=mat("g");b.inputs["Base Color"].default_value=lin("#a88bff");b.inputs["Alpha"].default_value=.16;b.inputs["Roughness"].default_value=.3;slab([rrect(2.38,2.38,.14)],cut-.004,cut+.004,m,T(0,0,0),.001)
+    shot("raio-x",(0,0,1.15),-28,17,11,1.9,.8,-.05)
+def cortar():
+    # Meio coração, sem as pontas finas do meio: elas quebrariam na impressão e no chanfro.
+    side=[p for p in((.074*16*math.sin(a)**3,.074*(13*math.cos(a)-5*math.cos(2*a)-2*math.cos(3*a)-math.cos(4*a))) for a in(math.pi*i/160 for i in range(161))) if p[0]>.07];side=[(0,side[0][1]-.06)]+side+[(0,side[-1][1])]
+    P,L=paint("#7548f5",.32),paint("#a88bff",.34);hole=paint("#1c1338",.7);pin=paint("#ffffff",.36);gap=.52
+    for sg,m in((-1,P),(1,L)):
+        ring=[(sg*x,y) for x,y in side];M=T(sg*gap,0,0)@UP;slab([ring],-.36,.36,m,M,.035)
+        for z in(-.62,.02):
+            slab([arc(0,0,.125)],-.004,.012,hole,T(sg*(gap-.0),0,z)@Matrix.Rotation(math.radians(-90*sg),4,"Y"),.001)
+    for z in(-.62,.02):slab([arc(0,0,.1)],-.3,.3,pin,T(0,0,z)@Matrix.Rotation(math.radians(90),4,"Y"),.03)
+    shot("cortar",(0,0,-.1),-34,14,11,1.7,.8,.02)
+def pintar():
+    """Metade da peça já com tinta e o pincel no meio do traço."""
+    p=paint("#f3f0fa",.36);t=p.node_tree;b=next(n for n in t.nodes if n.type=="BSDF_PRINCIPLED");x=N(t,"ShaderNodeSeparateXYZ");t.links.new(N(t,"ShaderNodeTexCoord").outputs["Object"],x.inputs[0])
+    turn=math_(t,"ARCTAN2",x.outputs[1],x.outputs[0]);wavy=math_(t,"MULTIPLY",math_(t,"SINE",math_(t,"MULTIPLY",turn,3)),.13);edge=math_(t,"ADD",x.outputs[2],wavy)
+    r=N(t,"ShaderNodeValToRGB");r.color_ramp.interpolation="CONSTANT";r.color_ramp.elements[0].color=lin("#7548f5");r.color_ramp.elements[1].color=lin("#f3f0fa");r.color_ramp.elements[1].position=.5;t.links.new(math_(t,"DIVIDE",edge,2.5),r.inputs[0]);t.links.new(r.outputs[0],b.inputs["Base Color"])
+    lathe(VASE,p,n=280,wave=twist)
+    M=T(.5,-1.04,1.2)@Rz(24)@Matrix.Rotation(math.radians(62),4,"X")@Matrix.Rotation(math.radians(20),4,"Y")
+    hair=[(.0,-.02)]+[(.15*math.sin(q/20*math.pi*.5)**.8+.035*math.sin(q/20*math.pi),.5*q/20) for q in range(1,21)]
+    lathe(hair,paint("#7548f5",.5),M,wave=lambda a,z:1+.03*math.cos(26*a))
+    lathe([(.0,.46),(.155,.46),(.165,.5),(.165,.56),(.15,.58),(.15,.7),(.162,.72),(.162,.78),(.15,.8),(.135,1),(0,1)],paint("#d8d4e6",.2,1),M)
+    lathe([(0,.96),(.13,.96)]+[(.13+.055*math.sin(q/24*math.pi)-.075*(q/24)**2,.98+1.75*q/24) for q in range(1,25)]+[(.03,2.76),(0,2.77)],paint("#c9b8ff",.28),M)
+    shot("pintar",(0,-.3,1.15),-20,14,11,1.8,.8,.02)
+def separarcores():
+    """Uma peça de três cores, aberta: cada cor é uma parte e tem o seu lugar na outra."""
+    star=lambda r,k=.52:[(q*math.cos(a),q*math.sin(a)) for i in range(10) for q,a in((r if i%2==0 else r*k,math.pi/2+i*math.pi/5),)]
+    M=UP;P,L,W=paint("#7548f5",.32),paint("#a88bff",.34),paint("#f6f3fd",.36);deep=paint("#3a1fa0",.5)
+    slab([arc(0,0,1.32)],-1.3,-1.02,L,M,.04);slab([arc(0,0,.98)],-1.03,-.9,L,M,.02)
+    slab([arc(0,0,1.32),arc(0,0,1.02)],-.2,.2,P,M,.03);slab([arc(0,0,1.05),star(.76)],-.12,.12,P,M,.02);slab([star(.79)],-.14,-.05,deep,M,.002)
+    slab([star(.73)],.95,1.25,W,M,.035)
+    shot("separar-cores",(0,0,0),-48,16,12,2,.8,.02)
+def quantocobrar():
+    tag=[(-1.25,-.72),(.62,-.72),(1.3,0),(.62,.72),(-1.25,.72)];rounded=[]
+    for i,(x,y) in enumerate(tag):
+        a,b=Vector(tag[i-1])-Vector((x,y)),Vector(tag[(i+1)%5])-Vector((x,y));a,b=a.normalized()*.2,b.normalized()*.2
+        for k in range(9):t=k/8;p=(1-t)**2*(Vector((x,y))+a)+2*t*(1-t)*Vector((x,y))+t*t*(Vector((x,y))+b);rounded.append((p.x,p.y))
+    M=T(.1,-.35,1.12)@Rz(8)@Matrix.Rotation(math.radians(-14),4,"Y")@UP;slab([rounded,arc(.82,0,.13)],0,.17,paint("#7548f5",.32),M,.03);slab([arc(.82,0,.2),arc(.82,0,.135)],.15,.2,paint("#ffffff",.36),M,.01)
+    words("R$",.92,paint("#ffffff",.36),M@T(-.42,-.03,.18),.035)
+    random.seed(9)
+    for x,y,n in((-1.45,.85,4),(.55,1.15,7),(1.75,.45,3)):
+        for k in range(n):coin(T(x+random.uniform(-.03,.03),y+random.uniform(-.03,.03),k*.15)@Rz(random.uniform(0,360))@Matrix.Scale(.75,4),"#a88bff" if (k+n)%3==1 else "#7548f5")
+    shot("quanto-cobrar",(0,.3,.9),-22,17,13,2.1,.8,.05)
+def quantoresta():
+    slab([rrect(2.7,2.5,.35)],0,.34,paint("#efeaff",.4),T(0,0,0),.05);slab([arc(0,.2,1.08)],.33,.44,paint("#c9b8ff",.3),T(0,0,0),.03)
+    F=T(0,-1.245,.17)@UP;slab([rrect(1.5,.27,.08)],0,.025,paint("#17131f",.25),F,.006);words("410 g",.23,paint("#c9b8ff",.4,glow=2.2),F@T(0,0,.03),.002)
+    spool(T(0,.2,.44)@Rz(20),"#7548f5");shot("quanto-resta",(0,0,.6),-25,24,12,1.8,.8,0)
+def etiqueta():
+    spool(T(.35,.5,1)@Rz(20)@UP@T(0,0,-.36),"#7548f5");w=paint("#f8f6fc",.42);d=paint("#15121d",.45);M=T(-.35,-.85,.72)@Rz(-12)@Matrix.Rotation(math.radians(-9),4,"X")@UP
+    slab([rrect(2.3,1.26,.12)],0,.07,w,M,.012);slab([[(-1.03,-.62)]+[(-.86,-.62),(-.86,.62)]+[(-1.03,.62)]+[(-1.14,.51),(-1.14,-.51)]],.06,.085,paint("#7548f5",.34),M,.004)
+    words("PLA",.44,d,M@T(-.7,.33,.075),.008,"LEFT");words("Roxo",.2,d,M@T(-.69,-.02,.075),.008,"LEFT");words("220°  65°",.17,d,M@T(-.69,-.41,.075),.008,"LEFT")
+    rows=[l[4:-4] for l in subprocess.run(["qrencode","-t","ASCII","-m","2","-l","L","https://vortex3d.com.br/rolo"],capture_output=True,text=True).stdout.split("\n")[2:-3]];n=len(rows);s=.88/n
+    for y,l in enumerate(rows):
+        x=0
+        while x<n:
+            if l[x*2]!="#":x+=1;continue
+            e=x
+            while e<n and l[e*2]=="#":e+=1
+            box(((e-x)*s+.002,s+.002,.02),M@T(.58+(x+e)/2*s-.44,.44-(y+.5)*s,.078),d,.001);x=e
+    shot("etiqueta",(0,0,.9),-14,14,11,1.8,.8,.02)
+OFICINA={"logo-3d":logo3d,"foto-que-acende":fotoqueacende,"gaveta":gaveta,"raio-x":raiox,"cortar":cortar,"pintar":pintar,"separar-cores":separarcores,"quanto-cobrar":quantocobrar,"quanto-resta":quantoresta,"etiqueta":etiqueta}
 os.makedirs(D+"/cenas",exist_ok=True)
 for s in SCENES:
-    if s in("estante","vetor"):globals()[s]()
+    if s in OFICINA:reset(1200,900,True);OFICINA[s]()
+    elif s in("estante","vetor"):globals()[s]()
+    elif s=="escola":escola()
+    elif s=="turma":turma()
     elif s=="caderno":cadernos()
     elif s.startswith("caderno-"):caderno(s[8:])
     elif s.startswith("qr-"):qr(s[3:])

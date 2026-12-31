@@ -10,7 +10,8 @@ import { initialProject, LOOKS, lookParams, restyle } from "./looks";
 import { MODELS, type Params, type StudioModel } from "./models";
 import { TEAMS } from "./models-mug";
 import { FACES } from "./models-teams";
-import type { Kit, KitPiece } from "./kit-list";
+import { KIT_LINES, type Kit, type KitLine, type KitPiece } from "./kit-list";
+import { readNames } from "./names";
 
 /** O que a pessoa escolheu, igual para todas as peças. */
 export interface KitChoice {
@@ -21,6 +22,10 @@ export interface KitChoice {
   colors: Partial<Record<"colorA" | "colorB" | "colorC", string>>;
   /** Quantas de cada, pelo endereço do modelo. 0 tira do kit. */
   counts: Record<string, number>;
+  /** A lista de quem recebe, nos kits que pedem lista. */
+  names?: string;
+  /** Turma e telefone, nos kits que perguntam. */
+  lines?: Partial<Record<KitLine, string>>;
 }
 
 export const freshChoice = (kit: Kit): KitChoice => ({
@@ -77,12 +82,29 @@ export function kitProject(kit: Kit, piece: KitPiece, product: PersonalizedProdu
     design = restyle(model, design, look);
   }
   design = (model.rename ?? renameFirstText)(design, choice.name);
+  if (piece.lines) {
+    const texts = design.objects.filter((object) => object.kind === "text");
+    const answers = new Map<string, string>();
+    for (const [key, { text, toggle }] of Object.entries(piece.lines)) {
+      const answer = choice.lines?.[key as KitLine]?.trim() ?? "";
+      answers.set(texts[text].id, answer);
+      if (toggle) params = { ...params, [toggle]: answer !== "" };
+    }
+    design = { ...design, objects: design.objects.flatMap((object) => { const answer = answers.get(object.id); return object.kind !== "text" || answer === undefined ? [object] : answer ? [{ ...object, text: answer }] : []; }) };
+  }
   const colors = Object.fromEntries(Object.entries(choice.colors).filter(([key]) => key in model.defaults));
   return { design, params: { ...params, ...colors } };
 }
 
 export const MAX_COUNT = 30;
 export const MAX_NAME = 24;
+/** Quantas pessoas cabem num kit de lista, e quantas de cada peça para cada uma. */
+export const MAX_CLASS = 40;
+export const MAX_EACH = 3;
+export const maxCount = (kit: Kit) => (kit.list ? MAX_EACH : MAX_COUNT);
+
+/** Quem recebe o kit. Só o nome conta: cor e time vêm do estilo. */
+export const classOf = (text: string) => readNames(text, [], [], MAX_CLASS);
 
 /** Confere uma escolha guardada ou recebida por link: só entra o que o kit conhece. */
 export function choiceOf(kit: Kit, value: unknown): KitChoice | null {
@@ -95,7 +117,9 @@ export function choiceOf(kit: Kit, value: unknown): KitChoice | null {
     name: saved.name.slice(0, MAX_NAME),
     theme: themes.includes(saved.theme) ? saved.theme : fresh.theme,
     colors: Object.fromEntries(Object.entries(saved.colors ?? {}).filter(([key, hex]) => /^color[ABC]$/.test(key) && /^#[0-9a-f]{6}$/i.test(String(hex)))),
-    counts: Object.fromEntries(Object.entries(fresh.counts).map(([slug, count]) => [slug, Number.isInteger(counts[slug]) ? Math.min(MAX_COUNT, Math.max(0, Number(counts[slug]))) : count])),
+    counts: Object.fromEntries(Object.entries(fresh.counts).map(([slug, count]) => [slug, Number.isInteger(counts[slug]) ? Math.min(maxCount(kit), Math.max(0, Number(counts[slug]))) : count])),
+    ...(kit.list && typeof saved.names === "string" ? { names: saved.names.slice(0, 4000) } : {}),
+    ...(kit.asks && saved.lines ? { lines: Object.fromEntries(kit.asks.map((key) => [key, String(saved.lines?.[key] ?? "").slice(0, KIT_LINES[key].max)])) } : {}),
   };
 }
 
@@ -106,8 +130,8 @@ export interface KitPart {
 }
 
 /** As peças do kit que a loja tem no cadastro, cada uma com o projeto montado. */
-export function kitParts(kit: Kit, { name, theme, colors }: Omit<KitChoice, "counts">, crest: Crest | null, products: PersonalizedProductDTO[], fonts: PersonalizationFontDTO[]): KitPart[] {
-  const choice: KitChoice = { name: name.trim() || kit.example, theme, colors, counts: {} };
+export function kitParts(kit: Kit, { name, theme, colors, lines }: Omit<KitChoice, "counts">, crest: Crest | null, products: PersonalizedProductDTO[], fonts: PersonalizationFontDTO[]): KitPart[] {
+  const choice: KitChoice = { name: name.trim() || kit.example, theme, colors, lines, counts: {} };
   return kit.pieces.flatMap((piece) => {
     const product = products.find((item) => item.slug === piece.slug);
     const font = product && fonts.find((item) => product.fontIds.includes(item.id));

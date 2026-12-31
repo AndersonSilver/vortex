@@ -1,0 +1,180 @@
+/* Volta às aulas. Os cards e as seções vêm de `studio/gallery.css`. */
+.ct.vs {
+  display: block;
+}
+.vs-main {
+  padding: 0 var(--edge) 7rem;
+}
+
+/* A mesa ocupa a largura toda; o lado esquerdo dela é escuro, para o texto. */
+.vs-hero {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: min(40.6vw, 88dvh);
+  margin-bottom: clamp(4rem, 6vw, 8rem);
+  overflow: hidden;
+}
+.vs-hero > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 100% 60%;
+}
+.vs-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #0b0a10, transparent 26%), linear-gradient(90deg, rgba(11, 10, 16, 0.92), rgba(11, 10, 16, 0.6) 24%, transparent 42%), linear-gradient(180deg, rgba(11, 10, 16, 0.75), transparent 22%);
+}
+.vs-hero > div {
+  position: relative;
+  z-index: 1;
+  max-width: 34%;
+  padding: 5rem 0 clamp(2.6rem, 5vw, 7rem) var(--edge);
+}
+.vs .vs-hero .mast {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.2rem;
+  padding: 0 0 clamp(1.6rem, 2vw, 2.8rem);
+}
+.vs .vs-hero .mast h1 {
+  font-size: clamp(2.4rem, 4.5vw, 6.6rem);
+}
+.vs .vs-hero .mast > p {
+  grid-area: auto;
+  max-width: 34ch;
+  padding: 0;
+  color: #cfc9dd;
+  font-size: clamp(1rem, 0.4vw + 0.7rem, 1.3rem);
+}
+.vs-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.4rem;
+}
+.vs-name input {
+  flex: 1 1 170px;
+  min-width: 0;
+  max-width: 320px;
+  padding: 0.7rem 0;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.36);
+  background: none;
+  color: #fff;
+  font: 400 clamp(1rem, 0.4vw + 0.8rem, 1.3rem) "Inter", sans-serif;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+.vs-name input::placeholder {
+  color: #bdb6cf;
+}
+
+/* A turma */
+.vs-class {
+  display: grid;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr);
+  gap: clamp(1.6rem, 4vw, 6rem);
+  align-items: center;
+  margin-bottom: 7rem;
+  padding: clamp(1.4rem, 3.4vw, 5rem);
+  border-radius: 10px;
+  background: radial-gradient(circle at 74% 44%, #2d2839, #1d1927 50%, #16131e);
+}
+.vs-class form {
+  display: grid;
+  justify-items: start;
+  gap: 1.1rem;
+}
+.vs-class h2 {
+  font: 300 clamp(1.6rem, 2.7vw, 3.8rem) / 1.15 var(--face);
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+.vs-class p {
+  max-width: 46ch;
+  color: var(--s);
+  font-size: clamp(0.96rem, 0.35vw + 0.7rem, 1.2rem);
+  line-height: 1.6;
+}
+.vs-class label {
+  display: grid;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 560px;
+}
+.vs-class label > span {
+  display: flex;
+  justify-content: space-between;
+  color: var(--s);
+  font-size: clamp(0.88rem, 0.2vw + 0.74rem, 1.02rem);
+}
+.vs-class output {
+  font-variant-numeric: tabular-nums;
+}
+.vs-class textarea {
+  width: 100%;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(11, 10, 16, 0.5);
+  color: #fff;
+  font: 400 clamp(1rem, 0.25vw + 0.85rem, 1.15rem) / 1.65 "Inter", sans-serif;
+  resize: vertical;
+  transition: border-color 0.25s;
+}
+.vs-class textarea::placeholder {
+  color: #8d86a0;
+}
+.sh-main .vs :is(textarea, .vs-name input):focus-visible {
+  outline: none;
+  border-color: var(--light);
+  box-shadow: 0 14px 24px -16px var(--light);
+}
+.vs-class > img {
+  width: 100%;
+  height: auto;
+}
+.vs-places {
+  margin-right: -0.85rem;
+}
+.vs-care {
+  color: var(--s);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 900px) {
+  .vs-hero {
+    min-height: 0;
+    margin-bottom: 3rem;
+  }
+  .vs-hero > img {
+    position: static;
+    height: 66vw;
+    object-position: 74% 50%;
+  }
+  .vs-hero::after {
+    inset: 0 0 auto;
+    height: 66vw;
+    background: linear-gradient(0deg, #0b0a10, transparent 34%);
+  }
+  .vs-hero > div {
+    max-width: none;
+    padding: 0.4rem var(--edge) 0;
+  }
+  .vs-class {
+    grid-template-columns: minmax(0, 1fr);
+    margin-inline: calc(-0.4 * var(--edge));
+    margin-bottom: 5rem;
+  }
+  .vs-class > img {
+    order: -1;
+  }
+  .vs .ct-family > header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vs-places {
+    margin: 0 calc(-1 * var(--edge));
+  }
+}

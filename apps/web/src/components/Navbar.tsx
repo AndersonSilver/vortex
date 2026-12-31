@@ -3,9 +3,10 @@ import { useAuthStore, useHasPanel, useIsAdmin, useIsConsignado } from "../state
 import { useMe } from "../hooks/useAuth";
 import { PANEL_BASE } from "../lib/panel";
 import { useCartCount } from "../hooks/useCart";
+import { Logo } from "./Logo";
 
 /** Início e telas do estúdio: ele põe o próprio menu no meio da barra (`StudioShell`). */
-const STUDIO = /^\/($|personalizados|colecoes|oficina|estante|creditos)(\/|$)/;
+const STUDIO = /^\/($|personalizados|colecoes|oficina|estante|creditos|volta-as-aulas)(\/|$)/;
 
 export function Navbar() {
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ export function Navbar() {
   return (
     <nav className={inStudio ? "app-nav in-studio" : "app-nav"}>
       <Link to="/" className="nav-logo">
-        VÓRTEX 3D
+        <Logo />
       </Link>
       {!inStudio && (
         <div className="nav-links">

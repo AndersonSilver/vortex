@@ -11,6 +11,7 @@ import {
   DoubleSide,
   FrontSide,
   Group,
+  type Intersection,
   Material,
   Mesh,
   MeshBasicMaterial,
@@ -19,6 +20,7 @@ import {
   Plane,
   PlaneGeometry,
   PMREMGenerator,
+  Raycaster,
   Scene,
   Sphere,
   SRGBColorSpace,
@@ -70,7 +72,8 @@ function disposeGroup(group: Group) {
   group.traverse((object) => {
     if (object instanceof Mesh) {
       object.geometry.dispose();
-      materials.add(object.material as Material);
+      // Peça de várias cores numa malha só tem um material por cor.
+      for (const material of [object.material as Material | Material[]].flat()) materials.add(material);
     }
   });
   for (const material of materials) material.dispose();
@@ -256,6 +259,33 @@ export class PreviewEngine {
     }
     this.shadow.visible = !!group && this.floor;
     this.dirty = true;
+  }
+
+  /** Mexe na peça em cena sem montar outra: afastar partes, acender uma. */
+  adjust(change: (piece: Group) => void): void {
+    if (!this.piece || this.disposed) return;
+    change(this.piece);
+    this.dirty = true;
+  }
+
+  /** O que está embaixo deste ponto da tela. */
+  pick(clientX: number, clientY: number): Intersection | null {
+    if (!this.piece || this.disposed) return null;
+    const { left, top, width, height } = this.canvas.getBoundingClientRect();
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2), this.camera);
+    return ray.intersectObject(this.piece, true)[0] ?? null;
+  }
+
+  /** Solta ou prende o giro: pintando, arrastar é pincel. */
+  set turning(free: boolean) {
+    this.controls.enableRotate = free;
+  }
+
+  /** Sem o balanço de apresentação: quem vai mexer na peça precisa dela parada. */
+  still(): void {
+    this.swaying = false;
+    this.pivot.rotation.set(0, 0, 0);
   }
 
   /** Imprime a peça que está em cena, camada por camada, com o bico correndo por cima. */

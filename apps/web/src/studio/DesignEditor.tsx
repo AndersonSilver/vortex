@@ -35,6 +35,7 @@ import {
 } from "./geometry";
 import { FIGURES, FIGURE_THEMES, type FigureTheme } from "./figures";
 import { ICONS } from "./icons";
+import { follow } from "./model-kit";
 import { buildPiece, flatSlabs, hexOf, type Params, type StudioModel } from "./models";
 import { LOOKS, lookParams, restyle } from "./looks";
 import { isDesignField, ParamField, STYLE_KEYS } from "./ParamField";
@@ -616,7 +617,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
     // Sobre a letra grande o nome é o destaque e pode passar dela; os arranjos vão maiores.
     const s = model.presets ? model.presets.size : model.formats ? base.format.size : Math.round(bedSize * (kept.length ? 1.25 : 0.66));
     return (model.presets?.own ?? PRESETS).map((preset) => {
-      const placed = preset.objects({ font, text: name?.kind === "text" ? name.text : "Maria", s });
+      const placed = follow(model, { ...base, objects: preset.objects({ font, text: name?.kind === "text" ? name.text : "Maria", s }) }, null, params).objects;
       const objects = [...kept, ...placed.map((object) => ({ ...object, x: object.x + (model.presets?.x ?? 0) }))];
       return { preset, objects, design: { ...base, objects } as Design };
     });

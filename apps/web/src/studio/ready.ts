@@ -6,10 +6,13 @@ import type { PreviewTemplate } from "@vortex/shared";
 import type { Design, DesignObject } from "./design";
 import type { ShapeKind } from "./geometry";
 import { FONTS, initialProject, LOOKS, lookParams, restyle } from "./looks";
-import { fitText, iconAt, type Params } from "./model-kit";
+import { fitText, follow, iconAt, type Params } from "./model-kit";
 import { MODELS } from "./models";
+import { praise, subjectText, SUBJECTS } from "./models-school";
+import { traced } from "./models-trace";
 
 export const READY_GROUPS = {
+  escola: "Volta às aulas",
   festa: "Aniversário e festa",
   natal: "Natal",
   confeitaria: "Confeitaria",
@@ -111,6 +114,14 @@ const lettered =
   (font: keyof typeof FONTS): Edit =>
   (design) => ({ ...design, objects: design.objects.map((object) => (object.kind === "text" ? { ...object, fontUrl: FONTS[font].url, fontName: FONTS[font].name } : object)) });
 
+/** Leva o desenho para o lugar que ele tem naquele formato da peça. */
+const placed =
+  (template: PreviewTemplate, params: Params): Edit =>
+  (design) => {
+    const { defaults } = MODELS[template];
+    return follow(MODELS[template], design, defaults, { ...defaults, ...params });
+  };
+
 /** O projeto de uma peça do pacote, como o estúdio abriria. */
 export function readyProject(piece: ReadyPiece): { design: Design; params: Params } {
   const model = MODELS[piece.template];
@@ -131,7 +142,214 @@ const each = (template: PreviewTemplate, words: string[], looks: string[], more:
 
 const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
+// As coleções da escola repetem as mesmas cores para caber num AMS de quatro. Só as réguas passam.
+const [BLUE, PINK, SUN, INK, WHITE] = ["#3E9BE0", "#F0558C", "#FFC93C", "#2B3A67", "#FFFFFF"];
+/** Placa de traçar com a palavra embaixo. Duas cores de placa separam vogal de consoante, ou par de ímpar. */
+const tracing = (char: string, word: string, first: boolean): ReadyPiece => ({
+  template: "trace_letters",
+  title: `${char} de ${word}`,
+  text: char,
+  params: { join: "loose", colorA: first ? PINK : BLUE, colorB: WHITE, colorC: INK, colorE: first ? BLUE : PINK },
+  edit: (design) => ({ ...design, objects: traced(char, word) }),
+});
+const WORDS = "abelha bola casa dado estrela flor gato hipopótamo ilha joaninha kiwi lua maçã navio ovo pato queijo rato sol tatu uva vaca waffle xícara yakisoba zebra".split(" ");
+const COUNTS = ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
+
+const stampOf = (title: string, icon: string, face: string, colors: Params): ReadyPiece => ({
+  template: "teacher_stamp",
+  title,
+  params: { face, ...colors },
+  edit: all((design) => ({ ...design, objects: praise(title.toLocaleUpperCase("pt-BR"), icon, "") }), placed("teacher_stamp", { face })),
+});
+
 export const READY: ReadyPack[] = [
+  {
+    slug: "alfabeto-de-tracar",
+    name: "Alfabeto de traçar",
+    groups: ["escola", "jogos"],
+    description: "As 26 letras com sulco, seta e ordem dos traços, e uma palavra para cada uma. Vogais em rosa, consoantes em azul.",
+    pieces: LETTERS.map((letter, index) => tracing(letter, WORDS[index], "AEIOU".includes(letter))),
+  },
+  {
+    slug: "numeros-de-tracar",
+    name: "Números de traçar",
+    groups: ["escola", "jogos"],
+    description: "De 0 a 9, com sulco e seta, e o nome do número embaixo. Pares numa cor, ímpares na outra.",
+    pieces: COUNTS.map((word, value) => ({ ...tracing(String(value), word, value % 2 === 1), title: `Número ${value}` })),
+  },
+  {
+    slug: "separadores-das-materias",
+    name: "Separadores das matérias",
+    groups: ["escola"],
+    description: "Dez abas para o caderno de dez matérias ou o fichário, cada uma com a sua figura.",
+    pieces: Object.entries(SUBJECTS)
+      .slice(0, 10)
+      .map(([title, [text, icon]], index) => ({
+        template: "subject_clip" as const,
+        title,
+        params: { body: ["tab", "cloud", "book", "pencil"][index % 4], colorA: index % 2 ? PINK : BLUE, colorB: WHITE, colorC: SUN },
+        edit: (design: Design) => ({ ...design, objects: subjectText(text, icon) }),
+      })),
+  },
+  {
+    slug: "carimbos-da-professora",
+    name: "Carimbos da professora",
+    groups: ["escola", "presentes"],
+    description: "Quatro carimbos para corrigir caderno: Parabéns!, Muito bem!, Visto e Continue assim, com cabo de lápis.",
+    pieces: [
+      stampOf("Parabéns!", "star", "circle", { colorA: SUN, colorB: INK, colorC: PINK, colorD: WHITE }),
+      stampOf("Muito bem!", "heart", "scallop", { colorA: PINK, colorB: INK, colorC: SUN, colorD: WHITE }),
+      stampOf("Visto", "book", "square", { colorA: SUN, colorB: INK, colorC: PINK, colorD: WHITE }),
+      stampOf("Continue assim", "rocket", "circle", { colorA: PINK, colorB: INK, colorC: SUN, colorD: WHITE }),
+    ],
+  },
+  {
+    slug: "ponteiras-de-incentivo",
+    name: "Ponteiras de incentivo",
+    groups: ["escola"],
+    description: "Seis ponteiras de lápis com recado para o dia de prova: Nota 10, Eu consigo, Foco e mais três.",
+    pieces: (
+      [
+        ["Nota 10", "star", "contour"],
+        ["Eu consigo", "rocket", "bar"],
+        ["Foco", "bolt", "clouds"],
+        ["Arrasei", "crown", "contour"],
+        ["Sonhe alto", "heart", "clouds"],
+        ["Bora!", "ball", "waves"],
+      ] as const
+    ).map(([text, icon, body], index) => ({
+      template: "pencil_topper" as const,
+      title: text,
+      text,
+      params: { body, ghost: false, colorA: [PINK, BLUE, INK][index % 3], colorB: WHITE },
+      edit: icons(icon),
+    })),
+  },
+  {
+    slug: "trio-de-reguas",
+    name: "Trio de réguas",
+    groups: ["escola"],
+    description: "Três réguas de 15 cm: lápis, dinossauro e nuvem. Duas têm formas vazadas para contornar.",
+    pieces: [
+      { template: "name_ruler", title: "Régua lápis", text: "Eu consigo", params: { body: "pencil", colorA: SUN, colorB: INK, colorC: PINK } },
+      { template: "name_ruler", title: "Régua dinossauro", text: "Roar!", params: { body: "dino", shapes: true, colorA: BLUE, colorB: INK, colorC: SUN }, edit: all(icons("paw"), placed("name_ruler", { shapes: true })) },
+      { template: "name_ruler", title: "Régua nuvem", text: "Sonhe", params: { body: "clouds", shapes: true, colorA: PINK, colorB: INK, colorC: SUN }, edit: all(icons("heart"), placed("name_ruler", { shapes: true })) },
+    ],
+  },
+  {
+    slug: "medalhas-da-turma",
+    name: "Medalhas da turma",
+    groups: ["escola", "festa"],
+    description: "Aluno nota 10, Super leitor, Amigo da turma e Craque dos números, para o fim do bimestre.",
+    pieces: ["ALUNO NOTA 10", "SUPER LEITOR", "AMIGO DA TURMA", "CRAQUE DOS NÚMEROS"].map((text) => ({
+      template: "medal" as const,
+      title: text.charAt(0) + text.slice(1).toLowerCase(),
+      text,
+      params: { metal: "gold" },
+      edit: say(text, "PARABÉNS", "", ""),
+    })),
+  },
+  {
+    slug: "kit-de-matematica",
+    name: "Kit de matemática",
+    groups: ["escola", "jogos"],
+    description: "Roda da tabuada, barras de fração, ábaco e esquadros com transferidor, nas mesmas cores.",
+    pieces: [
+      { template: "times_wheel", title: "Roda da tabuada", text: "Tabuada", params: { colorA: BLUE, colorB: WHITE, colorC: SUN, colorD: INK } },
+      { template: "fraction_set", title: "Barras de fração", text: "Frações", params: { kind: "bars", ink: false, colorA: INK, colorB: WHITE } },
+      { template: "place_abacus", title: "Ábaco", text: "Ábaco", params: { colorA: WHITE, colorB: INK, colorC: BLUE, colorD: PINK, colorE: SUN, colorP: INK } },
+      { template: "geometry_set", title: "Esquadros e transferidor", text: "Geometria", params: { colorA: PINK, colorB: INK, colorC: SUN, colorD: BLUE }, edit: icons("ruler") },
+    ],
+  },
+  {
+    slug: "marcadores-vazados",
+    name: "Marcadores vazados",
+    groups: ["escola", "presentes"],
+    description: "Cinco rendas finas para o livro: ramo de flores, escamas, colmeia, corações e estrelas.",
+    pieces: (
+      [
+        ["Era uma vez", "branch", PINK],
+        ["Só mais um", "scales", BLUE],
+        ["Capítulo", "honey", INK],
+        ["Amo ler", "hearts", PINK],
+        ["Boa leitura", "stars", BLUE],
+      ] as const
+    ).map(([text, body, colorA]) => ({ template: "open_bookmark" as const, title: text, text, params: { body, colorA, colorB: WHITE, colorC: SUN } })),
+  },
+  {
+    slug: "etiquetas-das-materias",
+    name: "Etiquetas das matérias",
+    groups: ["escola"],
+    description: "Oito plaquinhas para colar na capa: Português, Matemática, Ciências, História e mais quatro.",
+    pieces: ["Português", "Matemática", "Ciências", "História", "Geografia", "Inglês", "Arte", "Agenda"].map((text, index) => ({
+      template: "notebook_label" as const,
+      title: text,
+      text,
+      params: { body: ["classic", "clouds", "book", "bar"][index % 4], line: false, colorA: [WHITE, SUN][index % 2], colorB: INK, colorC: PINK },
+      edit: all(say(null, "Caderno de", ""), placed("notebook_label", { body: ["classic", "clouds", "book", "bar"][index % 4] }), text === "Agenda" ? say(null, "") : (design) => design),
+    })),
+  },
+  {
+    slug: "gabaritos-de-desenho",
+    name: "Gabaritos de desenho",
+    groups: ["escola", "jogos"],
+    description: "Cinco placas com oito figuras vazadas cada: formas, espaço, jardim, brincar e festa.",
+    pieces: (
+      [
+        ["Formas", "shapes", "bar", "ruler"],
+        ["Espaço", "space", "waves", "rocket"],
+        ["Jardim", "garden", "clouds", "flower"],
+        ["Brincar", "play", "bar", "ball"],
+        ["Festa", "party", "clouds", "gift"],
+      ] as const
+    ).map(([text, set, body, icon], index) => ({ template: "shape_stencil" as const, title: text, text, params: { set, body, colorA: [BLUE, INK, PINK][index % 3], colorB: WHITE, colorC: SUN }, edit: icons(icon) })),
+  },
+  {
+    slug: "placas-da-escola",
+    name: "Placas da escola",
+    groups: ["escola", "trabalho"],
+    description: "Biblioteca, Laboratório, Sala de artes, Quadra e Secretaria, em quadro, caderno, lápis e nuvem.",
+    pieces: (
+      [
+        ["Biblioteca", "Leia sem pressa", "notebook"],
+        ["Laboratório", "Use os óculos", "board"],
+        ["Artes", "Pode sujar a mão", "cloud"],
+        ["Quadra", "Educação física", "pencil"],
+        ["Secretaria", "Bem-vindos", "cloud"],
+      ] as const
+    ).map(([text, line, body], index) => ({
+      template: "class_sign" as const,
+      title: text,
+      text: text.toLocaleUpperCase("pt-BR"),
+      params: { body, hang: "none", ...(body === "notebook" ? { colorA: "#FFFDF6", colorB: INK, colorC: PINK, colorP: "#BFD6F0" } : body === "board" ? {} : { colorA: [PINK, BLUE][index % 2], colorB: WHITE, colorC: SUN }) },
+      edit: all(say(null, line), placed("class_sign", { body })),
+    })),
+  },
+  {
+    slug: "alertas-de-lancheira",
+    name: "Alertas de lancheira",
+    groups: ["escola"],
+    description: "Seis tags prontas: leite, amendoim, ovo, glúten, castanhas e frutos do mar. Escreva o telefone atrás com caneta permanente.",
+    pieces: ["Leite", "Amendoim", "Ovo", "Glúten", "Castanhas", "Camarão"].map((food, index) => ({
+      template: "lunch_tag" as const,
+      title: `Sem ${food.toLowerCase()}`,
+      text: "Alergia",
+      params: { body: ["box", "apple", "bread"][index % 3], colorA: BLUE, colorB: WHITE, colorC: "#E23B3B", colorD: INK },
+      edit: all(say(null, [`SEM ${food.toLocaleUpperCase("pt-BR")}`, fitText(`Sem ${food}`, 60, 9)]), placed("lunch_tag", { body: ["box", "apple", "bread"][index % 3] })),
+    })),
+  },
+  {
+    slug: "puxadores-de-mochila",
+    name: "Puxadores de mochila",
+    groups: ["escola", "chaveiros"],
+    description: "Seis puxadores que dizem o que cada bolso leva: livros, lanche, estojo, casaco, chaves e agenda.",
+    pieces: ["Livros", "Lanche", "Estojo", "Casaco", "Chaves", "Agenda"].map((text, index) => ({
+      template: "zipper_pull" as const,
+      title: text,
+      text,
+      params: { body: ["pencil", "pill", "clouds"][index % 3], colorA: [SUN, BLUE, PINK][index % 3], colorB: index % 3 ? WHITE : INK, colorC: [PINK, WHITE, WHITE][index % 3], colorD: WHITE },
+    })),
+  },
   {
     slug: "topos-de-aniversario",
     name: "Topos de aniversário",
@@ -362,7 +580,7 @@ export const READY: ReadyPack[] = [
   {
     slug: "marcadores-de-leitura",
     name: "Marcadores para quem lê",
-    groups: ["presentes", "trabalho"],
+    groups: ["presentes", "trabalho", "escola"],
     description: "Quatro marcadores de página com ícone: livro, café, gato e lua.",
     pieces: [
       { template: "bookmark", title: "Só mais um", text: "Só mais um", look: "jungle", edit: icons("book") },
@@ -382,7 +600,7 @@ export const READY: ReadyPack[] = [
   {
     slug: "clipes-de-papel",
     name: "Clipes com ícone",
-    groups: ["trabalho"],
+    groups: ["trabalho", "escola"],
     description: "Oito clipes para agenda e papelada.",
     pieces: ["heart", "star", "flower", "moon", "cloud", "paw", "crown", "bolt"].map((icon, index) => ({
       template: "paper_clip" as const,

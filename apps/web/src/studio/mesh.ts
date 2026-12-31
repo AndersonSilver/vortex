@@ -5,7 +5,7 @@
 import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, Vector2 } from "three";
 import { packPlates, type Packing, type Size } from "../lib/bambu-project";
 import { appendGeometry, weld, type MfObject, type MfPart } from "../lib/three-mf";
-import { intersect, offset, rect, union, type Point, type Poly, type Ring } from "./geometry";
+import { intersect, lighten, offset, rect, union, type Point, type Poly, type Ring } from "./geometry";
 import { footprint as areaOf } from "./model-kit";
 import type { Thread } from "./model-kit";
 import type { Shell } from "./mug";
@@ -288,6 +288,8 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
     }
     return material;
   };
+  const lights = new Map<string, MeshBasicMaterial>();
+  const lightOf = (hex: string) => lights.get(hex) ?? lights.set(hex, new MeshBasicMaterial({ color: hex, toneMapped: false })).get(hex)!;
   const group = new Group();
   for (const object of [...built.objects, ...(built.ghosts ?? [])]) {
     if (object.hidden) continue;
@@ -311,7 +313,7 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
         if (object.shiftX) geometry.translate(object.shiftX, 0, 0);
         if (object.shiftZ) geometry.translate(0, 0, object.shiftZ);
         const lit = geometry.hasAttribute("color");
-        group.add(new Mesh(geometry, lit ? (lamp ??= new MeshBasicMaterial({ vertexColors: true, toneMapped: false })) : materialOf(hexOf(slab.color, params))));
+        group.add(new Mesh(geometry, lit ? (lamp ??= new MeshBasicMaterial({ vertexColors: true, toneMapped: false })) : object.glow ? lightOf(hexOf(slab.color, params)) : materialOf(hexOf(slab.color, params))));
       }
     }
   }
@@ -373,11 +375,14 @@ export function layOut(items: PrintItem[], bed: number): { objects: MfObject[]; 
       // Relevo enrolado e malha pronta não têm contorno na mesa; aí vale o retângulo inteiro.
       const footprint = object.slabs.some((slab) => slab.wrap || slab.shell || slab.upright)
         ? null
-        : union(object.slabs.flatMap((slab) => areaOf(slab).map((poly) => ({ outer: poly.outer, holes: [] }))));
+        : // Meio décimo não muda onde a peça cabe, e a arrumação confere este contorno milhares de vezes.
+          lighten(union(object.slabs.flatMap((slab) => areaOf(slab).map((poly) => ({ outer: poly.outer, holes: [] })))), 0.05);
       sizes.push({
         width: maxX - minX,
         depth: maxY - minY,
         layer: object.print?.layerHeight,
+        tray: object.tray,
+        bare: object.print?.bare,
         colors: parts.map((part) => part.colorHex.toUpperCase()),
         touches: (x0, y0, x1, y1) => !footprint || intersect(footprint, [rect(x0 + minX, y0 + minY, x1 + minX, y1 + minY)]).length > 0,
       });

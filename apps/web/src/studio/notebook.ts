@@ -1,5 +1,7 @@
 /** Páginas de caderno para imprimir em papel. O PDF sai na medida exata, sem depender de escala. */
 
+import { inkOf, n, pdfOf } from "./pdf";
+
 export const RULINGS = { grid: "Quadriculada", dots: "Pontilhada", lines: "Pautada", blank: "Lisa" } as const;
 export type Ruling = keyof typeof RULINGS;
 
@@ -60,18 +62,15 @@ export function perA4({ width, height }: Pick<Sheet, "width" | "height">): { col
   return lying.columns * lying.rows > upright.columns * upright.rows ? lying : upright;
 }
 
-const n = (value: number) => (Math.round(value * 1000) / 1000).toString();
-
 /** `together`: várias páginas em cada folha A4, com linha de corte. */
 export function notebookPdf(sheet: Sheet, together: boolean): Blob {
   const { lines, dots } = ruled(sheet);
-  const [r, g, b] = [1, 3, 5].map((at) => n(parseInt(sheet.color.slice(at, at + 2), 16) / 255));
   const grid = together ? perA4(sheet) : { columns: 1, rows: 1, paper: [sheet.width, sheet.height] as const };
   const each = Math.max(1, grid.columns * grid.rows);
   const [wide, tall] = grid.paper;
   // No PDF o y cresce para cima.
   const page = [
-    `${r} ${g} ${b} RG ${n(sheet.weight)} w`,
+    `${inkOf(sheet.color)} RG ${n(sheet.weight)} w`,
     ...lines.map(([x1, y1, x2, y2]) => `${n(x1)} ${n(sheet.height - y1)} m ${n(x2)} ${n(sheet.height - y2)} l S`),
     // Traço de comprimento zero com ponta redonda é um ponto.
     ...(dots.length ? ["1 J", ...dots.map(([x, y]) => `${n(x)} ${n(sheet.height - y)} m ${n(x)} ${n(sheet.height - y)} l S`)] : []),
@@ -86,25 +85,6 @@ export function notebookPdf(sheet: Sheet, together: boolean): Blob {
           ...Array.from({ length: grid.rows + 1 }, (_, i) => startY + i * sheet.height).map((y) => `0 ${n(y)} m ${n(wide)} ${n(y)} l S`),
         ]
       : [];
-  const stream = [`${n(72 / 25.4)} 0 0 ${n(72 / 25.4)} 0 0 cm`, ...placed, ...cuts].join("\n");
-
-  const count = Math.ceil(sheet.pages / each);
-  const size = [wide, tall].map((mm) => ((mm * 72) / 25.4).toFixed(4)).join(" ");
-  const objects = [
-    // PrintScaling None: a janela de imprimir já abre em "tamanho real".
-    "<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>",
-    `<< /Type /Pages /Count ${count} /Kids [${Array.from({ length: count }, (_, i) => `${i + 4} 0 R`).join(" ")}] /MediaBox [0 0 ${size}] /Resources << >> >>`,
-    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    // Todas as páginas são iguais e apontam para o mesmo desenho: 200 folhas pesam quase o mesmo que uma.
-    ...Array.from({ length: count }, () => "<< /Type /Page /Parent 2 0 R /Contents 3 0 R >>"),
-  ];
-  let text = "%PDF-1.6\n";
-  const offsets = objects.map((body, index) => {
-    const at = text.length;
-    text += `${index + 1} 0 obj\n${body}\nendobj\n`;
-    return at;
-  });
-  const start = text.length;
-  text += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((at) => `${String(at).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
-  return new Blob([text], { type: "application/pdf" });
+  // Todas as páginas são iguais e apontam para o mesmo desenho.
+  return pdfOf([wide, tall], [[...placed, ...cuts].join("\n")], Array(Math.ceil(sheet.pages / each)).fill(0));
 }

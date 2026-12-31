@@ -127,9 +127,15 @@ export interface BuiltObject {
   /** Tem parte no ar: vai para o arquivo com suporte ligado. */
   support?: boolean;
   /** Ajustes de impressão só deste objeto, com os nomes que o Bambu Studio usa. */
-  print?: { layerHeight?: number; thinWalls?: boolean; solid?: boolean; brim?: boolean };
+  print?: { layerHeight?: number; thinWalls?: boolean; solid?: boolean; brim?: boolean; purgeInside?: boolean; core?: "light" | "firm"; bare?: boolean };
+  /** Objetos de bandejas diferentes não dividem a mesma placa: cada cor imprime sozinha, sem troca. */
+  tray?: string;
+  /** Só para a prévia: aceso, na cor da fatia, sem sombra. */
+  glow?: boolean;
   /** Só para a prévia: vai para o arquivo, mas não aparece montado. */
   hidden?: boolean;
+  /** Entre os que só aparecem na tela: é o lugar de uma peça que imprime em outra posição. A capa a trata como plástico. */
+  printed?: boolean;
 }
 
 export interface Built {
@@ -162,7 +168,7 @@ export type Field =
   | { kind: "mm"; key: string; label: string; hint?: string; range: [number, number, number]; /** Padrão: mm. Vazio para contagem. */ unit?: string; when?: (params: Params) => boolean }
   | { kind: "toggle"; key: string; label: string; hint?: string; when?: (params: Params) => boolean }
   /** Uma opção entre poucas. Com `art`, o botão mostra o desenho dela. */
-  | { kind: "choice"; key: string; label: string; hint?: string; options: { key: string; label: string; art?: () => Poly[] }[]; when?: (params: Params) => boolean }
+  | { kind: "choice"; key: string; label: string; hint?: string; options: { key: string; label: string; art?: () => Poly[] }[]; /** Escolha de outro modo que vale por uma destas: o desenho salvo continua marcado. */ same?: Record<string, string>; when?: (params: Params) => boolean }
   /** Foto da pessoa, guardada em tons de cinza. `frame` é o contorno que ela preenche. */
   | { kind: "photo"; key: "photo"; label: string; hint?: string; frame: (params: Params) => Poly[] }
   | { kind: "color"; key: ColorKey; label: string; hint: string; when?: (params: Params) => boolean }
@@ -218,10 +224,26 @@ export interface StudioModel {
   upgrade?: (design: Design, params: Params) => { design: Design; params: Params };
   /** Quantos nomes cabem num arquivo só, quando a peça é pesada demais para os 20 de sempre. */
   maxNames?: number;
+  /**
+   * Para cada valor da opção `key`, quanto o desenho encolhe e para onde vai: o nome que cabe no redondo
+   * não cabe no coração. O arranjo de fábrica é o de quem não está na lista. `only` diz quais objetos seguem.
+   */
+  place?: { key: string; at: Record<string, [scale: number, x: number, y: number]>; only?: (object: DesignObject) => boolean };
   /** Arrumações prontas do desenho. */
   layouts?: { label: string; apply: (design: Design, params: Params) => Design }[];
   /** O que o QR code deste modelo costuma levar: é com ele que a tela de QR code abre. */
   qr?: "pix" | "wifi";
+}
+
+/** O desenho levado do lugar que tinha numa opção para o que tem na outra. Desfaz por inteiro na volta. */
+export function follow(model: StudioModel, design: Design, before: Params | null, after: Params): Design {
+  if (!model.place) return design;
+  const { key, at, only } = model.place;
+  const [k0, x0, y0] = (before && at[String(before[key])]) || [1, 0, 0];
+  const [k1, x1, y1] = at[String(after[key])] || [1, 0, 0];
+  if (k0 === k1 && x0 === x1 && y0 === y1) return design;
+  const k = k1 / k0;
+  return { ...design, objects: design.objects.map((object) => (only && !only(object) ? object : { ...object, x: (object.x - x0) * k + x1, y: (object.y - y0) * k + y1, size: object.size * k })) };
 }
 
 export const num = (params: Params, key: string) => Number(params[key]);
@@ -256,7 +278,7 @@ export const field = (key: string, label: string, range: [number, number, number
 export const footprint = (slab: Slab): Poly[] => (slab.taper && slab.taper > 1 ? transform(slab.region, slab.taper, 0, 0, 0) : slab.region);
 
 /** Campo de escolha, na forma curta. */
-export const choice = (key: string, label: string, options: Record<string, string | [string, () => Poly[]]>, more: { hint?: string; when?: (params: Params) => boolean } = {}): Field => ({
+export const choice = (key: string, label: string, options: Record<string, string | [string, () => Poly[]]>, more: { hint?: string; same?: Record<string, string>; when?: (params: Params) => boolean } = {}): Field => ({
   kind: "choice",
   key,
   label,

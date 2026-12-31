@@ -91,8 +91,9 @@ async function settle(manager: EntityManager, userId: string, fingerprint: strin
 export async function deliverDownload({ userId, admin, key }: Asker, { slug, data, material, thumb }: StudioDownloadInput, gone: () => boolean): Promise<{ made: Made; charged: number; balance: number | null } | null> {
   const recipe = readRecipe(slug, data);
   const order = await orderOf(slug, recipe.value, material, admin);
-  const test = slug.startsWith("teste/");
-  const free = test || admin || (order.product && FREE_TEMPLATES.includes(order.product.previewTemplate)) || !(await getSettingsEntity()).creditsEnabled;
+  // Peça de teste e ferramenta da Oficina: grátis, e não vão para a estante.
+  const workshop = /^(teste|ferramenta)\//.test(slug);
+  const free = workshop || admin || (order.product && FREE_TEMPLATES.includes(order.product.previewTemplate)) || !(await getSettingsEntity()).creditsEnabled;
   const price = free ? 0 : downloadCost(slug, recipe.names);
   if (price > 0) {
     if (!userId) throw new HttpError(401, "Entre na sua conta para baixar.");
@@ -101,7 +102,7 @@ export async function deliverDownload({ userId, admin, key }: Asker, { slug, dat
 
   const made = await makeFile(order, key, gone);
   if (!made || gone()) return null;
-  if (!userId || test) return { made, charged: 0, balance: null };
+  if (!userId || workshop) return { made, charged: 0, balance: null };
 
   return AppDataSource.transaction(async (manager) => {
     const { before, cost, balance, plan } = await settle(manager, userId, recipe.fingerprint, price);

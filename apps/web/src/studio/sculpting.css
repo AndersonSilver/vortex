@@ -1,0 +1,207 @@
+/* A peça nascendo enquanto a malha é calculada. */
+.st-forge {
+  --done: 0;
+  --run: 0;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1.25rem, 4vh, 2.5rem);
+  padding: 4rem 1.5rem 2rem;
+  color: var(--text);
+  pointer-events: none;
+  /* Conta rápida termina antes de esta tela aparecer. */
+  animation: st-forge-in 0.4s 0.2s ease-out backwards;
+  transition: opacity 0.45s 0.15s ease-in;
+}
+.st-forge.ready {
+  opacity: 0;
+}
+.st-forge-piece {
+  position: relative;
+  flex: 0 1 auto;
+  height: min(46vh, 26rem);
+  min-height: 9rem;
+}
+.st-forge-piece img {
+  display: block;
+  height: 100%;
+  max-width: min(72vw, 30rem);
+  object-fit: contain;
+}
+.st-forge-piece .ghost {
+  opacity: 0.22;
+  filter: grayscale(1) brightness(0.9);
+}
+.st-forge-piece .made,
+.st-forge-piece .net {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.st-forge-piece .made {
+  max-width: none;
+  clip-path: inset(calc((1 - var(--done)) * 100%) -10% -10% -10%);
+}
+.st-forge-piece.photo img {
+  border-radius: 16px;
+}
+/* Malha de triângulos recortada no contorno da peça. */
+.st-forge-piece .net {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='38' viewBox='0 0 22 38'%3E%3Cpath d='M0 0h22M0 19h22M0 0l22 38M22 0L0 38' fill='none' stroke='%23c9bcff' stroke-width='.7'/%3E%3C/svg%3E") center / 15px 26px;
+  mask: var(--piece) center / contain no-repeat;
+  -webkit-mask: var(--piece) center / contain no-repeat;
+  clip-path: inset(0 0 calc(var(--done) * 100%) 0);
+  opacity: 0.6;
+}
+/* A linha da camada em que o bico está. */
+.st-forge-piece .beam {
+  position: absolute;
+  left: -9%;
+  right: -9%;
+  top: calc((1 - var(--done)) * 100%);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(214, 201, 255, 0.85) 22%, rgba(214, 201, 255, 0.85) 78%, transparent);
+  transition: opacity 0.2s;
+}
+.st-forge-piece .beam b {
+  position: absolute;
+  inset: 0 14%;
+  animation: st-forge-nozzle 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+.st-forge-piece .beam b::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  bottom: 1px;
+  width: 18px;
+  height: 22px;
+  background: linear-gradient(90deg, #8f88a8, #ece8f8 45%, #9a93b3);
+  clip-path: polygon(12% 0, 88% 0, 88% 52%, 60% 92%, 60% 100%, 40% 100%, 40% 92%, 12% 52%);
+}
+.st-forge.ready .beam {
+  opacity: 0;
+}
+.st-forge-text {
+  width: min(27rem, 100%);
+}
+.st-forge-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.st-forge-head strong {
+  font-size: 1.3rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  animation: st-forge-line 0.4s ease-out;
+}
+.st-forge-head span {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+/* Uma barra por etapa: cada uma enche no trecho dela. */
+.st-forge-text ol {
+  display: flex;
+  gap: 5px;
+  margin: 0.85rem 0 0.8rem;
+  list-style: none;
+}
+.st-forge-text li {
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.13);
+}
+.st-forge-text li::before {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #b9a4ff;
+  transform-origin: left;
+  transform: scaleX(clamp(0, calc((var(--run) - var(--from)) / (var(--to) - var(--from))), 1));
+}
+.st-forge-note {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 2.8em;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: #c4c1d6;
+}
+.st-forge-note span + span {
+  flex: none;
+  min-width: 8.2rem;
+  text-align: right;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.st-forge-fact {
+  margin-top: 1.1rem;
+  padding-top: 1.1rem;
+  min-height: 4.2em;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  animation: st-forge-line 0.5s ease-out;
+}
+@keyframes st-forge-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes st-forge-line {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes st-forge-nozzle {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (max-width: 900px) {
+  .st-forge {
+    gap: 1rem;
+    padding: 3.4rem 1.25rem 1rem;
+  }
+  .st-forge-piece {
+    flex: 1 1 0;
+    height: auto;
+    max-height: 13rem;
+  }
+  .st-forge-head strong {
+    font-size: 1.05rem;
+  }
+  .st-forge-note {
+    font-size: 0.82rem;
+  }
+  .st-forge-fact {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-forge,
+  .st-forge-head strong,
+  .st-forge-fact,
+  .st-forge-piece .beam b {
+    animation: none;
+  }
+  .st-forge-piece .beam b {
+    display: none;
+  }
+}

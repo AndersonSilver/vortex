@@ -1,5 +1,6 @@
 import type { ConsignmentStockDTO, ConsignmentStoreDTO } from "@vortex/shared";
 import { brl } from "./format";
+import { SYMBOL_BOX, SYMBOL_MARKUP, WORD_BOX, WORD_MARKUP } from "./brand-mark";
 
 function escapeHtml(value: string): string {
   return value
@@ -45,7 +46,7 @@ export function consignmentStockSheetHtml(store: ConsignmentStoreDTO, stock: Con
   body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 11pt; }
   header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
     border-bottom: 2px solid #111; padding-bottom: 10px; margin-bottom: 14px; }
-  .brand { font-size: 16pt; font-weight: 700; letter-spacing: 2px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .doc-title { font-size: 12pt; margin-top: 2px; }
   .issued { text-align: right; font-size: 9.5pt; color: #444; }
   .store { margin-bottom: 14px; line-height: 1.5; }
@@ -68,7 +69,10 @@ export function consignmentStockSheetHtml(store: ConsignmentStoreDTO, stock: Con
 <body>
   <header>
     <div>
-      <div class="brand">VÓRTEX 3D</div>
+      <div class="brand" role="img" aria-label="Vórtex 3D">
+        <svg viewBox="${SYMBOL_BOX}" width="44" height="44">${SYMBOL_MARKUP.replace(/@/g, "s")}</svg>
+        <svg viewBox="${WORD_BOX}" width="197" height="32">${WORD_MARKUP.replace(/@/g, "w")}</svg>
+      </div>
       <div class="doc-title">Inventário de peças em consignação</div>
     </div>
     <div class="issued">Emitido em<br /><strong>${issuedAt}</strong></div>

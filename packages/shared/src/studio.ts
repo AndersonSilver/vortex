@@ -121,8 +121,8 @@ export interface SubscriptionDTO {
 const material = z.string().regex(/^[a-z0-9-]{1,20}$/, "Filamento inválido.");
 /** O pedido de um arquivo. O nome, o custo e o conteúdo saem da receita, no servidor; nada disso vem da tela. */
 export const studioDownloadSchema = z.object({
-  /** O começo do endereço diz a origem: kit, coleção ("pronto/") ou peça de teste. Sem ele, é um modelo. */
-  slug: z.string().regex(/^((kit|pronto|teste)\/)?[a-z0-9-]{1,100}$/, "Modelo inválido."),
+  /** O começo do endereço diz a origem: kit, coleção ("pronto/"), peça de teste ou ferramenta da Oficina. Sem ele, é um modelo. */
+  slug: z.string().regex(/^((kit|pronto|teste|ferramenta)\/)?[a-z0-9-]{1,100}$/, "Modelo inválido."),
   /** A receita, comprimida em base64url. */
   data: z.string().min(2).max(3_000_000, "O desenho é grande demais.").regex(/^[A-Za-z0-9_-]+$/, "Desenho inválido."),
   material,

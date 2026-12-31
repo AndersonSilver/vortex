@@ -136,6 +136,9 @@ export async function downloadAgain(id: string, material: MaterialKey): Promise<
   return info;
 }
 
+/** O que sai da Oficina é grátis e não vai para a estante. */
+const isWorkshop = (slug: string) => /^(teste|ferramenta)\//.test(slug);
+
 export interface Order {
   slug: string;
   template?: PreviewTemplate;
@@ -162,7 +165,7 @@ export function useDelivery() {
       navigate(loginPath(here.pathname));
       return false;
     };
-    const free = slug.startsWith("teste/") || (template && FREE_TEMPLATES.includes(template));
+    const free = isWorkshop(slug) || (template && FREE_TEMPLATES.includes(template));
     if (settings?.creditsEnabled && !user && !free) return askLogin();
     try {
       const input: StudioDownloadInput = { slug, data: await squeeze(canonical(recipe)), material, thumb: (user && thumb?.()) || null };

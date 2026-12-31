@@ -67,14 +67,32 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   ficar em pé: arraste na mesa ou use o ajuste em milímetros. A bancada avisa quando a letra
   grande encosta pouco na mesa ou tende a tombar.
 - `/colecoes` e `/colecoes/<slug>`: conjuntos prontos (`studio/ready.ts`), baixados de uma vez.
-- `/oficina`: ferramentas grátis, sem conta: imagem para SVG, QR code, folhas de caderno em PDF e
-  arquivos de teste da impressora.
+- `/oficina`: 14 ferramentas grátis, sem conta, em quatro grupos (a lista fica em
+  `studio/workshop/list.ts`): imagem para SVG, QR code, logo em peça 3D, foto que acende, folhas de
+  caderno em PDF, organizador de gaveta (Gridfinity), raio-x do arquivo (.3mf ou STL), cortar peça
+  grande com pinos, arquivos de teste da impressora, quanto cobrar, quanto resta no rolo e etiqueta
+  de rolo. Peso e tempo são estimativas (`studio/estimate.ts`); as taxas de venda são digitadas
+  pela pessoa. O raio-x lê do .3mf as cores pintadas, as placas e os ajustes (`mesh-3mf.ts` e
+  `recipe.ts`, em `studio/workshop`) e calcula peso, tempo, purga e torre de limpeza por filamento
+  (`mesh-print.ts`). Os coeficientes saíram da comparação com placas fatiadas no Bambu Studio: em
+  peças acima de 10 g, o peso fica em média a 5% do dele, e o tempo, a 12%.
+  Pintar peça dá cor a um STL ou a um .3mf (área até a quina, pincel e faixa de altura) e grava no
+  mesmo formato de pintura do Bambu Studio (`paint-tree.ts`). Separar por cor transforma a peça
+  pintada em partes de uma cor só, com folga e pino, uma cor por placa: `color-grid.ts` acha as
+  manchas, `color-plan.ts` descasca a peça em camadas (sai primeiro o que está por cima, cada parte
+  reta e de fundo plano), e `color-cut.ts` corta a malha com o
+  `manifold-3d` (Apache-2.0), que só é baixado nessa hora. Malha com furo não separa.
+  A divisão é automática ou à mão: em "Eu escolho", só sai a mancha em que a pessoa clicar. Cortar
+  peça grande leva a pintura para os pedaços (`cut-colors.ts`).
 - `/estante`: o que a conta já baixou. Guarda o desenho, não o arquivo, que é gerado de novo.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 207 tipos de peça, em cinco seções (`FAMILIES`, em `studio/catalog.ts`), cada uma com os seus
+São 250 tipos de peça, em sete seções (`FAMILIES`, em `studio/catalog.ts`), cada uma com os seus
 grupos. Apontar o mouse para um card troca a imagem pela peça em 3D (`studio/turntable.ts`). Em quase todos,
 "Vários nomes de uma vez" gera até 20 peças em cada arquivo. O código fica em `apps/web/src/studio`:
+
+`/volta-as-aulas` é o catálogo da época: os dois kits de escola, os modelos do grupo `escola` e as coleções do mesmo
+assunto. O kit da turma recebe uma lista de até 40 nomes e entrega um `.zip` com um arquivo por modelo.
 
 - `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
 - `design.ts`: o desenho que o editor produz. `trace.ts`: separa PNG/JPG em cores chapadas e
@@ -103,10 +121,22 @@ grupos. Apontar o mouse para um card troca a imagem pela peça em 3D (`studio/tu
   no corpo) ficam abertos. `print` num objeto leva ajustes só dele, como a camada de 0,28 mm do corpo da caixa.
 - `vases.ts`: os 27 vasos, cada um escrito como função de distância (`field.ts`). `sculpt.ts` tira a malha fina,
   com quina viva; `relief.ts` põe o nome por cima. A conta leva alguns segundos: `sculptor.ts` divide a peça em
-  andares e manda para os Web Workers (`vase-worker.ts`), com um esboço na tela até ficar pronta. A malha da tela
-  e a do arquivo são a mesma.
+  andares e manda para os Web Workers (`vase-worker.ts`), com um esboço na tela até ficar pronta. No computador, a
+  malha da tela e a do arquivo são a mesma; no celular, a da tela é mais leve e a do arquivo segue inteira.
+- O traço fino vem do `fine` de cada modelo (`meshOf`, em `models-garment.ts`): o `sculpt.ts` divide de novo só os
+  triângulos perto de costura, zíper e canelado, e alivia o resto. No fim ele solta paredes que dividem uma aresta
+  (`untie` e `pry`), para a malha sair fechada. Mais `fine` é mais bonito e mais lento.
+- `Sculpting.tsx`: a tela de espera da escultura. As cinco etapas, a porcentagem e os triângulos vêm do andamento
+  real (`sculptProgress`, no `sculptor.ts`).
 - `forms.ts`: as peças esculpidas que mudam com as medidas da bancada (cofrinho, comedouro, base do suporte de
   celular), no mesmo esquema dos vasos. `carved.ts` as transforma em fatias e cola nome e placa na superfície.
+- `forms-garment.ts` e `forms-barrel.ts`: as canecas de roupa e a de barril, com o pano do `cloth.ts` (dobra, prega, malha
+  canelada, manga). `fabrics.ts` traz os tecidos, no tamanho de um pano de verdade, e
+  `models-garment.ts`, as opções de cada uma. O desenho dá a volta na peça pelo `Bend`, no `relief.ts`.
+- `apart.ts`: a economia de filamento das canecas e do porta-lata, ligada de fábrica. O corpo só troca de cor por
+  altura, em camadas inteiras; nome, escudo, botões, gravata e placa saem deitados numa etiqueta de 1,2 mm, que se cola num
+  encaixe da parede; manga de outra cor sai à parte. `print.core` escolhe o miolo (`light` ou `firm`) e `print.bare` dispensa
+  a torre de limpeza; os dois são gravados pelo `maker/write-3mf.ts`. "Tudo numa impressão" volta ao jeito sem cola.
 - `models-litho.ts`, `litho.ts` e `photo.ts`: a litofania. A foto vira relevo no navegador; ao baixar, o
   relevo vai para o servidor gerar o arquivo, e só fica guardado para quem tem conta.
 - `models-teams.ts`: porta-copo e abridor de time. `samples.ts`: os modelos prontos do editor para nome em faixa.
@@ -148,7 +178,7 @@ arquivo fica fora de `src`, para não ir junto com o site.
 
 - `pnpm --filter @vortex/web build:maker` gera `apps/web/maker/dist/maker.mjs`. O `dev`, o `build` e o `test` da API já
   fazem isso, e o `dev` do site refaz a cada mudança nos modelos.
-- As malhas dos vasos e das outras peças esculpidas levam até um minuto na primeira vez. Ficam guardadas em
+- As malhas dos vasos e das outras peças esculpidas levam até um minuto na primeira vez (moletom com 2 processadores: 32 s). Ficam guardadas em
   `apps/web/maker/dist/shells` (até 1 GB; em produção, no volume `maker_shells`) e valem para todo mundo.
 
 ## Deploy

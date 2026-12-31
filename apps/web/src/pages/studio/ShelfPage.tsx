@@ -49,8 +49,8 @@ async function factsOf(item: StudioDownloadDTO): Promise<Fact[]> {
   const recipe = await recipeOf(item.id);
   if (item.slug.startsWith("pronto/")) return [];
   if (item.slug.startsWith("kit/")) {
-    const { name, theme } = recipe as { name?: string; theme?: string };
-    return [...(name ? [{ label: "Nome", value: name }] : []), ...(theme ? [{ label: "Tema", value: theme }] : [])];
+    const { name, names, theme } = recipe as { name?: string; names?: string; theme?: string };
+    return [...(name ? [{ label: "Nome", value: name }] : []), ...(names ? [{ label: "Lista de nomes", value: names.replace(/\s*\n\s*/g, ", ") }] : []), ...(theme ? [{ label: "Tema", value: theme }] : [])];
   }
   const { model, project } = await savedProject(item.slug, recipe);
   const texts = project.design.objects.flatMap((object) => (object.kind === "text" && object.text ? [{ label: "Texto", value: `${object.text} (${object.fontName})` }] : []));

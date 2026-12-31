@@ -40,6 +40,9 @@ function makerBundle(): Plugin {
 
 export default defineConfig({
   plugins: [pictureLists(), makerBundle(), react()],
+  // O worker da Oficina baixa o cortador de sólidos só quando precisa.
+  worker: { format: "es" },
+  optimizeDeps: { exclude: ["manifold-3d"] },
   server: {
     port: 5173,
     host: true,

@@ -7,11 +7,13 @@
 import { purge, type MaterialKey, type Packing } from "../lib/bambu-project";
 import type { MfObject, MfPart } from "../lib/three-mf";
 
-const DENSITY: Record<MaterialKey, number> = { petg: 1.25, pla: 1.26, "pla-matte": 1.31 };
+export const DENSITY: Record<MaterialKey, number> = { petg: 1.25, pla: 1.26, "pla-matte": 1.31 };
 const LAYER = 0.2;
 /** Paredes, topo e fundo cheios do perfil "0.20mm Standard", em mm. */
-const SHELL = { side: 0.87, up: 1, down: 0.6 };
+export const SHELL = { side: 0.87, up: 1, down: 0.6 };
 const INFILL = 0.15;
+/** Quanto do miolo cada recheio enche, tirado do Bambu Studio com a mesma caneca. */
+const CORES = { light: 0.015, firm: 0.072 };
 /** Gramas por grama calculada, e segundos por mm³, camada, visita, troca, mm² e placa. */
 const FIT = {
   grams: { shell: 0.98, infill: 1.11, purged: 0.95, support: 1.17, plate: 0.7 },
@@ -33,6 +35,8 @@ export interface PlateEstimate {
   /** Ilhas de deslocamento: quantas partes diferentes a placa tem em cada camada, somadas. */
   visits: number;
   support: number;
+  /** Tempo a mais da peça maciça em camada fina, em mm³: a mesma linha leva o mesmo tempo com menos plástico. */
+  slow: number;
 }
 
 export interface Estimate {
@@ -89,9 +93,25 @@ function measure({ vertices, triangles }: MfPart, layer: number) {
   return { volume: Math.abs(volume) / 6, shell, steep, down, ups, downs, present };
 }
 
-export function platesWork(objects: MfObject[], packing: Packing): PlateEstimate[] {
+export interface Skin {
+  volume: number;
+  shell: number;
+  /** Área que fica no ar, a mais de 45 graus. */
+  overhang: number;
+}
+/** Mede a peça olhando por dentro dela. Só as ferramentas da Oficina usam: `FIT` foi tirado da conta face por face. */
+export type SkinOf = (vertices: ArrayLike<number>, triangles: ArrayLike<number>, shell: typeof SHELL) => Skin;
+
+export function platesWork(objects: MfObject[], packing: Packing, infill = INFILL, look?: SkinOf): PlateEstimate[] {
+  // Peças iguais usam a mesma malha: mede uma vez só.
+  const seen = new Map<MfPart["vertices"], Skin>();
+  const lookAt = ({ vertices, triangles }: MfPart) => {
+    if (!look) return null;
+    if (!seen.has(vertices)) seen.set(vertices, look(vertices, triangles, SHELL));
+    return seen.get(vertices)!;
+  };
   return packing.plates.map((plate) => {
-    const work: PlateEstimate = { shell: 0, infill: 0, steep: 0, layers: 0, changes: 0, purged: 0, visits: 0, support: 0 };
+    const work: PlateEstimate = { shell: 0, infill: 0, steep: 0, layers: 0, changes: 0, purged: 0, visits: 0, support: 0, slow: 0 };
     const colorsAt: Set<string>[] = [];
     for (const { item } of plate.placements) {
       const object = objects[item];
@@ -99,15 +119,18 @@ export function platesWork(objects: MfObject[], packing: Packing): PlateEstimate
       const measured = object.parts.map((part) => measure(part, layer));
       const total = (key: "ups" | "downs", level: number) => measured.reduce((sum, one, index) => sum + (object.parts[index].hole ? 0 : (one[key].get(level) ?? 0)), 0);
       for (const [index, part] of object.parts.entries()) {
-        const { volume, steep, down, ups, downs, present } = measured[index];
-        let skin = measured[index].shell;
+        const { down, ups, downs, present } = measured[index];
+        let { volume, shell: skin, steep } = measured[index];
         for (const [level, area] of ups) skin += SHELL.up * area * Math.max(0, 1 - total("downs", level) / total("ups", level));
         for (const [level, area] of downs) skin += SHELL.down * area * Math.max(0, 1 - total("ups", level) / total("downs", level));
+        const looked = lookAt(part);
+        if (looked) [volume, skin, steep] = [looked.volume, looked.shell, looked.overhang];
         const sign = part.hole ? -1 : 1;
         const shell = object.print?.solid ? volume : Math.min(volume, skin);
         work.shell += sign * (part.hole ? volume : shell);
+        if (object.print?.solid && layer < LAYER) work.slow += sign * volume * (LAYER / layer - 1);
         if (part.hole) continue;
-        work.infill += (volume - shell) * INFILL;
+        work.infill += (volume - shell) * (object.print?.core ? CORES[object.print.core] : infill);
         work.steep += steep;
         if (object.support) work.support += down;
         present.forEach((there, step) => {
@@ -136,14 +159,14 @@ export function platesWork(objects: MfObject[], packing: Packing): PlateEstimate
 }
 
 /** Na conferência com o fatiador, o peso erra uns 5% e o tempo uns 10%; em peça cheia de detalhe, até 30%. */
-export function estimate(objects: MfObject[], packing: Packing, material: MaterialKey): Estimate {
+export function estimate(objects: MfObject[], packing: Packing, material: MaterialKey, infill = INFILL, look?: SkinOf): Estimate {
   const density = DENSITY[material] / 1000;
   const { grams: g, seconds: s } = FIT;
   const total: Estimate = { grams: 0, wasted: 0, hours: 0, changing: 0, changes: 0, plates: packing.plates.length };
-  for (const work of platesWork(objects, packing)) {
+  for (const work of platesWork(objects, packing, infill, look)) {
     const wasted = work.purged * density * g.purged;
     const changing = (work.changes * s.change * PACE[material]) / 3600;
-    const printing = work.shell * s.shell + work.infill * s.infill + work.layers * s.layer + work.visits * s.visit + work.support * s.support + work.steep * s.steep + s.plate;
+    const printing = (work.shell + work.slow) * s.shell + work.infill * s.infill + work.layers * s.layer + work.visits * s.visit + work.support * s.support + work.steep * s.steep + s.plate;
     total.grams += (work.shell * g.shell + work.infill * g.infill + work.support * g.support) * density + g.plate + wasted;
     total.wasted += wasted;
     total.hours += (printing * PACE[material]) / 3600 + changing;

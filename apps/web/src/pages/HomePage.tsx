@@ -6,21 +6,16 @@ import { ProductCard } from "../components/ProductCard";
 import { usePersonalizedProducts } from "../hooks/usePersonalization";
 import { useProductCategories } from "../hooks/useProductCategories";
 import { useProducts } from "../hooks/useProducts";
+import deskPicture from "../assets/escola.webp";
 import { coverOf, cutoutOf } from "../studio/catalog";
 import { calm, useSeen } from "../studio/motion";
+import { TOOL_GROUPS, TOOLS } from "../studio/workshop/list";
 import { KINDS } from "./home/kinds";
 import "./home/home.css";
 
 // O 3D pesa: o texto da abertura aparece antes dele.
 const NameStage = lazy(() => import("./home/NameStage"));
 const Packs = lazy(() => import("./home/Packs"));
-
-const TOOLS = [
-  { to: "/oficina/svg", name: "Imagem vira vetor", about: "PNG ou foto entra, SVG limpo sai." },
-  { to: "/oficina/qr-code", name: "QR code na hora", about: "Link, Pix ou Wi-Fi, em PNG, SVG ou peça 3D." },
-  { to: "/oficina/caderno", name: "Folhas de caderno", about: "Miolo em PDF, no tamanho certo da capa." },
-  { to: "/oficina/testes", name: "Peças de teste", about: "Para acertar a impressora antes da peça boa." },
-];
 
 const STEPS = [
   { name: "Escolha", about: "Um modelo do estúdio ou uma coleção já pronta." },
@@ -157,6 +152,20 @@ function Models() {
   );
 }
 
+/** A chamada da época. */
+function Season() {
+  return (
+    <Link to="/volta-as-aulas" className="hm-season">
+      <img src={deskPicture} alt="" loading="lazy" decoding="async" />
+      <div>
+        <h2>Volta às aulas</h2>
+        <p>O material de um aluno, ou da turma inteira, com o nome de cada um.</p>
+        <span className="key">Abrir o catálogo</span>
+      </div>
+    </Link>
+  );
+}
+
 /** Os três passos. A peça se imprime conforme a página rola. */
 function How() {
   const ref = useRef<HTMLElement>(null);
@@ -199,17 +208,41 @@ function How() {
   );
 }
 
+/** Uma ferramenta por card: o ícone, o que ela entrega e a peça dela. `pathLength` deixa o traço se desenhar. */
 function Tools() {
   const ref = useSeen<HTMLUListElement>();
+  const [open, setOpen] = useState<number | null>(null);
+  const group = TOOL_GROUPS[open ?? 0];
   return (
     <section className="hm-tools">
       <header className="hm-head">
         <h2>Oficina, grátis e sem conta</h2>
+        <Link to="/oficina" className="key-line">
+          Ver as {TOOLS.length} ferramentas
+        </Link>
       </header>
-      <ul ref={ref}>
-        {TOOLS.map(({ to, name, about }, index) => (
-          <li key={to} style={{ "--i": index } as CSSProperties}>
-            <Link to={to}>
+      <div className="hm-tabs">
+        <div className="field-groups" role="group" aria-label="Tipo de ferramenta">
+          {TOOL_GROUPS.map(({ name }, index) => (
+            <button key={name} type="button" aria-pressed={group.name === name} onClick={() => setOpen(index)}>
+              {name}
+              {group.name === name && <i />}
+            </button>
+          ))}
+        </div>
+        <p>{group.lead}</p>
+      </div>
+      <ul ref={ref} data-swap={open === null ? undefined : ""}>
+        {group.tools.map(({ path, name, about, gives, art, icon }, index) => (
+          <li key={path} style={{ "--i": index } as CSSProperties}>
+            <Link to={`/oficina/${path}`}>
+              <svg viewBox="0 0 32 32" aria-hidden="true">
+                {icon.map((d) => (
+                  <path key={d} d={d} pathLength={1} />
+                ))}
+              </svg>
+              <em aria-label={`Sai em ${gives}`}>{gives}</em>
+              <img src={cutoutOf(art)} alt="" loading="lazy" decoding="async" draggable={false} />
               <strong>{name}</strong>
               <span>{about}</span>
             </Link>
@@ -283,6 +316,7 @@ export default function HomePage() {
     <>
       <Opening />
       <Models />
+      <Season />
       <How />
       <section className="hm-packs">
         <header className="hm-head">

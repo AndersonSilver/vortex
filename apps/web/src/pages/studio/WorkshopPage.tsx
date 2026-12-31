@@ -9,6 +9,7 @@ import { qrImage } from "../../studio/qr-image";
 import { QR_KINDS } from "../../studio/QrDialog";
 import { TESTS } from "../../studio/tests";
 import type { Turntable } from "../../studio/turntable";
+import { TOOL_GROUPS } from "../../studio/workshop/list";
 import { ToolFrame } from "./ToolFrame";
 import { isPicture } from "./ToolSvgPage";
 
@@ -144,20 +145,31 @@ const SHEET_ABOUT: Record<Ruling, string> = {
   blank: "Só a margem e o furo no lugar",
 };
 
-/** Oficina: as ferramentas já funcionando no alto e, embaixo, tudo o que cada uma faz. */
+/** Oficina: duas ferramentas já funcionando no alto, todas elas por assunto e, embaixo, o que as mais completas fazem. */
 export default function WorkshopPage() {
   return (
     <ToolFrame title="Oficina" lead="Ferramentas grátis para quem imprime. Use aqui mesmo, sem conta e sem gastar crédito.">
       <section className="ct-news" aria-label="Ferramentas">
         <VectorTile />
         <QrTile />
-        <Tile to="/oficina/caderno" title="Folhas de caderno" sub="PDF em escala exata, para miolo e planner" index={2}>
-          <Picture src={cutoutOf("caderno")} />
+        <Tile to="/oficina/gaveta" title="Organizador de gaveta" sub="Desenhe as caixinhas na planta e baixe o .3mf" index={2}>
+          <Picture src={cutoutOf("gaveta")} />
         </Tile>
-        <Tile to="/oficina/testes" title="Peças de teste" sub="Folga, medida e cor antes da peça de verdade" index={3}>
-          <Picture src={cutoutOf("testes")} />
+        <Tile to="/oficina/quanto-cobrar" title="Quanto cobrar" sub="O preço que paga filamento, luz, trabalho e taxa" index={3}>
+          <Picture src={cutoutOf("quanto-cobrar")} />
         </Tile>
       </section>
+      {TOOL_GROUPS.map(({ name, lead, tools }) => (
+        <Section key={name} title={name} lead={lead}>
+          <Grid className="mosaic">
+            {tools.map((tool, index) => (
+              <Tile key={tool.path} to={`/oficina/${tool.path}`} title={tool.name} sub={tool.about} index={index} className={spanOf(index, tools.length)}>
+                <Picture src={cutoutOf(tool.art)} />
+              </Tile>
+            ))}
+          </Grid>
+        </Section>
+      ))}
       <Section title="QR code" lead="Aponta direto para o seu conteúdo: não expira e não passa por encurtador." action={{ to: "/oficina/qr-code", label: "Abrir o gerador" }}>
         <Grid className="mosaic">
           {QR_KINDS.map(({ key, label }, index) => (

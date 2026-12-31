@@ -75,7 +75,7 @@ export function PhotoField({ field, params, onChange }: { field: Extract<Field, 
       {field.hint && <p>{field.hint}</p>}
       <canvas
         ref={canvasRef}
-        className="st-photo"
+        className="st-photo-crop"
         width={width}
         height={height}
         aria-label="Enquadramento da foto. Arraste para mudar de lugar."

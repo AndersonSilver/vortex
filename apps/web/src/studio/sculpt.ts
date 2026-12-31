@@ -42,9 +42,9 @@ class Growing {
 /**
  * O andar `index` de `count` da superfície, com `cell` mm de grade. A função não pode crescer mais que
  * 1 mm por mm: é o que deixa pular o que está longe da superfície. `careful` não pula nada dentro dos
- * blocos: mais lento, para função que salta.
+ * blocos: mais lento, para função que salta. `tick` avisa o andamento: a grade pronta e, depois, o traço.
  */
-export function storey(field: Field, box: Box, cell: number, index = 0, count = 1, careful = false): Storey {
+export function storey(field: Field, box: Box, cell: number, index = 0, count = 1, careful = false, fine = 0, tick?: (faces: number) => void): Storey {
   // A grade fica deslocada um quarto de casa: a mesa nunca cai em cima de um ponto dela.
   const from = [box.x[0] - cell * 1.5, box.y[0] - cell * 1.5, box.z[0] - cell * 1.25];
   const size = [box.x, box.y, box.z].map(([low, high]) => Math.ceil((high - low) / cell / BLOCK + 0.8) * BLOCK + 2);
@@ -157,6 +157,8 @@ export function storey(field: Field, box: Box, cell: number, index = 0, count = 
     const id = queue.pop()!;
     const [ci, cj, ck] = [id % bx, Math.floor(id / bx) % by, Math.floor(id / bx / by) + low];
     emit = ck >= own0 - 1 && ck <= own1;
+    // O que o vizinho chama só interessa onde a função salta.
+    if (!emit && !careful) continue;
     faces = ck >= own0 && ck < own1 ? own : ghosts;
     const [bi, bj, bk] = [1 + ci * BLOCK, 1 + cj * BLOCK, 1 + ck * BLOCK];
     const [li, lj, lk] = [bi, bj, bk].map((first, axis) => Math.min(first + BLOCK, size[axis] - 1) - 1);
@@ -210,6 +212,7 @@ export function storey(field: Field, box: Box, cell: number, index = 0, count = 
     }
   }
 
+  tick?.(own.size / 3);
   const at = points.data.slice(0, points.size) as Float32Array;
   const made = own.data.slice(0, own.size) as Uint32Array;
   const normals = settle(field, at, cell, box.z[0]);
@@ -217,7 +220,157 @@ export function storey(field: Field, box: Box, cell: number, index = 0, count = 
   around.set(made);
   around.set(ghosts.data.subarray(0, ghosts.size), own.size);
   sharpen(at, normals, around, box.z[0], cell);
-  return pack({ points: at, normals, faces: made, seam: { index: Uint32Array.from(seam, ([i]) => i), key: Float64Array.from(seam, ([, key]) => key) } });
+  let whole = pack({ points: at, normals, faces: made, seam: { index: Uint32Array.from(seam, ([i]) => i), key: Float64Array.from(seam, ([, key]) => key) } });
+  for (let level = 0; level < fine; level++) whole = refine(field, whole, cell / 2 ** level, box.z[0], level === 0 ? [0.006, 0.999] : [0.03, 0.9]);
+  tick?.(whole.faces.length / 3);
+  return whole;
+}
+
+/** O nome de um ponto novo da divisa, o mesmo nos dois andares: sai do nome das duas pontas da aresta. */
+function between(a: number, b: number): number {
+  const [low, high] = a < b ? [a, b] : [b, a];
+  const blend = (salt: number) => {
+    let h = salt;
+    for (const part of [low % 2 ** 32, low / 2 ** 32, high % 2 ** 32, high / 2 ** 32]) {
+      h = Math.imul(h ^ Math.floor(part), 0x9e3779b1);
+      h ^= h >>> 15;
+    }
+    return h >>> 0;
+  };
+  // Negativo: nunca se confunde com os da grade.
+  return -(blend(17) * 2 ** 20 + (blend(9973) >>> 12) + 1);
+}
+
+/**
+ * Traço fino: parte cada aresta ao meio e leva o ponto novo até a superfície de verdade. A costura e o
+ * canelado são mais estreitos que a grade, e uma grade fina na peça toda levaria minutos. Só parte onde o meio
+ * da aresta está fora da superfície (`off`, em mm) ou as pontas olham para lados diferentes (`alike`, 1 = iguais).
+ */
+function refine(field: Field, part: Storey, cell: number, table: number, [off, alike]: [number, number]): Storey {
+  const { faces } = part;
+  const count = part.points.length / 3;
+  // Cada aresta uma vez: o número dela e quantas faces a usam.
+  const ends = new Growing(new Uint32Array(3 << 16));
+  const names = new Uint32Array(faces.length);
+  // As arestas de cada ponto em fila: a primeira dele e, de cada uma, a seguinte.
+  const first = new Int32Array(count).fill(-1);
+  const next = new Int32Array(faces.length);
+  for (let i = 0; i < faces.length; i++) {
+    const [a, b] = [faces[i], faces[i % 3 === 2 ? i - 2 : i + 1]];
+    const [low, high] = a < b ? [a, b] : [b, a];
+    let at = first[low];
+    while (at >= 0 && ends.data[at * 3 + 1] !== high) at = next[at];
+    if (at < 0) {
+      at = ends.size / 3;
+      next[at] = first[low];
+      first[low] = at;
+      ends.push3(low, high, 1);
+    } else ends.data[at * 3 + 2]++;
+    names[i] = at;
+  }
+  const keys = new Map<number, number>();
+  part.seam.index.forEach((i, k) => keys.set(i, part.seam.key[k]));
+  const [index, key] = [[...part.seam.index], [...part.seam.key]];
+  const total = ends.size / 3;
+  const middle = new Int32Array(total).fill(-1);
+  const [points, normals] = [new Growing(new Float32Array((count + total) * 3)), new Growing(new Float32Array((count + total) * 3))];
+  points.data.set(part.points);
+  normals.data.set(part.normals);
+  points.size = normals.size = count * 3;
+  const step = cell * 0.05;
+  const reach = cell * 0.3;
+  const [at0, up0] = [part.points, part.normals];
+  for (let e = 0; e < total; e++) {
+    const [a, b] = [ends.data[e * 3], ends.data[e * 3 + 1]];
+    const [p, q] = [a * 3, b * 3];
+    // Milhões de voltas: aqui não se cria lista nenhuma.
+    let x = (at0[p] + at0[q]) / 2;
+    let y = (at0[p + 1] + at0[q + 1]) / 2;
+    let z = (at0[p + 2] + at0[q + 2]) / 2;
+    const border = ends.data[e * 3 + 2] === 1;
+    const flat = part.points[p + 2] - table < 1e-3 && part.points[q + 2] - table < 1e-3;
+    let d = flat ? 0 : field(x, y, z);
+    // Na divisa os dois andares têm de decidir igual: ali parte sempre.
+    if (!border) {
+      const same = up0[p] * up0[q] + up0[p + 1] * up0[q + 1] + up0[p + 2] * up0[q + 2];
+      if (Math.abs(d) < off && same > alike) continue;
+    }
+    if (border && !(keys.has(a) && keys.has(b))) continue;
+    let ux = 0;
+    let uy = 0;
+    let uz = flat ? -1 : 1;
+    if (!flat) {
+      // Primeiro na direção média das pontas, que já se conhece; depois medida ali mesmo.
+      const lx = up0[p] + up0[q];
+      const ly = up0[p + 1] + up0[q + 1];
+      const lz = up0[p + 2] + up0[q + 2];
+      const size = Math.sqrt(lx * lx + ly * ly + lz * lz);
+      if (size > 0.8) {
+        const move = clamp(d, -reach, reach) / size;
+        x -= lx * move;
+        y -= ly * move;
+        z = Math.max(table, z - lz * move);
+        d = field(x, y, z);
+      }
+      const [gx, gy, gz] = [(field(x + step, y, z) - d) / step, (field(x, y + step, z) - d) / step, (field(x, y, z + step) - d) / step];
+      const steep = Math.sqrt(gx * gx + gy * gy + gz * gz);
+      if (steep > 1e-6) {
+        [ux, uy, uz] = [gx / steep, gy / steep, gz / steep];
+        const move = clamp(d / Math.max(steep, 0.4), -reach, reach);
+        x -= ux * move;
+        y -= uy * move;
+        z = Math.max(table, z - uz * move);
+      }
+    }
+    const at = points.size / 3;
+    middle[e] = at;
+    points.push3(x, y, z);
+    normals.push3(ux, uy, uz);
+    if (border) {
+      index.push(at);
+      key.push(between(keys.get(a)!, keys.get(b)!));
+    }
+  }
+  const out = new Growing(new Uint32Array(faces.length * 4 + 3));
+  for (let i = 0; i < faces.length; i += 3) {
+    const split = Number(middle[names[i]] >= 0) + Number(middle[names[i + 1]] >= 0) + Number(middle[names[i + 2]] >= 0);
+    if (split === 0) {
+      out.push3(faces[i], faces[i + 1], faces[i + 2]);
+      continue;
+    }
+    const corner = [faces[i], faces[i + 1], faces[i + 2]];
+    const half = [middle[names[i]], middle[names[i + 1]], middle[names[i + 2]]];
+    if (split === 3) {
+      out.push3(corner[0], half[0], half[2]);
+      out.push3(half[0], corner[1], half[1]);
+      out.push3(half[2], half[1], corner[2]);
+      out.push3(half[0], half[1], half[2]);
+    } else {
+      // Gira até a aresta partida (ou a inteira, quando só ela sobrou) ficar em primeiro.
+      const turn = half.findIndex((m) => m >= 0 === (split === 1));
+      const [a, b, c] = [0, 1, 2].map((k) => corner[(turn + k) % 3]);
+      const [ab, bc, ca] = [0, 1, 2].map((k) => half[(turn + k) % 3]);
+      if (split === 1) {
+        out.push3(a, ab, c);
+        out.push3(ab, b, c);
+      } else {
+        out.push3(a, b, bc);
+        out.push3(a, bc, ca);
+        out.push3(ca, bc, c);
+      }
+    }
+  }
+  const at = points.data.slice(0, points.size) as Float32Array;
+  const up = normals.data.slice(0, normals.size) as Float32Array;
+  const made = out.data.slice(0, out.size) as Uint32Array;
+  // Na divisa cada andar só vê metade dos vizinhos: ali o ponto fica onde está.
+  sharpen(at, up, made, table, cell / 2, 0, 0.8, new Set(index));
+  return {
+    points: at,
+    normals: up,
+    faces: made,
+    seam: { index: Uint32Array.from(index), key: Float64Array.from(key) },
+  };
 }
 
 /** A interpolação na grade erra um pouco nas curvas: cada ponto anda até a superfície de verdade. Devolve para onde ela olha ali. */
@@ -251,9 +404,9 @@ function settle(field: Field, points: Float32Array, cell: number, table: number)
 /**
  * A grade não sabe onde está a quina e a deixa em degraus. Cada ponto conhece o plano dos vizinhos:
  * onde eles discordam há uma dobra, e o ponto vai para o encontro dos planos. No resto, um leve
- * puxão para a média dos vizinhos espalha os pontos por igual.
+ * puxão (`pull`) para a média dos vizinhos espalha os pontos por igual. `held` são os pontos que não andam.
  */
-function sharpen(points: Float32Array, normals: Float32Array, faces: Uint32Array, table: number, cell: number) {
+function sharpen(points: Float32Array, normals: Float32Array, faces: Uint32Array, table: number, cell: number, pull = 0.35, crisp = 0.96, held?: Set<number>) {
   const count = points.length / 3;
   // Por ponto: média dos vizinhos (3), soma das direções (3), quádrica dos planos (6 + 3).
   const W = 15;
@@ -286,10 +439,10 @@ function sharpen(points: Float32Array, normals: Float32Array, faces: Uint32Array
   const limit = cell * 0.45;
   for (let v = 0; v < count; v++) {
     // O pé da peça fica plano na mesa.
-    if (!uses[v] || points[v * 3 + 2] - table < 1e-3) continue;
+    if (!uses[v] || points[v * 3 + 2] - table < 1e-3 || held?.has(v)) continue;
     const s = sum.subarray(v * W, v * W + W);
     const n = uses[v];
-    let [x, y, z] = [(s[0] / n) * 0.35, (s[1] / n) * 0.35, (s[2] / n) * 0.35];
+    let [x, y, z] = [(s[0] / n) * pull, (s[1] / n) * pull, (s[2] / n) * pull];
     const size = Math.hypot(s[3], s[4], s[5]);
     if (size / n < 0.985 && size > 0) {
       // Mínimo da quádrica, preso de leve perto da média para não disparar ao longo da dobra.
@@ -304,7 +457,7 @@ function sharpen(points: Float32Array, normals: Float32Array, faces: Uint32Array
         z = (k * p + (b * c - a * e) * q + (a * d - b * b) * r) / whole;
       }
       // Em cima da dobra não há uma direção só: fica zero, e o `lit` separa os lados.
-      if (size / n < 0.96) normals.fill(0, v * 3, v * 3 + 3);
+      if (size / n < crisp) normals.fill(0, v * 3, v * 3 + 3);
     }
     const far = Math.hypot(x, y, z);
     const keep = far > limit ? limit / far : 1;
@@ -314,37 +467,234 @@ function sharpen(points: Float32Array, normals: Float32Array, faces: Uint32Array
   }
 }
 
-/** Troca muitos triângulos por poucos onde a superfície é lisa, errando no máximo `error` mm. Não mexe na divisa. */
-export async function lighten(part: Storey, error: number): Promise<Storey> {
+/** Quantos índices um andar pode ter depois de aliviado: 80 mil triângulos. */
+const MOST = 240_000;
+
+/** Troca muitos triângulos por poucos onde a superfície é lisa, errando no máximo `error` mm. `shade` é o peso da luz: quanto maior, mais triângulos nas curvas. Não mexe na divisa. */
+export async function lighten(part: Storey, error: number, shade = 0.06): Promise<Storey> {
   await MeshoptSimplifier.ready;
   const lock = new Uint8Array(part.points.length / 3);
   for (const i of part.seam.index) lock[i] = 1;
   // Dois pontos no mesmo lugar exato o simplificador toma por um só. Ele enxerga cada um a milésimos do outro.
   const apart = part.points.map((value, i) => value + ((Math.imul(i + 1, 0x9e3779b1) >>> 0) / 2 ** 32 - 0.5) * 2e-3);
-  // Em dobra apertada o simplificador às vezes encosta duas paredes na mesma aresta; o trecho fica travado e ele tenta de novo.
-  for (let round = 0; round < 5; round++) {
-    const [faces] = MeshoptSimplifier.simplifyWithAttributes(part.faces, apart, 3, part.normals, 3, [0.06, 0.06, 0.06], lock, 0, error, ["ErrorAbsolute", "LockBorder"]);
-    const knots = crowded(faces, lock.length);
-    if (!knots.size) return pack({ ...part, faces });
-    for (let ring = 0; ring < 2; ring++) {
+  const cutDown = (from: Uint32Array, target: number, most: number) => MeshoptSimplifier.simplifyWithAttributes(from, apart, 3, part.normals, 3, [shade, shade, shade], lock, target, most, ["ErrorAbsolute", "LockBorder"])[0];
+  // Em dobra apertada o simplificador às vezes encosta duas paredes na mesma aresta: elas são soltas de novo.
+  // Onde não dá para soltar, o trecho fica travado e ele tenta outra vez.
+  for (let round = 0; round < 9; round++) {
+    let faces = cutDown(part.faces, 0, error);
+    // Tecido lavrado no pano todo: o arquivo precisa caber no navegador e no fatiador.
+    if (faces.length > MOST) faces = cutDown(faces, MOST, error * 2);
+    const { free, knots } = untie({ ...part, faces });
+    if (!knots.size) return pack(free);
+    for (let ring = 0; ring < 3; ring++) {
       const wider = new Set(knots);
-      for (let i = 0; i < part.faces.length; i += 3) if ([0, 1, 2].some((k) => knots.has(part.faces[i + k]))) for (let k = 0; k < 3; k++) wider.add(part.faces[i + k]);
+      for (let i = 0; i < part.faces.length; i += 3) {
+        const [a, b, c] = [part.faces[i], part.faces[i + 1], part.faces[i + 2]];
+        if (knots.has(a) || knots.has(b) || knots.has(c)) wider.add(a).add(b).add(c);
+      }
       for (const v of wider) knots.add(v);
     }
     for (const v of knots) lock[v] = 1;
   }
-  return part;
+  return pack(part);
+}
+
+/**
+ * Solta as paredes que dividem uma aresta: em volta dela cada pedaço de matéria fica com as próprias duas
+ * faces e, em cada ponta, com o próprio ponto. `knots` são os pontos em que isso não bastou.
+ */
+function untie(whole: Storey): { free: Storey; knots: Set<number> } {
+  const { points, normals } = whole;
+  const count = points.length / 3;
+  const tied = crowded(whole.faces, count);
+  if (!tied.size) return { free: whole, knots: tied };
+  const part = { ...whole, faces: unfold(whole.faces, tied) };
+  const faces = part.faces.slice();
+  const fixed = new Set(part.seam.index);
+  const corner = (i: number) => faces[i];
+  const after = (i: number) => (i % 3 === 2 ? i - 2 : i + 1);
+  const before = (i: number) => (i % 3 === 0 ? i + 2 : i - 1);
+  // As faces em volta de cada ponto preso, pela posição do ponto nelas.
+  const fans = new Map<number, number[]>();
+  for (let i = 0; i < faces.length; i++) {
+    if (!tied.has(faces[i])) continue;
+    const list = fans.get(faces[i]);
+    if (list) list.push(i);
+    else fans.set(faces[i], [i]);
+  }
+  /** Ângulo da ponta solta da face em volta da aresta `a`–`b`. */
+  const turn = (a: number, b: number, tip: number) => {
+    const at = (v: number) => [points[v * 3], points[v * 3 + 1], points[v * 3 + 2]];
+    const [o, p, q] = [at(a), at(b), at(tip)];
+    const axis = [0, 1, 2].map((k) => p[k] - o[k]);
+    const size = Math.hypot(axis[0], axis[1], axis[2]) || 1;
+    const [x, y, z] = axis.map((value) => value / size);
+    // Duas direções retas com a aresta, sempre as mesmas para a mesma aresta.
+    const u = Math.abs(x) < 0.7 ? [0, z, -y] : [-z, 0, x];
+    const v = [y * u[2] - z * u[1], z * u[0] - x * u[2], x * u[1] - y * u[0]];
+    const d = [0, 1, 2].map((k) => q[k] - o[k]);
+    return Math.atan2(d[0] * v[0] + d[1] * v[1] + d[2] * v[2], d[0] * u[0] + d[1] * u[1] + d[2] * u[2]);
+  };
+  // A vizinha de cada face pela aresta que sai da posição `i`: a posição em que a vizinha começa a mesma aresta.
+  const pairs = new Map<number, number>();
+  const done = new Set<number>();
+  for (const [a, list] of fans) {
+    const spokes = new Map<number, [out: number[], into: number[]]>();
+    const spoke = (b: number) => spokes.get(b) ?? spokes.set(b, [[], []]).get(b)!;
+    for (const i of list) {
+      spoke(corner(after(i)))[0].push(i);
+      spoke(corner(before(i)))[1].push(before(i));
+    }
+    for (const [b, [out, into]] of spokes) {
+      if (out.length !== into.length) continue;
+      const key = Math.min(a, b) * count + Math.max(a, b);
+      if (done.has(key)) continue;
+      done.add(key);
+      if (out.length === 1) {
+        pairs.set(out[0], into[0]).set(into[0], out[0]);
+        continue;
+      }
+      // Em volta da aresta, a matéria de uma face `a`→`b` fica do lado de onde o ângulo diminui.
+      const angles = into.map((i) => turn(a, b, corner(before(i))));
+      const free = new Set(into.keys());
+      for (const [i, angle] of out.map((i): [number, number] => [i, turn(a, b, corner(before(i)))]).sort((one, other) => one[1] - other[1])) {
+        let [best, near] = [-1, Infinity];
+        for (const k of free) {
+          const gap = (angle - angles[k] + Math.PI * 4) % (Math.PI * 2);
+          if (gap < near) [best, near] = [k, gap];
+        }
+        free.delete(best);
+        pairs.set(i, into[best]).set(into[best], i);
+      }
+    }
+  }
+  // Cada roda de faces em volta do ponto é uma parede: a primeira fica com ele e as outras ganham o seu.
+  const extra: number[] = [];
+  const origin: number[] = [];
+  for (const [v, list] of fans) {
+    if (fixed.has(v)) continue;
+    const left = new Set(list);
+    let wheel = 0;
+    while (left.size) {
+      const own: number[] = [];
+      let i: number | undefined = left.values().next().value;
+      while (i !== undefined && left.delete(i)) {
+        own.push(i);
+        // Da face para a vizinha que divide com ela a aresta que chega no ponto.
+        i = pairs.get(before(i));
+      }
+      if (wheel++ === 0) continue;
+      const to = count + origin.length;
+      origin.push(v);
+      // Um fio de cabelo para dentro da própria parede, para ninguém tomar os dois pontos por um só.
+      let [x, y, z] = [0, 0, 0];
+      for (const at of own) {
+        const [p, q, r] = [v * 3, part.faces[after(at)] * 3, part.faces[before(at)] * 3];
+        const [ux, uy, uz] = [points[q] - points[p], points[q + 1] - points[p + 1], points[q + 2] - points[p + 2]];
+        const [wx, wy, wz] = [points[r] - points[p], points[r + 1] - points[p + 1], points[r + 2] - points[p + 2]];
+        x += uy * wz - uz * wy;
+        y += uz * wx - ux * wz;
+        z += ux * wy - uy * wx;
+      }
+      const size = Math.hypot(x, y, z) || 1;
+      extra.push(points[v * 3] - (x / size) * 0.004, points[v * 3 + 1] - (y / size) * 0.004, points[v * 3 + 2] - (z / size) * 0.004);
+      for (const at of own) faces[at] = to;
+    }
+  }
+  const [at, up] = [new Float32Array(points.length + extra.length), new Float32Array(points.length + extra.length)];
+  at.set(points);
+  at.set(extra, points.length);
+  up.set(normals);
+  origin.forEach((v, k) => up.set(normals.subarray(v * 3, v * 3 + 3), points.length + k * 3));
+  const knots = new Set([...crowded(faces, count + origin.length)].map((v) => (v < count ? v : origin[v - count])));
+  return { free: { ...part, points: at, normals: up, faces }, knots };
+}
+
+/** O que o `untie` não soltou: a aresta dividida ganha um ponto no meio para cada parede, e deixa de ser a mesma. */
+function pry(part: Storey): Storey {
+  let whole = part;
+  for (let round = 0; round < 6; round++) {
+    const { points, normals, faces } = whole;
+    const count = points.length / 3;
+    const tied = crowded(faces, count);
+    if (!tied.size) break;
+    const sides = new Map<string, [number[], number[]]>();
+    for (let i = 0; i < faces.length; i++) {
+      const [a, b] = [faces[i], faces[i % 3 === 2 ? i - 2 : i + 1]];
+      if (!tied.has(a) || !tied.has(b)) continue;
+      const key = a < b ? `${a},${b}` : `${b},${a}`;
+      const own = sides.get(key) ?? sides.set(key, [[], []]).get(key)!;
+      own[a < b ? 0 : 1].push(i);
+    }
+    const [at, up, extra] = [[...points], [...normals], [] as number[]];
+    const gone = new Set<number>();
+    const split = (i: number, middle: number) => {
+      const face = i - (i % 3);
+      gone.add(face);
+      const [a, b, c] = [faces[i], faces[face + ((i + 1) % 3)], faces[face + ((i + 2) % 3)]];
+      extra.push(a, middle, c, middle, b, c);
+    };
+    for (const [out, into] of sides.values()) {
+      if (out.length < 2 || out.length !== into.length) continue;
+      // Uma face só se parte uma vez por volta.
+      if ([...out, ...into].some((i) => gone.has(i - (i % 3)))) continue;
+      out.forEach((i, k) => {
+        const [a, b] = [faces[i] * 3, faces[i % 3 === 2 ? i - 2 : i + 1] * 3];
+        const middle = at.length / 3;
+        for (let axis = 0; axis < 3; axis++) {
+          const lean = (normals[a + axis] + normals[b + axis]) / 2;
+          at.push((points[a + axis] + points[b + axis]) / 2 - lean * 0.004 * k);
+          up.push(lean);
+        }
+        split(i, middle);
+        split(into[k], middle);
+      });
+    }
+    if (!gone.size) break;
+    const kept = faces.filter((_, i) => !gone.has(i - (i % 3)));
+    const made = new Uint32Array(kept.length + extra.length);
+    made.set(kept);
+    made.set(extra, kept.length);
+    whole = { ...whole, points: Float32Array.from(at), normals: Float32Array.from(up), faces: made };
+  }
+  return whole;
+}
+
+/** Tira as películas: duas faces nos mesmos três pontos, uma de costas para a outra. Só olha em volta dos pontos dados. */
+function unfold(faces: Uint32Array, near: Set<number>): Uint32Array {
+  const waiting = new Map<string, number>();
+  const gone = new Set<number>();
+  for (let i = 0; i < faces.length; i += 3) {
+    const [a, b, c] = [faces[i], faces[i + 1], faces[i + 2]];
+    if (Number(near.has(a)) + Number(near.has(b)) + Number(near.has(c)) < 2) continue;
+    // O menor na frente, sem mudar o sentido.
+    const [p, q, r] = a < b && a < c ? [a, b, c] : b < c ? [b, c, a] : [c, a, b];
+    const twin = waiting.get(`${p},${r},${q}`);
+    if (twin === undefined) waiting.set(`${p},${q},${r}`, i);
+    else {
+      gone.add(i).add(twin);
+      waiting.delete(`${p},${r},${q}`);
+    }
+  }
+  if (!gone.size) return faces;
+  return faces.filter((_, i) => !gone.has(i - (i % 3)));
 }
 
 /** Os pontos das arestas usadas mais de uma vez no mesmo sentido: ali há duas paredes coladas. */
 function crowded(faces: Uint32Array, count: number): Set<number> {
-  const seen = new Set<number>();
   const found = new Set<number>();
+  // As arestas que saem de cada ponto, em fila: são umas seis, e a busca é curta.
+  const first = new Int32Array(count).fill(-1);
+  const next = new Int32Array(faces.length);
+  const to = new Uint32Array(faces.length);
   for (let i = 0; i < faces.length; i++) {
     const [a, b] = [faces[i], faces[i % 3 === 2 ? i - 2 : i + 1]];
-    const key = a * count + b;
-    if (seen.has(key)) found.add(a).add(b);
-    seen.add(key);
+    let at = first[a];
+    while (at >= 0 && to[at] !== b) at = next[at];
+    if (at >= 0) found.add(a).add(b);
+    to[i] = b;
+    next[i] = first[a];
+    first[a] = i;
   }
   return found;
 }
@@ -386,15 +736,18 @@ export function stitch(parts: Storey[], pieces = false): Shell & { normals: Floa
       return shared.get(key)!;
     });
   });
-  const whole: Storey = { points: new Float32Array(count * 3), normals: new Float32Array(count * 3), faces: new Uint32Array(size), seam: { index: new Uint32Array(), key: new Float64Array() } };
+  const joined: Storey = { points: new Float32Array(count * 3), normals: new Float32Array(count * 3), faces: new Uint32Array(size), seam: { index: new Uint32Array(), key: new Float64Array() } };
   let at = 0;
   parts.forEach((part, p) => {
     names[p].forEach((to, i) => {
-      whole.points.set(part.points.subarray(i * 3, i * 3 + 3), to * 3);
-      whole.normals.set(part.normals.subarray(i * 3, i * 3 + 3), to * 3);
+      joined.points.set(part.points.subarray(i * 3, i * 3 + 3), to * 3);
+      joined.normals.set(part.normals.subarray(i * 3, i * 3 + 3), to * 3);
     });
-    for (const i of part.faces) whole.faces[at++] = names[p][i];
+    for (const i of part.faces) joined.faces[at++] = names[p][i];
   });
+  // Dois andares podem ligar os mesmos dois pontos da divisa, cada um do seu lado.
+  const whole = pry(untie(joined).free);
+  count = whole.points.length / 3;
 
   // Só o maior pedaço: lasca solta não imprime e bolha fechada por dentro não faz falta.
   const { faces } = whole;
@@ -409,6 +762,19 @@ export function stitch(parts: Storey[], pieces = false): Shell & { normals: Floa
   }
   // Pelo tamanho no espaço, não pela contagem: parte lisa tem pouco triângulo.
   const spans = new Map<number, [number, number, number, number]>();
+  // Película sem espessura e bolha (volume negativo) também saem.
+  const volumes = new Map<number, number>();
+  if (pieces) {
+    const { points } = whole;
+    for (let i = 0; i < faces.length; i += 3) {
+      const [a, b, c] = [faces[i] * 3, faces[i + 1] * 3, faces[i + 2] * 3];
+      const [ax, ay, az] = [points[a], points[a + 1], points[a + 2]];
+      const [bx, by, bz] = [points[b], points[b + 1], points[b + 2]];
+      const [cx, cy, cz] = [points[c], points[c + 1], points[c + 2]];
+      const id = root(faces[i]);
+      volumes.set(id, (volumes.get(id) ?? 0) + (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6);
+    }
+  }
   for (let v = 0; v < count; v++) {
     const id = root(v);
     const span = spans.get(id) ?? [Infinity, -Infinity, Infinity, -Infinity];
@@ -416,7 +782,7 @@ export function stitch(parts: Storey[], pieces = false): Shell & { normals: Floa
     spans.set(id, [Math.min(span[0], x), Math.max(span[1], x), Math.min(span[2], z), Math.max(span[3], z)]);
   }
   const sizes = [...spans].map(([id, s]) => [id, Math.hypot(s[1] - s[0], s[3] - s[2])]).sort((a, b) => b[1] - a[1]);
-  const keep = new Set((pieces ? sizes.filter(([, span]) => span > 1.2) : sizes.slice(0, 1)).map(([id]) => id));
+  const keep = new Set((pieces ? sizes.filter(([id, span]) => span > 1.2 && volumes.get(id)! > 0.4) : sizes.slice(0, 1)).map(([id]) => id));
   if (keep.size < sizes.length) {
     const kept: number[] = [];
     for (let i = 0; i < faces.length; i += 3) if (keep.has(root(faces[i]))) kept.push(faces[i], faces[i + 1], faces[i + 2]);

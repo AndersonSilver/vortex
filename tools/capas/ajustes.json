@@ -346,5 +346,143 @@
  },
  "arraial-de-mesa": {
   "tema": "casa"
+ },
+ "robo-articulado-com-nome": {
+  "tema": "trabalho"
+ },
+ "porta-alianca-de-treino": {
+  "tema": "trabalho"
+ },
+ "chaveiro-tenis-de-corrida": {
+  "tema": "claro"
+ },
+ "chaveiro-de-fe-com-nome": {
+  "tema": "casa"
+ },
+ "lote-de-chaveiros-com-logo": {
+  "tema": "trabalho"
+ },
+ "chaveiro-clicker-com-nome": {
+  "tema": "trabalho"
+ },
+ "giro-antiestresse-com-nome": {
+  "tema": "trabalho"
+ },
+ "tag-de-mochila-com-nome": {
+  "tema": "claro"
+ },
+ "letreiro-neon-de-led": {
+  "tema": "escuro",
+  "deita": false
+ },
+ "placa-porta-maternidade": {
+  "tema": "festa",
+  "deita": false
+ },
+ "plaquinhas-de-mesversario": {
+  "tema": "festa"
+ },
+ "suporte-de-parede-para-controles": {
+  "tema": "trabalho",
+  "parede": true
+ },
+ "brincos-com-inicial": {
+  "tema": "festa"
+ },
+ "estojo-com-nome": {
+  "tema": "trabalho"
+ },
+ "ponteira-de-lapis-com-nome": {
+  "tema": "trabalho"
+ },
+ "identificador-de-garrafinha": {
+  "tema": "trabalho"
+ },
+ "regua-com-nome": {
+  "tema": "trabalho"
+ },
+ "carimbo-da-professora": {
+  "tema": "trabalho"
+ },
+ "letras-e-numeros-de-tracar": {
+  "tema": "trabalho"
+ },
+ "separador-de-materia": {
+  "tema": "trabalho"
+ },
+ "placa-da-sala-de-aula": {
+  "tema": "trabalho"
+ },
+ "abaco-de-casas": {
+  "tema": "trabalho"
+ },
+ "relogio-de-aprender": {
+  "tema": "trabalho"
+ },
+ "fracoes-para-montar": {
+  "tema": "trabalho"
+ },
+ "roda-da-tabuada": {
+  "tema": "trabalho"
+ },
+ "cavalete-de-livro": {
+  "tema": "trabalho"
+ },
+ "apoio-de-pagina": {
+  "tema": "trabalho"
+ },
+ "marcador-de-livro-vazado": {
+  "tema": "trabalho"
+ },
+ "etiqueta-de-caderno": {
+  "tema": "trabalho"
+ },
+ "gancho-de-mesa-para-mochila": {
+  "tema": "trabalho"
+ },
+ "tag-de-lancheira": {
+  "tema": "trabalho"
+ },
+ "puxador-de-ziper": {
+  "tema": "trabalho"
+ },
+ "gabarito-de-desenho": {
+  "tema": "trabalho"
+ },
+ "esquadros-e-transferidor": {
+  "tema": "trabalho"
+ },
+ "luva-de-borracha": {
+  "tema": "trabalho"
+ },
+ "porta-lapis-com-nome-grande": {
+  "tema": "trabalho"
+ },
+ "estojo-em-forma-de-lapis": {
+  "tema": "trabalho"
+ },
+ "caneca-barril": {
+  "tema": "escuro",
+  "zoom": 0.9
+ },
+ "caneca-terno": {
+  "tema": "claro",
+  "zoom": 0.9
+ },
+ "caneca-camisa-de-time": {
+  "tema": "casa",
+  "zoom": 0.9
+ },
+ "caneca-jaqueta-puffer": {
+  "tema": "casa",
+  "zoom": 0.9
+ },
+ "caneca-jaqueta-college": {
+  "tema": "trabalho",
+  "zoom": 0.9
+ },
+ "caneca-moletom": {
+  "tema": "casa",
+  "zoom": 0.9
  }
 }

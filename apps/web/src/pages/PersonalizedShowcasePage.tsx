@@ -163,8 +163,8 @@ export default function PersonalizedShowcasePage() {
                 <section key={item.key} className="ct-family">
                   <header>
                     <h2>{item.name}</h2>
-                    <Link to={`?ver=${item.key}`} className="key-line">
-                      Ver os {count(inside.length)}
+                    <Link to={item.page ?? `?ver=${item.key}`} className="key-line">
+                      {item.page ? "Abrir o catálogo" : `Ver os ${count(inside.length)}`}
                     </Link>
                     <GroupLinks family={item} view={view} sizes={sizes} />
                   </header>

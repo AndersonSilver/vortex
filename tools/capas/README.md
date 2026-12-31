@@ -7,7 +7,7 @@ Para refazer ou criar a de um modelo novo, com a API e o site locais no ar, dent
 
 ```bash
 python3 baixar-cenario.py                          # plantas, madeiras e luz do Poly Haven (CC0), uma vez só
-ADMIN_EMAIL=... ADMIN_PASSWORD=... PLAYWRIGHT=/caminho/do/playwright-core node exportar.cjs 0 1
+PLAYWRIGHT=/caminho/do/playwright-core node exportar.cjs 0 1
 blender -b -P render.py -- endereco-do-modelo      # vários: separe por vírgula; todos: 0/1
 magick out/endereco-do-modelo.png -resize 640x480^ -gravity center -extent 640x480 -quality 82 ../../apps/web/src/assets/capas/endereco-do-modelo.webp
 ```
@@ -56,11 +56,26 @@ Coleção sem posição gravada aparece com as peças lado a lado.
 
 `cenas.py` monta as imagens que não são de um modelo só: `estante` (a capa da Estante vazia), `vetor`, `caderno` e
 `caderno-(grid|dots|lines|blank)`, `qr-(link|wifi|pix|whatsapp)`, `creditos-(10|30|80)` (as moedas da página de créditos, tantas
-quantos os créditos do pacote), `plano-(camada|bobina|atelie|fabrica)` (as bobinas dos planos). Precisa do `qrencode` instalado e de uma cópia de
+quantos os créditos do pacote), `plano-(camada|bobina|atelie|fabrica)` (as bobinas dos planos) e as oito das ferramentas
+da Oficina: `logo-3d`, `foto-que-acende`, `gaveta`, `raio-x`, `cortar`, `pintar`, `separar-cores`, `quanto-cobrar`, `quanto-resta` e `etiqueta`. Precisa do `qrencode` instalado e de uma cópia de
 `public/fonts/biblioteca/Poppins-700.ttf` nesta pasta, com o nome `letra.ttf`.
 
 ```bash
 blender -b -P cenas.py -- estante,qr-link
 magick cenas/estante.png -quality 84 ../../apps/web/src/assets/estante.webp
 magick cenas/qr-link.png -trim +repage -quality 84 ../../apps/web/src/assets/recortes/qr-link.webp
+```
+
+`escola` e `turma` (catálogo de volta às aulas) usam as peças como saem dos kits. A variável `KIT` diz o kit, o
+estilo, o nome, a turma e, se quiser, as três cores:
+
+```bash
+P="volta-as-aulas;party;Marina;2º ano B"
+KIT="$P;#FFC93C;#2B2350;#FF7D5C" node exportar.cjs 0 1 tag-de-mochila-com-nome,regua-com-nome
+KIT="$P;#6B49D6;#FFFFFF;#FFC93C" node exportar.cjs 0 1 porta-canetas,identificador-de-garrafinha
+KIT="$P;#FF7D5C;#FFFFFF;#FFC93C" node exportar.cjs 0 1 estojo-com-nome,ponteira-de-lapis-com-nome
+KIT="volta-as-aulas;party;ABC;;#6B49D6;#FFFFFF;#FF7D5C" node exportar.cjs 0 1 letras-e-numeros-de-tracar
+for n in Ana Bento Helena Theo Lívia Davi; do
+  AS="turma-$n-" KIT="turma;rocket;$n;2º ano B" node exportar.cjs 0 1 tag-de-mochila-com-nome,ponteira-de-lapis-com-nome
+done
 ```

@@ -51,6 +51,17 @@ import { sculptVersion } from "./sculptor";
 import { lithophane } from "./models-litho";
 import { giftBox } from "./models-giftbox";
 import { mug } from "./models-mug";
+import { renameBeside, snug } from "./snug";
+import { clickerKeychain, nameGyro } from "./models-fidget";
+import { faithKeychain, logoBatch, nameEarrings, ringKeeper, schoolTag, shoeKeychain } from "./models-market";
+import { maternitySign, monthPlaques } from "./models-baby";
+import { neonSign } from "./models-neon";
+import { articulatedDoll } from "./models-robot";
+import { controllerWall } from "./models-wallgame";
+import { bottleTag, nameRuler, pencilCase, pencilTopper, subjectClip, teacherStamp } from "./models-school";
+import { bagHook, eraserSleeve, geometrySet, lunchTag, nameCup, notebookLabel, pencilTube, shapeStencil, zipperPull } from "./models-class";
+import { bookStand, classSign, fractionSet, learningClock, openBookmark, pageHolder, placeAbacus, timesWheel } from "./models-learn";
+import { traceLetters } from "./models-trace";
 import { overlapKeychain, roundStamp } from "./models-overlap";
 import { piggyBank } from "./models-bank";
 import { petFeeder } from "./models-pets";
@@ -65,6 +76,7 @@ import { teamCoaster, teamOpener } from "./models-teams";
 import { jersey, perpetualCalendar, routineBoard, starMap } from "./models-keepsakes";
 import { sceneLamp } from "./models-scene";
 import { canHolder } from "./models-figures";
+import { barrelMug, hoodieMug, jerseyMug, pufferMug, suitMug, varsityMug } from "./models-garment";
 import { proposalBox } from "./models-proposal";
 import { familyTopper } from "./models-topper";
 import { babyRattle, candyNumber, photoBook } from "./models-party";
@@ -704,6 +716,8 @@ const iconKeychain: StudioModel = {
     objects: [textAt(font, text, 9, 0, fitText(text, 62, 13)), iconAt("heart", -27, 0, 12)],
     border: { enabled: false, width: 1.6 },
   }),
+  rename: renameBeside(62, 13),
+  build: (design, params) => keychain.build(snug(design, design.format.size - 9), params),
 };
 
 /** Vários QR codes numa placa só, cada um com a sua legenda. */
@@ -869,6 +883,43 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   shell_letter: shellLetter,
   glitter_letter: glitterLetter,
   overlap_sign: overlapSign,
+  controller_wall: controllerWall,
+  pencil_topper: pencilTopper,
+  name_ruler: nameRuler,
+  bottle_tag: bottleTag,
+  subject_clip: subjectClip,
+  teacher_stamp: teacherStamp,
+  pencil_case: pencilCase,
+  trace_letters: traceLetters,
+  pencil_tube: pencilTube,
+  name_cup: nameCup,
+  eraser_sleeve: eraserSleeve,
+  geometry_set: geometrySet,
+  shape_stencil: shapeStencil,
+  zipper_pull: zipperPull,
+  lunch_tag: lunchTag,
+  bag_hook: bagHook,
+  notebook_label: notebookLabel,
+  open_bookmark: openBookmark,
+  page_holder: pageHolder,
+  book_stand: bookStand,
+  times_wheel: timesWheel,
+  fraction_set: fractionSet,
+  learning_clock: learningClock,
+  place_abacus: placeAbacus,
+  class_sign: classSign,
+  articulated_doll: articulatedDoll,
+  neon_sign: neonSign,
+  month_plaques: monthPlaques,
+  maternity_sign: maternitySign,
+  name_earrings: nameEarrings,
+  logo_batch: logoBatch,
+  faith_keychain: faithKeychain,
+  shoe_keychain: shoeKeychain,
+  ring_keychain: ringKeeper,
+  school_tag: schoolTag,
+  name_gyro: nameGyro,
+  clicker_keychain: clickerKeychain,
   line_art: lineArtPlaque,
   side_bookmark: sideBookmark,
   dome_ejector: domeEjector,
@@ -949,6 +1000,12 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   routine_board: routineBoard,
   scene_lamp: sceneLamp,
   can_holder: canHolder,
+  hoodie_mug: hoodieMug,
+  varsity_mug: varsityMug,
+  puffer_mug: pufferMug,
+  jersey_mug: jerseyMug,
+  suit_mug: suitMug,
+  barrel_mug: barrelMug,
   proposal_box: proposalBox,
   family_topper: familyTopper,
   candy_number: candyNumber,

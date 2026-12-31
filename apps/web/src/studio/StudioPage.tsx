@@ -7,7 +7,7 @@ import { useToast } from "../components/Toast";
 import { useAuthStore, useIsAdmin } from "../state/auth-store";
 import { THUMB, useDelivery, usePrice } from "./account";
 import { DEFAULT_BED } from "./design";
-import { coverOf, rememberDownload } from "./catalog";
+import { coverOf, pieceOf, rememberDownload } from "./catalog";
 import { initialProject } from "./looks";
 import { isDesignField, ParamField } from "./ParamField";
 import { placeCrest, refreshCrests, type Crest } from "./crests";
@@ -21,22 +21,12 @@ import { crestsIn, hasText, listOf, perFileOf, teamsOf, titleOf, type Project } 
 import { ShareButton } from "./ShareButton";
 import { projectOf } from "./recipe";
 import { useIncoming } from "./share";
-import { isSculpting, onSculpted, sculptProgress, sculptVersion } from "./sculptor";
+import { Sculpting, SculptingChip } from "./Sculpting";
+import { isSculpting, onSculpted, sculptVersion } from "./sculptor";
+import { follow } from "./model-kit";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
 import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
-
-/** O que se vê enquanto a primeira malha não chega: a foto do modelo e o andamento da conta. */
-function Sculpting({ cover }: { cover?: string }) {
-  const progress = useSyncExternalStore(onSculpted, sculptProgress);
-  return (
-    <div className="st-sculpting" role="status">
-      {cover && <img src={cover} alt="" />}
-      <span>Esculpindo a peça…</span>
-      <i style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />
-    </div>
-  );
-}
 
 /** O projeto em andamento de cada produto fica guardado no navegador: fechar a aba não perde o trabalho. */
 const projectKey = (slug: string) => `vortex-studio:v2:${slug}`;
@@ -184,7 +174,11 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
     setProject((prev) => prev && { ...prev, params: { ...prev.params, ...changes }, design: model.crest ? placeCrest(prev.design, model.crest, crest, force) : prev.design });
 
   const setParams = (changes: Params) =>
-    setProject((prev) => (prev ? { ...prev, params: { ...prev.params, ...changes } } : prev));
+    setProject((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev.params, ...changes };
+      return { ...prev, params: next, design: follow(model, prev.design, prev.params, next) };
+    });
 
   // Estampa e filete são escolhidos no editor; aqui ficam só as medidas de impressão.
   const benchGroups = model.groups
@@ -233,18 +227,14 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
       <div className="st-stage" ref={stageRef}>
         <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D de ${product.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
-        {waiting && onStage !== product.slug && !webglFailed && <Sculpting cover={product.imageUrl ?? coverOf(product.slug)} />}
-        {sculpting && onStage === product.slug && (
-          <span className="st-chip st-chip-busy" role="status">
-            Esculpindo os detalhes…
-          </span>
-        )}
+        <Sculpting key={product.slug} active={waiting && onStage !== product.slug && !webglFailed} piece={pieceOf(product.slug)} cover={product.imageUrl ?? coverOf(product.slug)} />
+        {sculpting && onStage === product.slug && <SculptingChip />}
         {size && (
           <span className="st-chip st-chip-size">
             📏 {mm(size.width)} × {mm(size.height)} × {mm(size.depth)} mm
           </span>
         )}
-        <span className="st-chip st-chip-hint">Arraste para girar</span>
+        {onStage === product.slug && <span className="st-chip st-chip-hint">Arraste para girar</span>}
       </div>
 
       <aside className="st-panel">

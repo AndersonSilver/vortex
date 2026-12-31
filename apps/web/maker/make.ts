@@ -6,22 +6,24 @@ import type { PersonalizationFontDTO, PersonalizedProductDetailDTO, Personalized
 import { MATERIALS, type MaterialKey } from "../src/lib/bambu-project";
 import { fileNameFor } from "../src/lib/three-mf";
 import { placeCrest, teamCrest, type Crest } from "../src/studio/crests";
-import { DEFAULT_BED, renameFirstText, requireFonts } from "../src/studio/design";
-import { KITS } from "../src/studio/kit-list";
-import { choiceOf, kitParts } from "../src/studio/kits";
+import { DEFAULT_BED, ensureFont, renameFirstText, requireFonts } from "../src/studio/design";
+import { KITS, type Kit } from "../src/studio/kit-list";
+import { choiceOf, classOf, kitParts, type KitChoice, type KitPart } from "../src/studio/kits";
 import type { PrintItem } from "../src/studio/mesh";
 import { MODELS, type StudioModel } from "../src/studio/models";
 import { TEAMS } from "../src/studio/models-mug";
-import { batches, type NameRow } from "../src/studio/names";
+import { batches, MAX_PIECES, type NameRow } from "../src/studio/names";
 import { buildReady, hasText, listOf, loadFonts, perFileOf, pieceFrom, teamsOf, titleOf, type Project, type Subject } from "../src/studio/produce";
 import { READY } from "../src/studio/ready";
 import { crestOf, projectOf } from "../src/studio/recipe";
 import { Refusal } from "../src/studio/refusal";
 import { TESTS } from "../src/studio/tests";
+import { TOOL_BUILDS } from "../src/studio/workshop/builds";
+import { TOOL_FONT } from "../src/studio/workshop/kit";
 import { buildStudioFile, bundle, type StudioPrintFile } from "./write-3mf";
 
 export interface MakeOrder {
-  /** "modelo", "kit/…", "pronto/…" ou "teste/…". */
+  /** "modelo", "kit/…", "pronto/…", "teste/…" ou "ferramenta/…". */
   slug: string;
   recipe: unknown;
   material: string;
@@ -45,13 +47,16 @@ export interface Made {
 type File = Omit<Made, "modelName">;
 type Crests = Record<string, Crest | undefined>;
 
-/** Junta as peças num .3mf. Cada grupo vira um arquivo; com mais de um, saem num .zip. */
-async function pack(title: string, groups: (() => PrintItem[])[], bed: number, material: MaterialKey): Promise<File> {
+/** As peças de um arquivo. O nome só aparece quando saem vários. */
+type Sheet = { name?: string; make: () => PrintItem[] };
+
+/** Junta as peças num .3mf. Cada folha vira um arquivo; com mais de uma, saem num .zip. */
+async function pack(title: string, sheets: Sheet[], bed: number, material: MaterialKey): Promise<File> {
   const files: { name: string; file: StudioPrintFile }[] = [];
-  for (const [index, make] of groups.entries()) {
-    const items = make();
+  for (const [index, sheet] of sheets.entries()) {
+    const items = sheet.make();
     await Promise.all(items.flatMap((item) => item.built.objects.flatMap((object) => object.slabs.map((slab) => slab.ready?.()))));
-    const label = groups.length > 1 ? `${title} parte ${index + 1}` : title;
+    const label = sheets.length > 1 ? (sheet.name ?? `${title} parte ${index + 1}`) : title;
     files.push({ name: fileNameFor(label), file: buildStudioFile(label, items, bed, material) });
   }
   const sum = (key: "objects" | "plates") => files.reduce((total, { file }) => total + file[key], 0);
@@ -97,17 +102,48 @@ function makeProject(subject: Subject, model: StudioModel, project: Project, cre
       list.rows.flatMap((row) => Array<NameRow>(row.count).fill(row)),
       perFileOf(model),
     );
-    const makers = groups.map((rows) => () => {
-      const ready = new Map<NameRow, PrintItem>();
-      return rows.map((row) => {
-        if (!ready.has(row)) ready.set(row, pieceOf(row, project, model, crests));
-        return ready.get(row)!;
-      });
-    });
-    return pack(`${subject.name} ${list.total} nomes`, makers, bed, material);
+    const sheets = groups.map(
+      (rows): Sheet => ({
+        make: () => {
+          const ready = new Map<NameRow, PrintItem>();
+          return rows.map((row) => {
+            if (!ready.has(row)) ready.set(row, pieceOf(row, project, model, crests));
+            return ready.get(row)!;
+          });
+        },
+      }),
+    );
+    return pack(`${subject.name} ${list.total} nomes`, sheets, bed, material);
   }
   const title = titleOf(subject.name, project.design);
-  return pack(title, [() => [{ title, built: pieceFrom(model, project), params: project.params }]], bed, material);
+  return pack(title, [{ make: () => [{ title, built: pieceFrom(model, project), params: project.params }] }], bed, material);
+}
+
+/** Um conjunto para cada nome da lista. Cada modelo sai no próprio arquivo: quem imprime faz uma peça de cada vez. */
+function packClass(kit: Kit, choice: KitChoice, parts: KitPart[], products: PersonalizedProductDTO[], fonts: PersonalizationFontDTO[], material: MaterialKey): Promise<File> {
+  const { rows, total } = classOf(choice.names ?? "");
+  if (!total) throw new Refusal("A lista está vazia. Cole os nomes, um por linha.");
+  const each = parts.reduce((sum, { piece }) => sum + choice.counts[piece.slug], 0);
+  if (each * total > MAX_PIECES) throw new Refusal(`São ${each * total} peças, e cabem ${MAX_PIECES} por vez. Tire um modelo ou divida a lista.`);
+  const sheets = parts.flatMap(({ piece, product }) => {
+    const model = MODELS[product.previewTemplate];
+    const wanted = rows.flatMap((row) => Array<NameRow>(row.count * choice.counts[piece.slug]).fill(row));
+    const groups = batches(wanted, perFileOf(model));
+    return groups.map((group, index): Sheet => ({
+      name: groups.length > 1 ? `${product.name} parte ${index + 1}` : product.name,
+      make: () => {
+        const ready = new Map<NameRow, PrintItem>();
+        return group.map((row) => {
+          if (!ready.has(row)) {
+            const [{ project }] = kitParts({ ...kit, pieces: [piece] }, { ...choice, name: row.name }, null, products, fonts);
+            ready.set(row, { title: row.name, built: pieceFrom(model, project), params: project.params });
+          }
+          return ready.get(row)!;
+        });
+      },
+    }));
+  });
+  return pack(`${kit.name} ${total === 1 ? rows[0].name : `${total} nomes`}`, sheets, DEFAULT_BED, material);
 }
 
 async function makeKit(key: string, { recipe, products = [], fonts = [] }: MakeOrder, material: MaterialKey): Promise<Made> {
@@ -119,17 +155,18 @@ async function makeKit(key: string, { recipe, products = [], fonts = [] }: MakeO
   const parts = kitParts(kit, choice, crest, products, fonts).filter(({ piece }) => choice.counts[piece.slug] > 0);
   if (!parts.length) throw new Refusal("O kit está vazio. Ponha ao menos uma peça.");
   await loadFonts(parts.map(({ project }) => project.design));
+  if (kit.list) return { modelName: kit.name, ...(await packClass(kit, choice, parts, products, fonts, material)) };
   const items = parts.flatMap(({ piece, product, project }) =>
     Array<PrintItem>(choice.counts[piece.slug]).fill({ title: product.name, built: pieceFrom(MODELS[product.previewTemplate], project), params: project.params }),
   );
-  return { modelName: kit.name, ...(await pack(`${kit.name} ${choice.name}`.trim(), [() => items], DEFAULT_BED, material)) };
+  return { modelName: kit.name, ...(await pack(`${kit.name} ${choice.name}`.trim(), [{ make: () => items }], DEFAULT_BED, material)) };
 }
 
 async function makeReady(key: string, material: MaterialKey): Promise<Made> {
   const ready = READY.find((item) => item.slug === key);
   if (!ready) throw new Refusal("Esta coleção saiu do estúdio.");
   const items = await buildReady(ready);
-  return { modelName: ready.name, ...(await pack(ready.name, [() => items], ready.bed ?? DEFAULT_BED, material)) };
+  return { modelName: ready.name, ...(await pack(ready.name, [{ make: () => items }], ready.bed ?? DEFAULT_BED, material)) };
 }
 
 async function makeTest(key: string, material: MaterialKey): Promise<Made> {
@@ -137,7 +174,18 @@ async function makeTest(key: string, material: MaterialKey): Promise<Made> {
   if (!test?.build) throw new Refusal("Esta peça de teste saiu do estúdio.");
   await loadFonts([]);
   const title = `Teste ${test.name}`;
-  return { modelName: title, ...(await pack(title, [() => [{ title, built: test.build!(), params: test.params }]], DEFAULT_BED, material)) };
+  return { modelName: title, ...(await pack(title, [{ make: () => [{ title, built: test.build!(), params: test.params }] }], DEFAULT_BED, material)) };
+}
+
+/** Ferramenta da Oficina: a receita são os números que a pessoa preencheu. */
+async function makeTool(key: string, recipe: unknown, material: MaterialKey): Promise<Made> {
+  const tool = Object.hasOwn(TOOL_BUILDS, key) ? TOOL_BUILDS[key] : undefined;
+  if (!tool) throw new Refusal("Esta ferramenta saiu da Oficina.");
+  await ensureFont(TOOL_FONT.url);
+  const made = tool.build(recipe);
+  if (!made) throw new Refusal("Não consegui entender este pedido. Recarregue a página e tente de novo.");
+  if (!made.items.length) throw new Refusal("Não há nada para imprimir ainda.");
+  return { modelName: tool.name, ...(await pack(made.title, [{ make: () => made.items }], made.bed, material)) };
 }
 
 export async function make(order: MakeOrder): Promise<Made> {
@@ -145,6 +193,7 @@ export async function make(order: MakeOrder): Promise<Made> {
   const [kind, key] = order.slug.includes("/") ? order.slug.split("/") : ["", order.slug];
   if (kind === "pronto") return makeReady(key, material);
   if (kind === "teste") return makeTest(key, material);
+  if (kind === "ferramenta") return makeTool(key, order.recipe, material);
   if (kind === "kit") return makeKit(key, order, material);
   const { product, recipe } = order;
   const model = product && MODELS[product.previewTemplate];

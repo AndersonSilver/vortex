@@ -65,6 +65,10 @@ export interface Size {
   colors: string[];
   /** Altura de camada própria. A torre de limpeza exige a mesma em toda a placa. */
   layer?: number;
+  /** Só divide placa com quem tem a mesma. */
+  tray?: string;
+  /** Dispensa a torre de limpeza. */
+  bare?: boolean;
   /** A peça ocupa algum ponto deste retângulo? Medidas a partir do canto dela. */
   touches: (minX: number, minY: number, maxX: number, maxY: number) => boolean;
 }
@@ -94,7 +98,8 @@ function arrange(sizes: Size[], items: number[], bed: number): Plate | null {
   if (!packed) return null;
   const [freeX, freeY] = [bed - packed.width, bed - packed.depth];
   const colors = new Set(items.flatMap((item) => sizes[item].colors)).size;
-  const oneColor = colors === 1;
+  // Sem torre não há o que reservar para ela.
+  const oneColor = colors === 1 || items.every((item) => sizes[item].bare);
   const side = towerSide(colors);
   const edge = (free: number) => Math.min(4, free / 2);
   const corners = [
@@ -132,6 +137,8 @@ export interface Packing {
   fits: boolean;
   /** Há lugar para a torre de limpeza em toda placa com mais de uma cor? */
   tower: boolean;
+  /** A torre vai desligada de propósito: ela subiria com a peça inteira por causa de duas ou três trocas. */
+  bare: boolean;
 }
 
 /** Distribui as peças em quantas placas precisar, com lugar para a torre de limpeza onde houver troca de cor. */
@@ -140,7 +147,7 @@ export function packPlates(sizes: Size[], bed: number): Packing {
   let current: number[] = [];
   let [fits, tower] = [true, true];
   sizes.forEach((size, item) => {
-    const together = current.length > 0 && sizes[current[0]].layer === size.layer ? arrange(sizes, [...current, item], bed) : null;
+    const together = current.length > 0 && sizes[current[0]].layer === size.layer && sizes[current[0]].tray === size.tray ? arrange(sizes, [...current, item], bed) : null;
     if (together) {
       current.push(item);
       plates[plates.length - 1] = together;
@@ -154,7 +161,7 @@ export function packPlates(sizes: Size[], bed: number): Packing {
       alone ?? { placements: [{ x: (bed - size.width) / 2, y: (bed - size.depth) / 2, item }], tower: [4, bed - TOWER] },
     );
   });
-  return { plates, fits, tower };
+  return { plates, fits, tower, bare: sizes.some((size) => size.bare) };
 }
 
 /** Onde cada placa começa no espaço do Bambu Studio: em grade, com um quinto da mesa entre elas. */
@@ -176,10 +183,12 @@ export function purge(from: string, to: string): number {
   return from === to ? 0 : Math.round(160 + 300 * Math.sqrt(Math.max(0, luminance(to) - luminance(from))));
 }
 
-export function projectSettings(colors: string[], { plates, tower }: Packing, bed: number, material: MaterialKey): string {
+/** `process`: ajustes de impressão que fogem do perfil, no nome que o Bambu Studio usa. */
+export function projectSettings(colors: string[], { plates, tower: room, bare }: Packing, bed: number, material: MaterialKey, process: Record<string, string> = {}): string {
   const printer = PRINTERS[bed] ?? PRINTERS[256];
   const filament = MATERIALS[material];
   const each = (value: string) => colors.map(() => value);
+  const tower = room && !bare;
   return JSON.stringify(
     {
       from: "project",
@@ -202,9 +211,10 @@ export function projectSettings(colors: string[], { plates, tower }: Packing, be
       layer_height: "0.2",
       // Sem lugar livre, a torre cairia em cima da peça e o fatiador recusaria a placa.
       enable_prime_tower: tower ? "1" : "0",
+      ...process,
       // O Bambu Studio volta ao valor do perfil tudo que não estiver declarado aqui como diferente:
       // primeiro o processo, depois cada filamento e, por último, a impressora.
-      different_settings_to_system: [tower ? "" : "enable_prime_tower", ...each(""), ""],
+      different_settings_to_system: [[...(tower ? [] : ["enable_prime_tower"]), ...Object.keys(process)].join(";"), ...each(""), ""],
       wipe_tower_x: plates.map((plate) => String(plate.tower[0])),
       wipe_tower_y: plates.map((plate) => String(plate.tower[1])),
       flush_volumes_matrix: colors.flatMap((from) => colors.map((to) => String(purge(from, to)))),
