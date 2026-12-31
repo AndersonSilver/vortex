@@ -1,6 +1,6 @@
 # blender -b -P cenas.py -- [cenas, por vírgula] [res%] [amostras]
-# Imagens das telas Oficina e Estante, em cenas/. Cenas: estante, vetor, caderno, caderno-(grid|dots|lines|blank),
-# qr-(link|wifi|pix|whatsapp). A da estante usa as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
+# Imagens das telas Oficina, Estante e Créditos, em cenas/. Cenas: estante, vetor, caderno, caderno-(grid|dots|lines|blank),
+# qr-(link|wifi|pix|whatsapp), creditos-(10|30|80). A da estante usa as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
 import sys,os,math,random,subprocess
 D=os.path.dirname(os.path.abspath(__file__));arg=sys.argv[sys.argv.index("--")+1:]
 SCENES=arg[0].split(",");PCT=int(arg[1]) if len(arg)>1 else 100;SPP=int(arg[2]) if len(arg)>2 else 128
@@ -166,9 +166,27 @@ def qr(kindof):
             for a,(x,y) in zip(q.points,pts):a.co=(x,y,0,1)
             c.materials.append(p);solid(bpy.data.objects.new("e",c),E@Matrix.Translation((0,0,.12))@Matrix.Rotation(math.radians(38),4,"Z")@Matrix.Translation((sx*.25,0,0))@Matrix.Rotation(math.radians(tilt),4,"X"))
     az=math.radians(-24);tg=Vector((.1,0,-.05));look(tg,az,math.radians(13),9);frame();lamps(tg,az,1.6);S.view_settings.exposure=0;save("qr-"+kindof)
+# ---- Créditos ----
+def coin(M,hue):
+    """Moeda deitada, raio 1: serrilha na borda, aro e o redemoinho da marca em relevo."""
+    edge=[((1+.018*(i%4<2))*math.cos(a),(1+.018*(i%4<2))*math.sin(a)) for i in range(288) for a in(math.tau*i/288,)]
+    slab([edge],0,.2,paint(hue,.34),M,.022);w=paint("#f4f0ff",.42);slab([arc(0,0,.86),arc(0,0,.79)],.19,.225,w,M,.008)
+    for k in range(3):
+        side=lambda d:[((.1+.5*t)*math.cos(a)+d*(1.02-t)*math.cos(a+1.2),(.1+.5*t)*math.sin(a)+d*(1.02-t)*math.sin(a+1.2)) for t in(i/40 for i in range(41)) for a in(k*math.tau/3+t*3.1,)]
+        slab([side(.15)+side(-.15)[::-1]],.19,.225,w,M,.006)
+def creditos(total):
+    """O número de moedas na imagem é o do pacote: uma apoiada na frente, o resto em pilhas de até dez."""
+    reset(1200,900,True);random.seed(total);PLACES={10:[(0,0)],30:[(-1.12,.1),(1.12,.25),(0,2.05)],80:[(-2.2,.1),(0,.45),(2.2,.1),(-1.1,2.2),(1.1,2.2),(-2.2,4.1),(0,4.1),(2.2,4.1)]}[total]
+    left=total-1
+    for i,(x,y) in enumerate(PLACES):
+        n=min(10,left);left-=n
+        for k in range(n):coin(Matrix.Translation((x+random.uniform(-.05,.05),y+random.uniform(-.05,.05),k*.2))@Matrix.Rotation(random.uniform(0,6),4,"Z"),"#a88bff" if (k*7+i*3)%10==4 else "#7548f5")
+    coin(Matrix.Translation((.62 if total==10 else .1,-1.62 if total!=80 else -1.45,.93))@Matrix.Rotation(math.radians(12),4,"Z")@Matrix.Rotation(math.radians(68),4,"X"),"#7548f5")
+    az=math.radians(-20);tg=Vector((0,.4 if total==10 else 1,1));look(tg,az,math.radians(20),20);frame();lamps(tg,az,2.2 if total==10 else 3.2,.8);S.view_settings.exposure=.1;save(f"creditos-{total}")
 os.makedirs(D+"/cenas",exist_ok=True)
 for s in SCENES:
     if s in("estante","vetor"):globals()[s]()
     elif s=="caderno":cadernos()
     elif s.startswith("caderno-"):caderno(s[8:])
     elif s.startswith("qr-"):qr(s[3:])
+    elif s.startswith("creditos-"):creditos(int(s[9:]))

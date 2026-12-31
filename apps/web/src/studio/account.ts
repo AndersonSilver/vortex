@@ -1,8 +1,9 @@
 /** A conta da pessoa no estúdio: créditos, downloads guardados e a entrega de um arquivo. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
+import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { downloadCost, FREE_TEMPLATES, type PreviewTemplate, type StudioAccountDTO, type StudioDownloadDTO, type StudioDownloadInput } from "@vortex/shared";
+import { downloadCost, FREE_TEMPLATES, type PreviewTemplate, type CreditPurchaseDTO, type CreditPurchaseInput, type StudioAccountDTO, type StudioDownloadDTO, type StudioDownloadInput } from "@vortex/shared";
 import { useToast } from "../components/Toast";
 import { useStoreSettings } from "../hooks/useSettings";
 import { api, extractErrorMessage } from "../lib/api-client";
@@ -25,6 +26,32 @@ export function useStudioAccount() {
     enabled: !!userId,
     queryFn: async () => (await api.get<StudioAccountDTO>("/studio/me")).data,
   });
+}
+
+/** Compra um pacote. Sem cartão, gera um Pix. */
+export function useBuyCredits() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: CreditPurchaseInput) => (await api.post<CreditPurchaseDTO>("/studio/purchases", input)).data,
+    onSuccess: (made) => client.setQueryData([KEY, "purchase", made.id], made),
+  });
+}
+
+/** Uma compra, conferida a cada poucos segundos enquanto não paga. Aprovada, o saldo da tela se atualiza. */
+export function usePurchase(id: string | null) {
+  const client = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id);
+  const query = useQuery({
+    queryKey: [KEY, "purchase", id],
+    enabled: !!id && !!userId,
+    queryFn: async () => (await api.get<CreditPurchaseDTO>(`/studio/purchases/${id}`)).data,
+    refetchInterval: ({ state }) => (state.data?.status === "pending" ? 4000 : false),
+  });
+  const status = query.data?.status;
+  useEffect(() => {
+    if (status === "approved") void client.invalidateQueries({ queryKey: [KEY, "me"] });
+  }, [status, client]);
+  return query;
 }
 
 export interface DownloadPage {
@@ -119,7 +146,11 @@ export function useDelivery() {
           const status = isAxiosError(error) ? error.response?.status : undefined;
           if (paid && status === 401) return askLogin();
           // 402 vale mesmo que esta aba ainda não saiba que a cobrança foi ligada.
-          if (paid || status === 402) throw new Error(extractErrorMessage(error, "Não consegui registrar o download, então nada foi cobrado. Tente de novo."));
+          if (status === 402) {
+            showToast(`${extractErrorMessage(error, "Faltam créditos.")} O desenho fica guardado neste navegador.`, "info");
+            return navigate("/creditos", { state: { from: here.pathname } });
+          }
+          if (paid) throw new Error(extractErrorMessage(error, "Não consegui registrar o download, então nada foi cobrado. Tente de novo."));
           note = " Não consegui guardar na sua estante.";
         }
       }

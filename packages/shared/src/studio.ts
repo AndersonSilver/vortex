@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { PreviewTemplate } from "./enums";
+import type { PaymentStatus, PreviewTemplate } from "./enums";
 
-/** `grant`: dado ou tirado pelo admin. `download`: gasto num arquivo. */
-export type CreditEntryKind = "grant" | "download";
+/** `grant`: dado ou tirado pelo admin. `download`: gasto num arquivo. `purchase`: comprado. `refund`: compra devolvida. */
+export type CreditEntryKind = "grant" | "download" | "purchase" | "refund";
 
 /** Quanto custa um arquivo de uma peça, e um que leva várias (lista de nomes ou kit). */
 export const CREDITS_PER_FILE = 1;
@@ -19,6 +19,48 @@ export function downloadCost(slug: string, names: string | undefined): number {
   const cells = (names ?? "").split(/\r?\n/).flatMap((line) => (/[\t;]/.test(line) ? line.split(/[\t;]/, 1) : line.split(",")));
   const pieces = cells.filter((name) => name.trim()).length;
   return slug.startsWith("kit/") || pieces > 1 ? CREDITS_PER_BATCH : CREDITS_PER_FILE;
+}
+
+export interface CreditPack {
+  key: string;
+  credits: number;
+  /** Em reais. */
+  price: number;
+}
+/** O que a loja vende. O preço cobrado sai sempre daqui, nunca do que a tela manda. */
+export const CREDIT_PACKS = [
+  { key: "10", credits: 10, price: 17.9 },
+  { key: "30", credits: 30, price: 47.9 },
+  { key: "80", credits: 80, price: 109.9 },
+] as const satisfies readonly CreditPack[];
+export type CreditPackKey = (typeof CREDIT_PACKS)[number]["key"];
+
+export const creditPurchaseSchema = z.object({
+  pack: z.enum(CREDIT_PACKS.map((pack) => pack.key) as [CreditPackKey, ...CreditPackKey[]]),
+  /** Com cartão. O número nunca passa por aqui: `token` é o que o Mercado Pago devolve no lugar dele. */
+  card: z
+    .object({
+      token: z.string().min(8).max(100),
+      paymentMethodId: z.string().min(2).max(40),
+      issuerId: z.string().max(40).optional(),
+      document: z.object({ type: z.enum(["CPF", "CNPJ"]), number: z.string().regex(/^\d{11}(\d{3})?$/, "Documento inválido.") }),
+    })
+    .optional(),
+});
+export type CreditPurchaseInput = z.infer<typeof creditPurchaseSchema>;
+
+export interface CreditPurchaseDTO {
+  id: string;
+  pack: string;
+  credits: number;
+  amount: number;
+  method: "pix" | "card";
+  status: PaymentStatus;
+  /** Pix copia e cola, enquanto dá para pagar. */
+  pixCode: string | null;
+  expiresAt: string | null;
+  /** Por que o cartão foi recusado, em português. */
+  problem: string | null;
 }
 
 export const studioDownloadSchema = z.object({

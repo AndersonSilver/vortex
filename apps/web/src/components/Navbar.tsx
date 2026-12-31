@@ -5,7 +5,7 @@ import { PANEL_BASE } from "../lib/panel";
 import { useCartCount } from "../hooks/useCart";
 
 /** Início e telas do estúdio: ele põe o próprio menu no meio da barra (`StudioShell`). */
-const STUDIO = /^\/($|personalizados|colecoes|oficina|estante)(\/|$)/;
+const STUDIO = /^\/($|personalizados|colecoes|oficina|estante|creditos)(\/|$)/;
 
 export function Navbar() {
   const navigate = useNavigate();

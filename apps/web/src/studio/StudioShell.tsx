@@ -1,6 +1,8 @@
 /** Moldura das telas do estúdio: o menu fica no meio da barra do site e, em tela estreita, flutua embaixo. */
 import type { CSSProperties, ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { useStoreSettings } from "../hooks/useSettings";
+import { useAuthStore } from "../state/auth-store";
 import { useStudioAccount } from "./account";
 import { Plate } from "./Plate";
 import "./shell.css";
@@ -25,6 +27,8 @@ export function StudioShell() {
   const { pathname } = useLocation();
   const { data: account } = useStudioAccount();
   const credits = account && !account.exempt && (account.charging || account.balance > 0) ? account.balance : null;
+  const { data: settings } = useStoreSettings();
+  const visitor = useAuthStore((state) => !state.user);
   const at = ITEMS.findIndex(({ to }) => pathname.startsWith(to));
   return (
     <div className={`sh${BENCH.test(pathname) ? " sh-bench" : ""}`}>
@@ -39,8 +43,13 @@ export function StudioShell() {
           ))}
         </div>
         {credits !== null && (
-          <Link to="/estante" className="sh-credits">
+          <Link to="/creditos" className="sh-credits">
             <strong>{credits}</strong> {credits === 1 ? "crédito" : "créditos"}
+          </Link>
+        )}
+        {visitor && settings?.creditsEnabled && (
+          <Link to="/creditos" className="sh-credits">
+            Créditos
           </Link>
         )}
       </nav>

@@ -27,6 +27,7 @@ import {
   SharedDesign,
   StudioDownload,
   CreditEntry,
+  CreditPurchase,
   PersonalizedProduct,
   PrintJob,
   Printer,
@@ -88,6 +89,7 @@ export const AppDataSource = new DataSource({
     SharedDesign,
     StudioDownload,
     CreditEntry,
+    CreditPurchase,
   ],
   migrations: [__dirname + "/../migrations/*.{ts,js}"],
 });

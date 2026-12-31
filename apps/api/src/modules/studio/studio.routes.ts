@@ -1,8 +1,10 @@
 import { Router } from "express";
 import {
   creditGrantSchema,
+  creditPurchaseSchema,
   studioDownloadSchema,
   type CreditGrantInput,
+  type CreditPurchaseInput,
   type StudioAccountDTO,
   type StudioDownloadDTO,
   type StudioDownloadInput,
@@ -14,6 +16,7 @@ import { rateLimit } from "../../middleware/rate-limit";
 import { validateBody } from "../../middleware/validate";
 import { asyncHandler, HttpError } from "../../utils/async-handler";
 import { getSettingsEntity } from "../settings/settings.service";
+import { buyCredits, findPurchase, refreshOpenPurchases, toPurchaseDTO } from "./purchases.service";
 import { balanceOf, grantCredits, registerDownload } from "./studio.service";
 
 /** A conta da pessoa no estúdio: o que ela baixou e os créditos dela. */
@@ -61,6 +64,8 @@ studioRouter.get(
       entries: entries.map(({ id, amount, kind, note, createdAt }) => ({ id, amount, kind, note, createdAt: createdAt.toISOString() })),
     };
     res.json(account);
+    // Depois de responder: a tela não espera o Mercado Pago.
+    refreshOpenPurchases(userId).catch((error: Error) => console.error("Compras de créditos em aberto:", error.message));
   }),
 );
 
@@ -129,5 +134,22 @@ studioRouter.post(
     if (!UUID.test(req.params.userId)) throw new HttpError(404, "Conta não encontrada.");
     const { amount, note } = req.body as CreditGrantInput;
     res.status(201).json({ balance: await grantCredits(req.params.userId, amount, note, req.auth!.userId) });
+  }),
+);
+
+studioRouter.post(
+  "/purchases",
+  rateLimit({ windowMs: 10 * 60 * 1000, max: 20, message: "Muitas tentativas de compra. Espere alguns minutos e tente de novo." }),
+  validateBody(creditPurchaseSchema),
+  asyncHandler(async (req, res) => {
+    const { userId, role } = req.auth!;
+    res.status(201).json(toPurchaseDTO(await buyCredits(userId, role === "admin", req.body as CreditPurchaseInput)));
+  }),
+);
+
+studioRouter.get(
+  "/purchases/:id",
+  asyncHandler(async (req, res) => {
+    res.json(toPurchaseDTO(await findPurchase(req.auth!.userId, req.params.id)));
   }),
 );

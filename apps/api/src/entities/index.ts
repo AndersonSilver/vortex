@@ -37,3 +37,4 @@ export * from "./PersonalizedOrder";
 export * from "./SharedDesign";
 export * from "./StudioDownload";
 export * from "./CreditEntry";
+export * from "./CreditPurchase";

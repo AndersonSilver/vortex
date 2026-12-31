@@ -22,6 +22,10 @@ export class CreditEntry {
   @Column({ name: "created_by", type: "uuid", nullable: true })
   createdBy!: string | null;
 
+  /** A compra que gerou a linha. O banco só aceita uma linha de cada tipo por compra. */
+  @Column({ name: "purchase_id", type: "uuid", nullable: true })
+  purchaseId!: string | null;
+
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;
 }

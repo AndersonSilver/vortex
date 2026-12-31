@@ -214,7 +214,7 @@ export function AdminSettingsPage() {
               />
             </div>
             <p style={{ color: "var(--text-muted)", fontSize: ".85rem", lineHeight: 1.6, marginBottom: "1rem" }}>
-              Ligado, baixar pede login e gasta 1 crédito por arquivo, ou 3 com lista de nomes e kit. Baixar de novo o mesmo arquivo e os testes não custam nada. Os créditos são dados em Clientes; ainda não há venda pelo site.
+              Ligado, baixar pede login e gasta 1 crédito por arquivo, ou 3 com lista de nomes e kit. Baixar de novo o mesmo arquivo e os testes não custam nada. A pessoa compra em /creditos, por Pix ou cartão, e você também pode dar créditos em Clientes.
             </p>
             <button className="btn-primary" onClick={handleSave}>
               Salvar

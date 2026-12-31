@@ -136,6 +136,11 @@ function Balance({ account }: { account: StudioAccountDTO }) {
         <button type="button" className="key-line" onClick={() => setOpen(true)}>
           Extrato
         </button>
+        {account.charging && (
+          <Link to="/creditos" className="key">
+            Comprar
+          </Link>
+        )}
       </div>
       {open && (
         <div className="st-dialog-overlay" onPointerDown={(event) => event.target === event.currentTarget && setOpen(false)} onKeyDown={(event) => event.key === "Escape" && setOpen(false)}>

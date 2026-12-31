@@ -51,6 +51,7 @@ const StudioShell = lazy(() => import("./studio/StudioShell").then((module) => (
 const CollectionsPage = lazy(() => import("./pages/studio/CollectionsPage"));
 const CollectionPage = lazy(() => import("./pages/studio/CollectionPage"));
 const ShelfPage = lazy(() => import("./pages/studio/ShelfPage"));
+const CreditsPage = lazy(() => import("./pages/studio/CreditsPage"));
 const WorkshopPage = lazy(() => import("./pages/studio/WorkshopPage"));
 const ToolSvgPage = lazy(() => import("./pages/studio/ToolSvgPage"));
 const ToolQrPage = lazy(() => import("./pages/studio/ToolQrPage"));
@@ -84,6 +85,7 @@ export function App() {
             <Route path="/colecoes" element={later(<CollectionsPage />)} />
             <Route path="/colecoes/:slug" element={later(<CollectionPage />, "Abrindo a coleção...")} />
             <Route path="/estante" element={later(<ShelfPage />)} />
+            <Route path="/creditos" element={later(<CreditsPage />)} />
             <Route path="/oficina" element={later(<WorkshopPage />)} />
             <Route path="/oficina/svg" element={later(<ToolSvgPage />)} />
             <Route path="/oficina/qr-code" element={later(<ToolQrPage />)} />

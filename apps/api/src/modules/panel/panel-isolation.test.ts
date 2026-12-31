@@ -26,6 +26,26 @@ const url = vi.hoisted(() => {
   return target;
 });
 
+/** Mercado Pago de mentira: guarda as cobranças e deixa o teste mudar a situação delas. */
+const mp = vi.hoisted(() => {
+  const charges = new Map<string, Record<string, unknown>>();
+  const state = { fail: null as unknown, next: "pending", detail: "" };
+  return {
+    charges,
+    state,
+    create: vi.fn(async ({ body }: { body: Record<string, unknown> }) => {
+      if (state.fail) throw state.fail;
+      const id = String(9000 + charges.size);
+      const code = body.payment_method_id === "pix" ? { point_of_interaction: { transaction_data: { qr_code: `pix-${id}` } } } : {};
+      charges.set(id, { id, status: state.next, status_detail: state.detail, external_reference: body.external_reference, transaction_amount: body.transaction_amount, ...code });
+      return charges.get(id);
+    }),
+    get: vi.fn(async ({ id }: { id: string }) => charges.get(id)),
+    search: vi.fn(async ({ options }: { options: { external_reference: string } }) => ({ results: [...charges.values()].filter((item) => item.external_reference === options.external_reference) })),
+  };
+});
+vi.mock("../payments/mercadopago.client", () => ({ mpPaymentApi: mp }));
+
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 interface Reply {
   status: number;
@@ -351,6 +371,102 @@ describe.skipIf(!url)("painel próprio", () => {
       expect(replies.map((reply) => reply.status).sort()).toEqual([201, 201, 402, 402, 402]);
       expect(await balance("bia")).toBe(0);
       await charge(false);
+    });
+
+    const buy = (who: string | null, body: Json) => call(who, "POST", "/studio/purchases", body);
+    const look = async (who: string, purchase: string) => (await call(who, "GET", `/studio/purchases/${purchase}`)).body;
+    const notify = (payment: string) => call(null, "POST", "/webhooks/mercadopago", { type: "payment", data: { id: payment } });
+    const charged = (purchase: string) => [...mp.charges.values()].find((item) => item.external_reference === purchase)!;
+    const card = { token: "token-de-teste", paymentMethodId: "master", document: { type: "CPF", number: "12345678909" } };
+
+    it("com a cobrança desligada não vende crédito, e o preço não vem da tela", async () => {
+      expect((await buy(null, { pack: "10" })).status).toBe(401);
+      expect((await buy("ana", { pack: "10" })).status).toBe(409);
+      expect((await buy("ana", { pack: "999" })).status).toBe(400);
+      expect(mp.create).not.toHaveBeenCalled();
+      await charge(true);
+      expect((await buy("ana", { pack: "30", price: 0.01, amount: 0.01 })).body.amount).toBe(47.9);
+      expect(mp.create.mock.calls[0][0].body.transaction_amount).toBe(47.9);
+    });
+
+    it("Pix: o crédito entra uma vez só, mesmo com avisos repetidos ao mesmo tempo", async () => {
+      const before = await balance("ana");
+      const { status, body } = await buy("ana", { pack: "10" });
+      expect(status).toBe(201);
+      expect(body).toMatchObject({ credits: 10, amount: 17.9, method: "pix", status: "pending", problem: null });
+      expect(body.pixCode).toMatch(/^pix-/);
+      // Pedir de novo devolve o mesmo Pix.
+      expect((await buy("ana", { pack: "10" })).body.id).toBe(body.id);
+      expect(await balance("ana")).toBe(before);
+      expect((await call("bia", "GET", `/studio/purchases/${body.id}`)).status).toBe(404);
+
+      const payment = charged(body.id);
+      payment.status = "approved";
+      const replies = await Promise.all([...Array(4)].map(() => notify(String(payment.id))));
+      expect(replies.map((reply) => reply.status)).toEqual([200, 200, 200, 200]);
+      expect(await look("ana", body.id)).toMatchObject({ status: "approved", pixCode: null });
+      expect(await balance("ana")).toBe(before + 10);
+      const { entries } = (await call("ana", "GET", "/studio/me")).body;
+      expect(entries[0]).toMatchObject({ amount: 10, kind: "purchase", note: "Pacote de 10 créditos, Pix" });
+
+      // Aviso atrasado não desfaz; devolução tira.
+      payment.status = "in_process";
+      await notify(String(payment.id));
+      expect(await balance("ana")).toBe(before + 10);
+      payment.status = "refunded";
+      await notify(String(payment.id));
+      await notify(String(payment.id));
+      expect(await balance("ana")).toBe(before);
+      expect((await look("ana", body.id)).status).toBe("refunded");
+    });
+
+    it("sem o aviso do Mercado Pago, a própria tela descobre que foi pago", async () => {
+      const before = await balance("bia");
+      const { body } = await buy("bia", { pack: "10" });
+      charged(body.id).status = "approved";
+      expect((await look("bia", body.id)).status).toBe("approved");
+      expect(await balance("bia")).toBe(before + 10);
+      // Fechou a tela: abrir qualquer página do estúdio confere as compras em aberto.
+      const later = (await buy("bia", { pack: "10" })).body;
+      charged(later.id).status = "approved";
+      await balance("bia");
+      await vi.waitFor(async () => expect(await balance("bia")).toBe(before + 20));
+    });
+
+    it("valor pago diferente do pacote não libera crédito", async () => {
+      const before = await balance("bia");
+      const { body } = await buy("bia", { pack: "80" });
+      Object.assign(charged(body.id), { status: "approved", transaction_amount: 1 });
+      expect((await look("bia", body.id)).status).toBe("pending");
+      expect(await balance("bia")).toBe(before);
+    });
+
+    it("cartão: aprovado entra na hora; recusado explica e não dá crédito", async () => {
+      const before = await balance("ana");
+      expect((await buy("ana", { pack: "10", card: { ...card, document: { type: "CPF", number: "123" } } })).status).toBe(400);
+      Object.assign(mp.state, { next: "rejected", detail: "cc_rejected_insufficient_amount" });
+      const no = (await buy("ana", { pack: "10", card })).body;
+      expect(no).toMatchObject({ status: "rejected", problem: "O cartão não tem limite para esta compra." });
+      expect(await balance("ana")).toBe(before);
+      Object.assign(mp.state, { next: "approved", detail: "accredited" });
+      expect((await buy("ana", { pack: "10", card })).body).toMatchObject({ status: "approved", method: "card" });
+      expect(await balance("ana")).toBe(before + 10);
+      expect(mp.create.mock.calls.at(-1)![0].body).toMatchObject({ token: card.token, installments: 1, transaction_amount: 17.9 });
+    });
+
+    it("cobrança que falha: recusada fecha a compra; sem resposta, acha o pagamento depois", async () => {
+      const before = await balance("bia");
+      mp.state.fail = { status: 400, message: "invalid token" };
+      expect((await buy("bia", { pack: "30", card })).status).toBe(502);
+      mp.state.fail = new Error("timeout");
+      expect((await buy("bia", { pack: "30", card })).status).toBe(504);
+      mp.state.fail = null;
+      const [lost] = await runInScope(null, () => db.query(`SELECT id FROM credit_purchases WHERE user_id = $1 AND status = 'pending' AND mp_payment_id IS NULL`, [id.bia]));
+      mp.charges.set("7777", { id: "7777", status: "approved", external_reference: lost.id, transaction_amount: 47.9 });
+      expect((await look("bia", lost.id)).status).toBe("approved");
+      expect(await balance("bia")).toBe(before + 30);
+      await charge(false);
+      Object.assign(mp.state, { next: "pending", detail: "" });
     });
   });
 });
