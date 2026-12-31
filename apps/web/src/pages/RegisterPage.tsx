@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useRegister } from "../hooks/useAuth";
 import { useToast } from "../components/Toast";
 import { API_URL, extractErrorMessage } from "../lib/api-client";
+import { takeReturn } from "../lib/return-to";
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ export function RegisterPage() {
     register.mutate(
       { name, email, password },
       {
-        onSuccess: () => navigate("/"),
+        onSuccess: (data) => navigate(takeReturn(data.user)),
         onError: (error) => showToast(extractErrorMessage(error, "Não foi possível criar sua conta."), "error"),
       },
     );

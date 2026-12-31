@@ -1,29 +1,30 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import type { PersonalizedProductDetailDTO } from "@vortex/shared";
 import { usePersonalizedProduct } from "../hooks/usePersonalization";
 import { PreviewEngine } from "../components/personalizer/engine";
 import { useToast } from "../components/Toast";
-import { MATERIALS, type MaterialKey } from "../lib/bambu-project";
-import { downloadBlob, fileNameFor } from "../lib/three-mf";
-import { DEFAULT_BED, renameFirstText, type Design } from "./design";
+import { useAuthStore, useIsAdmin } from "../state/auth-store";
+import { THUMB, useDelivery, usePrice } from "./account";
+import { DEFAULT_BED } from "./design";
 import { coverOf, rememberDownload } from "./catalog";
 import { initialProject } from "./looks";
 import { isDesignField, ParamField } from "./ParamField";
 import { placeCrest, refreshCrests, type Crest } from "./crests";
 import { DesignEditor } from "./DesignEditor";
-import { buildPreviewGroup, buildStudioFile, type PrintItem } from "./mesh";
+import { buildPreviewGroup, type PrintItem } from "./mesh";
+import { MaterialSelect, useMaterial } from "./MaterialSelect";
+import { NamesPanel } from "./NamesPanel";
+import { PhotoDialog } from "./PhotoDialog";
+import { PricePanel } from "./PricePanel";
+import { crestsIn, hasText, listOf, perFileOf, teamsOf, titleOf, type Project } from "./produce";
+import { ShareButton } from "./ShareButton";
+import { projectOf } from "./recipe";
+import { useIncoming } from "./share";
 import { isSculpting, onSculpted, sculptProgress, sculptVersion } from "./sculptor";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
 import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
-
-interface Project {
-  design: Design;
-  params: Params;
-  /** Nomes para gerar várias peças num arquivo só, separados por vírgula ou linha. */
-  names?: string;
-}
 
 /** O que se vê enquanto a primeira malha não chega: a foto do modelo e o andamento da conta. */
 function Sculpting({ cover }: { cover?: string }) {
@@ -52,26 +53,12 @@ function loadProject(slug: string, model: StudioModel): Project | null {
   }
 }
 
-/** Quantas peças com nomes diferentes cabem num arquivo sem pesar no navegador. */
-const MAX_NAMES = 20;
-
 const mm = (value: number) => (Math.round(value * 10) / 10).toString().replace(".", ",");
 
-/** Nome do arquivo: o produto mais o primeiro texto do desenho, que quase sempre é o nome de quem recebe. */
-function titleOf(productName: string, design: Design): string {
-  const text = design.objects.find((object) => object.kind === "text");
-  return `${productName} ${text?.kind === "text" ? text.text : ""}`.trim();
-}
+/** O desenho da pessoa que saiu da bancada para dar lugar a um que chegou por link ou por um kit. */
+const beforeKey = (slug: string) => `${projectKey(slug)}:antes`;
 
-const MATERIAL_KEY = "vortex-studio:filamento";
-
-/** O filamento vale para todos os modelos: é o que está na impressora, não algo da peça. */
-function loadMaterial(): MaterialKey {
-  const saved = localStorage.getItem(MATERIAL_KEY);
-  return saved && saved in MATERIALS ? (saved as MaterialKey) : "petg";
-}
-
-function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
+function Workbench({ product, incoming }: { product: PersonalizedProductDetailDTO; incoming: unknown }) {
   const model = MODELS[product.previewTemplate];
   const { showToast } = useToast();
   // A lista manda o filtro em que estava, para o "Modelos" voltar ao mesmo lugar.
@@ -83,9 +70,36 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const freshProject = (): Project | null =>
     fonts.length ? initialProject(product.previewTemplate, model, { url: fonts[0].fileUrl, name: fonts[0].name }, exampleText) : null;
 
+  /** Chegou desenho de fora? Ele abre, e o que estava aqui fica guardado para voltar. */
+  const [received, setReceived] = useState<"none" | "open" | "broken">("none");
   const [project, setProject] = useState<Project | null>(() => loadProject(product.slug, model) ?? freshProject());
+  const [handled, setHandled] = useState<unknown>(undefined);
+  if (incoming !== undefined && handled !== incoming) {
+    setHandled(incoming);
+    const next = projectOf(
+      incoming,
+      model,
+      fonts.map((font) => font.fileUrl),
+    );
+    setReceived(next ? "open" : "broken");
+    if (next) {
+      try {
+        const mine = localStorage.getItem(projectKey(product.slug));
+        if (mine) localStorage.setItem(beforeKey(product.slug), mine);
+      } catch {
+        // Sem espaço para a cópia: o desenho recebido abre assim mesmo.
+      }
+      setProject(next);
+    }
+  }
+  const backToMine = () => {
+    const mine = localStorage.getItem(beforeKey(product.slug));
+    if (mine) localStorage.setItem(projectKey(product.slug), mine);
+    setProject((mine && loadProject(product.slug, model)) || freshProject());
+    setReceived("none");
+  };
   const [editing, setEditing] = useState(false);
-  const [material, setMaterial] = useState(loadMaterial);
+  const [material, setMaterial] = useMaterial();
   const [webglFailed, setWebglFailed] = useState(false);
 
   const storageFull = useRef(false);
@@ -122,10 +136,13 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
   const waiting = sculpted.some((slab) => slab.pending?.());
   const size = built && !sculpted[0]?.pending?.() ? pieceSize(built) : null;
   const bed = design?.bed ?? DEFAULT_BED;
-  const tooBig = size !== null && (size.width > bed || size.height > bed);
-  const maxNames = model.maxNames ?? MAX_NAMES;
-  const names = [...new Set((project?.names ?? "").split(/[,;\n]/).map((name) => name.trim()).filter(Boolean))].slice(0, maxNames);
-  const hasText = design?.objects.some((object) => object.kind === "text") ?? false;
+  const largest = built?.largest ?? size;
+  const tooBig = size !== null && largest !== null && (largest.width > bed || largest.height > bed);
+  const perFile = perFileOf(model);
+  const names = useMemo(() => listOf(project?.names ?? "", product, model), [project?.names, product, model]);
+  const named = design !== null && hasText(design);
+  /** A lista de nomes que vale para o arquivo. */
+  const batch = named && names.total > 0 ? project?.names?.trim() : undefined;
 
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -157,7 +174,7 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
     for (const slab of sculpted) slab.order?.();
     if (waiting && onStage === product.slug) return;
     const hasPiece = built && deferred && built.objects.length > 0;
-    engineRef.current.show(hasPiece && !waiting ? buildPreviewGroup(built, deferred.params) : null, product.slug, model.elevation ?? 0.16, model.azimuth);
+    engineRef.current.show(hasPiece && !waiting ? buildPreviewGroup(built, deferred.params) : null, product.slug + (built?.view?.key ?? ""), built?.view?.elevation ?? model.elevation ?? 0.16, built?.view?.azimuth ?? model.azimuth);
     setOnStage(hasPiece && !waiting ? product.slug : null);
     // `sculpted` e `waiting` saem de `built`, que muda a cada malha pronta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -179,42 +196,33 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
 
   const [downloading, setDownloading] = useState(false);
 
+  const deliver = useDelivery();
+  const price = usePrice(product.slug, { names: batch, template: product.previewTemplate });
+
   async function handleDownload() {
     if (!project || !built || built.objects.length === 0 || downloading) return;
     setDownloading(true);
     try {
-      const batch = hasText && names.length > 0;
-      const title = batch ? `${product.name} ${names.length} nomes` : titleOf(product.name, project.design);
-      const items: PrintItem[] = batch
-        ? names.map((name) => {
-            const named = (model.rename ?? renameFirstText)(project.design, name);
-            return { title: name, built: model.build(named, project.params)! };
-          })
-        : [{ title, built }];
-      await Promise.all(items.flatMap((item) => item.built.objects.flatMap((object) => object.slabs.map((slab) => slab.ready?.()))));
-      const file = buildStudioFile(title, items, project.params, bed, material);
-      downloadBlob(file.blob, fileNameFor(title));
-      rememberDownload(product.slug);
-      const summary = [
-        file.objects === 1 ? "1 objeto" : `${file.objects} objetos`,
-        file.colors === 1 ? "1 cor" : `${file.colors} cores`,
-        ...(file.plates > 1 ? [`${file.plates} placas`] : []),
-      ].join(", ");
-      const caution = !file.fits
-        ? ` Há peça maior que a mesa de ${bed} mm.`
-        : !file.tower
-          ? " Não sobrou lugar para a torre de limpeza, então ela vai desligada."
-          : "";
-      showToast(`Arquivo gerado: ${summary}.${caution}`, caution ? "info" : "success");
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Não foi possível gerar o arquivo.", "error");
+      const delivered = await deliver({
+        slug: product.slug,
+        template: product.previewTemplate,
+        recipe: { design: project.design, params: project.params, names: batch, crests: batch && crestsIn(names) },
+        material,
+        thumb: () => engineRef.current?.snapshot(...THUMB) ?? null,
+      });
+      if (delivered) rememberDownload(product.slug);
     } finally {
       setDownloading(false);
     }
   }
 
+  const isAdmin = useIsAdmin();
+  const signedIn = useAuthStore((auth) => auth.user !== null);
+  const priced = useMemo<PrintItem[]>(() => (built && deferred && built.objects.length ? [{ title: "", built, params: deferred.params }] : []), [built, deferred]);
+  /** Aberta, guarda de onde a pessoa estava olhando a peça. */
+  const [photo, setPhoto] = useState<{ turn: number; height: number } | null>(null);
+  const photoPiece = useCallback(() => buildPreviewGroup(priced[0].built, priced[0].params), [priced]);
   const [confirmingReset, setConfirmingReset] = useState(false);
-
 
   return (
     <div className="st-page">
@@ -260,6 +268,20 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
                 <p className="st-muted">{model.summary}</p>
               </section>
 
+              {received === "open" && (
+                <p className="st-received" role="status">
+                  Este desenho chegou pronto. O que você tinha aqui continua guardado.
+                  <button type="button" className="st-link" onClick={backToMine}>
+                    Voltar ao meu
+                  </button>
+                </p>
+              )}
+              {received === "broken" && (
+                <p className="st-warning" role="status">
+                  Não consegui abrir o desenho deste link. Peça para quem mandou criar outro.
+                </p>
+              )}
+
               {tooBig && (
                 <p className="st-warning" role="status">
                   A peça passa da mesa de {bed} mm. Diminua o desenho ou troque a mesa no topo do editor.
@@ -280,25 +302,18 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
                 </details>
               ))}
 
-              {hasText && (
-                <details className="st-group" open={names.length > 0}>
-                  <summary>Vários nomes de uma vez</summary>
-                  <label className="st-names">
-                    Um nome por linha, ou separados por vírgula
-                    <textarea
-                      rows={4}
-                      value={project?.names ?? ""}
-                      placeholder={"Ana\nJoão\nMaria"}
-                      onChange={(event) => setProject((prev) => (prev ? { ...prev, names: event.target.value } : prev))}
-                    />
-                  </label>
-                  <p className="st-muted">
-                    {names.length > 0
-                      ? `O arquivo sai com ${names.length} ${names.length === 1 ? "peça" : "peças"}, cada uma com seu nome no lugar do texto do desenho.`
-                      : `Até ${maxNames} nomes. Em branco, sai só a peça da prévia.`}
-                  </p>
-                </details>
+              {named && (
+                <NamesPanel
+                  text={project?.names ?? ""}
+                  list={names}
+                  perFile={perFile}
+                  hasColor={"colorA" in model.defaults}
+                  hasTeam={teamsOf(model).length > 0}
+                  onChange={(text) => setProject((prev) => (prev ? { ...prev, names: text } : prev))}
+                />
               )}
+
+              {isAdmin && <PricePanel items={priced} bed={bed} material={material} busy={waiting || sculpting} />}
 
               <details className="st-group">
                 <summary>Como imprimir</summary>
@@ -321,28 +336,23 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
         </div>
 
         <footer className="st-panel-foot">
-          <label className="st-material">
-            Filamento
-            <select
-              value={material}
-              onChange={(event) => {
-                const next = event.target.value as MaterialKey;
-                setMaterial(next);
-                localStorage.setItem(MATERIAL_KEY, next);
-              }}
-            >
-              {Object.entries(MATERIALS).map(([key, item]) => (
-                <option key={key} value={key}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {Boolean(params.photo) && (
+            <p className="st-muted">{signedIn ? "A foto fica guardada com o desenho na sua estante. Dá para excluir por lá." : "Ao baixar, a foto vai para o nosso servidor só para gerar o arquivo. Ela não fica guardada."}</p>
+          )}
+          <MaterialSelect value={material} onChange={setMaterial} />
+          <div className="st-seconds">
+            <button type="button" className="st-second" disabled={waiting || priced.length === 0 || !engineReady} onClick={() => setPhoto(engineRef.current!.view())}>
+              📷 Foto da peça
+            </button>
+            <ShareButton slug={product.slug} title={product.name} photo={Boolean(params.photo)} value={() => ({ design: project?.design, params: project?.params })} />
+          </div>
           <button type="button" className="st-download" disabled={!built || built.objects.length === 0 || downloading} onClick={() => void handleDownload()}>
-            {downloading ? "Gerando o arquivo…" : hasText && names.length > 1 ? `⬇ Baixar .3mf com ${names.length} nomes` : "⬇ Baixar .3mf"}
+            {downloading ? "Gerando o arquivo…" : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
           </button>
         </footer>
       </aside>
+
+      {photo && <PhotoDialog title={titleOf(product.name, design!)} piece={photoPiece} view={photo} onClose={() => setPhoto(null)} />}
 
       {confirmingReset && (
         <StudioDialog
@@ -383,8 +393,9 @@ function Workbench({ product }: { product: PersonalizedProductDetailDTO }) {
 export default function StudioPage() {
   const { slug } = useParams();
   const { data: product, isLoading, isError } = usePersonalizedProduct(slug);
+  const incoming = useIncoming(slug ?? "");
 
-  if (isLoading) return <p className="pz-empty">Abrindo o estúdio...</p>;
+  if (isLoading || incoming.status === "loading") return <p className="pz-empty">Abrindo o estúdio...</p>;
   if (isError || !product) {
     return (
       <p className="pz-empty">
@@ -393,5 +404,5 @@ export default function StudioPage() {
     );
   }
   // A chave recria a bancada ao trocar de produto, em vez de herdar o projeto do anterior.
-  return <Workbench key={product.id} product={product} />;
+  return <Workbench key={product.id} product={product} incoming={incoming.status === "ready" ? incoming.value : incoming.status === "failed" ? null : undefined} />;
 }

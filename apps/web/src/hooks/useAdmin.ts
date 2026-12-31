@@ -9,6 +9,8 @@ export interface CustomerRow {
   email: string;
   ordersCount: number;
   totalSpent: number;
+  /** Saldo de créditos do estúdio. */
+  credits: number;
   createdAt: string;
 }
 
@@ -33,6 +35,16 @@ export function useAdminCustomers() {
       return data;
     },
     enabled: isAdmin,
+  });
+}
+
+/** Dá créditos do estúdio a uma conta. Com número negativo, tira. */
+export function useGrantCredits() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, amount, note }: { userId: string; amount: number; note: string }) =>
+      (await api.post<{ balance: number }>(`/studio/credits/${userId}`, { amount, note })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "customers"] }),
   });
 }
 

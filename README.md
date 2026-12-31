@@ -53,6 +53,8 @@ loja não existem ali.
 Ferramenta para personalizar um modelo e baixar o arquivo de impressão (`.3mf`). Aberta a todos,
 sem login; só o cadastro em `/admin/personalizados` exige admin.
 
+- `/`: entrada do site. A pessoa escreve um nome e a peça se imprime em 3D na hora
+  (`pages/home`); o botão abre a bancada com esse desenho. A loja fica mais abaixo, em `/#catalog`.
 - `/personalizados`: lista de modelos. Cada um abre a bancada.
 - `/personalizados/<slug>`: a **bancada**, com a peça em 3D e os ajustes de impressão em
   milímetros. O botão Baixar .3mf entrega um projeto do Bambu Studio: cada objeto deitado, de
@@ -64,11 +66,15 @@ sem login; só o cadastro em `/admin/personalizados` exige admin.
   Na letra grande e no letreiro recortado, a faixa "Corte da base" apara a peça embaixo para ela
   ficar em pé: arraste na mesa ou use o ajuste em milímetros. A bancada avisa quando a letra
   grande encosta pouco na mesa ou tende a tombar.
+- `/colecoes` e `/colecoes/<slug>`: conjuntos prontos (`studio/ready.ts`), baixados de uma vez.
+- `/oficina`: ferramentas grátis, sem conta: imagem para SVG, QR code, folhas de caderno em PDF e
+  arquivos de teste da impressora.
+- `/estante`: o que a conta já baixou. Guarda o desenho, não o arquivo, que é gerado de novo.
 - `/admin/personalizados`: cadastro dos modelos, das fontes e das cores.
 
-São 162 tipos de peça. A entrada mostra uma fileira por grupo (Natal, chaveiros, letra grande,
-confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
-"Vários nomes de uma vez" gera até 20 peças num arquivo só. O código fica em `apps/web/src/studio`:
+São 207 tipos de peça, em cinco seções (`FAMILIES`, em `studio/catalog.ts`), cada uma com os seus
+grupos. Apontar o mouse para um card troca a imagem pela peça em 3D (`studio/turntable.ts`). Em quase todos,
+"Vários nomes de uma vez" gera até 20 peças em cada arquivo. O código fica em `apps/web/src/studio`:
 
 - `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
 - `design.ts`: o desenho que o editor produz. `trace.ts`: separa PNG/JPG em cores chapadas e
@@ -99,7 +105,12 @@ confeitaria, QR code...), e "Ver mais" abre a grade com filtros. Em quase todos,
   com quina viva; `relief.ts` põe o nome por cima. A conta leva alguns segundos: `sculptor.ts` divide a peça em
   andares e manda para os Web Workers (`vase-worker.ts`), com um esboço na tela até ficar pronta. A malha da tela
   e a do arquivo são a mesma.
-- `crests.ts` e `TeamPicker.tsx`: os times da caneca e da caixa. `crests-clubs.json` tem o escudo dos 20
+- `forms.ts`: as peças esculpidas que mudam com as medidas da bancada (cofrinho, comedouro, base do suporte de
+  celular), no mesmo esquema dos vasos. `carved.ts` as transforma em fatias e cola nome e placa na superfície.
+- `models-litho.ts`, `litho.ts` e `photo.ts`: a litofania. A foto vira relevo no navegador; ao baixar, o
+  relevo vai para o servidor gerar o arquivo, e só fica guardado para quem tem conta.
+- `models-teams.ts`: porta-copo e abridor de time. `samples.ts`: os modelos prontos do editor para nome em faixa.
+- `crests.ts` e `TeamPicker.tsx`: os times da caneca, da caixa, do porta-copo e do abridor. `crests-clubs.json` tem o escudo dos 20
   clubes em contornos, usado com a licença que o dono do site informou ter; os temas usam um genérico.
   Imagem enviada (Ctrl+V, um arquivo ou vários com o nome do time) troca o escudo e fica no navegador (IndexedDB).
 
@@ -109,7 +120,8 @@ andamento de cada modelo e os desenhos salvos ficam no navegador (localStorage),
 A migration `Personalization` cria 12 fontes, 10 cores e 6 modelos; a `StringArtProduct`, o da
 moldura com fios; a `StudioCatalog` e a
 `StudioCatalogTwo`, mais 21; a `StudioCatalogThree`, os 39 de chaveiros, Natal, festa e placas; a
-`StudioCatalogFour`, os 50 de letras, peças de rosca, presentes e artesanato. Fonte nova: envie o TTF ou OTF na aba Fontes do cadastro.
+`StudioCatalogFour`, os 50 de letras, peças de rosca, presentes e artesanato; a `StudioGifts`, os 6 de foto, time,
+pet, celular e cofrinho. Fonte nova: envie o TTF ou OTF na aba Fontes do cadastro.
 
 As tabelas ainda têm colunas de quando os produtos eram encomendados pelo site (tamanhos,
 preços, `personalized_orders`, `store_settings.whatsapp_number`). O estúdio não usa nenhuma.
@@ -120,11 +132,30 @@ Para conferir um arquivo sem abrir a tela do fatiador:
 flatpak run --filesystem="$PWD" com.bambulab.BambuStudio --info "$PWD/arquivo.3mf"
 ```
 
+### Créditos
+
+Em **Configurações > Créditos do estúdio** (desligado de fábrica). Ligado, baixar pede login e gasta
+1 crédito por arquivo, ou 3 com lista de nomes e kit. O mesmo arquivo de novo e os testes não custam.
+O admin dá créditos em **Clientes** e o site vende pacotes e planos em `/creditos`. Quem não tem crédito
+não recebe o arquivo: ele é gerado no servidor, depois de conferido o saldo. A prévia em 3D continua no navegador.
+
+### Quem gera o `.3mf`
+
+`apps/web/maker`, um módulo que a API abre numa thread (`apps/api/src/modules/studio/maker.ts`: fila, limite por
+pessoa, 3 minutos por arquivo). O site manda a receita do desenho para `POST /studio/downloads` e recebe o
+arquivo pronto. As peças são montadas pelo mesmo código da tela, em `apps/web/src/studio`; só o que escreve o
+arquivo fica fora de `src`, para não ir junto com o site.
+
+- `pnpm --filter @vortex/web build:maker` gera `apps/web/maker/dist/maker.mjs`. O `dev`, o `build` e o `test` da API já
+  fazem isso, e o `dev` do site refaz a cada mudança nos modelos.
+- As malhas dos vasos e das outras peças esculpidas levam até um minuto na primeira vez. Ficam guardadas em
+  `apps/web/maker/dist/shells` (até 1 GB; em produção, no volume `maker_shells`) e valem para todo mundo.
+
 ## Deploy
 
 Push na `main` dispara o workflow `Deploy`: copia o projeto para o servidor, constrói as imagens,
 roda as migrations e só então troca os containers. Não há passo manual para o estúdio: as
-tabelas e os dados iniciais entram pelas migrations, e as fontes vão dentro da imagem do site.
+tabelas e os dados iniciais entram pelas migrations, e as fontes vão dentro das imagens do site e da API.
 
 Em servidor novo, o `.env.production` precisa existir na pasta do projeto antes do primeiro deploy
 (modelo em `.env.example`).

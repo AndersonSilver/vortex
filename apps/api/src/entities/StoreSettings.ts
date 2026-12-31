@@ -69,6 +69,10 @@ export class StoreSettings extends OwnedEntity {
   @Column({ name: "auto_cost_rates", type: "boolean", default: false })
   autoCostRates!: boolean;
 
+  /** Cobrar créditos por arquivo baixado no estúdio. */
+  @Column({ name: "credits_enabled", type: "boolean", default: false })
+  creditsEnabled!: boolean;
+
   /** WhatsApp da loja só com dígitos e DDI. É o destino do botão "Encomendar no WhatsApp". */
   @Column({ name: "whatsapp_number", type: "varchar", default: "5535999523630" })
   whatsappNumber!: string;

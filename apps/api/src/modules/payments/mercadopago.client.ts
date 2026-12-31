@@ -1,4 +1,4 @@
-import { MercadoPagoConfig, Payment as MpPayment } from "mercadopago";
+import { Invoice, MercadoPagoConfig, Payment as MpPayment, PreApproval } from "mercadopago";
 import { env } from "../../config/env";
 
 export const mpClient = new MercadoPagoConfig({
@@ -7,3 +7,6 @@ export const mpClient = new MercadoPagoConfig({
 });
 
 export const mpPaymentApi = new MpPayment(mpClient);
+/** Assinaturas e as cobranças delas. */
+export const mpSubscriptionApi = new PreApproval(mpClient);
+export const mpInvoiceApi = new Invoice(mpClient);

@@ -17,3 +17,50 @@ magick out/endereco-do-modelo.png -resize 640x480^ -gravity center -extent 640x4
 placa de vídeo (OptiX). Uma foto real enviada no cadastro do modelo substitui a capa.
 
 Vaso sai com ramos de eucalipto, feitos no próprio `render.py`: o exportador mede onde fica a boca de cada um.
+
+## Peças soltas da lista de modelos
+
+`apps/web/src/assets/soltas/<endereço-do-modelo>.webp` é o modelo sem cenário, de frente e com fundo transparente,
+usado nos cards de `/personalizados`. A luz é a mesma para todos. Usa os arquivos que `exportar.cjs` deixou:
+
+```bash
+blender -b -P render.py -- endereco-do-modelo 100 64 solta
+magick soltas/endereco-do-modelo.png -trim +repage -resize '600x600>' -quality 82 ../../apps/web/src/assets/soltas/endereco-do-modelo.webp
+```
+
+Modelo novo sem a peça solta mostra a capa; sem as duas, o desenho dele.
+
+## Recortes das coleções e dos testes
+
+`apps/web/src/assets/recortes/<endereço>.webp` é a peça sem fundo, usada nas telas Coleções, Oficina e
+Estante. Os testes de impressora têm o prefixo `teste-`, e `testes` é o conjunto que aparece na Oficina.
+
+```bash
+PLAYWRIGHT=/caminho/do/playwright-core node exportar-colecoes.cjs 0 1 lar-doce-lar    # sem o último: todas
+blender -b -P recortes.py -- lar-doce-lar                                             # vários: por vírgula; todos: 0/1
+magick recortes/lar-doce-lar.png -trim +repage -quality 84 ../../apps/web/src/assets/recortes/lar-doce-lar.webp
+```
+
+Coleção nova sem recorte funciona: a tela retrata a peça na hora. O recorte deixa a abertura imediata.
+
+A lista gira a peça de verdade no lugar do recorte. Para ela entrar na mesma arrumação, a posição de cada peça fica em
+`apps/web/src/studio/pack-poses.json`, gerada sem renderizar nada:
+
+```bash
+blender -b -P recortes.py -- 0/1 poses             # grava poses.json; copie para o caminho acima
+```
+
+Coleção sem posição gravada aparece com as peças lado a lado.
+
+## Cenas da Oficina e da Estante
+
+`cenas.py` monta as imagens que não são de um modelo só: `estante` (a capa da Estante vazia), `vetor`, `caderno` e
+`caderno-(grid|dots|lines|blank)`, `qr-(link|wifi|pix|whatsapp)`, `creditos-(10|30|80)` (as moedas da página de créditos, tantas
+quantos os créditos do pacote), `plano-(camada|bobina|atelie|fabrica)` (as bobinas dos planos). Precisa do `qrencode` instalado e de uma cópia de
+`public/fonts/biblioteca/Poppins-700.ttf` nesta pasta, com o nome `letra.ttf`.
+
+```bash
+blender -b -P cenas.py -- estante,qr-link
+magick cenas/estante.png -quality 84 ../../apps/web/src/assets/estante.webp
+magick cenas/qr-link.png -trim +repage -quality 84 ../../apps/web/src/assets/recortes/qr-link.webp
+```

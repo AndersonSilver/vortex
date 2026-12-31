@@ -1,8 +1,11 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore, useHasPanel, useIsAdmin, useIsConsignado } from "../state/auth-store";
 import { useMe } from "../hooks/useAuth";
 import { PANEL_BASE } from "../lib/panel";
 import { useCartCount } from "../hooks/useCart";
+
+/** Início e telas do estúdio: ele põe o próprio menu no meio da barra (`StudioShell`). */
+const STUDIO = /^\/($|personalizados|colecoes|oficina|estante|creditos)(\/|$)/;
 
 export function Navbar() {
   const navigate = useNavigate();
@@ -13,19 +16,22 @@ export function Navbar() {
   const hasPanel = useHasPanel();
   useMe();
   const cartCount = useCartCount();
+  const inStudio = STUDIO.test(useLocation().pathname);
 
   return (
-    <nav className="app-nav">
+    <nav className={inStudio ? "app-nav in-studio" : "app-nav"}>
       <Link to="/" className="nav-logo">
         VÓRTEX 3D
       </Link>
-      <div className="nav-links">
-        <Link to="/">Início</Link>
-        <a href="/#catalog">Catálogo</a>
-        <a href="/#custom">Personalizado</a>
-        <a href="/#how">Como funciona</a>
-        <Link to="/personalizados">Estúdio 3D</Link>
-      </div>
+      {!inStudio && (
+        <div className="nav-links">
+          <Link to="/">Início</Link>
+          <a href="/#catalog">Catálogo</a>
+          <a href="/#custom">Personalizado</a>
+          <a href="/#how">Como funciona</a>
+          <Link to="/personalizados">Estúdio 3D</Link>
+        </div>
+      )}
       <div className="nav-actions">
         {user ? (
           <>
@@ -50,10 +56,11 @@ export function Navbar() {
             Entrar
           </Link>
         )}
-        <button className="cart-btn" onClick={() => navigate("/carrinho")}>
-          🛒 <span className="nav-text">Carrinho</span>{" "}
-          <span className="cart-badge">{cartCount}</span>
-        </button>
+        {(!inStudio || cartCount > 0) && (
+          <button className="cart-btn" onClick={() => navigate("/carrinho")}>
+            🛒 <span className="nav-text">Carrinho</span> <span className="cart-badge">{cartCount}</span>
+          </button>
+        )}
         {isAdmin && (
           <button className="btn-admin" onClick={() => navigate("/admin")}>
             ⚡ <span className="nav-text">Admin</span>

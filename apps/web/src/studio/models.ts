@@ -48,9 +48,30 @@ import {
   coloringVillage,
 } from "./models-coloring";
 import { sculptVersion } from "./sculptor";
+import { lithophane } from "./models-litho";
 import { giftBox } from "./models-giftbox";
 import { mug } from "./models-mug";
 import { overlapKeychain, roundStamp } from "./models-overlap";
+import { piggyBank } from "./models-bank";
+import { petFeeder } from "./models-pets";
+import { phoneStand } from "./models-phone";
+import { flexiPet } from "./models-flexi";
+import { jewelryBox } from "./models-jewel";
+import { gamerStand } from "./models-gamer";
+import { boardGame } from "./models-games";
+import { medal } from "./models-medal";
+import { houseNumber, keyHolder, wallClock } from "./models-wall";
+import { teamCoaster, teamOpener } from "./models-teams";
+import { jersey, perpetualCalendar, routineBoard, starMap } from "./models-keepsakes";
+import { sceneLamp } from "./models-scene";
+import { canHolder } from "./models-figures";
+import { proposalBox } from "./models-proposal";
+import { familyTopper } from "./models-topper";
+import { babyRattle, candyNumber, photoBook } from "./models-party";
+import { bookends, cloudShelf, paperHolder, remoteHolder, spiceRack } from "./models-home";
+import { ballMaze, cardHolder, diceTower, gearName, spinTop } from "./models-play";
+import { cardStand, clinicHook, earringStand, jobTrophy, openSign } from "./models-shop";
+import { dadCaddy, easterBunny, flowerBouquet, juneParty, pumpkinLamp } from "./models-dates";
 import { VASE_MODELS } from "./models-vase";
 import {
   birthLetter,
@@ -909,6 +930,51 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   coloring_village: coloringVillage,
   coloring_easter: coloringEaster,
   ...VASE_MODELS,
+  lithophane,
+  team_coaster: teamCoaster,
+  phone_stand: phoneStand,
+  pet_feeder: petFeeder,
+  piggy_bank: piggyBank,
+  house_number: houseNumber,
+  key_holder: keyHolder,
+  wall_clock: wallClock,
+  gamer_stand: gamerStand,
+  board_game: boardGame,
+  medal,
+  jewelry_box: jewelryBox,
+  flexi_pet: flexiPet,
+  star_map: starMap,
+  perpetual_calendar: perpetualCalendar,
+  jersey: jersey,
+  routine_board: routineBoard,
+  scene_lamp: sceneLamp,
+  can_holder: canHolder,
+  proposal_box: proposalBox,
+  family_topper: familyTopper,
+  candy_number: candyNumber,
+  baby_rattle: babyRattle,
+  photo_book: photoBook,
+  bookends: bookends,
+  remote_holder: remoteHolder,
+  spice_rack: spiceRack,
+  cloud_shelf: cloudShelf,
+  paper_holder: paperHolder,
+  gear_name: gearName,
+  spin_top: spinTop,
+  dice_tower: diceTower,
+  card_holder: cardHolder,
+  ball_maze: ballMaze,
+  earring_stand: earringStand,
+  card_stand: cardStand,
+  open_sign: openSign,
+  clinic_hook: clinicHook,
+  job_trophy: jobTrophy,
+  easter_bunny: easterBunny,
+  flower_bouquet: flowerBouquet,
+  dad_caddy: dadCaddy,
+  pumpkin_lamp: pumpkinLamp,
+  june_party: juneParty,
+  team_opener: teamOpener,
 };
 
 /** Tamanho da peça principal deitada na mesa, em mm. */

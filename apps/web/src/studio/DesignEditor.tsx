@@ -615,7 +615,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
     const bedSize = base.bed ?? DEFAULT_BED;
     // Sobre a letra grande o nome é o destaque e pode passar dela; os arranjos vão maiores.
     const s = model.presets ? model.presets.size : model.formats ? base.format.size : Math.round(bedSize * (kept.length ? 1.25 : 0.66));
-    return PRESETS.map((preset) => {
+    return (model.presets?.own ?? PRESETS).map((preset) => {
       const placed = preset.objects({ font, text: name?.kind === "text" ? name.text : "Maria", s });
       const objects = [...kept, ...placed.map((object) => ({ ...object, x: object.x + (model.presets?.x ?? 0) }))];
       return { preset, objects, design: { ...base, objects } as Design };
@@ -634,7 +634,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
 
   const tabs = (Object.keys(TAB_LABELS) as Tab[]).filter((key) => model.styled || (key !== "looks" && key !== "pattern"));
   const fields = model.groups.flatMap((group) => group.fields);
-  const tabFields = tab === "pattern" ? fields.filter(isDesignField) : tab === "colors" ? fields.filter((field) => field.kind === "color" || field.kind === "palettes" || field.kind === "skin" || field.kind === "seam") : [];
+  const tabFields = tab === "pattern" ? fields.filter(isDesignField) : tab === "colors" ? fields.filter((field) => field.kind === "color" || field.kind === "palettes" || field.kind === "mood" || field.kind === "skin" || field.kind === "seam") : [];
 
   const gridLines = [];
   if (showGrid) {

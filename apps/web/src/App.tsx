@@ -1,7 +1,6 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Outlet, Route, Routes } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
-import { HomePage } from "./pages/HomePage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
@@ -44,8 +43,23 @@ import { ConsignadoFinancialPage } from "./pages/consignado/ConsignadoFinancialP
 import { ConsignadoHistoryPage } from "./pages/consignado/ConsignadoHistoryPage";
 
 // O estúdio traz o three.js e a biblioteca de polígonos; só baixa para quem abre a tela.
+const HomePage = lazy(() => import("./pages/HomePage"));
 const PersonalizedShowcasePage = lazy(() => import("./pages/PersonalizedShowcasePage"));
 const StudioPage = lazy(() => import("./studio/StudioPage"));
+const KitPage = lazy(() => import("./studio/KitPage"));
+const StudioShell = lazy(() => import("./studio/StudioShell").then((module) => ({ default: module.StudioShell })));
+const CollectionsPage = lazy(() => import("./pages/studio/CollectionsPage"));
+const CollectionPage = lazy(() => import("./pages/studio/CollectionPage"));
+const ShelfPage = lazy(() => import("./pages/studio/ShelfPage"));
+const CreditsPage = lazy(() => import("./pages/studio/CreditsPage"));
+const WorkshopPage = lazy(() => import("./pages/studio/WorkshopPage"));
+const ToolSvgPage = lazy(() => import("./pages/studio/ToolSvgPage"));
+const ToolQrPage = lazy(() => import("./pages/studio/ToolQrPage"));
+const ToolNotebookPage = lazy(() => import("./pages/studio/ToolNotebookPage"));
+const ToolTestsPage = lazy(() => import("./pages/studio/ToolTestsPage"));
+
+/** Tela que só baixa quando alguém abre. */
+const later = (page: ReactNode, waiting = "Carregando...") => <Suspense fallback={<p className="pz-empty">{waiting}</p>}>{page}</Suspense>;
 
 function StorefrontLayout() {
   return (
@@ -61,25 +75,23 @@ export function App() {
       <Navbar />
       <Routes>
         <Route element={<StorefrontLayout />}>
-          <Route path="/" element={<HomePage />} />
           <Route path="/produtos/:slug" element={<ProductDetailPage />} />
           {/* Estúdio: aberto a todos, sem login. O cadastro dos modelos segue só no admin. */}
-          <Route
-            path="/personalizados"
-            element={
-              <Suspense fallback={<p className="pz-empty">Carregando modelos...</p>}>
-                <PersonalizedShowcasePage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/personalizados/:slug"
-            element={
-              <Suspense fallback={<p className="pz-empty">Abrindo o estúdio...</p>}>
-                <StudioPage />
-              </Suspense>
-            }
-          />
+          <Route element={later(<StudioShell />)}>
+            <Route path="/" element={later(<HomePage />)} />
+            <Route path="/personalizados" element={later(<PersonalizedShowcasePage />, "Carregando modelos...")} />
+            <Route path="/personalizados/kit/:kit" element={later(<KitPage />, "Abrindo o kit...")} />
+            <Route path="/personalizados/:slug" element={later(<StudioPage />, "Abrindo o estúdio...")} />
+            <Route path="/colecoes" element={later(<CollectionsPage />)} />
+            <Route path="/colecoes/:slug" element={later(<CollectionPage />, "Abrindo a coleção...")} />
+            <Route path="/estante" element={later(<ShelfPage />)} />
+            <Route path="/creditos" element={later(<CreditsPage />)} />
+            <Route path="/oficina" element={later(<WorkshopPage />)} />
+            <Route path="/oficina/svg" element={later(<ToolSvgPage />)} />
+            <Route path="/oficina/qr-code" element={later(<ToolQrPage />)} />
+            <Route path="/oficina/caderno" element={later(<ToolNotebookPage />)} />
+            <Route path="/oficina/testes" element={later(<ToolTestsPage />)} />
+          </Route>
           <Route path="/carrinho" element={<CartPage />} />
           <Route
             path="/checkout"

@@ -1,0 +1,688 @@
+/* As listas do estúdio: índice ao lado e as peças soltas, todas com a mesma luz. */
+.ct {
+  --gap: clamp(0.8rem, 1.1vw, 1.7rem);
+  display: grid;
+  grid-template-columns: clamp(244px, 16vw, 340px) minmax(0, 1fr);
+}
+
+/* Índice */
+.ct-index {
+  position: sticky;
+  top: 64px;
+  align-self: start;
+  height: calc(100dvh - 64px);
+  padding: 3.6rem 1.2rem 2rem var(--edge);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.ct-index a {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.62rem 0;
+  color: var(--s);
+  font-size: clamp(0.96rem, 0.32vw + 0.7rem, 1.2rem);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.25s, transform 0.5s var(--ease);
+}
+.ct-index a span,
+.ct-groups span {
+  font-size: 0.84em;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.ct-index a:hover,
+.ct-index a[aria-current],
+.ct-index .open > a {
+  color: #fff;
+}
+.ct-index a::before {
+  content: "";
+  position: absolute;
+  left: -1rem;
+  top: 0.75em;
+  bottom: 0.75em;
+  width: 2px;
+  background: var(--light);
+  box-shadow: 0 0 14px rgba(167, 139, 255, 0.8);
+  transform: scaleY(0);
+  transform-origin: 50% 100%;
+  transition: transform 0.45s var(--ease);
+}
+.ct-index a[aria-current]::before {
+  transform: none;
+}
+.ct-index-in {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.5s var(--ease);
+}
+.ct-index .open .ct-index-in {
+  grid-template-rows: 1fr;
+}
+.ct-index-in > div {
+  min-height: 0;
+  margin-left: -1rem;
+  padding-left: 1.7rem;
+  overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0.5s;
+}
+.open .ct-index-in > div {
+  visibility: visible;
+}
+.ct-index-in a {
+  padding: 0.42rem 0;
+  font-size: clamp(0.88rem, 0.3vw + 0.63rem, 1.08rem);
+  font-weight: 400;
+}
+
+.ct-main {
+  min-width: 0;
+  padding: 0 var(--edge) 8rem clamp(1rem, 2vw, 3rem);
+}
+.ct .mast {
+  padding: 2.6rem 0 2rem;
+}
+.ct .mast h1 {
+  font-size: clamp(2.2rem, 4.2vw, 5.8rem);
+}
+
+/* Cards: superfície neutra, igual para todos. A cor é da peça. */
+.ct-grid,
+.ct-news {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(var(--gap) * 2) var(--gap);
+}
+.ct-card {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: #fff;
+  text-decoration: none;
+}
+.ct-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 40%, #2d2839, #1d1927 55%, #16131e);
+}
+.ct-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 42%, rgba(178, 158, 240, 0.34), transparent 68%);
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+.ct-card:hover .ct-art::before,
+.ct-first:hover .ct-art::before {
+  opacity: 1;
+}
+.ct-art img,
+.ct-art .st-thumb {
+  position: absolute;
+  inset: 11%;
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+  user-select: none;
+  transition: opacity 0.3s, transform 0.7s var(--ease);
+}
+.ct-art img.photo {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ct-card:hover .ct-art img:not(.photo) {
+  transform: scale(1.06);
+}
+/* A peça em 3D ocupa o mesmo lugar da foto. */
+.ct-live {
+  position: absolute;
+  inset: 7%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.ct-live canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.live .ct-live {
+  opacity: 1;
+}
+.ct-art.live img {
+  opacity: 0;
+}
+.ct-card strong {
+  display: block;
+  margin-top: 0.85rem;
+  font-size: clamp(0.94rem, 0.34vw + 0.68rem, 1.2rem);
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.ct-sub {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--s);
+  font-size: clamp(0.84rem, 0.26vw + 0.62rem, 1.02rem);
+}
+.ct-trio img:nth-child(1) {
+  inset: 22% auto auto 5%;
+  width: 52%;
+  height: 52%;
+}
+.ct-trio img:nth-child(2) {
+  inset: 8% 5% auto auto;
+  width: 50%;
+  height: 50%;
+}
+.ct-trio img:nth-child(3) {
+  inset: auto 8% 7% auto;
+  width: 50%;
+  height: 50%;
+}
+
+/* Lançamentos: um grande, quatro ao lado */
+.ct-news {
+  margin-bottom: 7rem;
+}
+.ct-first {
+  position: relative;
+  grid-area: span 2 / span 2;
+  color: #fff;
+  text-decoration: none;
+}
+.ct-first .ct-art {
+  height: 100%;
+  aspect-ratio: auto;
+}
+.ct-first .ct-art img:not(.photo) {
+  inset: 5% 8% 27%;
+  width: 84%;
+  height: 68%;
+}
+/* A peça impressa ao vivo gira: a área é maior para ela ficar do tamanho da foto. */
+.ct-first .ct-live {
+  inset: 0 0 20%;
+}
+/* A foto sai antes, para não aparecer dobrada atrás da peça. */
+.ct-first .ct-art.live img {
+  transition-duration: 0.12s;
+}
+.ct-first-text {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem 1.6rem;
+  padding: clamp(1.2rem, 1.9vw, 2.6rem);
+}
+.ct-first strong {
+  font: 300 clamp(1.3rem, 2.1vw, 3rem) / 1.2 var(--face);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.ct-first-text > span {
+  grid-column: 1;
+  display: -webkit-box;
+  max-width: 48ch;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--s);
+  font-size: clamp(0.92rem, 0.3vw + 0.68rem, 1.15rem);
+  line-height: 1.5;
+}
+.ct-first em {
+  grid-area: 1 / 2 / 3;
+  font-style: normal;
+}
+.ct-first:hover .key {
+  background-size: 100% 100%;
+  color: #0b0a10;
+}
+
+/* Coleções e ferramentas: cards deitados, maiores, porque cada um mostra um conjunto. */
+.ct-sets .ct-card .ct-art,
+.ct-tools .ct-card .ct-art,
+.ct-grid.mosaic .ct-art {
+  aspect-ratio: 4 / 3;
+}
+.ct-grid.mosaic {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: dense;
+}
+/* O card de dois lugares tem a mesma altura do de um: a largura muda, a conta não. */
+@media (min-width: 1700px) {
+  .mosaic .w4 {
+    grid-column: span 2;
+  }
+  .mosaic .w4 .ct-art {
+    height: 0;
+    padding-bottom: calc((100% - var(--gap)) * 0.375);
+    aspect-ratio: auto;
+  }
+}
+@media (min-width: 901px) and (max-width: 1699px) {
+  .ct-grid.mosaic {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .mosaic .w3 {
+    grid-column: span 2;
+  }
+  .mosaic .w3 .ct-art {
+    height: 0;
+    padding-bottom: calc((100% - var(--gap)) * 0.375);
+    aspect-ratio: auto;
+  }
+}
+/* Quatro cards cabem numa fileira só, sem ninguém dobrar. */
+@media (min-width: 1241px) and (max-width: 1699px) {
+  .ct-grid.mosaic:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .mosaic:has(> :nth-child(4):last-child) .w3 {
+    grid-column: auto;
+  }
+  .mosaic:has(> :nth-child(4):last-child) .w3 .ct-art {
+    height: auto;
+    padding-bottom: 0;
+    aspect-ratio: 4 / 3;
+  }
+}
+@media (max-width: 900px) {
+  .ct-grid.mosaic {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mosaic .w2 {
+    grid-column: span 2;
+  }
+  .mosaic .w2 .ct-art {
+    height: 0;
+    padding-bottom: calc((100% - var(--gap)) * 0.375);
+    aspect-ratio: auto;
+  }
+}
+
+/* Oficina: as duas primeiras ferramentas funcionam no próprio card. */
+.wk-drop {
+  cursor: pointer;
+}
+.wk-drop input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.wk-drop.over .ct-art,
+.wk-drop:has(input:focus-visible) .ct-art {
+  box-shadow: inset 0 0 0 2px var(--light);
+}
+.ct-tools .ct-first .ct-art img {
+  inset: 7% 5% 27%;
+  width: 90%;
+  height: 66%;
+}
+.wk-qr {
+  position: relative;
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+  overflow: hidden;
+  border-radius: 10px;
+  min-height: clamp(260px, 19.5vw, 560px);
+  background: radial-gradient(circle at 74% 44%, #2d2839, #1d1927 50%, #16131e);
+}
+.wk-qr-text {
+  align-self: end;
+  display: grid;
+  gap: clamp(0.9rem, 1.3vw, 1.7rem);
+  padding: clamp(1.2rem, 1.9vw, 2.6rem);
+  padding-right: 0;
+}
+.wk-qr-text strong {
+  font: 300 clamp(1.3rem, 1.7vw, 2.4rem) / 1.2 var(--face);
+  letter-spacing: -0.045em;
+}
+.wk-qr-text input {
+  width: 100%;
+  padding: 0.7rem 0;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+  background: none;
+  color: #fff;
+  font: 400 clamp(1rem, 0.4vw + 0.8rem, 1.3rem) "Inter", sans-serif;
+}
+.wk-qr-text input::placeholder {
+  color: var(--s);
+}
+.wk-qr-text > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+.wk-qr .ct-art {
+  min-height: 260px;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: none;
+}
+
+/* Estante vazia: a prateleira da casa, com o lado esquerdo livre para o texto. */
+.ct-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ct-alone .ct-main {
+  padding-left: var(--edge);
+}
+.sf-hero {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: clamp(440px, 39vw, 960px);
+  margin-bottom: 7rem;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.sf-hero > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 100% 50%;
+}
+.sf-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(11, 10, 16, 0.82), rgba(11, 10, 16, 0.35) 30%, transparent 46%);
+}
+.sf-hero > div {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-width: 31%;
+  padding: clamp(1.4rem, 3vw, 4rem);
+  padding-right: 0;
+}
+.sf-hero h2 {
+  font: 300 clamp(1.7rem, 2.7vw, 4rem) / 1.12 var(--face);
+  letter-spacing: -0.05em;
+}
+.sf-hero p {
+  max-width: 34ch;
+  margin-bottom: 0.6rem;
+  color: #cfc9dd;
+  font-size: clamp(0.96rem, 0.35vw + 0.7rem, 1.25rem);
+  line-height: 1.6;
+}
+.sf-tools {
+  display: flex;
+  align-items: end;
+  gap: 2.4rem;
+}
+.sf-month {
+  margin-bottom: 4.5rem;
+}
+.sf-month h2 {
+  margin-bottom: 1.4rem;
+  font: 300 clamp(1.2rem, 1.6vw, 2.2rem) / 1.2 var(--face);
+  letter-spacing: -0.045em;
+}
+.sf-month h2::first-letter {
+  text-transform: uppercase;
+}
+@media (max-width: 900px) {
+  .sf-hero {
+    min-height: 0;
+    margin-bottom: 4rem;
+    background: #14111d;
+  }
+  .sf-hero > img {
+    position: static;
+    height: 56vw;
+  }
+  .sf-hero::after {
+    display: none;
+  }
+  .sf-hero > div {
+    max-width: none;
+    padding: 1.5rem 1.3rem 1.8rem;
+  }
+  .sf-tools {
+    display: grid;
+    gap: 1rem;
+  }
+}
+@media (max-width: 640px) {
+  .wk-qr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wk-qr-text {
+    order: 1;
+    padding: 0 1.3rem 1.4rem;
+  }
+}
+
+/* Seções */
+.ct-family {
+  margin-bottom: 7rem;
+}
+.ct-family > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem 2rem;
+  margin-bottom: 1.7rem;
+}
+.ct-family h2 {
+  font: 300 clamp(1.6rem, 2.7vw, 3.8rem) / 1.2 var(--face);
+  letter-spacing: -0.05em;
+}
+.ct-family header p {
+  grid-column: 1 / -1;
+  color: var(--s);
+}
+.ct-groups {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.8rem;
+}
+.ct-groups a {
+  padding: 0.4rem 0;
+  border-bottom: 2px solid transparent;
+  color: var(--s);
+  font-size: clamp(0.94rem, 0.3vw + 0.7rem, 1.15rem);
+  text-decoration: none;
+  transition: color 0.25s, border-color 0.25s;
+}
+.ct-groups a:hover,
+.ct-groups a[aria-current] {
+  border-color: var(--light);
+  color: #fff;
+}
+/* Na lista filtrada, o índice ao lado já mostra os grupos. */
+.ct-main > .ct-groups {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ct-grid:not(.seen) .ct-card {
+    opacity: 0;
+  }
+  .ct-grid.seen .ct-card,
+  .ct-news > * {
+    animation: settle 0.7s calc(var(--i, 0) * 45ms) var(--ease) backwards;
+  }
+}
+@keyframes settle {
+  from { opacity: 0; transform: translateY(26px); }
+}
+
+/* Amostra das seções: sempre fileiras cheias. */
+@media (max-width: 1999px) {
+  .ct-grid.sample .ct-card:nth-child(n + 9) {
+    display: none;
+  }
+}
+.ct-grid.one .ct-card:nth-child(n + 5) {
+  display: none;
+}
+@media (min-width: 2000px) {
+  .ct-grid.one .ct-card:nth-child(n) {
+    display: block;
+  }
+  .ct-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+/* Nome comprido, frase e busca não cabem na mesma linha: a frase desce. */
+@media (min-width: 901px) and (max-width: 1400px) {
+  .ct .mast {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.5rem;
+  }
+  .ct .mast > p {
+    grid-area: 2 / 1;
+    padding-bottom: 0;
+  }
+  .ct .mast-search {
+    grid-area: 1 / 2 / 3;
+  }
+}
+/* Com o saldo na Estante, saldo e busca ganham uma linha só deles. */
+@media (min-width: 901px) and (max-width: 1900px) {
+  .ct .mast:has(.shelf-balance) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ct .mast:has(.shelf-balance) > p {
+    grid-area: 1 / 2;
+    padding-bottom: 0.6rem;
+  }
+  .ct .mast:has(.shelf-balance) > .sf-tools {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 1240px) {
+  .ct-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ct-grid.sample .ct-card:nth-child(n + 7) {
+    display: none;
+  }
+  .ct-grid.one .ct-card:nth-child(-n + 6) {
+    display: block;
+  }
+  .ct-news {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ct-first {
+    grid-area: span 1 / span 2;
+    aspect-ratio: 16 / 11;
+  }
+}
+/* Sem lugar ao lado, o índice vira uma faixa que corre. */
+@media (max-width: 900px) {
+  .ct {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ct-index {
+    z-index: 40;
+    display: flex;
+    gap: 1.5rem;
+    height: auto;
+    padding: 0 var(--edge);
+    overflow-x: auto;
+    border-bottom: 1px solid var(--hair);
+    background: rgba(11, 10, 16, 0.94);
+  }
+  .ct-index a {
+    flex: none;
+    padding: 0.95rem 0;
+    white-space: nowrap;
+  }
+  .ct-index a::before {
+    inset: auto 0 0;
+    width: auto;
+    height: 2px;
+    transform: scaleX(0);
+  }
+  .ct-index .open > a::before {
+    transform: none;
+  }
+  .ct-index-in,
+  .ct-index a span {
+    display: none;
+  }
+  .ct-main {
+    padding: 0 var(--edge) 8rem;
+  }
+  .ct .mast {
+    padding-top: 2rem;
+  }
+  .ct-main > .ct-groups {
+    display: flex;
+    margin: 0 0 1.4rem;
+  }
+}
+@media (max-width: 640px) {
+  .ct-grid,
+  .ct-news {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ct-first {
+    aspect-ratio: 4 / 5;
+  }
+  .ct-first .ct-art img:not(.photo),
+  .ct-first .ct-live {
+    inset: 5% 8% 46%;
+    height: 49%;
+  }
+  .ct-first-text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ct-first em {
+    grid-area: auto;
+  }
+  .ct-family {
+    margin-bottom: 5rem;
+  }
+}
+.ct-tools .ct-sub {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.45;
+}
+
+/* Nos campos sem caixa, o foco é a linha acesa, como na página inicial. */
+.sh-main :is(.mast-search, .wk-qr input):focus-visible {
+  outline: none;
+  border-color: var(--light);
+  box-shadow: 0 14px 24px -16px var(--light);
+}

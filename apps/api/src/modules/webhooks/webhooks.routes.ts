@@ -2,6 +2,7 @@ import type { Request } from "express";
 import { Router } from "express";
 import { asyncHandler, HttpError } from "../../utils/async-handler";
 import { handleWebhookNotification } from "../payments/payments.service";
+import { handleSubscriptionNotification } from "../studio/subscriptions.service";
 import { isValidMercadoPagoSignature } from "./mercadopago-signature";
 import { isValidBlingWebhookSignature } from "../bling/bling-signature";
 import { ingestBlingOrder } from "../bling/bling-orders.service";
@@ -26,6 +27,15 @@ webhooksRouter.post(
         throw new HttpError(401, "Assinatura do webhook inválida.");
       }
       await handleWebhookNotification(String(paymentId));
+    }
+
+    // Assinatura de plano: criada, cancelada ou cobrada.
+    if ((type === "subscription_preapproval" || type === "subscription_authorized_payment") && paymentId) {
+      if (!isValidMercadoPagoSignature(req, String(paymentId))) {
+        console.warn(`Webhook do Mercado Pago rejeitado: assinatura inválida (${type} ${paymentId}).`);
+        throw new HttpError(401, "Assinatura do webhook inválida.");
+      }
+      await handleSubscriptionNotification(type, String(paymentId));
     }
 
     // Mercado Pago expects a 200/201 quickly regardless of processing outcome.

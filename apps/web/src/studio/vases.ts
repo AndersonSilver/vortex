@@ -28,7 +28,7 @@ const fold = (v: number, soft = 0.12) => sqrt(v * v + soft * soft) - soft;
 const mouth = (d: number, over: number) => meet(d, over, 2.4);
 const box = (half: number, height: number, depth = half): Box => ({ x: [-half, half], y: [-depth, depth], z: [0, height] });
 /** Sulco de `depth` mm onde `where` é zero, com `width` mm de meia largura. */
-const groove = (where: number, width: number, depth: number) => depth * exp(-((where / width) ** 2));
+export const groove = (where: number, width: number, depth: number) => depth * exp(-((where / width) ** 2));
 /** O ponto mais perto de um conjunto e o segundo: a divisa entre eles faz placa, casco e pedra. */
 const cells = (seeds: [number, number, number][]) => {
   const out = { near: 0, gap: 0, x: 0, y: 0, z: 0 };
@@ -122,7 +122,7 @@ const tiles = (u: number, v: number, size: { tall: number; wide: number; thick: 
 const barbs = ({ a, s }: { a: number; s: number }, wide = 12) =>
   0.5 * exp(-((a / 0.5) ** 2)) * smooth(0.5, 2, s) + 0.17 * cos(((s - abs(a) * 1.1) * TAU) / 2.1) * smooth(0.4, 1, abs(a)) * smooth(0.2, 1, s) * smooth(wide * 0.5, wide * 0.4, abs(a));
 /** Pelo: mechas finas que descem pelo corpo, abrindo e fechando. */
-const pelt = (x: number, y: number, z: number, wide = 1.7, long = 14) => {
+export const pelt = (x: number, y: number, z: number, wide = 1.7, long = 14) => {
   const [p, q] = [x + 2.2 * noise(x * 0.05, y * 0.05, z * 0.04), y + 2.2 * noise(x * 0.05 + 9, y * 0.05, z * 0.04)];
   const a = noise(p / wide, q / wide, z / long);
   return 0.62 * (1 - 2 * abs(a)) + 0.3 * noise((p * 1.9) / wide, (q * 1.9) / wide, z / long + 4);
@@ -147,7 +147,7 @@ const wrinkles = (x: number, y: number, z: number) => {
  * Olho com pálpebras: `u` para o lado, `v` para fora, `w` para cima. `open` é a abertura (1 = todo aberto)
  * e `slant` levanta o canto de fora. `slit`: pupila em fenda de pé (menor que 1) ou deitada (maior).
  */
-const eyeOf = (u: number, v: number, w: number, r: number, open: number, slant = 0, slit = 1) => {
+export const eyeOf = (u: number, v: number, w: number, r: number, open: number, slant = 0, slit = 1) => {
   const globe = ball(u, v, w, r);
   if (globe > r) return globe - r * 0.2;
   let d = globe;

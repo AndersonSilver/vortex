@@ -1,5 +1,5 @@
 import { AppDataSource } from "../../config/data-source";
-import { User } from "../../entities";
+import { CreditEntry, User } from "../../entities";
 
 export interface CustomerRow {
   id: string;
@@ -8,6 +8,7 @@ export interface CustomerRow {
   ordersCount: number;
   totalSpent: number;
   createdAt: string;
+  credits: number;
 }
 
 export async function listCustomers(): Promise<CustomerRow[]> {
@@ -23,6 +24,7 @@ export async function listCustomers(): Promise<CustomerRow[]> {
     .addSelect("user.created_at", "createdAt")
     .addSelect("COUNT(order.id)", "ordersCount")
     .addSelect("COALESCE(SUM(order.total), 0)", "totalSpent")
+    .addSelect((query) => query.select("COALESCE(SUM(entry.amount), 0)").from(CreditEntry, "entry").where("entry.user_id = user.id"), "credits")
     .groupBy("user.id")
     .orderBy("user.created_at", "DESC")
     .getRawMany();
@@ -34,5 +36,6 @@ export async function listCustomers(): Promise<CustomerRow[]> {
     ordersCount: Number(row.ordersCount),
     totalSpent: Number(row.totalSpent),
     createdAt: new Date(row.createdAt).toISOString(),
+    credits: Number(row.credits),
   }));
 }

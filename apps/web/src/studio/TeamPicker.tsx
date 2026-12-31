@@ -40,10 +40,13 @@ function CrestThumb({ crest }: { crest: Crest }) {
 export function TeamPicker({
   field,
   params,
+  compact,
   onPick,
 }: {
   field: Extract<Field, { kind: "palettes" }>;
   params: Params;
+  /** Só a lista, sem o envio de escudo. */
+  compact?: boolean;
   /** `force` põe o escudo mesmo no lugar de outra figura; `null` tira o que houver. */
   onPick: (changes: Params, crest: Crest | null, force: boolean) => void;
 }) {
@@ -58,7 +61,7 @@ export function TeamPicker({
   const crestOf = (option: (typeof field.options)[number]) => own[option.label] ?? teamCrest(option.label, option.crest);
 
   // Ctrl+V com uma imagem copiada abre a tela de importar para o time escolhido.
-  const canPaste = Boolean(chosen) && !file;
+  const canPaste = Boolean(chosen) && !file && !compact;
   useEffect(() => {
     if (!canPaste) return;
     const onPaste = (event: ClipboardEvent) => {
@@ -108,13 +111,15 @@ export function TeamPicker({
             type="button"
             className={option === chosen ? "active" : ""}
             aria-pressed={option === chosen}
-            onClick={() => onPick({ ...option.colors, [field.key]: option.label }, crestOf(option), false)}
+            // Peça que abriu sem time ganha o escudo já na primeira escolha.
+            onClick={() => onPick({ ...option.colors, [field.key]: option.label }, crestOf(option), !chosen)}
           >
             <CrestThumb crest={crestOf(option)} />
             {option.label}
           </button>
         ))}
       </div>
+      {!compact && (
       <div className="st-team-crest">
         <button type="button" className="st-mini" disabled={busy !== null} onClick={() => manyRef.current?.click()}>
           {busy ?? "Enviar vários escudos"}
@@ -133,7 +138,8 @@ export function TeamPicker({
           }}
         />
       </div>
-      {chosen && (
+      )}
+      {chosen && !compact && (
         <div className="st-team-crest">
           <p>{own[chosen.label] ? `${chosen.label}: usando a imagem que você enviou.` : `${chosen.label}: escudo do estúdio. Para usar outro, cole a imagem com Ctrl+V ou envie o arquivo. Ela fica guardada neste navegador.`}</p>
           <div className="st-layouts">

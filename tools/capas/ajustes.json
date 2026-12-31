@@ -208,5 +208,143 @@
  },
  "vaso-gato": {
   "tema": "festa"
+ },
+ "litofania-com-foto": {
+  "tema": "escuro"
+ },
+ "suporte-de-celular": {
+  "tema": "claro",
+  "zoom": 0.8,
+  "foco": 1.6
+ },
+ "porta-copo-de-time": {
+  "tema": "trabalho"
+ },
+ "abridor-de-time": {
+  "tema": "trabalho",
+  "giro": -24,
+  "papel": "#2f4858",
+  "zoom": 0.8
+ },
+ "comedouro-de-pet": {
+  "tema": "casa"
+ },
+ "cofrinho-com-nome": {
+  "tema": "claro"
+ },
+ "bichinho-articulado": {
+  "tema": "festa",
+  "zoom": 0.8
+ },
+ "suporte-gamer": {
+  "tema": "escuro",
+  "zoom": 0.88
+ },
+ "porta-joias": {
+  "tema": "festa",
+  "zoom": 0.88
+ },
+ "jogo-com-nome": {
+  "tema": "casa"
+ },
+ "medalha-personalizada": {
+  "tema": "trabalho"
+ },
+ "mapa-das-estrelas": {
+  "tema": "escuro"
+ },
+ "calendario-eterno": {
+  "tema": "trabalho"
+ },
+ "camisa-de-time": {
+  "tema": "trabalho"
+ },
+ "quadro-de-rotina": {
+  "tema": "claro"
+ },
+ "luminaria-de-cena": {
+  "tema": "escuro",
+  "zoom": 0.9
+ },
+ "porta-lata": {
+  "tema": "casa",
+  "zoom": 0.9
+ },
+ "caixa-de-alianca": {
+  "tema": "claro"
+ },
+ "topo-de-bolo-com-bonecos": {
+  "tema": "festa"
+ },
+ "numero-com-porta-doces": {
+  "tema": "festa",
+  "zoom": 0.95
+ },
+ "chocalho-de-maternidade": {
+  "tema": "claro"
+ },
+ "livro-com-foto-e-mensagem": {
+  "tema": "casa"
+ },
+ "aparador-de-livros": {
+  "tema": "casa"
+ },
+ "porta-controle-remoto": {
+  "tema": "casa"
+ },
+ "porta-temperos": {
+  "tema": "casa"
+ },
+ "prateleira-nuvem": {
+  "tema": "claro"
+ },
+ "porta-papel-divertido": {
+  "tema": "claro"
+ },
+ "engrenagens-com-nome": {
+  "tema": "festa"
+ },
+ "piao-com-lancador": {
+  "tema": "festa"
+ },
+ "torre-de-dados": {
+  "tema": "escuro",
+  "zoom": 0.92
+ },
+ "porta-cartas-de-baralho": {
+  "tema": "casa"
+ },
+ "labirinto-de-bolinha": {
+  "tema": "claro"
+ },
+ "expositor-de-brincos": {
+  "tema": "claro"
+ },
+ "porta-cartao-de-visita": {
+  "tema": "trabalho"
+ },
+ "placa-aberto-e-fechado": {
+  "tema": "casa"
+ },
+ "porta-jaleco-e-estetoscopio": {
+  "tema": "claro"
+ },
+ "trofeu-por-profissao": {
+  "tema": "trabalho"
+ },
+ "coelho-porta-ovo": {
+  "tema": "festa"
+ },
+ "buque-com-nome-no-vaso": {
+  "tema": "claro"
+ },
+ "suporte-do-pai": {
+  "tema": "trabalho"
+ },
+ "abobora-luminaria": {
+  "tema": "escuro"
+ },
+ "arraial-de-mesa": {
+  "tema": "casa"
  }
 }

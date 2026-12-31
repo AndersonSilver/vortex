@@ -7,15 +7,18 @@ import type { Poly } from "./geometry";
 import type { Shell } from "./mug";
 import { relief } from "./relief";
 import { lit, surface, type Storey } from "./sculpt";
-import { hollow, VASES, type VaseKey } from "./vases";
+import { hostOf, volumeOf, type FormKey, type Spec } from "./forms";
+import type { VaseKey } from "./vases";
 
 export type Order =
   | { kind: "body"; key: VaseKey; /** No tamanho de desenho, em mm. */ wall: number; floor: number; drain: number }
-  | { kind: "relief"; key: VaseKey; scale: number; region: Poly[]; height: number };
+  /** Peça de medidas livres, do forms.ts. `cell` é a grade, em mm; `storeys`, em quantos pedaços a conta é dividida. */
+  | { kind: "form"; key: FormKey; spec: Spec; cell?: number; storeys?: number; careful?: boolean; pieces?: boolean }
+  | { kind: "relief"; key: VaseKey | FormKey; spec?: Spec; scale: number; region: Poly[]; height: number; /** Placa e nome são relevos da mesma peça: um não dispensa o outro. */ slot?: string };
 
 export type Task =
-  | { type: "storey"; order: Extract<Order, { kind: "body" }>; cell: number; error: number; index: number; count: number; careful: boolean }
-  | { type: "stitch"; parts: Storey[] }
+  | { type: "storey"; order: Exclude<Order, { kind: "relief" }>; cell: number; error: number; index: number; count: number; careful: boolean }
+  | { type: "stitch"; parts: Storey[]; /** Guarda todos os pedaços soltos: os dois olhos, as bolinhas. */ pieces: boolean }
   | { type: "relief"; order: Extract<Order, { kind: "relief" }>; cell: number; error: number };
 
 export type TaskResult = { type: "storey"; part: Storey } | { type: "shell"; shell: Shell; shown: Shell; closed: boolean };
@@ -24,6 +27,8 @@ export type TaskResult = { type: "storey"; part: Storey } | { type: "shell"; she
 const BODY = { cell: 0.95, error: 0.025 };
 const RELIEF = { cell: 0.5, error: 0.015 };
 const STOREYS = 8;
+/** Quantas malhas ficam guardadas. O bichinho articulado usa umas doze de uma vez. */
+const KEEP = 36;
 /** Vasos cuja função salta em algum ponto: a conta rápida deixaria buraco, então já começam pela cuidadosa. */
 const JUMPY = new Set<VaseKey>(["vase_capybara", "vase_padlock", "vase_rock", "vase_turtle"]);
 
@@ -113,6 +118,8 @@ const ask = <T extends TaskResult["type"]>(owner: Job, task: Task) =>
 // ---- Encomendas ----
 
 interface Job {
+  /** Só uma encomenda de cada família interessa: a última. */
+  family: string;
   /** Vai para o arquivo: não pode ser largada no meio. */
   held: boolean;
   promise: Promise<void>;
@@ -123,12 +130,23 @@ interface Made {
 }
 class Dropped extends Error {}
 
+/** Onde as malhas esculpidas ficam de um dia para o outro. Só o servidor tem: a conta é a mesma para todo mundo. */
+export interface ShellShelf {
+  get: (id: string) => Promise<Shell | null>;
+  put: (id: string, shell: Shell) => Promise<void>;
+}
+let shelf: ShellShelf | null = null;
+export const keepShellsOn = (next: ShellShelf) => {
+  shelf = next;
+};
+
 const jobs = new Map<string, Job>();
 const made = new Map<string, Made>();
 /** Encomenda que falhou não é repetida a cada quadro da tela. */
 const broken = new Set<string>();
 /** A última malha fina de cada vaso, para a régua de parede não voltar ao esboço. */
-const latest = new Map<VaseKey, Made>();
+const latest = new Map<string, Made>();
+const familyOf = (order: Order) => (order.kind === "form" ? `form|${order.key}|${order.spec.part ?? ""}` : order.kind === "body" ? `body|${order.key}` : `relief|${order.slot ?? ""}`);
 const drafts = new Map<string, Shell>();
 
 function remember<T>(store: Map<string, T>, id: string, value: T, limit: number): T {
@@ -139,9 +157,11 @@ function remember<T>(store: Map<string, T>, id: string, value: T, limit: number)
 }
 
 /** Larga o que a tela pediu antes e já não interessa. O que já começou termina e fica guardado. */
-function dropStale(kind: Order["kind"], keep: string) {
+function dropStale(order: Order, keep: string) {
+  const family = familyOf(order);
   for (const [id, job] of jobs) {
-    if (job.held || id === keep || !id.startsWith(kind)) continue;
+    // Vaso novo na tela dispensa o vaso anterior, seja qual for.
+    if (job.held || id === keep || (order.kind === "body" ? !job.family.startsWith("body") : job.family !== family)) continue;
     const waiting = queue.filter(({ owner }) => owner === job);
     queue = queue.filter(({ owner }) => owner !== job);
     asked -= waiting.length;
@@ -151,27 +171,40 @@ function dropStale(kind: Order["kind"], keep: string) {
 
 async function make(order: Order, job: Job): Promise<Made> {
   if (order.kind === "relief") return ask<"shell">(job, { type: "relief", order, ...RELIEF });
-  for (const careful of JUMPY.has(order.key) ? [true] : [false, true]) {
-    const parts = await Promise.all(Array.from({ length: STOREYS }, (_, index) => ask<"storey">(job, { type: "storey", order, ...BODY, index, count: STOREYS, careful })));
-    const whole = await ask<"shell">(job, { type: "stitch", parts: parts.map(({ part }) => part) });
+  const form = order.kind === "form" ? order : null;
+  const count = form?.storeys ?? STOREYS;
+  const cell = form?.cell ?? BODY.cell;
+  for (const careful of form?.careful || (!form && JUMPY.has(order.key as VaseKey)) ? [true] : [false, true]) {
+    const parts = await Promise.all(Array.from({ length: count }, (_, index) => ask<"storey">(job, { type: "storey", order, cell, error: BODY.error, index, count, careful })));
+    const whole = await ask<"shell">(job, { type: "stitch", parts: parts.map(({ part }) => part), pieces: form?.pieces ?? false });
     if (whole.closed) return whole;
   }
   throw new Error("A malha da peça não fechou.");
+}
+
+/** Relevo é de cada nome e sai rápido; o resto se repete e vale guardar. */
+async function fetchOrMake(id: string, order: Order, job: Job): Promise<Made> {
+  if (!shelf || order.kind === "relief") return make(order, job);
+  const kept = await shelf.get(id);
+  if (kept) return { shell: kept, shown: kept };
+  const result = await make(order, job);
+  await shelf.put(id, result.shell);
+  return result;
 }
 
 function start(id: string, order: Order, held: boolean): Job | null {
   if (!canWork || made.has(id) || (broken.has(id) && !held)) return null;
   let job = jobs.get(id);
   if (!job) {
-    job = { held, promise: Promise.resolve() };
+    job = { family: familyOf(order), held, promise: Promise.resolve() };
     const mine = job;
     jobs.set(id, mine);
-    mine.promise = make(order, mine)
+    mine.promise = fetchOrMake(id, order, mine)
       .then((result) => {
         const { shell, shown } = result;
-        remember(made, id, { shell, shown }, 12);
+        remember(made, id, { shell, shown }, KEEP);
         broken.delete(id);
-        if (order.kind === "body") latest.set(order.key, { shell, shown });
+        if (order.kind !== "relief") remember(latest, familyOf(order), { shell, shown }, KEEP);
         version++;
       })
       .catch((error) => {
@@ -197,9 +230,12 @@ function start(id: string, order: Order, held: boolean): Job | null {
 }
 
 const quick = (order: Order, fine: boolean): Shell => {
-  const vase = VASES[order.key]();
-  if (order.kind === "body") return surface(hollow(vase, order.wall, order.floor, order.drain), vase.box, fine ? 1.3 : 2.8);
-  const { volume, box } = relief(vase, order.scale, order.region, order.height, fine ? 0.6 : 1.1);
+  if (order.kind !== "relief") {
+    const { field, box } = volumeOf(order);
+    const cell = order.kind === "form" ? (order.cell ?? BODY.cell) : BODY.cell;
+    return surface(field, box, cell * (fine ? 1.35 : 2.9), order.kind === "form" && order.pieces);
+  }
+  const { volume, box } = relief(hostOf(order), order.scale, order.region, order.height, fine ? 0.6 : 1.1);
   return surface(volume, box, fine ? 0.6 : 1.1, true);
 };
 
@@ -208,14 +244,14 @@ export function sculpture(order: Order, mark = ""): Sculpture {
   const id = order.kind + JSON.stringify(plain) + mark;
   let kept: Made | undefined;
   const best = () => (kept ??= made.get(id));
-  const good = () => best()?.shown ?? (order.kind === "body" ? latest.get(order.key)?.shown : undefined);
+  const good = () => best()?.shown ?? (order.kind === "relief" ? undefined : latest.get(familyOf(order))?.shown);
   // O esboço só aparece onde não há trabalhador, ou se ele falhar.
-  const draft = (): Shell => good() ?? drafts.get(id) ?? remember(drafts, id, lit(quick(order, false)), 12);
+  const draft = (): Shell => good() ?? drafts.get(id) ?? remember(drafts, id, lit(quick(order, false)), KEEP);
   return {
     pending: () => canWork && !broken.has(id) && !good(),
     order: () => {
       if (best()) return;
-      dropStale(order.kind, id);
+      dropStale(order, id);
       start(id, order, false);
     },
     shown: draft,

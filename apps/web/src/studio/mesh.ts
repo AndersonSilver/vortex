@@ -2,9 +2,9 @@
  * Transforma as fatias do modelo em malha: para a prévia (peça montada, em pé) e para o arquivo
  * de impressão (cada objeto na posição de imprimir, em fileiras).
  */
-import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Path, Shape, Vector2 } from "three";
-import { packPlates, type MaterialKey, type Size } from "../lib/bambu-project";
-import { appendGeometry, build3mf, weld, type MfObject, type MfPart } from "../lib/three-mf";
+import { BufferAttribute, BufferGeometry, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, Vector2 } from "three";
+import { packPlates, type Packing, type Size } from "../lib/bambu-project";
+import { appendGeometry, weld, type MfObject, type MfPart } from "../lib/three-mf";
 import { intersect, offset, rect, union, type Point, type Poly, type Ring } from "./geometry";
 import { footprint as areaOf } from "./model-kit";
 import type { Thread } from "./model-kit";
@@ -12,7 +12,7 @@ import type { Shell } from "./mug";
 import { hexOf, type Built, type Params, type Slab } from "./models";
 
 /** A cena da prévia foi dimensionada para peças de poucas unidades; a peça em mm entra reduzida. */
-const PREVIEW_SCALE = 0.03;
+export const PREVIEW_SCALE = 0.03;
 
 /**
  * Tira os pontos que ficam no meio de um trecho reto. O three.js ignora esses pontos ao fechar
@@ -205,11 +205,12 @@ function isClosed(geometry: BufferGeometry): boolean {
   return true;
 }
 
-function fromShell({ points, faces, normals }: Shell): BufferGeometry {
+function fromShell({ points, faces, normals, glow }: Shell): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(points), 3));
   geometry.setIndex(new BufferAttribute(new Uint32Array(faces), 1));
   if (normals) geometry.setAttribute("normal", new BufferAttribute(normals.slice(), 3));
+  if (glow) geometry.setAttribute("color", new BufferAttribute(glow.slice(), 3));
   return geometry;
 }
 
@@ -277,6 +278,8 @@ function previewGeometries(slab: Slab): BufferGeometry[] {
 export function buildPreviewGroup(built: Built, params: Params): Group {
   // Um material por cor usada; fatias da mesma cor dividem o mesmo.
   const materials = new Map<string, MeshStandardMaterial>();
+  // O que está aceso não recebe luz: mostra a que atravessa a peça.
+  let lamp: MeshBasicMaterial | undefined;
   const materialOf = (hex: string) => {
     let material = materials.get(hex);
     if (!material) {
@@ -307,7 +310,8 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
         if (object.turn) geometry.rotateY((object.turn * Math.PI) / 180);
         if (object.shiftX) geometry.translate(object.shiftX, 0, 0);
         if (object.shiftZ) geometry.translate(0, 0, object.shiftZ);
-        group.add(new Mesh(geometry, materialOf(hexOf(slab.color, params))));
+        const lit = geometry.hasAttribute("color");
+        group.add(new Mesh(geometry, lit ? (lamp ??= new MeshBasicMaterial({ vertexColors: true, toneMapped: false })) : materialOf(hexOf(slab.color, params))));
       }
     }
   }
@@ -319,31 +323,19 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
 export interface PrintItem {
   title: string;
   built: Built;
-}
-
-export interface StudioPrintFile {
-  blob: Blob;
-  /** Quantos objetos separados o arquivo leva para a mesa. */
-  objects: number;
-  /** Quantas cores a peça usa. */
-  colors: number;
-  /** Em quantas mesas os objetos foram distribuídos. */
-  plates: number;
-  /** Todas as peças cabem na mesa? */
-  fits: boolean;
-  /** O projeto vai com a torre de limpeza ligada? */
-  tower: boolean;
+  /** As cores da peça. Num kit, cada uma tem as suas. */
+  params: Params;
 }
 
 /**
- * Arquivo de impressão: cada objeto na posição de imprimir, já distribuído nas placas. Dentro de
+ * As malhas de impressão: cada objeto na posição de imprimir, já distribuído nas placas. Dentro de
  * cada objeto há uma parte por nome de fatia, e cada cor é um filamento do projeto.
  */
-export function buildStudioFile(title: string, items: PrintItem[], params: Params, bed: number, material: MaterialKey): StudioPrintFile {
-  const used = new Set<string>();
+export function layOut(items: PrintItem[], bed: number): { objects: MfObject[]; packing: Packing } {
   const objects: MfObject[] = [];
   const sizes: Size[] = [];
   for (const item of items) {
+    const { params } = item;
     item.built.objects.forEach((object, index) => {
       const byName = new Map<string, MfPart>();
       for (const slab of object.slabs) {
@@ -371,8 +363,7 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
         }
       }
       if (minX > maxX) return;
-      for (const { vertices, colorHex } of parts) {
-        used.add(colorHex.toUpperCase());
+      for (const { vertices } of parts) {
         for (let i = 0; i < vertices.length; i += 3) {
           vertices[i] -= minX;
           vertices[i + 1] -= minY;
@@ -392,13 +383,5 @@ export function buildStudioFile(title: string, items: PrintItem[], params: Param
       });
     });
   }
-  const packing = packPlates(sizes, bed);
-  return {
-    blob: build3mf(title, objects, packing, bed, material),
-    objects: objects.length,
-    colors: used.size,
-    plates: packing.plates.length,
-    fits: packing.fits,
-    tower: packing.tower,
-  };
+  return { objects, packing: packPlates(sizes, bed) };
 }

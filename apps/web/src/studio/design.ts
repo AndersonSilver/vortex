@@ -6,7 +6,8 @@
 import qrcode from "qrcode-generator";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import type { Font } from "three/examples/jsm/loaders/FontLoader.js";
-import { cleanRing, loadFont } from "../components/personalizer/engine";
+import { cleanRing, loadFont } from "./font-file";
+import { Refusal } from "./refusal";
 import { figureCarved, figureLabel, figureSilhouette } from "./figures";
 import { ICONS } from "./icons";
 import {
@@ -155,6 +156,12 @@ export function ensureFont(url: string): Promise<void> {
 
 export const fontReady = (url: string) => fonts.has(url);
 
+/** Barra o arquivo enquanto falta a fonte de algum texto: a peça sairia sem ele, e sem aviso. */
+export function requireFonts(design: Design) {
+  if (design.objects.every((object) => object.kind !== "text" || fontReady(object.fontUrl))) return;
+  throw new Refusal("A letra do texto não carregou. Espere um instante e baixe de novo, ou escolha outra letra.");
+}
+
 const textCache = new Map<string, Poly[]>();
 
 /** Os contornos de cada caractere, na posição que têm na linha e com a maiúscula medindo 1. */
@@ -285,29 +292,35 @@ export function svgToPolys(svgText: string): Poly[] {
   return fitWidth(union(polys), 1);
 }
 
-/**
- * Polígonos do QR code do texto dado, com largura 1. Quadradinhos vizinhos são fundidos, então
- * o resultado são poucas ilhas, não centenas de quadrados soltos.
- */
-export function qrToPolys(text: string): Poly[] {
+/** O código em faixas: uma por sequência de quadradinhos escuros de cada linha. A linha 0 fica no topo. */
+export function qrRuns(text: string): { count: number; runs: { row: number; from: number; to: number }[] } {
   // Tipo 0 = o menor tamanho que couber; nível M aguenta uns 15% de dano na leitura.
   const code = qrcode(0, "M");
   code.addData(text);
   code.make();
   const count = code.getModuleCount();
-  const cells: Poly[] = [];
+  const runs = [];
   for (let row = 0; row < count; row++) {
     let start = -1;
     for (let col = 0; col <= count; col++) {
       const dark = col < count && code.isDark(row, col);
       if (dark && start < 0) start = col;
       if (!dark && start >= 0) {
-        // Uma faixa por sequência de quadradinhos escuros da linha. A linha 0 fica no topo.
-        cells.push(rect(start, count - row - 1, col, count - row));
+        runs.push({ row, from: start, to: col });
         start = -1;
       }
     }
   }
+  return { count, runs };
+}
+
+/**
+ * Polígonos do QR code do texto dado, com largura 1. Quadradinhos vizinhos são fundidos, então
+ * o resultado são poucas ilhas, não centenas de quadrados soltos.
+ */
+export function qrToPolys(text: string): Poly[] {
+  const { count, runs } = qrRuns(text);
+  const cells = runs.map(({ row, from, to }) => rect(from, count - row - 1, to, count - row));
   // Quadradinhos em diagonal se tocam só pela ponta, e ponta com ponta não é sólido nem vazio:
   // a malha sai com defeito ali. Engordar um fio de cada lado transforma o toque numa ponte
   // mínima e separa os vazios que se tocavam do mesmo jeito.

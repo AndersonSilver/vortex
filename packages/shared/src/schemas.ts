@@ -194,6 +194,8 @@ export const storeSettingsSchema = z.object({
   overheadCostPerHour: z.number().min(0),
   overheadHoursPerMonth: z.number().int().min(1).max(744),
   autoCostRates: z.boolean(),
+  /** Aba do site aberta antes desta opção existir não a manda: sem ela, nada muda. */
+  creditsEnabled: z.boolean().optional(),
   whatsappNumber: z
     .string()
     .regex(/^\d{10,15}$/, "WhatsApp: só dígitos, com DDI e DDD (ex.: 5535999523630)."),
@@ -613,6 +615,13 @@ export const personalizedProductSchema = z.object({
   sortOrder: z.number().int().min(0).max(999).default(0),
 });
 export type PersonalizedProductInput = z.infer<typeof personalizedProductSchema>;
+
+/** Desenho do estúdio para abrir por link. `data` é o projeto comprimido, em base64 de endereço. */
+export const sharedDesignSchema = z.object({
+  slug: z.string().regex(/^(kit\/)?[a-z0-9-]{1,100}$/, "Modelo inválido."),
+  data: z.string().min(8).max(900_000, "O desenho é grande demais para um link.").regex(/^[A-Za-z0-9_-]+$/, "Desenho inválido."),
+});
+export type SharedDesignInput = z.infer<typeof sharedDesignSchema>;
 
 /** O que o personalizador manda. Preço não entra: a API calcula de novo. */
 export const personalizedOrderCreateSchema = z.object({

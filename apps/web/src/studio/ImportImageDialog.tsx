@@ -33,12 +33,17 @@ interface Result {
 export function ImportImageDialog({
   file,
   pieceColor,
+  title = "Importar imagem",
+  action = "Adicionar ao design",
   onCancel,
   onAdd,
 }: {
   file: File;
   /** Cor do desenho na bancada: é com ela que sai a imagem de uma cor só. */
   pieceColor: string;
+  title?: string;
+  /** O que o botão de confirmar diz. */
+  action?: string;
   onCancel: () => void;
   onAdd: (image: ImportedImage) => void;
 }) {
@@ -158,9 +163,9 @@ export function ImportImageDialog({
         if (event.key === "Escape") onCancel();
       }}
     >
-      <div ref={panel} tabIndex={-1} className="st-import" role="dialog" aria-modal="true" aria-label="Importar imagem">
+      <div ref={panel} tabIndex={-1} className="st-import" role="dialog" aria-modal="true" aria-label={title}>
         <header>
-          <h2>Importar imagem</h2>
+          <h2>{title}</h2>
           <button type="button" className="st-import-close" onClick={onCancel} aria-label="Fechar">
             ✕
           </button>
@@ -323,7 +328,7 @@ export function ImportImageDialog({
             Cancelar
           </button>
           <button type="button" className="st-primary" disabled={!result || working} onClick={handleAdd}>
-            Adicionar ao design
+            {action}
           </button>
         </footer>
       </div>

@@ -1,232 +1,188 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { PREVIEW_TEMPLATE_LABELS, type PersonalizationFontDTO, type PersonalizedProductDTO } from "@vortex/shared";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../hooks/usePersonalization";
-import { coverOf, GROUP_KEYS, GROUPS, isGroup, newestFirst, recentDownloads, TEMPLATE_GROUPS } from "../studio/catalog";
-import { initialProject } from "../studio/looks";
-import { MODELS } from "../studio/models";
-import { QueuedThumb } from "../studio/parts";
-import "../studio/studio.css";
+import { coverOf, FAMILIES, GROUPS, isGroup, newestFirst, pieceOf, recentDownloads, TEMPLATE_GROUPS, type Group } from "../studio/catalog";
+import { Grid, Picture, Premiere, searchable, SideIndex, Tile, type IndexLine } from "../studio/gallery";
+import { KITS, type Kit } from "../studio/kit-list";
+import { ModelArt, ModelCard } from "../studio/ModelCard";
+import type { Turntable } from "../studio/turntable";
+import { Masthead } from "./studio/Masthead";
 
-const searchable = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/-/g, " ").toLowerCase();
+type Product = PersonalizedProductDTO;
+type Family = (typeof FAMILIES)[number];
 
-/** Quantos modelos cada fileira mostra antes do "Ver mais". */
-const ROW_LIMIT = 16;
+const count = (total: number) => (total === 1 ? "1 modelo" : `${total} modelos`);
+const groupsOf = (product: Product) => TEMPLATE_GROUPS[product.previewTemplate];
+const inFamily = (family: Family) => (product: Product) => groupsOf(product).some((group) => family.groups.includes(group));
 
-/** O mesmo modelo aparece em mais de uma fileira: o desenho de abertura é montado uma vez só. */
-const openings = new Map<string, ReturnType<typeof initialProject>>();
-
-function openingOf(product: PersonalizedProductDTO, fonts: PersonalizationFontDTO[]) {
-  const font = fonts.find((item) => product.fontIds.includes(item.id));
-  if (!font) return null;
-  const example = product.textFields[0]?.placeholder || "Maria";
-  const key = [product.previewTemplate, font.fileUrl, example].join("|");
-  let opening = openings.get(key);
-  if (!opening) {
-    opening = initialProject(product.previewTemplate, MODELS[product.previewTemplate], { url: font.fileUrl, name: font.name }, example);
-    openings.set(key, opening);
+/** Um de cada grupo por vez, para a amostra da seção não sair toda do mesmo. */
+function sampleOf(family: Family, products: Product[], total: number) {
+  const queues = family.groups.map((group) => products.filter((product) => groupsOf(product).includes(group)));
+  const picked = new Set<Product>();
+  while (picked.size < total && queues.some((queue) => queue.length > 0)) {
+    for (const queue of queues) {
+      let next = queue.shift();
+      while (next && picked.has(next)) next = queue.shift();
+      if (next && picked.size < total) picked.add(next);
+    }
   }
-  return opening;
+  return [...picked];
 }
 
-/** Miniatura da própria peça. Só é calculada quando o card chega perto de aparecer. */
-function PieceThumb({ product, fonts }: { product: PersonalizedProductDTO; fonts: PersonalizationFontDTO[] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    if (near || !ref.current) return;
-    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: "300px" });
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [near]);
-  const opening = useMemo(() => (near ? openingOf(product, fonts) : null), [near, product, fonts]);
+function KitCard({ kit, index }: { kit: Kit; index: number }) {
+  const pieces = kit.pieces.filter((piece) => !piece.extra);
   return (
-    <div ref={ref} className="pz-tile-piece">
-      {opening && <QueuedThumb model={MODELS[product.previewTemplate]} design={opening.design} params={opening.params} />}
-    </div>
+    <Tile to={`/personalizados/kit/${kit.key}`} title={kit.name} sub={`${pieces.length} peças que combinam`} hint={kit.description} index={index} artClass="ct-trio">
+      {pieces.slice(0, 3).map((piece) => (
+        <Picture key={piece.slug} src={pieceOf(piece.slug) ?? coverOf(piece.slug)} />
+      ))}
+    </Tile>
   );
 }
 
-function ModelCard({ product, fonts }: { product: PersonalizedProductDTO; fonts: PersonalizationFontDTO[] }) {
-  const { search } = useLocation();
-  // A foto enviada no cadastro vem primeiro; sem ela, a capa pronta; modelo novo, sem as duas, mostra a miniatura.
-  const image = product.imageUrl ?? coverOf(product.slug);
-  return (
-    <Link to={`/personalizados/${product.slug}`} state={{ from: search }} className="pz-tile" title={product.description}>
-      <div className="pz-tile-img">
-        {image ? <img src={image} alt="" loading="lazy" decoding="async" /> : <PieceThumb product={product} fonts={fonts} />}
-      </div>
-      <div className="pz-tile-name">{product.name}</div>
-      <div className="pz-tile-sub">
-        {GROUPS[TEMPLATE_GROUPS[product.previewTemplate][0]]}
-        {!product.active && " · inativo"}
-      </div>
-    </Link>
-  );
+/** O lançamento principal. */
+function Launch({ product, fonts }: { product: Product; fonts: PersonalizationFontDTO[] }) {
+  const show = useMemo(() => (fonts.length ? (table: Turntable, host: HTMLElement) => table.show(host, product, fonts, true) : null), [product, fonts]);
+  return <Premiere to={`/personalizados/${product.slug}`} title={product.name} text={product.description} action="Personalizar" show={show} art={<ModelArt product={product} fonts={fonts} />} />;
 }
 
-/** Fileira que corre de lado: setas no computador, dedo no celular. */
-function Row({ title, more, children }: { title: string; more: string; children: ReactNode }) {
-  const track = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ start: true, end: true });
-
-  useEffect(() => {
-    const element = track.current;
-    if (!element) return;
-    const measure = () => {
-      const start = element.scrollLeft < 4;
-      const end = element.scrollLeft + element.clientWidth > element.scrollWidth - 4;
-      setEdges((current) => (current.start === start && current.end === end ? current : { start, end }));
-    };
-    measure();
-    element.addEventListener("scroll", measure, { passive: true });
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => {
-      element.removeEventListener("scroll", measure);
-      observer.disconnect();
-    };
-  }, [children]);
-
-  const slide = (direction: 1 | -1) => {
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    track.current?.scrollBy({ left: direction * track.current.clientWidth * 0.85, behavior: calm ? "auto" : "smooth" });
-  };
-
+function GroupLinks({ family, view, sizes }: { family: Family; view: string | null; sizes: Map<Group, number> }) {
   return (
-    <section className="pz-shelf" aria-label={title}>
-      <div className="pz-shelf-head">
-        <h2>{title}</h2>
-        <Link to={{ search: `?ver=${more}` }} className="pz-more" aria-label={`Ver mais: ${title}`}>
-          Ver mais →
+    <nav className="ct-groups" aria-label={family.name}>
+      {family.groups.map((group) => (
+        <Link key={group} to={`?ver=${group}`} aria-current={view === group ? "page" : undefined}>
+          {GROUPS[group]} <span>{sizes.get(group) ?? 0}</span>
         </Link>
-        <button type="button" className="pz-arrow" aria-label={`Voltar em ${title}`} disabled={edges.start} onClick={() => slide(-1)}>
-          ‹
-        </button>
-        <button type="button" className="pz-arrow" aria-label={`Avançar em ${title}`} disabled={edges.end} onClick={() => slide(1)}>
-          ›
-        </button>
-      </div>
-      <div className="pz-track" ref={track}>
-        {children}
-      </div>
-    </section>
+      ))}
+    </nav>
   );
 }
 
 /**
- * Entrada do estúdio. Sem filtro, uma fileira por grupo; com `?ver=` ou busca, a grade completa.
- * O filtro fica no endereço: o botão de voltar do navegador funciona e dá para guardar o link.
+ * Entrada do estúdio. Sem filtro, a vitrine por seção; com `?ver=` ou busca, a grade completa. O
+ * filtro fica no endereço: o botão de voltar do navegador funciona e dá para guardar o link.
  */
 export default function PersonalizedShowcasePage() {
-  const { data: products = [], isLoading, isError } = usePersonalizedProducts();
+  const { data: listed, isLoading, isError } = usePersonalizedProducts();
+  // Produto de um modelo que esta versão do site ainda não conhece fica de fora, em vez de derrubar a página.
+  const products = useMemo(() => newestFirst((listed ?? []).filter((product) => product.previewTemplate in TEMPLATE_GROUPS)), [listed]);
   const { data: fonts = [] } = usePersonalizationFonts();
   const [query, setQuery] = useSearchParams();
-  const view = query.get("ver");
+  const asked = query.get("ver");
   const search = query.get("busca") ?? "";
   const term = searchable(search.trim());
-  const browsing = view !== null || search !== "";
+  const family = FAMILIES.find((item) => item.key === asked);
+  const known = family || isGroup(asked) || ["todos", "kits", "baixados"].includes(asked ?? "");
+  const view = known ? asked : asked !== null || search ? "todos" : null;
 
   useEffect(() => window.scrollTo(0, 0), [view]);
 
-  const newest = useMemo(() => newestFirst(products), [products]);
-  const recent = useMemo(
-    () => recentDownloads().flatMap((slug) => products.find((product) => product.slug === slug) ?? []),
-    [products],
-  );
-  const inGroup = (key: string | null) =>
-    key === "baixados" ? recent : isGroup(key) ? products.filter((product) => TEMPLATE_GROUPS[product.previewTemplate].includes(key)) : newest;
+  const recent = useMemo(() => recentDownloads().flatMap((slug) => products.find((product) => product.slug === slug) ?? []), [products]);
+  const sizes = useMemo(() => {
+    const total = new Map<Group, number>();
+    for (const product of products) for (const group of groupsOf(product)) total.set(group, (total.get(group) ?? 0) + 1);
+    return total;
+  }, [products]);
 
-  const card = (product: PersonalizedProductDTO) => <ModelCard key={product.id} product={product} fonts={fonts} />;
-  const chips: [string, string][] = [
-    ["todos", "Todos"],
-    ...(recent.length > 0 ? [["baixados", "Baixados recentemente"] as [string, string]] : []),
-    ...GROUP_KEYS.map((key): [string, string] => [key, GROUPS[key]]),
+  const pool = view === "baixados" ? recent : family ? products.filter(inFamily(family)) : isGroup(view) ? products.filter((product) => groupsOf(product).includes(view)) : products;
+  const found = pool.filter((product) => searchable([product.name, product.description, PREVIEW_TEMPLATE_LABELS[product.previewTemplate], ...groupsOf(product).map((key) => GROUPS[key])].join(" ")).includes(term));
+  const around = family ?? FAMILIES.find((item) => item.groups.some((group) => group === view));
+  const title = view === null ? "Modelos" : view === "todos" ? "Todos" : view === "kits" ? "Kits prontos" : view === "baixados" ? "Baixados" : (family?.name ?? GROUPS[view as Group]);
+  const lead =
+    view === null
+      ? "Escolha, ponha o nome e baixe o .3mf pronto para imprimir."
+      : view === "kits"
+        ? "Uma escolha só, e as peças saem combinando."
+        : (family?.about ?? count(found.length));
+
+  const line = (key: string | null, label: string, size?: number): IndexLine => ({ to: key ? `?ver=${key}` : "/personalizados", label, count: size, current: view === key });
+  const lines = [
+    line(null, "Vitrine"),
+    line("todos", "Todos", products.length),
+    ...FAMILIES.map((item) => ({ ...line(item.key, item.name, products.filter(inFamily(item)).length), inner: item.groups.map((group) => line(group, GROUPS[group], sizes.get(group) ?? 0)) })),
+    line("kits", "Kits prontos", KITS.length),
+    ...(recent.length > 0 ? [line("baixados", "Baixados", recent.length)] : []),
   ];
-  const active = chips.some(([key]) => key === view) ? view : "todos";
-  const found = browsing
-    ? inGroup(active).filter((product) =>
-        searchable(
-          [product.name, product.description, PREVIEW_TEMPLATE_LABELS[product.previewTemplate], ...TEMPLATE_GROUPS[product.previewTemplate].map((key) => GROUPS[key])].join(" "),
-        ).includes(term),
-      )
-    : [];
 
-  const change = (key: "ver" | "busca", value: string, replace: boolean) =>
-    setQuery(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace },
-    );
-
+  const card = (product: Product, index: number) => <ModelCard key={product.id} product={product} fonts={fonts} index={index} view={view} />;
+  const [first, ...news] = products;
   return (
-    <div className="section pz-showcase">
-      <div className="pz-wide">
-        <div className="pz-head">
-          <h1 className="section-title">{browsing ? "Todos os modelos" : "Escolha o modelo"}</h1>
-          <p className="section-sub">Abra um modelo, crie o desenho e baixe o .3mf para imprimir.</p>
-        </div>
+    <div className="ct">
+      <SideIndex label="Seções" lines={lines} />
+      <div className="ct-main">
+        <Masthead key={title} title={title} lead={lead}>
+          {view !== "kits" && (
+            <input
+              className="mast-search"
+              type="search"
+              value={search}
+              placeholder={pool.length ? `Buscar em ${count(pool.length)}` : "Buscar modelo"}
+              aria-label="Buscar modelo"
+              onChange={(event) => {
+                const { value } = event.target;
+                setQuery(
+                  (current) => {
+                    const next = new URLSearchParams(current);
+                    if (value) next.set("busca", value);
+                    else next.delete("busca");
+                    return next;
+                  },
+                  { replace: true },
+                );
+              }}
+            />
+          )}
+        </Masthead>
         {isLoading ? (
           <p className="pz-empty">Carregando modelos...</p>
         ) : isError ? (
           <p className="pz-empty">Não foi possível carregar os modelos. Confira se a API está no ar.</p>
         ) : products.length === 0 ? (
           <p className="pz-empty">Nenhum modelo ativo. Ative ou cadastre um em Modelos do estúdio, no painel.</p>
+        ) : view === "kits" ? (
+          <Grid key="kits">
+            {KITS.map((kit, index) => (
+              <KitCard key={kit.key} kit={kit} index={index} />
+            ))}
+          </Grid>
+        ) : view !== null ? (
+          <>
+            {around && <GroupLinks family={around} view={view} sizes={sizes} />}
+            {found.length === 0 ? <p className="pz-empty">Nenhum modelo com esse filtro.</p> : <Grid key={view}>{found.map(card)}</Grid>}
+          </>
         ) : (
           <>
-            <input
-              className="pz-search"
-              type="search"
-              value={search}
-              placeholder={`Buscar em ${products.length} modelos...`}
-              aria-label="Buscar modelo"
-              onChange={(event) => change("busca", event.target.value, true)}
-            />
-            {browsing ? (
-              <>
-                <div className="pz-chips pz-groups">
-                  {chips.map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      className={`pz-chip${active === key ? " active" : ""}`}
-                      aria-pressed={active === key}
-                      onClick={() => change("ver", key, false)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <div className="pz-count">
-                  <Link to="/personalizados">← Início do estúdio</Link>
-                  <span aria-live="polite">{found.length === 1 ? "1 modelo" : `${found.length} modelos`}</span>
-                </div>
-                {found.length === 0 ? <p className="pz-empty">Nenhum modelo com esse filtro.</p> : <div className="pz-grid">{found.map(card)}</div>}
-              </>
-            ) : (
-              <>
-                <Row title="Lançamentos" more="todos">
-                  {newest.slice(0, ROW_LIMIT).map(card)}
-                </Row>
-                {recent.length > 0 && (
-                  <Row title="Baixados recentemente" more="baixados">
-                    {recent.slice(0, ROW_LIMIT).map(card)}
-                  </Row>
-                )}
-                {GROUP_KEYS.map((key) => {
-                  const items = inGroup(key);
-                  return items.length === 0 ? null : (
-                    <Row key={key} title={GROUPS[key]} more={key}>
-                      {items.slice(0, ROW_LIMIT).map(card)}
-                    </Row>
-                  );
-                })}
-              </>
-            )}
+            <section className="ct-news" aria-label="Lançamentos">
+              <Launch product={first} fonts={fonts} />
+              {news.slice(0, 4).map(card)}
+            </section>
+            {FAMILIES.map((item) => {
+              const inside = products.filter(inFamily(item));
+              return inside.length === 0 ? null : (
+                <section key={item.key} className="ct-family">
+                  <header>
+                    <h2>{item.name}</h2>
+                    <Link to={`?ver=${item.key}`} className="key-line">
+                      Ver os {count(inside.length)}
+                    </Link>
+                    <GroupLinks family={item} view={view} sizes={sizes} />
+                  </header>
+                  <Grid className="sample">{sampleOf(item, products.slice(5), 12).map(card)}</Grid>
+                </section>
+              );
+            })}
+            <section className="ct-family">
+              <header>
+                <h2>Kits prontos</h2>
+                <p>Uma escolha só, e as peças saem combinando.</p>
+              </header>
+              <Grid>
+                {KITS.map((kit, index) => (
+                  <KitCard key={kit.key} kit={kit} index={index} />
+                ))}
+              </Grid>
+            </section>
           </>
         )}
       </div>

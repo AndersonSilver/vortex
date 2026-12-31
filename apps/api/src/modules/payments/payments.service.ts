@@ -1,27 +1,14 @@
-import type { CreatePaymentInput, PaymentResultDTO, PaymentStatus } from "@vortex/shared";
+import type { CreatePaymentInput, PaymentResultDTO } from "@vortex/shared";
 import { AppDataSource } from "../../config/data-source";
 import { Order, Payment } from "../../entities";
 import { HttpError } from "../../utils/async-handler";
+import { settlePurchase } from "../studio/purchases.service";
+import { refreshFromPayment } from "../studio/subscriptions.service";
 import { mpPaymentApi } from "./mercadopago.client";
+import { mapMpStatus } from "./mp-status";
 
 const paymentRepo = () => AppDataSource.getRepository(Payment);
 const orderRepo = () => AppDataSource.getRepository(Order);
-
-function mapMpStatus(mpStatus: string | undefined): PaymentStatus {
-  switch (mpStatus) {
-    case "approved":
-      return "approved";
-    case "rejected":
-      return "rejected";
-    case "cancelled":
-      return "cancelled";
-    case "refunded":
-    case "charged_back":
-      return "refunded";
-    default:
-      return "pending";
-  }
-}
 
 function toPaymentResultDTO(payment: Payment, mpResponse?: Record<string, any>): PaymentResultDTO {
   const poi = mpResponse?.point_of_interaction?.transaction_data;
@@ -160,7 +147,11 @@ export async function handleWebhookNotification(mpPaymentId: string): Promise<vo
   }
 
   const payment = await paymentRepo().findOneBy({ mpPaymentId });
-  if (!payment) return;
+  // Não é de pedido: pode ser de um pacote ou de um plano de créditos.
+  if (!payment) {
+    if (!(await settlePurchase(mpResponse))) await refreshFromPayment(mpResponse);
+    return;
+  }
 
   const status = mapMpStatus(mpResponse.status);
   payment.status = status;

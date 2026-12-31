@@ -203,6 +203,27 @@ export function AdminSettingsPage() {
 
         {!inPanel && (
           <div className="admin-form">
+            <h3>🪙 Créditos do estúdio</h3>
+            <div className="form-group" style={{ flexDirection: "row", alignItems: "center", gap: "1rem" }}>
+              <label style={{ margin: 0 }}>Cobrar créditos para baixar</label>
+              <input
+                type="checkbox"
+                checked={form.creditsEnabled}
+                onChange={(e) => set("creditsEnabled", e.target.checked)}
+                style={{ width: "18px", height: "18px", accentColor: "var(--purple)" }}
+              />
+            </div>
+            <p style={{ color: "var(--text-muted)", fontSize: ".85rem", lineHeight: 1.6, marginBottom: "1rem" }}>
+              Ligado, baixar pede login e gasta 1 crédito por arquivo, ou 3 com lista de nomes e kit. Baixar de novo o mesmo arquivo e os testes não custam nada. A pessoa assina um plano ou compra créditos em /creditos, e você também pode dar créditos em Clientes. Desligar não cancela os planos já assinados: eles continuam cobrando até a pessoa cancelar.
+            </p>
+            <button className="btn-primary" onClick={handleSave}>
+              Salvar
+            </button>
+          </div>
+        )}
+
+        {!inPanel && (
+          <div className="admin-form">
             <h3>📧 Notificações</h3>
             <div className="form-group" style={{ flexDirection: "row", alignItems: "center", gap: "1rem" }}>
               <label style={{ margin: 0 }}>Novo pedido</label>

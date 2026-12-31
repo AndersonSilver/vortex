@@ -137,6 +137,9 @@ async function load() {
   }
 }
 
+/** O escudo que a pessoa enviou para o time, se enviou e já foi lido. */
+export const ownCrestOf = (team: string): Crest | undefined => own[team];
+
 /** Os escudos enviados, por time. */
 export const useOwnCrests = () =>
   useSyncExternalStore(

@@ -10,18 +10,30 @@ export const GROUPS = {
   aniversario: "Aniversário e festa",
   lembrancinhas: "Lembrancinhas",
   "qr-code": "QR Code e negócios",
+  times: "Times",
+  pets: "Pets",
   vasos: "Vasos",
   casa: "Casa e decoração",
   luminarias: "Luminárias",
   fios: "Moldura com fios",
   escritorio: "Escritório",
   marcadores: "Marcadores de página",
+  gamer: "Gamer e jogos",
   colorir: "Colorir e brincar",
   botton: "Botton e testes",
 } as const;
 export type Group = keyof typeof GROUPS;
 export const GROUP_KEYS = Object.keys(GROUPS) as Group[];
 export const isGroup = (key: string | null): key is Group => (GROUP_KEYS as (string | null)[]).includes(key);
+
+/** Seções da tela de modelos. Cada grupo mora em uma só. */
+export const FAMILIES: { key: string; name: string; about: string; groups: Group[] }[] = [
+  { key: "festas", name: "Festas e datas", about: "Do topo do bolo à lembrancinha.", groups: ["aniversario", "confeitaria", "lembrancinhas", "natal"] },
+  { key: "nomes", name: "Nomes e letras", about: "O nome da pessoa vira a peça.", groups: ["letreiros", "letra-grande", "chaveiros", "marcadores"] },
+  { key: "lar", name: "Para a casa", about: "Vasos, luz e o que organiza o dia.", groups: ["vasos", "casa", "luminarias", "fios", "pets"] },
+  { key: "negocio", name: "Loja e escritório", about: "Balcão, mesa e sinalização.", groups: ["qr-code", "escritorio", "botton"] },
+  { key: "diversao", name: "Diversão", about: "Jogos, times e peças para pintar.", groups: ["times", "gamer", "colorir"] },
+];
 
 /**
  * Em que grupos cada tipo de peça aparece. Pode ser mais de um: o topo de bolo serve a quem procura
@@ -42,7 +54,7 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   bookmark: ["marcadores"],
   big_letter: ["letra-grande"],
   qr_plaque: ["qr-code"],
-  pet_tag: ["chaveiros"],
+  pet_tag: ["chaveiros", "pets"],
   layered_sign: ["letreiros"],
   name_keychain: ["chaveiros"],
   nfc_keychain: ["chaveiros"],
@@ -145,8 +157,8 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   carrot_keychain: ["chaveiros"],
   scratch_counter: ["escritorio"],
   button_test: ["botton"],
-  mug: ["casa", "lembrancinhas"],
-  gift_box: ["lembrancinhas", "aniversario"],
+  mug: ["casa", "times", "lembrancinhas"],
+  gift_box: ["lembrancinhas", "times", "aniversario"],
   overlap_keychain: ["chaveiros"],
   round_stamp: ["confeitaria", "lembrancinhas"],
   coloring_safari: ["colorir"],
@@ -190,6 +202,51 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   vase_helmet: ["vasos", "casa"],
   vase_teapot: ["vasos", "casa"],
   vase_robot: ["vasos", "casa"],
+  lithophane: ["luminarias", "casa", "lembrancinhas"],
+  phone_stand: ["escritorio", "casa"],
+  team_coaster: ["times", "casa"],
+  team_opener: ["times", "chaveiros"],
+  pet_feeder: ["pets", "casa"],
+  piggy_bank: ["casa", "lembrancinhas"],
+  house_number: ["letreiros", "casa"],
+  key_holder: ["casa", "times"],
+  wall_clock: ["casa", "times"],
+  gamer_stand: ["gamer", "escritorio", "times"],
+  board_game: ["gamer", "colorir", "lembrancinhas"],
+  medal: ["lembrancinhas", "times", "aniversario"],
+  jewelry_box: ["casa", "lembrancinhas"],
+  flexi_pet: ["colorir", "lembrancinhas"],
+  star_map: ["casa", "lembrancinhas"],
+  perpetual_calendar: ["escritorio", "casa", "times"],
+  jersey: ["times", "lembrancinhas"],
+  routine_board: ["casa", "colorir"],
+  scene_lamp: ["luminarias", "casa"],
+  can_holder: ["times", "casa", "lembrancinhas"],
+  proposal_box: ["lembrancinhas", "casa"],
+  family_topper: ["confeitaria", "aniversario", "lembrancinhas"],
+  candy_number: ["aniversario", "confeitaria"],
+  baby_rattle: ["lembrancinhas", "aniversario"],
+  photo_book: ["lembrancinhas", "casa"],
+  bookends: ["casa", "escritorio"],
+  remote_holder: ["casa", "times"],
+  spice_rack: ["casa"],
+  cloud_shelf: ["casa", "lembrancinhas"],
+  paper_holder: ["casa", "times"],
+  gear_name: ["lembrancinhas", "letreiros"],
+  spin_top: ["lembrancinhas", "gamer"],
+  dice_tower: ["gamer"],
+  card_holder: ["gamer", "casa"],
+  ball_maze: ["lembrancinhas", "aniversario"],
+  earring_stand: ["escritorio"],
+  card_stand: ["escritorio"],
+  open_sign: ["escritorio", "casa"],
+  clinic_hook: ["escritorio"],
+  job_trophy: ["lembrancinhas", "escritorio"],
+  easter_bunny: ["lembrancinhas", "confeitaria"],
+  flower_bouquet: ["lembrancinhas", "casa"],
+  dad_caddy: ["lembrancinhas", "casa"],
+  pumpkin_lamp: ["luminarias", "lembrancinhas"],
+  june_party: ["aniversario", "lembrancinhas"],
 };
 
 /** Os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o começo. */
@@ -221,3 +278,11 @@ export function rememberDownload(slug: string) {
 /** Capas prontas, uma por endereço de modelo. Foram feitas no Blender com a própria peça (`tools/capas`). */
 const COVERS = import.meta.glob<string>("../assets/capas/*.webp", { eager: true, query: "?url", import: "default" });
 export const coverOf = (slug: string): string | undefined => COVERS[`../assets/capas/${slug}.webp`];
+
+/** O modelo solto, sem cenário, todos com a mesma luz (`tools/capas/render.py`, com "solta"). */
+const PIECES = import.meta.glob<string>("../assets/soltas/*.webp", { eager: true, query: "?url", import: "default" });
+export const pieceOf = (slug: string): string | undefined => PIECES[`../assets/soltas/${slug}.webp`];
+
+/** Peças recortadas, sem fundo, para as coleções e a oficina (`tools/capas/recortes.py`). */
+const CUTOUTS = import.meta.glob<string>("../assets/recortes/*.webp", { eager: true, query: "?url", import: "default" });
+export const cutoutOf = (slug: string): string | undefined => CUTOUTS[`../assets/recortes/${slug}.webp`];
