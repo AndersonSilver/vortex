@@ -18,6 +18,13 @@ const FLOOR = 3;
 export const BARREL = { wall: 4, belly: 4.4 } as const;
 export const barrelRadius = (inner: number, tall: number, z: number) => inner + BARREL.wall + BARREL.belly * (1 - ((2 * z) / tall - 1) ** 2);
 
+/** A altura e a meia largura de cada aro. */
+export function hoopsOf(hoops: number, tall: number) {
+  const [low, high] = [tall * 0.1, tall * 0.88];
+  const at = hoops === 2 ? [low, high] : hoops === 3 ? [low, tall * 0.24, high] : [low, tall * 0.25, tall * 0.73, high];
+  return at.map((z, i) => ({ z, half: hoops > 2 && i > 0 && i < at.length - 1 ? 2.6 : 3.6 }));
+}
+
 export const BOARDS = { plank: "Tábua", shield: "Escudo", oval: "Oval", ribbon: "Faixa", none: "Sem placa" } as const;
 /** O contorno da placa, com meia largura `w` e meia altura `h` em volta do zero. */
 export function boardDots(kind: string, w: number, h: number): [number, number][] {
@@ -52,11 +59,10 @@ export function barrel(spec: Spec): Form {
     return (grain + 0.5 * (luck - 0.5) - 0.35 * knot * bump(sqrt(kx * kx + kz * kz * 0.3) - 1.5, 0.5)) * smooth(0, 1, seam) - 1.15 * bump(seam, 0.62);
   };
 
-  const bands = (() => {
-    const [low, high] = [tall * 0.1, tall * 0.88];
-    const at = hoops === 2 ? [low, high] : hoops === 3 ? [low, tall * 0.24, high] : [low, tall * 0.25, tall * 0.73, high];
-    return at.map((z, i) => ({ z, half: hoops > 2 && i > 0 && i < at.length - 1 ? 2.6 : 3.6 }));
-  })();
+  const bands = hoopsOf(hoops, tall);
+  /** Cores por altura e peças coladas: o barril sai inteiro e quem corta é a faixa. */
+  const apart = n("apart") === 1;
+  const [lower, upper] = [n("low") || 0, n("high") || 0];
   const hoop = (r: number, theta: number, z: number) => {
     let d = FAR;
     for (const { z: at, half } of bands) {
@@ -82,7 +88,7 @@ export function barrel(spec: Spec): Form {
     if (!plate || abs(s) > bw + 8 || abs(z - middle) > bh + 8) return FAR;
     const edge = plate(s, z - middle);
     const base = r - outer(middle) - (outer(z) - outer(middle));
-    const face = base - 2.7 - lift - (board === "plank" ? 0.3 * noise(s * 0.07, 4, (z - middle) * 1.1) : 0) + (board === "plank" ? 0 : 0.6 * bump(edge + 2, 0.45));
+    const face = base - 2.7 - lift - (board === "plank" && !apart ? 0.3 * noise(s * 0.07, 4, (z - middle) * 1.1) : 0) + (board === "plank" ? 0 : 0.6 * bump(edge + 2, 0.45));
     // Por baixo a placa nasce em rampa.
     return max(meet(edge * 0.95, face, 0.7), (base - max(0, -edge) * 1.05 - (z > middle ? 3 : 0.4)) * 0.68);
   };
@@ -95,7 +101,8 @@ export function barrel(spec: Spec): Form {
   const arm: { wood: Field; straps: Field } = (() => {
     if (grip === "none") return { wood: () => FAR, straps: () => FAR };
     const wall = inner + BARREL.wall;
-    const [low, high] = [tall * 0.17, tall * 0.84];
+    // A alça passa por baixo do aro de cima, para não sair com um pedaço da cor dele.
+    const [low, high] = [tall * 0.17, tall * (apart ? 0.755 : 0.84)];
     // Quatro dedos cabem entre a alça e a barriga do barril.
     const out = wall + 35;
     const path: Knot[] =
@@ -122,6 +129,7 @@ export function barrel(spec: Spec): Form {
   /** Espuma: uma rosca de bolhas na borda e pingos de tamanhos diferentes. */
   const drips = Array.from({ length: 11 }, (_, i) => ({ at: (i / 11) * TAU + 0.35 * sin(i * 5.3), long: 7 + 13 * abs(sin(i * 2.39 + 0.6)), wide: 3.6 + 1.6 * abs(sin(i * 3.7)) }));
   const bubbles = Array.from({ length: 26 }, (_, i) => ({ at: (i / 26) * TAU, r: 3.6 + 1.5 * abs(sin(i * 4.1)), out: 0.9 * sin(i * 2.7), up: 0.9 * sin(i * 7.7) }));
+  const fizz = Array.from({ length: 58 }, (_, i) => ({ at: (i / 58) * TAU + 0.05 * sin(i * 9.1), high: 0.15 + 1.35 * abs(sin(i * 1.93 + 0.4)), size: 1.5 + 1.1 * abs(sin(i * 3.31)) }));
   const froth = (x: number, y: number, r: number, theta: number, z: number) => {
     if (!foam || z < tall - 32 || z > tall + 10) return FAR;
     const rim = inner + 3.4;
@@ -130,6 +138,16 @@ export function barrel(spec: Spec): Form {
       const [cx, cy] = [sin(at) * (rim + out), -cos(at) * (rim + out)];
       if (abs(x - cx) + abs(y - cy) > 20) continue;
       d = join(d, egg(x - cx, y - cy, z - tall - 0.5 - up, size, size, size), 1.6);
+    }
+    if (apart) {
+      // Sem os pingos, a espuma vira um colar gordo com bolhas miúdas por cima.
+      const ring = len(r - rim - 0.4, (z - tall - 0.2) * 0.9) - 4.1 - 0.5 * noise(theta * 5, 2, z * 0.2);
+      d = join(d, ring, 1.4);
+      for (const { at, high, size } of fizz) {
+        const [cx, cy] = [sin(at) * (rim + 0.6 + 4 * cos(high)), -cos(at) * (rim + 0.6 + 4 * cos(high))];
+        if (abs(x - cx) + abs(y - cy) < 12) d = join(d, egg(x - cx, y - cy, z - tall - 0.4 - 4.2 * sin(high), size, size, size), 0.6);
+      }
+      return max(d, inner + 0.2 + 0.5 * max(0, z - tall - 2) - r, z - tall - 7.6);
     }
     for (const { at, long, wide } of drips) {
       let off = theta - at;
@@ -163,17 +181,18 @@ export function barrel(spec: Spec): Form {
     if (x > 0 && grip !== "none") staves = join(staves, arm.wood(x, y, z), 1.6);
     const bore = max(13 - r, min(inner - r, z - FLOOR));
     let d: number;
-    if (part === "metal") d = max(min(max(iron, -sign), pins), -white);
+    if (apart) d = min(staves, iron, sign, white);
+    else if (part === "metal") d = max(min(max(iron, -sign), pins), -white);
     else if (part === "board") d = max(sign, -pins, -white);
     else if (part === "foam") d = white;
     else if (part === "host") d = min(staves, iron, sign);
     else d = max(staves, -iron, -sign, -white);
     // O metal e a placa entram na madeira só o bastante para grudar.
     if (part === "metal" || part === "board") d = max(d, -base - 1.4);
-    return max(d, bore, -z);
+    return max(d, bore, lower - z, upper ? z - upper : -FAR);
   };
   const reach = inner + BARREL.wall + BARREL.belly + 6;
-  const all: Form["box"] = { x: [-reach, grip === "none" ? reach : inner + 56], y: [-reach, reach], z: [0, tall + (foam ? 8 : 1.5)] };
+  const all: Form["box"] = { x: [-reach, grip === "none" ? reach : inner + 56], y: [-reach, reach], z: [lower, upper ? upper + 1 : tall + (foam ? 8 : 1.5)] };
   return { body, box: part === "board" ? { x: [-bw - 3, bw + 3], y: [-reach, -8], z: [middle - bh - 4, middle + bh + 4] } : part === "foam" ? { ...all, x: [-reach, reach], z: [tall - 26, tall + 8] } : all };
 }
 

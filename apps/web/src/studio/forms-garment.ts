@@ -78,6 +78,13 @@ const CUTS: Record<Wear, Cut> = {
   },
 };
 
+/** Raio do tronco em cada altura do desenho: é onde a etiqueta e as peças coladas assentam. */
+export const torsoOf = (wear: Wear) => profile(CUTS[wear].torso).r;
+/** Quantas faixas de altura têm a mesma cor: a barra e a parte de cima do puffer. */
+export const HEMS: Record<Wear, number> = { hoodie: 13, varsity: 14, puffer: 6.5, jersey: 0, suit: 0 };
+/** De que altura para cima a manga impressa à parte existe. É o corte que apoia na mesa. */
+export const ARM_FOOT: Record<Wear, number> = { hoodie: 24, varsity: 24, puffer: 24, jersey: 50, suit: 0 };
+
 /** Onde a manga encontra o tronco, em mm da volta, em cada altura. */
 const armhole = (z: number) => 34 + 9 * smooth(82, 54, z) - 2.5 * smooth(88, 102, z);
 
@@ -179,6 +186,15 @@ export function garment(spec: Spec): Form {
   /** Entre estas alturas o desenho passa pelo meio da frente: os dentes do zíper e os botões dão lugar. */
   const [gap0, gap1] = [n(spec, "gap0"), n(spec, "gap1")];
   const puffed = wear === "puffer";
+  /** Cores em peças coladas: a roupa sai inteira e só muda de cor por altura. */
+  const apart = n(spec, "apart") === 1;
+  const arms = apart && n(spec, "arms") === 1;
+  /** Os retângulos lisos onde a etiqueta assenta: [volta de, até, altura de, até]. */
+  const patches = apart && spec.flat ? String(spec.flat).split("|").map((item) => item.split(",").map(Number)) : [];
+  const flatAt = (s: number, z: number) => patches.reduce((most, [s0, s1, z0, z1, back]) => {
+    const at = back ? (s > 0 ? s - PI * AROUND : s + PI * AROUND) : s;
+    return max(most, smooth(3.5, 0, max(s0 - at, at - s1, z0 - z, z - z1)));
+  }, 0);
   /** Onde a gola pousa no ombro. */
   const foot = wear === "suit" ? 95 : neck === "rib" ? 98 : 99;
   const folds = wear === "suit" ? straightFolds : wear === "jersey" ? shortFolds : puffed ? (along: number, phi: number) => quilt((along - 6) / PUFF.sleeve, phi * 11, 3.4) * smooth(6, 14, along) : bentFolds;
@@ -254,7 +270,8 @@ export function garment(spec: Spec): Form {
     const out = { shirt: FAR, tie: FAR, lapel: FAR };
     if (f > 9 || f < -11 || m > 44) return out;
     const open = vee(s, z);
-    out.shirt = min(max(open, f - 0.05 - 0.3 * bump(m - 2.4, 0.5)), meet(wing(m, z), f - 1.5, 0.5));
+    // Colada, a camisa traz o colarinho dela: aqui fica só o fundo liso do encaixe.
+    out.shirt = apart ? max(open, f + 0.2) : min(max(open, f - 0.05 - 0.3 * bump(m - 2.4, 0.5)), meet(wing(m, z), f - 1.5, 0.5));
     if (extra === "bow") {
       const loop = egg(m - 6.2, f - 1.6, z - 96.5, 6, 2.5, 2.3 + 0.36 * m) + 0.6 * bump(z - 96.5, 0.8) * smooth(8, 3, m);
       out.tie = join(loop, block(s, f - 1.8, z - 96.5, 2.1, 2.3, 2.6, 1.2), 0.5);
@@ -330,6 +347,7 @@ export function garment(spec: Spec): Form {
     const m = min(abs(s), PI * AROUND - abs(s));
     seen.m = m;
     let body = r - base;
+    const rest = body;
     if (body < 6 && body > -3) {
       if (z < hem) {
         const edge = smooth(0, 1, z) * smooth(hem, hem - 1, z);
@@ -338,7 +356,7 @@ export function garment(spec: Spec): Form {
         // Na frente, onde vai o desenho, o pano fica quase liso.
         const calm = 1 - smooth(30, 22, abs(s)) * smooth(50, 55, z) * smooth(98, 90, z);
         const back = 1 - 0.8 * smooth(24, 14, PI * AROUND - abs(s)) * n(spec, "backed");
-        if (puffed) body -= n(spec, "level") ? 2.6 : mix(1.6, quilt((z - hem) / PUFF.torso, s, 3.3) + 1.2, smooth(4.6, 9, abs(s)));
+        if (puffed) body -= n(spec, "level") ? 2.6 : mix(mix(1.6, quilt((z - hem) / PUFF.torso, s, 3.3) + 1.2, smooth(4.6, 9, abs(s))), 2.6, flatAt(s, z));
         else {
           const gather = hem ? 1.5 * noise(theta * 7.5, 3, 1) * bump(z - hem - 4, 6) : 0;
           body -= (gather + drape(s, z) * (0.25 + 0.75 * calm) * back) * smooth(hem, hem + 3, z);
@@ -356,6 +374,8 @@ export function garment(spec: Spec): Form {
         if (wear === "suit" && z < 52) body -= 0.9 * smooth(0.5, -0.5, s - 1 - 7 * smooth(26, 0, z) ** 2) * smooth(-20, -8, s);
       }
     }
+    // Embaixo da etiqueta não passa vinco, botão nem emenda.
+    if (!puffed && patches.length && body !== rest) body = mix(body, rest, flatAt(s, z));
     body *= 0.86;
     seen.body = body;
     let d = body;
@@ -451,7 +471,7 @@ export function garment(spec: Spec): Form {
         const ring = meet(meet(r - 36.6, z - 108.6 + 5 * bump(side, 0.3), 0.8), 98 - z, 0.5);
         // A gola do paletó dá a volta e encontra a lapela.
         const low = 96.5 - 7 * smooth(34, 20, abs(s));
-        const fold = max(meet(meet(r - base - 2.3, z - 106.4, 1.6), (low - z) * 0.8, 0.8), 15 - abs(s));
+        const fold = max(meet(meet(r - base - 2.3, z - (apart ? 103.2 : 106.4), 1.6), (low - z) * 0.8, 0.8), 15 - abs(s));
         d = min(meet(d, z - 104, 1), ring, fold);
         seen.lapel = min(seen.lapel, fold);
         seen.shirt = min(seen.shirt, max(ring, -fold));
@@ -488,9 +508,9 @@ export function garment(spec: Spec): Form {
     const { arm: a, body, cuff, hood: h, pocket: p, s, r, m } = seen;
     const over = trinkets(x, y, z);
     // De quem é cada ponto da parede: negativo por dentro da parte.
-    const armIn = min(max((armhole(z) - 1.9 - m) * 0.8, 52 - z), a - body);
+    const armIn = min(max((armhole(z) - 1.9 - m) * 0.8, 52 - z), a < REACH ? a - body : FAR);
     // Por dentro a parede é toda da cor do corpo.
-    const sleeveIn = max(armIn, -p, -seen.welt, hood ? -h : -seen.neck, 35.2 - r);
+    const sleeveIn = max(armIn, -p, -seen.welt, hood ? -h : -seen.neck, apart ? -1.8 - seen.f : 35.2 - r);
     // O punho da manga curta é só o que passa da parede.
     let trimIn = max(sleeveIn, cuff, wear === "jersey" ? 0.9 - seen.f : -FAR);
     let cordIn = FAR;
@@ -515,6 +535,11 @@ export function garment(spec: Spec): Form {
     // A lata entra por cima.
     const bore = (value: number) => max(value, HOLE - r, min(GARMENT.inner - r, z - GARMENT.floor));
     d = bore(d);
+    if (arms) {
+      // A folga da cola fica metade de cada lado.
+      if (part === "arms") return max(d, sleeveIn + 0.06);
+      d = max(d, 0.06 - sleeveIn);
+    }
     if (part === "cord") {
       // O que é colado por fora entra um pouco na roupa, e só.
       const own = min(max(over, -whole - 1.1), bore(max(whole, cordIn)));
@@ -533,15 +558,19 @@ export function garment(spec: Spec): Form {
   };
 
   const drop = 0.62 * min(1, 1 / stretch);
+  /** A faixa de altura desta parte, em mm da mesa. A manga à parte desce até a mesa. */
+  const lift = part === "arms" ? Math.round(ARM_FOOT[wear] / stretch / 0.2) * 0.2 : 0;
+  const [low, high] = [part === "arms" ? lift : n(spec, "low") || 0, n(spec, "high") || 0];
   const body: Field = (x, y, z) => {
     const r = len(x, y);
     const k = r > 0.01 ? max(r - wide, 0.01) / r : 1;
-    return max(shape(x * k, y * k, z * stretch) * drop, -z);
+    const at = z + lift;
+    return max(shape(x * k, y * k, at * stretch) * drop, low - at, high ? at - high : -FAR);
   };
   /** Cordões, zíper e gravata só existem na frente: a conta fica lá. */
   const small = part === "cord" && (wear === "hoodie" || wear === "puffer" || wear === "suit");
   const reach = (wear === "jersey" ? 68 : 62) + wide;
-  const high = (hood ? NECK + 30 : NECK + 20) / stretch;
-  const box = { x: [-reach, reach], y: [-54 - wide, (arm ? 79 : 52) + wide], z: [0, high] } as Form["box"];
+  const peak = (hood ? NECK + 30 : NECK + 20) / stretch;
+  const box = { x: [-reach, reach], y: [-54 - wide, (arm ? 79 : 52) + wide], z: [low - lift, (high ? min(peak, high + 1) : peak) - lift] } as Form["box"];
   return { body, box: small ? { ...box, x: [-36 - wide, 36 + wide], y: [box.y[0], -20] } : box };
 }

@@ -80,6 +80,11 @@ function modelXml(title: string, numbered: Numbered[], colors: string[], plates:
   return out.join("\n");
 }
 
+const CORES = {
+  light: [["sparse_infill_density", "15%"], ["sparse_infill_pattern", "lightning"]],
+  firm: [["sparse_infill_density", "8%"], ["sparse_infill_pattern", "adaptivecubic"]],
+} as const;
+
 /** Diz ao Bambu Studio o nome e o filamento de cada parte, e em que placa cada objeto está. */
 function modelSettings(numbered: Numbered[], plates: Plate[]): string {
   const meta = (key: string, value: string | number) => `<metadata key="${key}" value="${escapeXml(String(value))}"/>`;
@@ -95,6 +100,8 @@ function modelSettings(numbered: Numbered[], plates: Plate[]): string {
       // Parede fina sai em linhas inteiras, sem remendo no meio.
       ...(object.print?.thinWalls ? [meta("wall_generator", "arachne")] : []),
       ...(object.print?.solid ? [meta("sparse_infill_density", "100%"), meta("sparse_infill_pattern", "zig-zag")] : []),
+      // O miolo leve só segura os tetos: numa peça de parede dupla é ele que mais economiza.
+      ...(object.print?.core ? CORES[object.print.core].map(([key, value]) => meta(key, value)) : []),
       // O que se perde na troca de cor vira recheio da peça.
       ...(object.print?.purgeInside ? [meta("flush_into_infill", 1)] : []),
       ...(object.print?.brim ? [meta("brim_type", "outer_only"), meta("brim_width", 6)] : []),
@@ -177,6 +184,6 @@ export function buildStudioFile(title: string, items: PrintItem[], bed: number, 
     colors: new Set(objects.flatMap((object) => object.parts.map((part) => part.colorHex.toUpperCase()))).size,
     plates: packing.plates.length,
     fits: packing.fits,
-    tower: packing.tower,
+    tower: packing.tower || packing.bare,
   };
 }

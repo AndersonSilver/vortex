@@ -1,11 +1,12 @@
 /** Porta-lata: luva com textura, escudo e nome. A forma está no forms-figures.ts. */
+import { coreOf, GLUE, glued, isApart, SAVINGS, together } from "./apart";
 import { rr } from "./bits";
 import { carved, SKIN_OPTIONS } from "./carved";
 import type { CrestSpot } from "./crests";
 import { designRegion, type Design } from "./design";
 import type { Spec } from "./forms";
 import { area, boundsOf, intersect, offset, rect, subtract, transform, type Poly } from "./geometry";
-import { choice, circle, clean, field, fitText, iconAt, num, on, paint, textAt, type Params, type Slab, type SlabColor, type StudioModel } from "./model-kit";
+import { choice, circle, clean, field, fitText, iconAt, num, on, paint, textAt, type Params, type BuiltObject, type Slab, type SlabColor, type StudioModel } from "./model-kit";
 import { ANTON, LOBSTER } from "./models-mug";
 import { teamField } from "./models-teams";
 
@@ -49,7 +50,7 @@ export const canHolder: StudioModel = {
     ],
   },
   defaults: {
-    can: "can350", fit: 0.8, wall: 3.2, skin: "honeycomb", handle: false, bands: true, raise: 1.2, tall: 0, ghost: true, team: "",
+    can: "can350", fit: 0.8, wall: 3.2, skin: "honeycomb", handle: false, bands: true, raise: 1.2, tall: 0, ghost: true, team: "", build: "apart", firm: false,
     colorA: "#6C3FD1", colorB: "#FFFFFF", colorC: "#1B1B22", colorD: "#F2B84B", colorE: "#1B1B22",
   },
   groups: [
@@ -64,6 +65,7 @@ export const canHolder: StudioModel = {
         { kind: "toggle", key: "ghost", label: "Mostrar a lata", hint: "Só na tela." },
       ],
     },
+    SAVINGS,
     {
       label: "Parede",
       open: true,
@@ -71,7 +73,7 @@ export const canHolder: StudioModel = {
         { kind: "skin", key: "skin", label: "Textura", hint: "Atrás do desenho fica liso.", on: "colorA", scale: 4, options: SKIN_OPTIONS },
         { kind: "toggle", key: "bands", label: "Aros em cima e embaixo" },
         field("wall", "Parede", [2.4, 5, 0.2], "Mais grossa segura mais o gelado."),
-        field("raise", "Altura do relevo", [0.6, 2, 0.2]),
+        field("raise", "Altura do relevo", [0.6, 2, 0.2], undefined, { when: together }),
       ],
     },
     {
@@ -88,6 +90,7 @@ export const canHolder: StudioModel = {
   defaultDesign: (_, text) => ({ format: { kind: "circle", size: 100 }, objects: [iconAt("trophy", 0, 13, 34), textAt(ANTON, text.toUpperCase(), 0, -20, fitText(text, 62, 13))], border: { enabled: false, width: 1.6 } }),
   printNotes: [
     "Imprime em pé, sem suporte, nem na alça.",
+    "O arquivo já vai com o miolo leve, que gasta pouco. Não precisa mexer no preenchimento.",
     "O furo do fundo deixa o ar sair e serve para empurrar a lata. Em TPU a luva fica macia e segura melhor; em PLA também funciona.",
     "Meça a sua lata: a medida muda um pouco de marca para marca. A folga corrige.",
   ],
@@ -125,15 +128,29 @@ export const canHolder: StudioModel = {
       slabs[1].region = subtract(offset(thick, -1), hole);
       slabs[2].region = subtract(thick, hole);
     }
-    slabs.push(...wrapped("Desenho", kept, design, radius, middle, num(params, "raise")));
+    // Os aros já tomam a camada inteira. Só o desenho trocaria de cor em toda camada: colado, não troca.
+    const apart = isApart(params);
+    const at = (region: Poly[]) => transform(region, 1, 0, 0, middle);
+    const labels = apart && area(kept) > 0.5
+      ? [glued({ name: "Etiqueta", base: "a", drawn: at(kept), inks: paint("Desenho", kept, 0, 1, design).map(({ color, region }) => ({ color, region: at(region) })), wall: () => radius, back: false })]
+      : [];
+    if (apart) slabs.push(...labels.map(({ socket }) => socket));
+    else slabs.push(...wrapped("Desenho", kept, design, radius, middle, num(params, "raise")));
     const body = rr(radius * 2, height, 3);
+    const shown: Slab[] = [{ part: "Corpo", color: "a", region: transform(body, 1, 0, 0, height / 2 - middle), z0: 0, z1: 1 }, ...paint("Desenho", kept, 1, 2, design)];
     return {
-      objects: [{ name: "Porta-lata", slabs: clean(slabs.filter((slab) => !slab.shell)).concat(slabs.filter((slab) => slab.shell)), lay: { y: 0, z: 0 }, print: { layerHeight: 0.24 } }],
-      ghosts: on(params, "ghost") ? [{ name: "Lata", lay: { y: 0, z: 0 }, slabs: tin(params.can === "longneck", can.across / 2, can.tall) }] : [],
+      objects: [
+        { name: "Porta-lata", slabs: clean(slabs.filter((slab) => !slab.shell)).concat(slabs.filter((slab) => slab.shell)), lay: { y: 0, z: 0 }, print: { layerHeight: 0.2, core: coreOf(params), ...(apart ? { bare: on(params, "bands") } : { purgeInside: true }) } },
+        ...labels.map(({ flat }): BuiltObject => ({ ...flat, tray: "etiqueta", print: { layerHeight: 0.2 } })),
+      ],
+      ghosts: [...labels.map(({ worn }) => worn), ...(on(params, "ghost") ? [{ name: "Lata", lay: { y: 0, z: 0 }, slabs: tin(params.can === "longneck", can.across / 2, can.tall) }] : [])],
+      ...(labels.length ? { notes: [GLUE] } : {}),
       warnings: area(all) - area(kept) > 1 ? [CUT] : [],
       ground: 0,
       size: { width: radius * 2 + 2 + (on(params, "handle") ? 33 : 0), height, depth: radius * 2 + 2 },
-      flat: [{ part: "Corpo", color: "a", region: transform(body, 1, 0, 0, height / 2 - middle), z0: 0, z1: 1 }, ...paint("Desenho", kept, 1, 2, design)],
+      flat: shown,
+      // Sem a lata, que vista de cima cobriria o desenho.
+      thumb: shown,
     };
   },
 };

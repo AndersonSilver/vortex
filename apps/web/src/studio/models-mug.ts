@@ -631,10 +631,10 @@ export const mug: StudioModel = {
     // Meio da parede em cada emenda.
     const [foot, mouth] = [43.1 + cup.grow(MUG.baseTop), 44.7 + cup.grow(MUG.bodyTop)];
     const objects: BuiltObject[] = [
-      { name: "Corpo de cima", slabs: [mesh("Corpo de cima", "a", "upper"), pegHoles("a", pegs(mouth, true))], support: true, lid: { y: cup.bodyTop } },
-      { name: "Corpo de baixo", slabs: [mesh("Corpo de baixo", "c", "lower"), pegHoles("c", pegs(foot, false))], support: true, lay: { y: MUG.baseTop, z: 0 } },
-      { name: "Base", slabs: [mesh("Base", "d", "base"), ...pegSlabs("Base", pegs(foot, false), MUG.baseTop), ...phraseSlabs], lay: { y: 0, z: 0 } },
-      { name: "Aro", slabs: [mesh("Aro", "d", "ring"), ...pegSlabs("Aro", pegs(mouth, true), cup.height - cup.bodyTop)], lid: { y: cup.height } },
+      { name: "Corpo de cima", slabs: [mesh("Corpo de cima", "a", "upper"), pegHoles("a", pegs(mouth, true))], support: true, print: { core: "light" }, lid: { y: cup.bodyTop } },
+      { name: "Corpo de baixo", slabs: [mesh("Corpo de baixo", "c", "lower"), pegHoles("c", pegs(foot, false))], support: true, print: { core: "light" }, lay: { y: MUG.baseTop, z: 0 } },
+      { name: "Base", slabs: [mesh("Base", "d", "base"), ...pegSlabs("Base", pegs(foot, false), MUG.baseTop), ...phraseSlabs], print: { core: "light" }, lay: { y: 0, z: 0 } },
+      { name: "Aro", slabs: [mesh("Aro", "d", "ring"), ...pegSlabs("Aro", pegs(mouth, true), cup.height - cup.bodyTop)], print: { core: "light" }, lid: { y: cup.height } },
     ];
     const ghosts: BuiltObject[] = [];
     if (direct && pieces.length) {

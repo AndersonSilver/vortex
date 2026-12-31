@@ -3,13 +3,14 @@
  * barril. Cada uma tem as suas opções. As formas estão no forms-garment.ts e no forms-barrel.ts.
  */
 import { carved, embossed, SKIN_OPTIONS } from "./carved";
+import { bandsOf, contrast, coreOf, GLUE, glued, isApart, labelOutline, SAVINGS, together, type Band, type Glued, type Layered, type Tone } from "./apart";
 import { crestObjects, teamCrest, type CrestSpot } from "./crests";
 import { designRegion, type Design, type DesignObject, type DesignPreset } from "./design";
-import { BARREL, barrelRadius, boardDots, boardMiddle, BOARDS } from "./forms-barrel";
-import { GARMENT, JERSEYS, type Wear } from "./forms-garment";
+import { BARREL, barrelRadius, boardDots, boardMiddle, BOARDS, hoopsOf } from "./forms-barrel";
+import { ARM_FOOT, GARMENT, HEMS, JERSEYS, torsoOf, type Wear } from "./forms-garment";
 import type { FormKey, Spec } from "./forms";
 import { area, boundsOf, intersect, normalize, offset, rect, subtract, transform, union, unite, type Point, type Poly } from "./geometry";
-import { choice, clean, field, fitText, iconAt, moods, num, NUMBER_FONT, on, paint, textAt, type Built, type Field, type Params, type Slab, type SlabColor, type StudioModel } from "./model-kit";
+import { choice, clean, field, fitText, iconAt, moods, num, NUMBER_FONT, on, paint, textAt, type Built, type BuiltObject, type Field, type Params, type Slab, type SlabColor, type StudioModel } from "./model-kit";
 import { CANS, canOf, CUT, tin } from "./models-figures";
 import { ANTON, LOBSTER, TEAMS } from "./models-mug";
 import { teamField } from "./models-teams";
@@ -51,7 +52,7 @@ const canFields = (handle: Field | null): Field[] => [
   { kind: "toggle", key: "ghost", label: "Mostrar a lata", hint: "Só na tela." },
 ];
 const HANDLE: Field = { kind: "toggle", key: "handle", label: "Alça nas costas", hint: "Sem ela sobra lugar para um desenho grande atrás." };
-const CAN_DEFAULTS = { can: "can350", fit: 0.8, tall: 0, ghost: true, raise: 1.2 };
+const CAN_DEFAULTS = { build: "apart", firm: false, can: "can350", fit: 0.8, tall: 0, ghost: true, raise: 1.2 };
 /** Vão e altura da peça para a lata escolhida. */
 function fitOf(params: Params) {
   const can = canOf(params);
@@ -66,6 +67,8 @@ const ghostOf = (params: Params) => {
 
 const zipped = (params: Params) => params.front === "zip" || params.front === "zipbody";
 const dots = (list: Point[]) => normalize(list);
+/** Altura de cada botão da jaqueta. */
+const SNAPS = [7, 25, 42, 59, 76, 92];
 /** Um lado e o espelho dele. */
 const twice = (list: Point[]) => union([dots(list), dots(list.map(([x, y]): Point => [-x, y]).reverse())]);
 const round = (polys: Poly[], r: number) => offset(offset(polys, -r), r);
@@ -111,23 +114,23 @@ function sketch(wear: Wear, params: Params, tones: Record<string, SlabColor>, ba
     if (params.block === "yoke") put("Pala", tones.sleeve, intersect(offset(body, 0.3), [rect(-60, 72, 60, 130)]));
   }
   const hem = wear === "hoodie" ? 13 : wear === "varsity" ? 14 : wear === "puffer" ? 6.5 : 0;
-  if (hem) put("Barra", tones.trim, intersect(offset(body, 0.2), [rect(-60, 0, 60, hem)]));
+  if (hem) put("Barra", tones.hem ?? tones.trim, intersect(offset(body, 0.2), [rect(-60, 0, 60, hem)]));
   if (wear === "varsity") put("Listras da barra", tones.cord, intersect(body, [rect(-60, 3.6, 60, 5.8), rect(-60, 8.2, 60, 10.4)]));
   const lines = (polys: Poly[], width = 0.7) => subtract(polys, offset(polys, -width));
   if (!back) {
     if (params.pocket === "pouch") put("Bolso", tones.trim, lines(round([dots([[-33, hem + 2.5], [33, hem + 2.5], [34, 22], [31.5, 28], [18.5, 51], [-18.5, 51], [-31.5, 28], [-34, 22]])], 1)));
     if (params.pocket === "welt") put("Bolso", tones.sleeve, twice([[24, 20], [27.4, 20], [33, 42], [29.6, 42]]));
     if (zipped(params)) put("Zíper", params.front === "zip" ? tones.cord : tones.main, [rect(-1.3, 0, 1.3, wear === "puffer" ? 99 : 92)]);
-    if (params.front === "snap") put("Botões", tones.cord, [7, 25, 42, 59, 76, 92].map((z) => ellipse(0, z, 2.8, 2.8)));
+    if (params.front === "snap") put("Botões", tones.cord, SNAPS.map((z) => ellipse(0, z, 2.8, 2.8)));
   }
   if (wear === "suit" && !back) {
-    put("Camisa", tones.trim, [dots([[-13.5, T], [13.5, T], [13, 98], [1, 50], [-1, 50], [-13, 98]])]);
+    put("Camisa", tones.shirt ?? tones.trim, [dots([[-13.5, T], [13.5, T], [13, 98], [1, 50], [-1, 50], [-13, 98]])]);
     put("Lapela", tones.sleeve, round(twice([[1, 49.5], [10, 60], [23.6, 82], [25, 91], [22, T], [13, T], [12.2, 96], [6.8, 72]]), 0.4));
     if (params.extra === "tie") put("Gravata", tones.cord, [dots([[-4.4, 100], [4.4, 100], [2.6, 92], [5.8, 62], [0, 48], [-5.8, 62], [-2.6, 92]])]);
     if (params.extra === "bow") put("Gravata", tones.cord, [...twice([[1, 95], [11, 91], [11, 102], [1, 98.4]]), rect(-2, 94, 2, 99)]);
     put("Botões", tones.cord, [ellipse(0, 45, 2.7, 2.7), ellipse(0, 29, 2.7, 2.7), ...(on(params, "flower") ? [ellipse(18, 80.5, 4.4, 4.4)] : [])]);
   }
-  if (wear === "suit") put("Colarinho", tones.trim, back ? [rect(-35, T, 35, T + 4)] : subtract([rect(-35, T, 35, T + 4)], [rect(-14, T - 1, 14, T + 5)]));
+  if (wear === "suit") put("Colarinho", tones.ring ?? tones.trim, back ? [rect(-35, T, 35, T + 4)] : subtract([rect(-35, T, 35, T + 4)], [rect(-14, T - 1, 14, T + 5)]));
   if (hood) {
     if (back) put("Capuz", tones.main, unite([ellipse(0, T + 8, 43, 17)], round([dots([[-40, T + 8], [40, T + 8], [33, 86], [0, 70], [-33, 86]])], 3)));
     else {
@@ -136,7 +139,7 @@ function sketch(wear: Wear, params: Params, tones: Record<string, SlabColor>, ba
       if (Number(params.cords)) put("Cordões", tones.cord, twice([[12, 98], [14.4, 98], [12.6, params.cords === "2" ? 73 : 59], [10, params.cords === "2" ? 73 : 59]]));
     }
   } else if (params.neck === "rib") {
-    put("Gola", tones.trim, back ? round([rect(-38, 98, 38, T + 8)], 2) : subtract(round([rect(-38, 98, 38, T + 8)], 2), [ellipse(0, T + 10, 17, 9)]));
+    put("Gola", tones.ring ?? tones.trim, back ? round([rect(-38, 98, 38, T + 8)], 2) : subtract(round([rect(-38, 98, 38, T + 8)], 2), [ellipse(0, T + 10, 17, 9)]));
   } else if (params.neck === "high") {
     put("Gola", params.block === "yoke" ? tones.sleeve : tones.main, back ? round([rect(-39, 96, 39, 121)], 4) : subtract(round([rect(-39, 96, 39, 121)], 4), [ellipse(0, 122, 20, 13)]));
   } else if (wear === "jersey") {
@@ -163,9 +166,25 @@ interface Outfit {
   /** Meia largura da peça e o que passa do pescoço, para a medida. */
   reach: number;
   over: (params: Params) => number;
+  /** Com as cores em peças coladas: as faixas de altura de outra cor, nas alturas do desenho. */
+  bands?: (params: Params) => Band[];
+  /** O que se imprime deitado e se cola, além do desenho. */
+  extras?: (params: Params, clear: (z: number) => boolean) => Extra[];
+  /** As mangas saem à parte, nesta cor. */
+  arms?: (params: Params) => boolean;
+}
+/** Peça colada no desenho da roupa: a volta e a altura são as do desenho de 104 mm. */
+interface Extra {
+  name: string;
+  base: SlabColor;
+  region: Poly[];
+  inks?: Tone[];
+  /** Quanto o fundo do encaixe fica acima do pano. */
+  rise?: number;
 }
 
 function dress(outfit: Outfit, design: Design, params: Params): Built {
+  if (isApart(params)) return dressApart(outfit, design, params);
   const { inner, tall } = fitOf(params);
   const grow = tall / GARMENT.neck;
   const wide = inner - GARMENT.inner;
@@ -214,7 +233,7 @@ function dress(outfit: Outfit, design: Design, params: Params): Built {
   const shown = [...clean(flat), ...paint("Desenho", kept, 2, 3, design)];
   const [out, deep] = [outfit.reach + wide, 41 + wide];
   return {
-    objects: [{ name: outfit.name, slabs, lay: { y: 0, z: 0 }, print: { layerHeight: 0.2, purgeInside: true } }],
+    objects: [{ name: outfit.name, slabs, lay: { y: 0, z: 0 }, print: { layerHeight: 0.2, purgeInside: true, core: coreOf(params) } }],
     ghosts: ghostOf(params),
     warnings,
     ground: 0,
@@ -224,12 +243,113 @@ function dress(outfit: Outfit, design: Design, params: Params): Built {
     thumb: shown,
   };
 }
+/**
+ * A mesma roupa sem trocar de cor a cada camada: ela sai inteira, mudando de cor só por altura, e o
+ * desenho, os botões e a gravata imprimem deitados, cada um no seu encaixe. As mangas de outra cor
+ * também saem à parte.
+ */
+function dressApart(outfit: Outfit, design: Design, params: Params): Built {
+  const { inner, tall } = fitOf(params);
+  const { wear } = outfit;
+  const grow = tall / GARMENT.neck;
+  const wide = inner - GARMENT.inner;
+  const radius = GARMENT.around + wide;
+  const handle = on(params, "handle");
+  const zones = outfit.zones(params);
+  const all = designRegion(design);
+  const zone = (poly: Poly, x: number) => transform([poly], 1, 0, 0, 0).map(({ outer, holes }) => normalize(outer.map(([a, z]): Point => [a * (radius / GARMENT.around) + x, (z - CHEST) * grow]), holes));
+  const [front, back] = [intersect(all, zone(zones.front, -APART)), intersect(all, zone(zones.back, APART))];
+  const kept = [...front, ...back];
+  const arms = outfit.arms?.(params) ?? false;
+  /** Listra em pé, diagonal e metades trocam de cor em toda camada: não há como separar por altura. */
+  const mixed = wear === "jersey" && ["columns", "sash", "halves"].includes(String(params.mark));
+  const bands = bandsOf([...(mixed ? [] : (outfit.bands?.(params) ?? []))], params, grow);
+  const toneAt = (z: number): SlabColor => bands.find(({ low, high }) => z >= low && (!high || z < high))?.color ?? "a";
+
+  const torso = torsoOf(wear);
+  const wall = (z: number) => torso(z / grow) + wide;
+  const puffed = wear === "puffer" ? 2.6 : 0;
+  const pieces: Glued[] = [];
+  const flats: string[] = [];
+  /** Na camisa listrada o número ganha a beirada na cor que mais o destaca, como nas de verdade. */
+  const striped = wear === "jersey" && params.mark !== "plain" ? (contrast(params, "e", "b") > contrast(params, "a", "b") ? "e" : "a") : null;
+  /** Uma etiqueta por pedaço do desenho. Devolve as alturas em que alguma passa pelo meio da frente. */
+  const label = (name: string, region: Poly[], x: number, isBack: boolean): [number, number][] => {
+    const drawn = transform(region, 1, 0, -x, CHEST * grow);
+    const inks = paint("Desenho", region, 0, 1, design).map(({ color, region: own }) => ({ color, region: transform(own, 1, 0, -x, CHEST * grow) }));
+    const rows: [number, number][] = [];
+    for (const outline of area(drawn) < 0.5 ? [] : labelOutline(drawn)) {
+      const edge = boundsOf([outline])!;
+      pieces.push(glued({ name, base: striped ?? toneAt((edge.minY + edge.maxY) / 2), outline: [outline], wall: (z) => wall(z) + puffed, back: isBack, inks: inks.map(({ color, region: own }) => ({ color, region: intersect(own, [outline]) })) }));
+      const across = [edge.minX, edge.maxX].map((value) => value * (GARMENT.around / radius));
+      const crosses = !isBack && across[0] < 6 && across[1] > -6;
+      if (crosses) rows.push([edge.minY / grow, edge.maxY / grow]);
+      // De 3 em 3 mm: mudar uma letra não obriga a esculpir a roupa de novo.
+      const step = (value: number, up: boolean) => (up ? Math.ceil(value / 3) : Math.floor(value / 3)) * 3;
+      if (puffed || isBack || crosses) flats.push([step(across[0], false), step(across[1], true), step(edge.minY / grow, false), step(edge.maxY / grow, true), isBack ? 1 : 0].join(","));
+    }
+    return rows;
+  };
+  const rows = label("Etiqueta da frente", front, -APART, false);
+  label("Etiqueta das costas", back, APART, true);
+  const middle = rows.length ? [Math.floor(Math.min(...rows.map(([low]) => low))), Math.ceil(Math.max(...rows.map(([, high]) => high)))] : null;
+  for (const extra of outfit.extras?.(params, (z) => rows.every(([low, high]) => z < low - 3.6 || z > high + 3.6)) ?? []) {
+    const place = (region: Poly[]) => region.map(({ outer, holes }) => normalize(outer.map(([a, z]): Point => [a * (radius / GARMENT.around), z * grow]), holes));
+    if (extra.region.length) pieces.push(glued({ name: extra.name, base: extra.base, outline: place(extra.region), wall: (z) => wall(z) + (extra.rise ?? 0), back: false, inks: (extra.inks ?? []).map(({ color, region }) => ({ color, region: place(region) })) }));
+  }
+
+  const base: Spec = {
+    inner, tall, wear, front: "none", neck: String(params.neck ?? "suit"), cords: 0, pocket: "none", handle: handle ? 1 : 0, skin: String(params.skin ?? "smooth"),
+    split: mixed ? "c" : "", gap0: 0, gap1: 0, extra: "", backed: back.length ? 1 : 0, mark: "plain", block: "sleeves", flower: 0, level: 0, ...outfit.spec(params),
+    apart: 1, arms: arms ? 1 : 0, flat: flats.join("|"),
+  };
+  if (base.front === "zip") base.front = "zipbody";
+  // O botão colado dispensa o botão em relevo; o zíper para onde a etiqueta entra.
+  if (base.front === "snap" || wear === "suit") Object.assign(base, { gap0: -99, gap1: 999 });
+  else if (middle && base.front === "zipbody") Object.assign(base, { gap0: middle[0], gap1: middle[1] });
+  const more = { cell: 1, pieces: true };
+  const slabs: Slab[] = mixed
+    ? [carved("Corpo", "a", "garment", { ...base, part: "main" }, { ...more, storeys: 8 }), carved("Listras", "e", "garment", { ...base, part: "cord" }, { ...more, storeys: 6 })]
+    : bands.map(({ low, high, color, name }, i) => carved(name ?? (bands.length > 1 ? `Corpo ${i + 1}` : "Corpo"), color, "garment", { ...base, part: `band${i}`, low, high }, { ...more, storeys: Math.max(1, Math.round((((high || tall * 1.2) - low) / tall) * 8)) }));
+  slabs.push(...pieces.map(({ socket }) => socket));
+
+  const sleeve = arms ? [carved("Mangas", "d", "garment", { ...base, flat: "", part: "arms" }, { ...more, storeys: 6 })] : [];
+  const foot = Math.round((ARM_FOOT[wear] * grow) / 0.2) * 0.2;
+  const print = { layerHeight: 0.2, core: coreOf(params) };
+  const objects: BuiltObject[] = [
+    { name: outfit.name, slabs, lay: { y: 0, z: 0 }, print: { ...print, ...(mixed ? { purgeInside: true } : bands.length > 1 ? { bare: true } : {}) } },
+    ...(arms ? [{ name: "Mangas", slabs: sleeve, lay: { y: foot, z: 0 }, support: true, print, tray: "mangas" } as BuiltObject] : []),
+    ...pieces.map((piece): BuiltObject => ({ ...piece.flat, tray: "etiqueta", print: { layerHeight: 0.2 } })),
+  ];
+
+  const warnings: string[] = [];
+  if (area(all) - area(kept) > 1) warnings.push(CUT);
+  if (handle && back.length) warnings.push("A alça passa por cima do desenho das costas. Desligue a alça ou deixe as costas livres.");
+  if (mixed) warnings.push("Esta estampa troca de cor em toda camada e gasta bem mais. Listras deitadas, faixa e lisa não.");
+  const has = (z: number) => toneAt(z * grow);
+  const tones: Record<string, SlabColor> = { main: "a", trim: "a", hem: has(1), ring: has(103.8), cord: wear === "hoodie" || wear === "puffer" ? "a" : "e", sleeve: arms || (wear === "puffer" && params.block === "yoke") ? "d" : "a", shirt: "d", tie: "e" };
+  const flat = [false, true].flatMap((isBack) =>
+    sketch(wear, params, tones, isBack).map(({ part, color, region }, i): Slab => ({ part, color, region: mapped(region, radius / GARMENT.around, grow, isBack ? APART : -APART), z0: 0, z1: 1 + i * 0.01 })),
+  );
+  const shown = [...clean(flat), ...paint("Desenho", kept, 2, 3, design)];
+  const [out, deep] = [outfit.reach + wide, 41 + wide];
+  return {
+    objects,
+    ghosts: [...pieces.map(({ worn }) => worn), ...ghostOf(params)],
+    warnings,
+    notes: [GLUE, ...(arms ? ["As mangas encaixam no rebaixo do ombro e entram na boca do bolso. Passe cola no rebaixo todo."] : [])],
+    ground: 0,
+    size: { width: out * 2, height: tall + outfit.over(params), depth: deep * 2 + (handle ? 35 : 4) },
+    flat: shown,
+    thumb: shown,
+  };
+}
 /** Do desenho da roupa para a mesa do editor. */
 const mapped = (polys: Poly[], kx: number, ky: number, x: number) => polys.map(({ outer, holes }) => normalize(outer.map(([a, b]): Point => [a * kx + x, (b - CHEST) * ky]), holes.map((hole) => hole.map(([a, b]): Point => [a * kx + x, (b - CHEST) * ky]))));
 
 const NOTES = [
   "Imprime em pé, sem suporte: os punhos, o capuz e a alça nascem em rampa. Camada de 0,2 mm deixa as dobras do pano bem mais bonitas.",
-  "Três paredes e preenchimento de 10% bastam.",
+  "O arquivo já vai com o miolo leve, que gasta pouco. Não precisa mexer no preenchimento.",
   "O furo do fundo deixa o ar sair e serve para empurrar a lata.",
   "Meça a sua lata: a medida muda um pouco de marca para marca. A folga corrige.",
 ];
@@ -238,7 +358,8 @@ const ICONS = ["skull", "bolt", "star", "crown", "heart", "gamepad", "dumbbell",
 const keepImages = (object: DesignObject) => object.kind === "image";
 const skinField: Field = { kind: "skin", key: "skin", label: "Tecido", hint: "Atrás do desenho fica liso.", on: "colorA", scale: 4, options: SKIN_OPTIONS };
 const color = (key: "colorA" | "colorB" | "colorC" | "colorD" | "colorE", label: string, hint = "", when?: (params: Params) => boolean): Field => ({ kind: "color", key, label, hint, ...(when && { when }) });
-const raiseField = field("raise", "Altura do desenho", [0.6, 2, 0.2]);
+const raiseField = field("raise", "Altura do desenho", [0.6, 2, 0.2], undefined, { when: together });
+/** Vale para a etiqueta e para a placa do barril. */
 const shared = { formats: null, usesBorder: false, styled: true, elevation: 0.24, azimuth: 0.36, canvas: 250 } as const;
 /** Atrás o capuz caído ocupa o alto das costas. */
 const wearZones = (hem: number) => (params: Params) => ({
@@ -250,6 +371,13 @@ const wearZones = (hem: number) => (params: Params) => ({
 
 /** Zíper da cor do pano não troca de filamento: a peça gasta bem menos. */
 const ZIPS = { zipbody: "Zíper da cor do pano", zip: "Zíper de outra cor", none: "Fechada" };
+const frontFields = (extra: Record<string, string> = {}): Field[] => [
+  choice("front", "Frente", { ...extra, zipbody: "Zíper", none: "Fechada" }, { when: isApart }),
+  choice("front", "Frente", { ...extra, ...ZIPS }, { when: together }),
+];
+const hemBand = (wear: Wear): Band => [0, HEMS[wear], "c"];
+/** De onde para cima a gola de malha toma a camada inteira. */
+const RING = 100;
 const NECKS = { hood: "Capuz", rib: "Gola careca" };
 const CORDS = { "2": "Curtos", "1": "Compridos", "0": "Sem cordão" };
 const hooded = (params: Params) => params.neck === "hood";
@@ -276,7 +404,7 @@ export const hoodieMug: StudioModel = {
       open: true,
       fields: [
         choice("neck", "Gola", NECKS),
-        choice("front", "Frente", ZIPS),
+        ...frontFields(),
         choice("cords", "Cordões", CORDS, { when: hooded }),
         choice("pocket", "Bolso", { pouch: "Canguru", welt: "Dos lados" }),
         choice("sleeves", "Mangas", { body: "Da cor do corpo", other: "De outra cor" }),
@@ -296,11 +424,13 @@ export const hoodieMug: StudioModel = {
         teamField,
         color("colorA", "Moletom"),
         color("colorB", "Desenho", "Nome e figuras."),
-        color("colorC", "Punhos, barra e forro"),
-        color("colorE", "Cordões e zíper", "", (params) => params.front === "zip" || (hooded(params) && params.cords !== "0")),
+        color("colorC", "Barra", "", isApart),
+        color("colorC", "Punhos, barra e forro", "", together),
+        color("colorE", "Cordões e zíper", "", (params) => together(params) && (params.front === "zip" || (hooded(params) && params.cords !== "0"))),
         color("colorD", "Mangas", "", (params) => params.sleeves !== "body"),
       ],
     },
+    SAVINGS,
     { label: "Lata", open: true, fields: canFields(HANDLE) },
   ],
   defaultDesign: (_, text) => arrange([chest(ANTON, upper(text), 2, 54, 13), badge("bolt")]),
@@ -315,6 +445,8 @@ export const hoodieMug: StudioModel = {
           ...(params.front === "zip" || (hooded(params) && params.cords !== "0") ? [["cord", "Cordões e zíper", "e"] as ["cord", string, SlabColor]] : []),
           ["sleeve", "Mangas", "d"],
         ],
+        bands: () => [hemBand("hoodie"), ...(hooded(params) ? [] : [[RING, null, "c"] as Band])],
+        arms: () => params.sleeves !== "body",
         spec: () => ({ front: String(params.front), cords: hooded(params) ? Number(params.cords) : 0, pocket: String(params.pocket) }),
         zones: wearZones(13),
       },
@@ -348,7 +480,7 @@ export const varsityMug: StudioModel = {
       open: true,
       fields: [
         choice("neck", "Gola", { rib: "De malha", hood: "Capuz" }),
-        choice("front", "Frente", { snap: "Botões", ...ZIPS }),
+        ...frontFields({ snap: "Botões" }),
         choice("pocket", "Bolso", { welt: "Dos lados", pouch: "Canguru" }),
         choice("sleeves", "Mangas", { other: "De outra cor", body: "Da cor do corpo" }),
         skinField,
@@ -371,6 +503,7 @@ export const varsityMug: StudioModel = {
         color("colorE", "Botões e listras"),
       ],
     },
+    SAVINGS,
     { label: "Lata", open: true, fields: canFields(HANDLE) },
   ],
   defaultDesign: (_, text) => arrange([chest(LOBSTER, text, -4, 54, 16), textAt(ANTON, upper(text[0] ?? "A"), -APART + 20, 19, 20)]),
@@ -381,6 +514,9 @@ export const varsityMug: StudioModel = {
       {
         name: "Caneca jaqueta college", wear: "varsity", reach: 57, over: () => (hooded(params) ? 28 : 8),
         parts: [["trim", "Gola, punhos e barra", "c"], ["cord", "Botões e listras", "e"], ["sleeve", "Mangas", "d"]],
+        bands: () => [hemBand("varsity"), [3.65, 5.75, "e"], [8.25, 10.35, "e"], ...(hooded(params) ? [] : [[RING, null, "c"] as Band])],
+        arms: () => params.sleeves !== "body",
+        extras: (_, clear) => (params.front === "snap" ? [{ name: "Botões", base: "e", region: SNAPS.filter((z) => z > HEMS.varsity && clear(z)).map((z) => ellipse(0, z, 2.9, 2.9)), rise: 0.8 }] : []),
         spec: () => ({ front: String(params.front), pocket: String(params.pocket) }),
         zones: wearZones(14),
       },
@@ -401,9 +537,9 @@ export const pufferMug: StudioModel = {
     x: -APART,
     keep: keepImages,
     own: [
-      ...(["snowflake", "bolt", "star", "rocket", "crown", "heart", "paw", "dumbbell"] as const).map((icon, i): DesignPreset => ({ key: icon, label: `Nome e figura ${i + 1}`, objects: ({ text }) => [chest(ANTON, upper(text), -8, 52, 15), badge(icon, 18, 15)] })),
+      ...(["snowflake", "bolt", "star", "rocket", "crown", "heart", "paw", "dumbbell"] as const).map((icon, i): DesignPreset => ({ key: icon, label: `Nome e figura ${i + 1}`, objects: ({ text }) => [chest(ANTON, upper(text), -8, 52, 15), badge(icon, 21, 13)] })),
       { key: "name", label: "Só o nome", objects: ({ text }) => [chest(ANTON, upper(text), 0, 56, 18)] },
-      { key: "back", label: "Nome nas costas", objects: ({ text }) => [behind(ANTON, upper(text), 4, 66, 24), badge("bolt", 17, 15)] },
+      { key: "back", label: "Nome nas costas", objects: ({ text }) => [behind(ANTON, upper(text), 4, 66, 24), badge("bolt", 21, 13)] },
     ],
   },
   defaults: { ...CAN_DEFAULTS, raise: 1.4, handle: true, neck: "high", front: "zipbody", tone: "yoke", team: "", colorA: "#E0562B", colorB: "#FFFFFF", colorC: "#22242B", colorD: "#22242B", colorE: "#22242B" },
@@ -414,7 +550,7 @@ export const pufferMug: StudioModel = {
       fields: [
         choice("neck", "Gola", { high: "Alta", hood: "Capuz" }),
         choice("tone", "Segunda cor", { yoke: "Na parte de cima", sleeves: "Nas mangas", none: "Uma cor só" }),
-        choice("front", "Frente", ZIPS),
+        ...frontFields(),
         raiseField,
       ],
     },
@@ -430,13 +566,15 @@ export const pufferMug: StudioModel = {
         color("colorA", "Jaqueta"),
         color("colorD", "Segunda cor", "", (params) => params.tone !== "none"),
         color("colorB", "Desenho", "Nome e figuras."),
-        color("colorC", "Punhos e barra"),
-        color("colorE", "Zíper", "", (params) => params.front === "zip"),
+        color("colorC", "Barra", "", isApart),
+        color("colorC", "Punhos e barra", "", together),
+        color("colorE", "Zíper", "", (params) => together(params) && params.front === "zip"),
       ],
     },
+    SAVINGS,
     { label: "Lata", open: true, fields: canFields(HANDLE) },
   ],
-  defaultDesign: (_, text) => arrange([chest(ANTON, upper(text), -8, 52, 15), badge("bolt", 18, 15)]),
+  defaultDesign: (_, text) => arrange([chest(ANTON, upper(text), -8, 52, 15), badge("bolt", 21, 13)]),
   rename: renamer(52, 15),
   printNotes: [...NOTES, "A letra desce até o vão dos gomos: não fica nada solto no ar."],
   build(design, params) {
@@ -446,6 +584,8 @@ export const pufferMug: StudioModel = {
       {
         name: "Caneca jaqueta puffer", wear: "puffer", reach: 57, over: () => (hooded(params) ? 28 : 17),
         parts: [["trim", "Punhos e barra", "c"], ...(params.front === "zip" ? [["cord", "Zíper", "e"] as ["cord", string, SlabColor]] : []), ["sleeve", "Segunda cor", "d"]],
+        bands: () => [hemBand("puffer"), ...(tone === "yoke" ? [[72, null, "d"] as Band] : [])],
+        arms: () => tone === "sleeves",
         spec: () => ({ front: String(params.front), pocket: "welt", block: tone }),
         zones: wearZones(7),
       },
@@ -483,7 +623,8 @@ export const jerseyMug: StudioModel = {
         color("colorA", "Camisa", "A cor principal."),
         color("colorE", "Listras", "A segunda cor.", (params) => params.mark !== "plain"),
         color("colorB", "Nome e número"),
-        color("colorC", "Gola e punhos"),
+        color("colorC", "Gola", "", isApart),
+        color("colorC", "Gola e punhos", "", together),
         color("colorD", "Mangas", "", (params) => params.sleeves !== "body"),
       ],
     },
@@ -498,6 +639,7 @@ export const jerseyMug: StudioModel = {
         raiseField,
       ],
     },
+    SAVINGS,
     { label: "Lata", open: true, fields: canFields({ ...HANDLE, hint: "Fica nas costas, por cima do número. Boa para quem põe tudo na frente." } as Field) },
   ],
   defaultDesign: (_, text) => arrange([behind(ANTON, upper(text), 26, 58, 11), digits("10"), ...crestObjects(teamCrest(TEAMS[0].label, TEAMS[0].crest), CREST_LEFT)]),
@@ -508,6 +650,11 @@ export const jerseyMug: StudioModel = {
       {
         name: "Caneca camisa de time", wear: "jersey", reach: 60, over: () => 0,
         parts: [["trim", "Gola e punhos", "c"], ...(params.mark === "plain" && params.neck !== "polo" ? [] : [["cord", "Listras", "e"] as ["cord", string, SlabColor]]), ["sleeve", "Mangas", "d"]],
+        bands: () => [
+          ...(params.mark === "rows" ? [0, 1, 2, 3, 4].map((i): Band => [Math.max(0, i * 21 - 6.25), i * 21 + 4.25, "e"]) : params.mark === "band" ? [[51, 69, "e"] as Band] : []),
+          [98.8, null, "c"],
+        ],
+        arms: () => params.sleeves !== "body",
         spec: () => ({ mark: String(params.mark) }),
         zones: () => ({ front: rect(-33, 6, 33, 92), back: rect(-38, 6, 38, 96) }),
       },
@@ -517,6 +664,21 @@ export const jerseyMug: StudioModel = {
 };
 
 // ---- Terno ----
+
+/** A camisa com a gravata por cima numa peça só, e os botões, a flor e o lenço em peças pequenas. */
+function suitPieces(params: Params, clear: (z: number) => boolean): Extra[] {
+  const shirt = offset([dots([[-13.1, 103.2], [13.1, 103.2], [12.6, 98], [0.9, 51.5], [-0.9, 51.5], [-12.6, 98]])], -0.3);
+  const inside = (region: Poly[]) => intersect(region, shirt);
+  const tie = inside(params.extra === "tie" ? unite([dots([[-3.6, 98.5], [3.6, 98.5], [2.5, 91.8], [-2.5, 91.8]])], [dots([[-2.2, 91.8], [2.2, 91.8], [5.6, 64], [0, 53], [-5.6, 64]])]) : params.extra === "bow" ? unite(twice([[1, 95], [11.4, 90.6], [11.4, 101.6], [1, 98.2]]), [rect(-2.1, 93.6, 2.1, 99.6)]) : []);
+  // As pontas do colarinho encostam na gravata sem subir nela.
+  const wings = subtract(inside(twice([[1, 98.5], [8.2, 88.5], [14, 99], [13, 104], [3.4, 104]])), offset(tie, 0.02));
+  const bloom = (r: number) => Array.from({ length: 5 }, (_, i) => ellipse(18.2 + r * Math.sin((i / 5) * Math.PI * 2), 80.5 + r * Math.cos((i / 5) * Math.PI * 2), 2.5, 2.5));
+  return [
+    { name: "Camisa e gravata", base: "d", region: shirt, inks: [{ color: "e", region: tie }, { color: "d", region: wings }] },
+    { name: "Botões", base: "e", region: [45, 29].filter(clear).map((z) => ellipse(0, z, 2.8, 2.8)), rise: 0.8 },
+    ...(on(params, "flower") ? [{ name: "Flor", base: "e" as SlabColor, region: union([...bloom(2.6), ellipse(18.2, 80.5, 2.4, 2.4)]), inks: [{ color: "e" as SlabColor, region: subtract(union(bloom(2.6).map((poly) => offset([poly], -0.5)).flat()), [ellipse(18.2, 80.5, 1.5, 1.5)]) }], rise: 1.6 }] : []),
+  ];
+}
 
 export const suitMug: StudioModel = {
   ...shared,
@@ -553,12 +715,13 @@ export const suitMug: StudioModel = {
           Serenity: ["#7E9CC4", "#FFFFFF", "#7E9CC4", "#FFFFFF", "#E7B7BE"], Vinho: ["#5E1B2C", "#F0D9A8", "#5E1B2C", "#FFFFFF", "#C9A24A"], Gala: ["#1B1B20", "#D4AF37", "#D4AF37", "#FFFFFF", "#D4AF37"], Branco: ["#F4F4F2", "#C9A24A", "#F4F4F2", "#1B1B20", "#C9A24A"],
         }),
         color("colorA", "Paletó"),
-        color("colorC", "Lapela"),
+        color("colorC", "Lapela", "", together),
         color("colorD", "Camisa"),
         color("colorE", "Gravata, flor e botões"),
         color("colorB", "Desenho", "O nome e a frase."),
       ],
     },
+    SAVINGS,
     { label: "Lata", open: true, fields: canFields(HANDLE) },
   ],
   defaultDesign: (_, text) => arrange([chest(LOBSTER, text, -39, 54, 11), chest(ANTON, "PADRINHO", -51, 54, 8.5)]),
@@ -569,7 +732,9 @@ export const suitMug: StudioModel = {
       {
         name: "Caneca terno", wear: "suit", reach: 54, over: () => 5,
         parts: [["trim", "Camisa", "d"], ["cord", "Gravata, flor e botões", "e"], ["sleeve", "Lapela", "c"]],
-        spec: () => ({ neck: "suit", extra: String(params.extra), flower: on(params, "flower") ? 1 : 0 }),
+        bands: () => [[103.4, null, "d"]],
+        extras: (_, clear) => suitPieces(params, clear),
+        spec: () => (isApart(params) ? { neck: "suit", extra: "", flower: 0 } : { neck: "suit", extra: String(params.extra), flower: on(params, "flower") ? 1 : 0 }),
         zones: () => ({ front: rect(-34, 4, 34, 46), back: rect(-38, 4, 38, 92) }),
       },
       design,
@@ -599,7 +764,7 @@ export const barrelMug: StudioModel = {
       ...(["skull", "crown", "trophy", "bolt", "star", "wrench"] as const).map((icon, i): DesignPreset => ({ key: icon, label: `Com figura ${i + 1}`, objects: ({ text }) => [iconAt(icon, 0, 5.5, 13), textAt(ANTON, upper(text), 0, -7, fitText(text, 40, 7.5))] })),
     ],
   },
-  defaults: { ...CAN_DEFAULTS, raise: 1, planks: 16, hoops: "4", board: "plank", boardScale: 1, handle: "curved", foam: true, team: "", colorA: "#8A5A34", colorB: "#33363E", colorC: "#33363E", colorD: "#DDBB88", colorE: "#FBF7EA" },
+  defaults: { ...CAN_DEFAULTS, raise: 1, planks: 16, hoops: "2", board: "plank", boardScale: 1, handle: "curved", foam: true, team: "", colorA: "#8A5A34", colorB: "#33363E", colorC: "#33363E", colorD: "#DDBB88", colorE: "#FBF7EA" },
   groups: [
     {
       label: "Barril",
@@ -607,7 +772,7 @@ export const barrelMug: StudioModel = {
       fields: [
         choice("board", "Placa", Object.fromEntries(Object.entries(BOARDS).map(([key, label]) => [key, key === "none" ? label : [label, () => [normalize(boardDots(key, BOARD_SIZE[key][0], BOARD_SIZE[key][1]))]]])) as Record<string, string | [string, () => Poly[]]>),
         field("boardScale", "Tamanho da placa", [0.7, 1.2, 0.05], undefined, { unit: "×", when: (params) => params.board !== "none" }),
-        { kind: "toggle", key: "foam", label: "Espuma na borda", hint: "Bolhas e pingos escorrendo." },
+        { kind: "toggle", key: "foam", label: "Espuma na borda", hint: "Bolhas na borda. Na impressão única, com pingos escorrendo." },
         choice("hoops", "Aros de metal", { "2": "2", "3": "3", "4": "4" }),
         field("planks", "Tábuas", [10, 24, 1], undefined, { unit: "" }),
         choice("handle", "Alça", HANDLES),
@@ -630,6 +795,7 @@ export const barrelMug: StudioModel = {
         color("colorE", "Espuma", "", (params) => on(params, "foam")),
       ],
     },
+    SAVINGS,
     { label: "Lata", open: true, fields: canFields(null) },
   ],
   defaultDesign: (_, text) => arrange([textAt(NUMBER_FONT, "BAR DO", 0, 7.4, 6.5), textAt(LOBSTER, text, 0, -3.6, fitText(text, 52, 15))]),
@@ -643,7 +809,8 @@ export const barrelMug: StudioModel = {
     const [board, foam, handle] = [String(params.board), on(params, "foam"), String(params.handle)];
     const scale = num(params, "boardScale");
     const [boardW, boardH] = BOARD_SIZE[board].map((value) => Math.round(value * scale * 10) / 10);
-    const spec: Spec = { inner, tall, planks: num(params, "planks"), hoops: Number(params.hoops), board, handle, foam: foam ? 1 : 0, boardW, boardH };
+    const apart = isApart(params);
+    const spec: Spec = { inner, tall, planks: num(params, "planks"), hoops: Number(params.hoops), board, handle, foam: foam ? 1 : 0, boardW, boardH, apart: apart ? 1 : 0 };
     const middle = boardMiddle(tall);
     const radius = inner + BARREL.wall + BARREL.belly;
     const face = board === "none" ? [rect(-boardW, -tall * 0.2, boardW, tall * 0.2)] : [normalize(boardDots(board, boardW, boardH))];
@@ -651,8 +818,25 @@ export const barrelMug: StudioModel = {
     const kept = intersect(all, offset(face, board === "none" ? 0 : -1.8));
     const key: FormKey = "barrel";
     const part = (name: string, label: string, color: SlabColor, storeys: number) => carved(label, color, key, { ...spec, part: name }, { cell: 1, storeys, pieces: true });
-    const slabs = [part("main", "Madeira", "a", 8), part("metal", "Metal", "c", 6), ...(board === "none" ? [] : [part("board", "Placa", "d", 2)]), ...(foam ? [part("foam", "Espuma", "e", 3)] : [])];
-    for (const slab of paint("Desenho", kept, 0, 1, design)) {
+    const pieces: Glued[] = [];
+    let bands: Layered[] = [];
+    if (apart) {
+      // Aros e espuma tomam a camada inteira: a caneca só troca de cor ao subir de um para o outro.
+      const iron = hoopsOf(Number(params.hoops), tall).map(({ z, half }): Band => [z - half - 0.1, z + half + 0.1, "c"]);
+      bands = bandsOf([...iron, ...(foam ? [[tall - 3.6, null, "e"] as Band] : [])], params, 1);
+      const lift = board === "none" ? 0.3 : 2.7;
+      const at = (region: Poly[]) => transform(region, 1, 0, 0, middle);
+      const inks = paint("Desenho", kept, 0, 1, design).map(({ color, region }) => ({ color, region: at(region) }));
+      const plaque = board === "none" ? {} : { outline: at(offset(face, -1.3)) };
+      if (area(kept) > 0.5 || board !== "none") pieces.push(glued({ name: board === "none" ? "Etiqueta" : "Placa", base: board === "none" ? "a" : "d", drawn: at(kept), ...plaque, inks, wall: (z) => barrelRadius(inner, tall, z) + lift, back: false }));
+    }
+    const slabs = apart
+      ? [
+          ...bands.map(({ low, high, color }, i) => carved(bands.length > 1 ? `Barril ${i + 1}` : "Barril", color, key, { ...spec, part: `band${i}`, low, high }, { cell: 1, storeys: Math.max(1, Math.round((((high || tall + 6) - low) / tall) * 8)), pieces: true })),
+          ...pieces.map(({ socket }) => socket),
+        ]
+      : [part("main", "Madeira", "a", 8), part("metal", "Metal", "c", 6), ...(board === "none" ? [] : [part("board", "Placa", "d", 2)]), ...(foam ? [part("foam", "Espuma", "e", 3)] : [])];
+    for (const slab of apart ? [] : paint("Desenho", kept, 0, 1, design)) {
       if (area(slab.region) >= 0.5) slabs.push(embossed(slab.part, slab.color, key, { ...spec, foam: 0, part: "host" }, transform(slab.region, 1, 0, 0, middle), num(params, "raise"), { radius }));
     }
     const outline = [dots([...Array.from({ length: 13 }, (_, i): Point => [-barrelRadius(inner, tall, (i / 12) * tall), (i / 12) * tall]), ...Array.from({ length: 13 }, (_, i): Point => [barrelRadius(inner, tall, (1 - i / 12) * tall), (1 - i / 12) * tall])])];
@@ -672,8 +856,12 @@ export const barrelMug: StudioModel = {
       ...paint("Desenho", kept, 2, 3, design),
     ];
     return {
-      objects: [{ name: "Caneca barril", slabs, lay: { y: 0, z: 0 }, print: { layerHeight: 0.2, purgeInside: true } }],
-      ghosts: ghostOf(params),
+      objects: [
+        { name: "Caneca barril", slabs, lay: { y: 0, z: 0 }, print: { layerHeight: 0.2, core: coreOf(params), ...(apart ? { bare: bands.length > 1 } : { purgeInside: true }) } },
+        ...pieces.map(({ flat }): BuiltObject => ({ ...flat, tray: "etiqueta", print: { layerHeight: 0.2 } })),
+      ],
+      ghosts: [...pieces.map(({ worn }) => worn), ...ghostOf(params)],
+      ...(apart && pieces.length ? { notes: [GLUE] } : {}),
       warnings: area(all) - area(kept) > 1 ? [CUT] : [],
       ground: 0,
       size: { width: radius * 2 + 3 + (handle === "none" ? 0 : 34), height: tall + (foam ? 5 : 0), depth: radius * 2 + 5 },

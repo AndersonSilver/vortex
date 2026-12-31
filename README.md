@@ -127,6 +127,10 @@ assunto. O kit da turma recebe uma lista de até 40 nomes e entrega um `.zip` co
   celular), no mesmo esquema dos vasos. `carved.ts` as transforma em fatias e cola nome e placa na superfície.
 - `forms-garment.ts` e `forms-barrel.ts`: as canecas de roupa e a de barril, com o pano do `cloth.ts` (dobra, prega, malha
   canelada, manga). `models-garment.ts` traz as opções de cada uma. O desenho dá a volta na peça pelo `Bend`, no `relief.ts`.
+- `apart.ts`: a economia de filamento das canecas e do porta-lata, ligada de fábrica. O corpo só troca de cor por
+  altura, em camadas inteiras; nome, escudo, botões, gravata e placa saem deitados numa etiqueta de 1,2 mm, que se cola num
+  encaixe da parede; manga de outra cor sai à parte. `print.core` escolhe o miolo (`light` ou `firm`) e `print.bare` dispensa
+  a torre de limpeza; os dois são gravados pelo `maker/write-3mf.ts`. "Tudo numa impressão" volta ao jeito sem cola.
 - `models-litho.ts`, `litho.ts` e `photo.ts`: a litofania. A foto vira relevo no navegador; ao baixar, o
   relevo vai para o servidor gerar o arquivo, e só fica guardado para quem tem conta.
 - `models-teams.ts`: porta-copo e abridor de time. `samples.ts`: os modelos prontos do editor para nome em faixa.

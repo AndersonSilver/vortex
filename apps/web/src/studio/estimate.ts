@@ -12,6 +12,8 @@ const LAYER = 0.2;
 /** Paredes, topo e fundo cheios do perfil "0.20mm Standard", em mm. */
 export const SHELL = { side: 0.87, up: 1, down: 0.6 };
 const INFILL = 0.15;
+/** Quanto do miolo cada recheio enche, tirado do Bambu Studio com a mesma caneca. */
+const CORES = { light: 0.015, firm: 0.072 };
 /** Gramas por grama calculada, e segundos por mm³, camada, visita, troca, mm² e placa. */
 const FIT = {
   grams: { shell: 0.98, infill: 1.11, purged: 0.95, support: 1.17, plate: 0.7 },
@@ -128,7 +130,7 @@ export function platesWork(objects: MfObject[], packing: Packing, infill = INFIL
         work.shell += sign * (part.hole ? volume : shell);
         if (object.print?.solid && layer < LAYER) work.slow += sign * volume * (LAYER / layer - 1);
         if (part.hole) continue;
-        work.infill += (volume - shell) * infill;
+        work.infill += (volume - shell) * (object.print?.core ? CORES[object.print.core] : infill);
         work.steep += steep;
         if (object.support) work.support += down;
         present.forEach((there, step) => {

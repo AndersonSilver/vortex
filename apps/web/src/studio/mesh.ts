@@ -382,6 +382,7 @@ export function layOut(items: PrintItem[], bed: number): { objects: MfObject[]; 
         depth: maxY - minY,
         layer: object.print?.layerHeight,
         tray: object.tray,
+        bare: object.print?.bare,
         colors: parts.map((part) => part.colorHex.toUpperCase()),
         touches: (x0, y0, x1, y1) => !footprint || intersect(footprint, [rect(x0 + minX, y0 + minY, x1 + minX, y1 + minY)]).length > 0,
       });
