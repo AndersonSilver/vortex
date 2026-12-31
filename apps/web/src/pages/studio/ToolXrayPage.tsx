@@ -159,7 +159,7 @@ function Reading({ mesh }: { mesh: MeshState }) {
                 </div>
               </li>
             </ul>
-            <p className="st-muted">Peso e tempo são uma estimativa: na conferência com o Bambu Studio o peso errou perto de 5% e o tempo perto de 10%. Suporte entra na conta quando a peça precisa dele.</p>
+            <p className="st-muted">Peso e tempo são uma estimativa: no Bambu Studio, as peças conferidas deram de 1% a 15% de diferença no peso e até 25% no tempo. Suporte entra na conta quando a peça precisa dele.</p>
           </>
         )}
       </div>

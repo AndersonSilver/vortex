@@ -1,7 +1,8 @@
 /** O que se sabe de uma malha sem abrir o fatiador: tamanho, volume, furos, suporte e onde ela cabe. */
 import { packPlates, type MaterialKey } from "../../lib/bambu-project";
-import { estimate } from "../estimate";
+import { estimate, SHELL } from "../estimate";
 import { extent, looseEdges, type Solid } from "./mesh-file";
+import { skinOf } from "./thin";
 
 export type Axis = 0 | 1 | 2;
 
@@ -40,7 +41,7 @@ export function groups(count: number, links: ArrayLike<number>, step: 2 | 3): In
 export function measureMesh(solid: Solid, material: MaterialKey, infill: number): Report {
   const { points, faces } = solid;
   const { min, max } = extent(points);
-  let [volume, surface, overhang, contact] = [0, 0, 0, 0];
+  let [volume, surface] = [0, 0];
   for (let i = 0; i < faces.length; i += 3) {
     const [a, b, c] = [faces[i] * 3, faces[i + 1] * 3, faces[i + 2] * 3];
     const [ax, ay, az] = [points[a], points[a + 1], points[a + 2]];
@@ -49,10 +50,6 @@ export function measureMesh(solid: Solid, material: MaterialKey, infill: number)
     const area = Math.hypot(nx, ny, nz) / 2;
     volume += (ax * nx + ay * ny + az * nz) / 6;
     surface += area;
-    if (nz < -area * 2 * 0.7072) {
-      if (Math.max(az, points[b + 2], points[c + 2]) < min[2] + 0.25) contact += area;
-      else overhang += area;
-    }
   }
   const loose = looseEdges(solid);
   const holes = new Float32Array(loose.length * 3);
@@ -64,7 +61,8 @@ export function measureMesh(solid: Solid, material: MaterialKey, infill: number)
   // A conta de peso lê uma peça assentada na mesa, com o canto em (0, 0).
   const vertices = Array.from(points, (value, i) => value - min[i % 3]);
   const packing = packPlates([{ width: size[0], depth: size[1], colors: ["#FFFFFF"], touches: () => true }], Math.max(256, size[0] + 1, size[1] + 1));
-  const { grams, hours } = estimate([{ name: "", parts: [{ name: "", colorHex: "#FFFFFF", vertices, triangles: Array.from(faces) }], support: overhang > contact * 0.25 && overhang > 150 }], packing, material, infill);
+  const { overhang, contact } = skinOf(points, faces, SHELL);
+  const { grams, hours } = estimate([{ name: "", parts: [{ name: "", colorHex: "#FFFFFF", vertices, triangles: Array.from(faces) }], support: overhang > contact * 0.25 && overhang > 150 }], packing, material, infill, skinOf);
   return {
     size,
     triangles: faces.length / 3,

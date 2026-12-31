@@ -7,6 +7,7 @@ import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeome
 import { PreviewEngine } from "../../components/personalizer/engine";
 import type { MaterialKey } from "../../lib/bambu-project";
 import { estimate } from "../../studio/estimate";
+import { skinOf } from "../../studio/workshop/thin";
 import { buildPreviewGroup, layOut, PREVIEW_SCALE, type PrintItem } from "../../studio/mesh";
 import type { Solid } from "../../studio/workshop/mesh-file";
 
@@ -95,7 +96,7 @@ export function useWeighed(items: PrintItem[] | null, bed: number, material: Mat
     const timer = window.setTimeout(() => {
       try {
         const { objects, packing } = layOut(items, bed);
-        const { grams: weight, hours, wasted, plates } = estimate(objects, packing, material);
+        const { grams: weight, hours, wasted, plates } = estimate(objects, packing, material, undefined, skinOf);
         setState({ of: items, bed, material, weighed: { grams: weight, hours, wasted, plates, fits: packing.fits } });
       } catch {
         setState({ of: items, bed, material, weighed: null });

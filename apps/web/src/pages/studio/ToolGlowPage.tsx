@@ -97,7 +97,7 @@ export default function ToolGlowPage() {
             lines={[
               { label: "Foto", value: `${plain(w)} × ${plain(h)} mm` },
               { label: "Filamento", value: weighed ? grams(weighed.grams) : "–" },
-              { label: "Tempo", value: weighed ? duration(weighed.hours) : "–", note: "Camada fina, maciça" },
+              { label: "Tempo", value: weighed ? duration(weighed.hours) : "–", note: "Foto cheia de detalhe pode levar metade a mais" },
             ]}
           />
         </div>
