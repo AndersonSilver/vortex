@@ -5,7 +5,7 @@ import { CustomQuoteModal } from "../components/CustomQuoteModal";
 import { ProductCard } from "../components/ProductCard";
 import { usePersonalizedProducts } from "../hooks/usePersonalization";
 import { useProductCategories } from "../hooks/useProductCategories";
-import { useProducts } from "../hooks/useProducts";
+import { onDisplay, useProducts } from "../hooks/useProducts";
 import deskPicture from "../assets/escola.webp";
 import { catalogOf, coverOf, cutoutOf } from "../studio/catalog";
 import { calm, useSeen } from "../studio/motion";
@@ -262,17 +262,19 @@ function Tools() {
 
 function Shop() {
   const [category, setCategory] = useState("all");
-  const { data: products = [], isLoading, isError } = useProducts(category);
+  const { data: listed, isLoading, isError } = useProducts();
+  const all = useMemo(() => (listed ?? []).filter(onDisplay), [listed]);
+  const products = category === "all" ? all : all.filter((product) => product.category === category);
   // Pede a lista toda (inativa em uso vem junto, para o card do produto ter o rótulo)
-  // e mostra como filtro só o que está ativo.
+  // e mostra como filtro só a ativa que tem peça.
   const { data: categories = [] } = useProductCategories(true);
-  if (category === "all" && !isLoading && products.length === 0) return null;
+  if (!isLoading && !isError && all.length === 0) return null;
   return (
     <section className="hm-shop" id="catalog">
       <header className="hm-head">
         <h2>Prefere receber pronto?</h2>
         <div className="field-groups">
-          {[{ slug: "all", name: "Tudo" }, ...categories.filter((item) => item.active)].map((item) => (
+          {[{ slug: "all", name: "Tudo" }, ...categories.filter((item) => item.active && all.some((product) => product.category === item.slug))].map((item) => (
             <button key={item.slug} type="button" aria-pressed={category === item.slug} onClick={() => setCategory(item.slug)}>
               {item.name}
               {category === item.slug && <i />}

@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useCart, useRemoveCartItem, useUpdateCartItem } from "../hooks/useCart";
-import { useProducts } from "../hooks/useProducts";
+import { onDisplay, useProducts } from "../hooks/useProducts";
 import { OrderSummary } from "../components/OrderSummary";
 import { ProductCard } from "../components/ProductCard";
 import { brl } from "../lib/format";
@@ -13,7 +13,7 @@ export function CartPage() {
   const removeItem = useRemoveCartItem();
 
   const cartProductIds = new Set(items.map((item) => item.product.id));
-  const recommended = allProducts.filter((product) => !cartProductIds.has(product.id)).slice(0, 4);
+  const recommended = allProducts.filter((product) => onDisplay(product) && !cartProductIds.has(product.id)).slice(0, 4);
 
   if (isLoading) {
     return (

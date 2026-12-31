@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ProductDTO, ProductInput } from "@vortex/shared";
 import { api } from "../lib/api-client";
 
+/** Na loja só entra peça com foto. Sem foto ela segue no painel e na reposição dos consignados. */
+export const onDisplay = ({ imageUrl, images }: ProductDTO) => !!imageUrl || images.length > 0;
+
 export function useProducts(category?: string, includeInactive = false) {
   return useQuery({
     queryKey: ["products", category, includeInactive],
