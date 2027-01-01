@@ -1,4 +1,4 @@
-/** Moldura das telas do estúdio: o menu fica no meio da barra do site e, em tela estreita, flutua embaixo. */
+/** Moldura das telas do site, fora os painéis: o menu fica no meio da barra do site e, em tela estreita, flutua embaixo. */
 import type { CSSProperties, ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useStudioAccount } from "./account";
@@ -30,7 +30,7 @@ export function StudioShell() {
   return (
     <div className={`sh${BENCH.test(pathname) ? " sh-bench" : ""}`}>
       {!BENCH.test(pathname) && <Plate />}
-      <nav className="sh-dock" aria-label="Estúdio">
+      <nav className="sh-dock" aria-label="Principal">
         <div className={`sh-tabs${at < 0 ? " none" : ""}`} style={{ "--at": at, "--tabs": ITEMS.length } as CSSProperties}>
           {ITEMS.map(({ to, label, art }) => (
             <NavLink key={to} to={to}>

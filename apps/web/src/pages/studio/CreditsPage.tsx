@@ -254,9 +254,7 @@ export default function CreditsPage() {
               {brl(price[cycle])} <small>{cycle === "month" ? "por mês" : "por ano"}</small>
             </b>
             <em>{plainCredits(credits)} por mês</em>
-            <span>
-              {brl(price[cycle] / CYCLE_MONTHS[cycle] / credits)} por arquivo
-            </span>
+            <span>Usando todos, {brl(price[cycle] / CYCLE_MONTHS[cycle] / credits)} cada</span>
           </>
         ),
       }))

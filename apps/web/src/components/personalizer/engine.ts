@@ -113,6 +113,8 @@ export class PreviewEngine {
   /** Balanço de apresentação: liga até o cliente tocar na peça. */
   private swaying: boolean;
   private swayStart = performance.now();
+  /** Até quanto o balanço vira a peça para cada lado, em radianos. */
+  sway = 0.42;
   private framedFor = "";
   private closeness: number | "tight" = 1;
   /** Impressão em curso: o plano que corta a peça na altura da camada, a luz da camada e o bico. */
@@ -252,6 +254,8 @@ export class PreviewEngine {
       this.pivot.add(group);
       const resetAngle = this.framedFor !== viewKey;
       this.framedFor = viewKey;
+      // O balanço recomeça do meio: toda peça entra de frente.
+      if (resetAngle) this.swayStart = performance.now();
       this.pivot.rotation.set(0, 0, 0);
       this.pivot.updateMatrixWorld(true);
       this.closeness = closeness;
@@ -411,7 +415,7 @@ export class PreviewEngine {
       }
     } else if (this.swaying) {
       const phase = (now - this.swayStart) / 1400;
-      this.pivot.rotation.y = Math.sin(phase) * 0.42;
+      this.pivot.rotation.y = Math.sin(phase) * this.sway;
       this.dirty = true;
       // Dois vaivéns bastam para mostrar que a peça gira; depois para e deixa de gastar bateria.
       if (phase >= Math.PI * 4) this.swaying = false;

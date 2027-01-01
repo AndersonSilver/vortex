@@ -185,13 +185,13 @@ function clothRadius(theta: number, z: number, seam: Seam, trim: Relief): number
   const hem = 0.55 * Math.exp(-0.5 * ((top - z - 1.3) / 0.8) ** 2) + 1.1 * (1 - smooth(1, 9, top - z));
   const band = z < 27 ? trim(along(theta), z) * smooth(19.4, 20.4, z) * smooth(26.2, 25.2, z) : 0;
   const cord = 0.55 * Math.exp(-0.5 * ((z - 27.2) / 0.55) ** 2);
-  return lowerProfile(z) + fold + hem + band + cord + rootSwell(angle * 45, z - 38, 14, 11, 3.4) * smooth(27, 31, z);
+  return lowerProfile(z) + fold + hem + band + cord + rootSwell(angle * 45, z - 36, 14, 11, 3.4) * smooth(27, 31, z);
 }
 
 /** Parte de baixo sem tecido: a textura corre entre o cordão da barra e a emenda. */
 function plainRadius(theta: number, z: number, seam: Seam, trim: Relief, relief: Relief): number {
   const below = seam(theta) - z;
-  const root = rootSwell(wrap(theta) * 45, z - 38, 14, 11, 3.4) * smooth(27, 31, z);
+  const root = rootSwell(wrap(theta) * 45, z - 36, 14, 11, 3.4) * smooth(27, 31, z);
   const texture = relief(along(theta), z) * smooth(29, 31.5, z) * smooth(1.6, 3.2, below) * (1 - smooth(0.4, 1.6, root));
   const band = z < 27 ? trim(along(theta), z) * smooth(19.4, 20.4, z) * smooth(26.2, 25.2, z) : 0;
   const cord = 0.55 * Math.exp(-0.5 * ((z - 27.2) / 0.55) ** 2);
@@ -223,22 +223,36 @@ function upperRadius(theta: number, z: number, seam: Seam, relief: Relief, creas
 
 // ---- Alça ----
 
-/** Linha do meio da alça (y, z), com meia espessura e meia largura. */
-export const HANDLE: [number, number, number, number][] = [
-  [42, 129, 11, 17.4],
-  [50, 129.8, 10.2, 15],
-  [60, 129.6, 9.6, 13.6],
-  [69.2, 127.2, 9.3, 12.4],
-  [75.4, 120.4, 8.2, 10.8],
-  [77.4, 110, 7, 9.6],
-  [77.9, 97, 7.1, 10],
-  [77.6, 84, 7.4, 10.7],
-  [76, 72, 7.9, 11.2],
-  [73.2, 60.5, 8.1, 11.4],
-  [68, 50, 8.4, 11.2],
-  [59.4, 41.6, 9, 11.4],
-  [50, 37.8, 10.4, 12.6],
-  [42, 36.6, 12, 15.6],
+/** Até onde o topo da alça segue reto, apoiado na mesa quando a peça de cima imprime de cabeça para baixo. */
+const FLAT = 70.5;
+
+/**
+ * O lado de fora da alça, da parede até o topo: y em cada altura. Sai da parede em rampa, sobe a
+ * prumo e volta em rampa até o topo reto. A rampa nunca deita abaixo de uns 42°, nos dois sentidos de
+ * impressão: por isso nenhuma das duas metades leva suporte, que deixava a alça marcada.
+ */
+const outside = curve([[23, 44], [34, 56], [45, 67.8], [56, 77.6], [68, 83.4], [80, 85.2], [97, 85.3], [110, 84.9], [120, 83.5], [128, 79.7], [134, 74.9], [MUG.bodyTop, FLAT]]);
+
+/** `u` anda pelo lado de fora: negativo no topo reto, depois quanto já desceu. */
+const outer = (u: number): [number, number] => (u < 0 ? [FLAT + u, MUG.bodyTop] : [outside(MUG.bodyTop - u), MUG.bodyTop - u]);
+
+/** Cada linha liga um ponto de fora (`u`) ao de dentro (y, z), onde a mão encosta, com a meia largura ali. */
+const HANDLE: [number, number, number, number][] = [
+  [-27, 43.5, 118.2, 17.4],
+  [-18, 52, 119.2, 14.8],
+  [-8, 60.4, 118.9, 13.2],
+  [0, 66.6, 116.8, 12.2],
+  [9, 69.7, 114, 11.2],
+  [18, 70.7, 111.2, 10.4],
+  [26, 71, 108.2, 9.9],
+  [36, 71.1, 101.5, 9.7],
+  [48, 71, 91, 10.2],
+  [59, 70.6, 81.5, 10.8],
+  [71, 69.2, 73.5, 11.2],
+  [83, 65.6, 66, 11.4],
+  [94, 59.4, 58.5, 11.4],
+  [105, 52.2, 51.6, 12.4],
+  [116, 44, 46.8, 15],
 ];
 
 interface Station {
@@ -253,44 +267,74 @@ interface Station {
   at: number;
 }
 
-/** Percorre a linha do meio em passos iguais. */
+/** Percorre a alça da parede de cima à de baixo. O ponto em que o topo reto acaba é sempre uma das paradas. */
 function handlePath(step: number): Station[] {
-  const lengths = [0];
-  for (let i = 1; i < HANDLE.length; i++) lengths.push(lengths[i - 1] + Math.hypot(HANDLE[i][0] - HANDLE[i - 1][0], HANDLE[i][1] - HANDLE[i - 1][1]));
-  const total = lengths[lengths.length - 1];
-  const spline = (column: 0 | 1 | 2 | 3) => (at: number) => {
-    let i = 0;
-    while (i < HANDLE.length - 2 && at > lengths[i + 1]) i++;
-    const t = clamp((at - lengths[i]) / (lengths[i + 1] - lengths[i]));
+  const path: Station[] = [];
+  const spline = (i: number, t: number, column: 1 | 2 | 3) => {
     const value = (k: number) => HANDLE[clamp(k, 0, HANDLE.length - 1)][column];
     const [a, b, c, d] = [value(i - 1), value(i), value(i + 1), value(i + 2)];
     return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
   };
-  const [y, z, thick, wide] = [spline(0), spline(1), spline(2), spline(3)];
-  const count = Math.round(total / step);
-  return Array.from({ length: count + 1 }, (_, i) => {
-    const at = (i / count) * total;
-    const [ty, tz] = [y(Math.min(total, at + 0.6)) - y(Math.max(0, at - 0.6)), z(Math.min(total, at + 0.6)) - z(Math.max(0, at - 0.6))];
-    const length = Math.hypot(ty, tz);
-    return { y: y(at), z: z(at), thick: thick(at), wide: wide(at), ny: -tz / length, nz: ty / length, at };
-  });
+  for (let i = 0; i < HANDLE.length - 1; i++) {
+    const count = Math.max(2, Math.round((HANDLE[i + 1][0] - HANDLE[i][0]) / step));
+    for (let k = i ? 1 : 0; k <= count; k++) {
+      const t = k / count;
+      const [oy, oz] = outer(mix(HANDLE[i][0], HANDLE[i + 1][0], t));
+      const [iy, iz] = [spline(i, t, 1), spline(i, t, 2)];
+      const length = Math.hypot(oy - iy, oz - iz);
+      const [y, z] = [(oy + iy) / 2, (oz + iz) / 2];
+      const last = path[path.length - 1];
+      path.push({ y, z, thick: length / 2, wide: spline(i, t, 3), ny: (oy - iy) / length, nz: (oz - iz) / length, at: last ? last.at + Math.hypot(y - last.y, z - last.z) : 0 });
+    }
+  }
+  return path;
 }
 
 /** Altura em que a alça troca de cor, na linha do meio. */
-export const HANDLE_SPLIT = 116;
+const HANDLE_SPLIT = 111;
+const splitOf = (path: Station[]) => path.findIndex((station) => station.at > 20 && station.z < HANDLE_SPLIT);
 
-/** Um corte da alça. O quadrado arredondado enche a mão melhor que um círculo. */
-function handleRing(station: Station, sides: number, swell: (phi: number) => number): P3[] {
+/** O contorno da alça vista de lado (y, z), em cima e embaixo da troca de cor. */
+export function handleSides(): { upper: [number, number][]; lower: [number, number][] } {
+  const path = handlePath(1.5);
+  const split = splitOf(path);
+  const edge = (side: 1 | -1) => ({ y, z, thick, ny, nz }: Station): [number, number] => [y + side * thick * ny, z + side * thick * nz];
+  const outline = (part: Station[]) => [...part.map(edge(1)), ...[...part].reverse().map(edge(-1))];
+  return { upper: outline(path.slice(0, split + 1)), lower: outline(path.slice(split)) };
+}
+
+/** Chanfro das quinas do lado de fora, em mm. */
+const BEVEL = 3;
+
+/**
+ * Um corte da alça. Do lado da mão, um quadrado arredondado, que enche a palma melhor que um círculo.
+ * Do lado de fora, `box` diz o quanto ele é reto com as quinas chanfradas (1) ou arredondado também (0).
+ */
+function handleRing(station: Station, sides: number, swell: (phi: number) => number, box = 0): P3[] {
+  const quarter = sides / 4;
+  // As quinas do chanfro caem sempre num ponto do anel, para saírem vivas.
+  const [flat, side] = [Math.round(quarter * 0.5), Math.round(quarter * 0.7)];
+  const square = (j: number): [number, number] => {
+    const k = Math.min(j, sides - j);
+    const [inX, inV] = [1 - BEVEL / station.wide, 1 - BEVEL / station.thick];
+    if (k <= flat) return [(inX * k) / flat, 1];
+    if (k <= side) return [mix(inX, 1, (k - flat) / (side - flat)), mix(1, inV, (k - flat) / (side - flat))];
+    return [1, inV * (1 - (k - side) / (quarter - side))];
+  };
   return Array.from({ length: sides }, (_, j) => {
     const phi = (j / sides) * TAU;
     const [c, s] = [Math.cos(phi), Math.sin(phi)];
     const power = 2 / 3;
     const extra = swell(phi);
-    const out = Math.sign(c) * Math.abs(c) ** power * (station.thick + extra);
-    const x = Math.sign(s) * Math.abs(s) ** power * (station.wide + extra);
+    let [across, away] = [Math.abs(s) ** power, Math.sign(c) * Math.abs(c) ** power];
+    if (box > 0 && Math.min(j, sides - j) <= quarter) {
+      const [x, v] = square(j);
+      [across, away] = [mix(across, x, box), mix(away, v, box)];
+    }
+    const out = away * (station.thick + extra);
+    const x = Math.sign(s) * across * (station.wide + extra);
     const z = Math.min(station.z + station.nz * out, MUG.bodyTop);
-    // Topo reto: a peça de cima é impressa de cabeça para baixo, apoiada nele. E nada da alça passa
-    // da parede para dentro do vão do copo.
+    // Nada da alça passa da parede para dentro do vão do copo.
     const wall = Math.sqrt(Math.max(0, (cavityRadius(z) + 1.6) ** 2 - x * x));
     return [x, Math.max(station.y + station.ny * out, wall), z];
   });
@@ -319,20 +363,15 @@ function pegRings(ring: P3[], depth: number, scale: number): P3[][] {
 function handleShells(step: number, sleeve: boolean): { upper: Shell; lower: Shell } {
   const sides = Math.round(84 / Math.max(step, 0.5) ** 0.5 / 4) * 4;
   const path = handlePath(step);
-  const split = path.findIndex((station) => station.at > 40 && station.z < HANDLE_SPLIT);
+  const split = splitOf(path);
   const total = path[path.length - 1].at;
 
-  const above = path.slice(0, split + 1).map((station) => {
-    // Vinco que corre por cima e some na dobra, para a alça não parecer um cano.
-    const crease = smooth(4, 14, station.at) * (1 - smooth(path[split].at - 14, path[split].at - 2, station.at));
-    return handleRing(station, sides, (phi) => {
-      const edge = Math.abs(wrap(phi));
-      return crease * (1.3 * pleat((edge - 0.98) / 0.26) - 0.9 * Math.exp(-0.5 * (edge / 0.4) ** 2) + 0.8 * pleat((edge - 2.05) / 0.22));
-    });
-  });
+  const above = path.slice(0, split + 1).map((station) => handleRing(station, sides, () => 0, 1));
   const start = path[split].at;
   const below = path.slice(split).map((station) => {
     const along = station.at - start;
+    // As quinas de cima se desfazem no arredondado da metade de baixo.
+    const box = 1 - smooth(2, 20, along);
     const calm = smooth(5, 13, along) * (1 - smooth(total - start - 14, total - start - 4, along));
     if (!sleeve) {
       return handleRing(station, sides, (phi) => {
@@ -340,7 +379,7 @@ function handleShells(step: number, sleeve: boolean): { upper: Shell; lower: She
         const crease = 1.3 * pleat((edge - 0.98) / 0.26) - 0.9 * Math.exp(-0.5 * (edge / 0.4) ** 2);
         const fingers = -1.1 * smooth(1.7, 2.7, edge) * (0.5 - 0.5 * Math.cos((TAU * (along - 6)) / 19)) * (1 - smooth(76, 84, along));
         return (crease + fingers) * calm + 0.6 * (1 - smooth(1.2, 3, along));
-      });
+      }, box);
     }
     return handleRing(station, sides, (phi) => {
       const angle = wrap(phi);
@@ -357,10 +396,10 @@ function handleShells(step: number, sleeve: boolean): { upper: Shell; lower: She
       const hem = 0.35 * Math.exp(-0.5 * ((along - 1.2) / 0.8) ** 2) + 0.75 * (1 - smooth(1, 12, along));
       // As rugas de dentro cavam tanto quanto sobem: o vão dos dedos continua do mesmo tamanho.
       return (fold - 1.5 * inside) * calm + hem;
-    });
+    }, box);
   });
 
-  const joint = handleRing(path[split], sides, () => 0);
+  const joint = above[above.length - 1];
   const upper = stitch([...rootRings(above[0]).reverse(), ...above.slice(1, -1), joint, ...pegRings(joint, 6.4, 0.53)], false);
   const lower = stitch([...[...pegRings(joint, 5.8, 0.5)].reverse(), ...below.slice(0, -1), ...rootRings(below[below.length - 1])], false);
   return { upper, lower };

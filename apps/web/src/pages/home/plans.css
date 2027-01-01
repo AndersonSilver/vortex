@@ -47,7 +47,7 @@
 .hm-plans ul {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 0 var(--edge);
   list-style: none;
 }
@@ -120,8 +120,12 @@
 .hm-plans li em {
   font-style: normal;
 }
+.hm-plans li .pl-from {
+  color: var(--light);
+  font-size: 0.92em;
+}
 
-/* A régua: o fio aceso vai até o bico, embaixo do plano que cobre. */
+/* A régua: o fio aceso vai até o bico, embaixo do que sai mais barato. */
 .hm-plans input[type="range"] {
   display: block;
   width: calc(100% - 2 * var(--edge));
@@ -170,6 +174,12 @@
   font: 300 clamp(1.2rem, 1.7vw, 2.4rem) / 1.25 var(--face);
   letter-spacing: -0.05em;
   font-variant-numeric: tabular-nums;
+}
+.pl-files span {
+  display: block;
+  margin-top: 0.3em;
+  color: var(--light);
+  font-size: 0.72em;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -223,7 +233,7 @@
   .hm-plans {
     padding: 4rem 0 5rem;
   }
-  /* Só a figura do plano escolhido aparece, em cima dos quatro nomes. */
+  /* Só a figura do plano escolhido aparece, em cima dos cinco nomes. */
   .hm-plans ul {
     padding-top: 230px;
   }

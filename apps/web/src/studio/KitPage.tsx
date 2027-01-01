@@ -24,6 +24,7 @@ import { PricePanel } from "./PricePanel";
 import { ShareButton } from "./ShareButton";
 import { useIncoming } from "./share";
 import type { Built } from "./model-kit";
+import { usePageTitle } from "../lib/page-title";
 import { onSculpted, sculptVersion } from "./sculptor";
 import { TeamPicker } from "./TeamPicker";
 import "./studio.css";
@@ -39,6 +40,7 @@ function loadChoice(kit: Kit): KitChoice {
 }
 
 function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unknown; products: PersonalizedProductDTO[]; fonts: PersonalizationFontDTO[] }) {
+  usePageTitle(kit.name);
   const isAdmin = useIsAdmin();
   const slug = `kit/${kit.key}`;
   const deliver = useDelivery();
@@ -130,6 +132,8 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
   const photoPiece = useCallback(() => onFloor(built.map((item) => buildPreviewGroup(item.built, item.params))), [built]);
 
   const [downloading, setDownloading] = useState(false);
+  /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
+  const generating = waiting && !webglFailed;
   async function handleDownload() {
     if (!items.length || downloading) return;
     setDownloading(true);
@@ -271,8 +275,8 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
             <ShareButton slug={slug} title={kit.name} value={() => ({ ...choice, names: undefined, lines: { ...choice.lines, phone: "" } })} />
           </div>
           {excess && <p className="st-warning">{`São ${total} peças, e cabem ${MAX_PIECES} por vez. Tire um modelo ou divida a lista.`}</p>}
-          <button type="button" className="st-download" disabled={!total || excess || downloading} onClick={() => void handleDownload()}>
-            {downloading ? making : people && !people.total ? "Cole a lista para baixar" : `⬇ Baixar kit (${total} ${total === 1 ? "peça" : "peças"})${price}`}
+          <button type="button" className="st-download" disabled={!total || excess || downloading || generating} onClick={() => void handleDownload()}>
+            {downloading ? making : people && !people.total ? "Cole a lista para baixar" : generating ? "Gerando…" : `⬇ Baixar kit (${total} ${total === 1 ? "peça" : "peças"})${price}`}
           </button>
         </footer>
       </aside>

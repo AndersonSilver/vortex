@@ -3,7 +3,7 @@ import { useCart, useRemoveCartItem, useUpdateCartItem } from "../hooks/useCart"
 import { onDisplay, useProducts } from "../hooks/useProducts";
 import { OrderSummary } from "../components/OrderSummary";
 import { ProductCard } from "../components/ProductCard";
-import { brl } from "../lib/format";
+import { brl, struckPrice } from "../lib/format";
 
 export function CartPage() {
   const navigate = useNavigate();
@@ -28,7 +28,7 @@ export function CartPage() {
   return (
     <div className="cart-page">
       <div className="container">
-        <button className="back-link" onClick={() => navigate("/")}>
+        <button className="back-link" onClick={() => navigate("/catalogo")}>
           ← Continuar comprando
         </button>
         {items.length === 0 ? (
@@ -38,7 +38,7 @@ export function CartPage() {
             <p style={{ color: "var(--text-muted)", marginBottom: "1.5rem" }}>
               Explore nosso catálogo e encontre algo incrível.
             </p>
-            <button className="btn-primary" onClick={() => navigate("/")}>
+            <button className="btn-primary" onClick={() => navigate("/catalogo")}>
               Ver produtos
             </button>
           </div>
@@ -88,9 +88,9 @@ export function CartPage() {
                           <button onClick={() => updateItem.mutate({ id: item.id, qty: item.qty + 1 })}>+</button>
                         </div>
                         <div className="cart-item-price">
-                          {item.product.oldPrice && (
+                          {struckPrice(item.product) && (
                             <span className="cart-item-old-price">
-                              {brl(item.product.oldPrice * item.qty)}
+                              {brl(struckPrice(item.product)! * item.qty)}
                             </span>
                           )}
                           {brl(item.product.price * item.qty)}

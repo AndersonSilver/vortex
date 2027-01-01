@@ -1,17 +1,15 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import type { PersonalizedProductDTO } from "@vortex/shared";
 import { CustomQuoteModal } from "../components/CustomQuoteModal";
-import { ProductCard } from "../components/ProductCard";
 import { usePersonalizedProducts } from "../hooks/usePersonalization";
-import { useProductCategories } from "../hooks/useProductCategories";
-import { onDisplay, useProducts } from "../hooks/useProducts";
 import deskPicture from "../assets/escola.webp";
 import { catalogOf, coverOf, cutoutOf } from "../studio/catalog";
 import { calm, useSeen } from "../studio/motion";
 import { TOOL_GROUPS, TOOLS } from "../studio/workshop/list";
 import { KINDS } from "./home/kinds";
 import { Plans, PlansCall } from "./home/Plans";
+import { StageWait } from "./home/StageWait";
 import "./home/home.css";
 
 // O 3D pesa: o texto da abertura aparece antes dele.
@@ -56,7 +54,7 @@ function Opening() {
   };
   return (
     <section ref={section} className="hm-open" onPointerDown={() => setTouched(true)}>
-      <Suspense fallback={null}>
+      <Suspense fallback={<StageWait />}>
         <NameStage kind={kind} text={text} project={project} />
       </Suspense>
       <div className="hm-lead">
@@ -260,44 +258,7 @@ function Tools() {
   );
 }
 
-function Shop() {
-  const [category, setCategory] = useState("all");
-  const { data: listed, isLoading, isError } = useProducts();
-  const all = useMemo(() => (listed ?? []).filter(onDisplay), [listed]);
-  const products = category === "all" ? all : all.filter((product) => product.category === category);
-  // Pede a lista toda (inativa em uso vem junto, para o card do produto ter o rótulo)
-  // e mostra como filtro só a ativa que tem peça.
-  const { data: categories = [] } = useProductCategories(true);
-  if (!isLoading && !isError && all.length === 0) return null;
-  return (
-    <section className="hm-shop" id="catalog">
-      <header className="hm-head">
-        <h2>Prefere receber pronto?</h2>
-        <div className="field-groups">
-          {[{ slug: "all", name: "Tudo" }, ...categories.filter((item) => item.active && all.some((product) => product.category === item.slug))].map((item) => (
-            <button key={item.slug} type="button" aria-pressed={category === item.slug} onClick={() => setCategory(item.slug)}>
-              {item.name}
-              {category === item.slug && <i />}
-            </button>
-          ))}
-        </div>
-      </header>
-      {isLoading ? (
-        <p className="pz-empty">Carregando peças...</p>
-      ) : isError || products.length === 0 ? (
-        <p className="pz-empty">{isError ? "Não foi possível carregar as peças agora." : "Nenhuma peça nesta categoria."}</p>
-      ) : (
-        <div className="product-grid">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** Leva à parte pedida no endereço (`/#catalog`) e fica nela enquanto o que vem acima ainda cresce. */
+/** Leva à parte pedida no endereço (`/#planos`) e fica nela enquanto o que vem acima ainda cresce. */
 function useHash() {
   const { hash } = useLocation();
   useEffect(() => {
@@ -320,7 +281,10 @@ function useHash() {
 /** Entrada do site. */
 export default function HomePage() {
   useHash();
+  const { hash } = useLocation();
   const [quoting, setQuoting] = useState(false);
+  // As peças prontas ficavam aqui embaixo; link antigo vai para a página delas.
+  if (hash === "#catalog") return <Navigate to="/catalogo" replace />;
   return (
     <>
       <Opening />
@@ -340,7 +304,6 @@ export default function HomePage() {
         </Suspense>
       </section>
       <Tools />
-      <Shop />
       <section className="hm-quote" id="custom">
         <h2>Já tem o arquivo e quer a peça na mão?</h2>
         <p>Mande o STL, OBJ ou 3MF e peça um orçamento de impressão.</p>

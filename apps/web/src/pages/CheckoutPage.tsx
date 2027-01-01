@@ -185,7 +185,7 @@ export function CheckoutPage() {
       <div className="checkout-page">
         <div className="container">
           <p style={{ color: "var(--text-muted)" }}>Seu carrinho está vazio.</p>
-          <button className="btn-primary" style={{ marginTop: "1rem" }} onClick={() => navigate("/")}>
+          <button className="btn-primary" style={{ marginTop: "1rem" }} onClick={() => navigate("/catalogo")}>
             Ver produtos
           </button>
         </div>

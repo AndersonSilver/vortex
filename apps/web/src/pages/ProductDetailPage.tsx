@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ShippingMethod } from "@vortex/shared";
-import { useProduct, useProducts } from "../hooks/useProducts";
+import { onDisplay, useProduct, useProducts } from "../hooks/useProducts";
 import { ProductCard } from "../components/ProductCard";
 import { useCategoryLabel } from "../hooks/useProductCategories";
 import { useAddToCart } from "../hooks/useCart";
@@ -9,8 +9,9 @@ import { useShippingQuote } from "../hooks/useShipping";
 import { useToast } from "../components/Toast";
 import { useAuthStore } from "../state/auth-store";
 import { extractErrorMessage } from "../lib/api-client";
+import { usePageTitle } from "../lib/page-title";
 import { fetchAddressByCep, type CepLookupResult } from "../lib/cep";
-import { brl } from "../lib/format";
+import { brl, struckPrice } from "../lib/format";
 
 const SHIPPING_LABELS: Record<ShippingMethod, { icon: string; title: string }> = {
   pac: { icon: "📦", title: "PAC" },
@@ -30,6 +31,7 @@ export function ProductDetailPage() {
   const navigate = useNavigate();
   const { data: product, isLoading } = useProduct(slug);
   const { data: allProducts = [] } = useProducts();
+  usePageTitle(product?.name);
   const addToCart = useAddToCart();
   const shippingQuote = useShippingQuote();
   const { showToast } = useToast();
@@ -103,11 +105,12 @@ export function ProductDetailPage() {
     );
   }
 
+  const struck = struckPrice(product);
   const selectedColor = color ?? product.colors[0];
   const shippingOptions = shippingQuote.data ? [...shippingQuote.data].sort((a, b) => a.price - b.price) : null;
   const deliveryOptions = shippingOptions?.filter((o) => o.method !== "pickup") ?? [];
   const cheapestShippingMethod = deliveryOptions.length > 1 ? deliveryOptions[0].method : null;
-  const related = allProducts.filter((p) => p.id !== product.id).slice(0, 4);
+  const related = allProducts.filter((p) => onDisplay(p) && p.id !== product.id).slice(0, 4);
   const gallery = product.images.length > 0 ? product.images : product.imageUrl ? [product.imageUrl] : [];
   const media = [
     ...gallery.map((url) => ({ type: "image" as const, url })),
@@ -144,7 +147,7 @@ export function ProductDetailPage() {
   return (
     <div className="product-detail">
       <div className="container">
-        <button className="back-link" onClick={() => navigate("/")}>
+        <button className="back-link" onClick={() => navigate("/catalogo")}>
           ← Voltar ao catálogo
         </button>
         <div className="detail-grid">
@@ -201,7 +204,7 @@ export function ProductDetailPage() {
               </div>
             )}
             <div className="detail-price">
-              {brl(product.price)} {product.oldPrice && <span>{brl(product.oldPrice)}</span>}
+              {brl(product.price)} {struck && <span>{brl(struck)}</span>}
             </div>
             <p className="detail-desc">{product.description}</p>
             <div className="detail-options">

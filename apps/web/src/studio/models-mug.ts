@@ -10,8 +10,8 @@
 import { crestObjects, teamCrest, type CrestRecipe, type CrestSpot, type CrestStyle } from "./crests";
 import { newId, designRegion, objectOutline, type Design, type DesignObject, type TextObject } from "./design";
 import { area, boundsOf, intersect, lighten, mapPoints, offset, rect, shape, strokeLines, subtract, transform, union, type Point, type Poly } from "./geometry";
-import { circle, clean, field, fillHoles, fitText, iconAt, num, on, paint, plural, textAt, type BuiltObject, type ColorKey, type Params, type Slab, type SlabColor, type StudioModel } from "./model-kit";
-import { BAND, HANDLE, FINISH, HANDLE_SPLIT, MUG, mugBody, mugEnds, padRadius, type Finish, type MugPiece, type Pad, type Shell } from "./mug";
+import { clean, field, fillHoles, fitText, iconAt, num, on, paint, plural, textAt, type BuiltObject, type ColorKey, type Params, type Slab, type SlabColor, type StudioModel } from "./model-kit";
+import { BAND, FINISH, handleSides, MUG, mugBody, mugEnds, padRadius, type Finish, type MugPiece, type Pad, type Shell } from "./mug";
 import { seamOf, skinInk, SKINS, TRIMS } from "./skins";
 
 /** Raio em que o desenho da parede é medido: a volta inteira tem 2π disto. */
@@ -294,21 +294,11 @@ function wallArt(params: Params, [from, to]: [number, number], put: (x: number, 
 
 /** A alça vista de lado, para a miniatura. */
 function handleArt(cup: Cup): Slab[] {
-  const discs = (test: (z: number) => boolean) => {
-    const out: Poly[] = [];
-    for (let i = 1; i < HANDLE.length; i++) {
-      for (let t = 0; t < 1; t += 0.2) {
-        const [y, z, thick] = [0, 1, 2].map((k) => mix(HANDLE[i - 1][k], HANDLE[i][k], t));
-        if (!test(z)) continue;
-        const [, my, mz] = cup.move(0, y, z);
-        out.push(...circle(thick * 1.9, my, mz - HALF));
-      }
-    }
-    return offset(union(out), -0.01);
-  };
+  const { upper, lower } = handleSides();
+  const side = (outline: Point[]) => union([{ outer: outline.map(([y, z]): Point => { const [, my, mz] = cup.move(0, y, z); return [my, mz - HALF]; }), holes: [] }]);
   return [
-    { part: "Alça de baixo", color: "c", region: discs((z) => z < HANDLE_SPLIT), z0: 0, z1: 0.2 },
-    { part: "Alça de cima", color: "a", region: discs((z) => z >= HANDLE_SPLIT), z0: 0, z1: 0.3 },
+    { part: "Alça de baixo", color: "c", region: side(lower), z0: 0, z1: 0.2 },
+    { part: "Alça de cima", color: "a", region: side(upper), z0: 0, z1: 0.3 },
   ];
 }
 
@@ -538,7 +528,7 @@ export const mug: StudioModel = {
   ],
   printNotes: [
     "O copo de inox entra por dentro e é nele que vai a bebida: o plástico não serve para contato com ela.",
-    "Corpo de cima impresso de cabeça para baixo, corpo de baixo em pé. Os dois já vão com suporte em árvore ligado, por causa da alça.",
+    "Corpo de cima impresso de cabeça para baixo, com o topo da alça apoiado na mesa; corpo de baixo em pé. Nenhum dos dois leva suporte: se o fatiador sugerir, deixe desligado, porque ele marca a alça.",
     "Encaixe o corpo de cima no de baixo, com o pino da alça no furo, e cole. A base e o aro têm quatro pinos cada, que entram nos furos do corpo. Um dos pinos é fora do esquadro: gire até os quatro entrarem. Ponha o copo antes de fechar.",
     "Os encaixes ainda não foram testados impressos. Comece pelo corpo de baixo e confira o copo nele.",
     "PLA amolece perto dos 60 °C: nada de máquina de lavar. PETG aguenta mais.",
@@ -631,8 +621,8 @@ export const mug: StudioModel = {
     // Meio da parede em cada emenda.
     const [foot, mouth] = [43.1 + cup.grow(MUG.baseTop), 44.7 + cup.grow(MUG.bodyTop)];
     const objects: BuiltObject[] = [
-      { name: "Corpo de cima", slabs: [mesh("Corpo de cima", "a", "upper"), pegHoles("a", pegs(mouth, true))], support: true, print: { core: "light" }, lid: { y: cup.bodyTop } },
-      { name: "Corpo de baixo", slabs: [mesh("Corpo de baixo", "c", "lower"), pegHoles("c", pegs(foot, false))], support: true, print: { core: "light" }, lay: { y: MUG.baseTop, z: 0 } },
+      { name: "Corpo de cima", slabs: [mesh("Corpo de cima", "a", "upper"), pegHoles("a", pegs(mouth, true))], print: { core: "light" }, lid: { y: cup.bodyTop } },
+      { name: "Corpo de baixo", slabs: [mesh("Corpo de baixo", "c", "lower"), pegHoles("c", pegs(foot, false))], print: { core: "light" }, lay: { y: MUG.baseTop, z: 0 } },
       { name: "Base", slabs: [mesh("Base", "d", "base"), ...pegSlabs("Base", pegs(foot, false), MUG.baseTop), ...phraseSlabs], print: { core: "light" }, lay: { y: 0, z: 0 } },
       { name: "Aro", slabs: [mesh("Aro", "d", "ring"), ...pegSlabs("Aro", pegs(mouth, true), cup.height - cup.bodyTop)], print: { core: "light" }, lid: { y: cup.height } },
     ];
@@ -684,7 +674,7 @@ export const mug: StudioModel = {
       ghosts,
       warnings,
       ground: 0,
-      size: { width: 2 * (Math.max(MUG.baseRadius, BAND.radius + height) + deviation), height: cup.height, depth: 133.4 + cup.grow(0) + deviation },
+      size: { width: 2 * (Math.max(MUG.baseRadius, BAND.radius + height) + deviation), height: cup.height, depth: 134.5 + cup.grow(0) + deviation },
       flat: [...wallArt(params, [-SHOWN, SHOWN], put), ...drawing.map((slab) => ({ ...slab, region: intersect(slab.region, window) }))],
       thumb: [
         ...handleArt(cup),

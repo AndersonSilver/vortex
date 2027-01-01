@@ -225,7 +225,6 @@
   font-style: inherit;
 }
 .mast h1 span {
-  overflow: hidden;
   padding: 0 0.05em 0.06em 0;
   margin-right: -0.05em;
 }
@@ -263,14 +262,12 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .mast h1 b {
-    animation: letter 0.9s calc(var(--i) * 55ms) var(--ease) both;
-  }
-  .mast > :not(h1) {
-    animation: appear 0.9s 0.45s both;
+    animation: letter 0.6s calc(var(--i) * 28ms) var(--ease) both;
   }
 }
+/* Sem corte e sem sumir: o nome se lê desde o primeiro quadro. */
 @keyframes letter {
-  from { transform: translateY(110%); }
+  from { transform: translateY(0.2em); }
 }
 @keyframes appear {
   from { opacity: 0; }
