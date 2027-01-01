@@ -145,7 +145,7 @@ export function PaintDock({ painting, title, children }: { painting: Painting; t
 
 /** A prévia das cores da textura: nada foi cobrado, e nada mudou ainda. */
 export function SeparateDock({ painting, price, account, had, see }: { painting: Painting; price: number; account: StudioAccountDTO | undefined; /** Já havia uma pintura. */ had: boolean; /** O botão que mostra a textura, para comparar. */ see: ReactNode }) {
-  const { most, setMost, found, hexes, shares, busy, apply, discard } = painting;
+  const { kinds, keep, toggle, most, busy, apply, discard } = painting;
   const cost = account?.exempt ? 0 : price;
   const short = !!account && cost > account.balance;
   return (
@@ -155,35 +155,46 @@ export function SeparateDock({ painting, price, account, had, see }: { painting:
           <h2>Cores da textura</h2>
           <p>Prévia. Nada foi cobrado ainda.</p>
         </div>
-        <div className="ia-amount" role="group" aria-label="Até quantas cores">
-          <span>Até quantas cores</span>
-          <div>
-            {[2, 3, MOST_INKS].map((count) => (
-              <button key={count} type="button" aria-pressed={most === count} disabled={!!busy} onClick={() => setMost(count)}>
-                {count}
-              </button>
-            ))}
+        {kinds.length > 2 && (
+          <div className="ia-amount" role="group" aria-label="Quantas cores">
+            <span>Quantas cores</span>
+            <div>
+              {[2, 3, MOST_INKS].map((count) => (
+                <button key={count} type="button" aria-pressed={keep.length === count} disabled={!!busy || count > kinds.length} onClick={() => most(count)}>
+                  {count}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        {found > 0 && (
-          <ul className="ia-found" aria-label="Cores achadas">
-            {hexes.slice(0, found).map((hex, i) => (
-              <li key={i}>
-                <i style={{ background: hex }} />
-                {percent(shares[i] ?? 0)}
-              </li>
-            ))}
-          </ul>
+        )}
+        {kinds.length > 0 && (
+          <div className="ia-kinds" role="group" aria-label="Cores achadas na textura">
+            <span>{kinds.length > 2 ? "Quais ficam" : "Cores achadas"}</span>
+            <ul>
+              {kinds.map(({ hex, share }, kind) => {
+                const on = keep.includes(kind);
+                return (
+                  <li key={kind}>
+                    <button type="button" aria-pressed={on} aria-label={`Cor ${hex}, ${percent(share)} da peça`} onClick={() => toggle(kind)}>
+                      <i style={{ background: hex }} />
+                      {percent(share)}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {kinds.length > 2 && <p>{`O arquivo leva até ${MOST_INKS}. Toque numa cor para tirar ou pôr: a que sai vira a mais parecida.`}</p>}
+          </div>
         )}
         {see}
         <ul className="ia-check">
-          {found > 0 && found < most && <li>{found === 1 ? "Achei uma cor só nesta textura." : `Achei ${found} cores nesta textura.`}</li>}
+          {kinds.length === 1 && <li>Achei uma cor só nesta textura.</li>}
           <li>A separação vira uma pintura comum: depois você troca os filamentos e corrige com o pincel.</li>
           {had && <li className="bad">Ela entra no lugar da pintura que a peça tem hoje.</li>}
         </ul>
       </div>
       <div className="ia-dock-go">
-        <button type="button" className="key" disabled={!!busy || found < 2} onClick={() => apply(price)}>
+        <button type="button" className="key" disabled={!!busy || keep.length < 2} onClick={() => apply(price)}>
           {cost ? `Aplicar · ${plainCredits(cost)}` : "Aplicar"}
         </button>
         <button type="button" className="key-line" disabled={busy === "Guardando as cores…"} onClick={discard}>

@@ -282,14 +282,14 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
       }),
     );
   },
-  async tones({ bytes, most }) {
+  async tones({ bytes, pick }) {
     if (!swatch) {
       const skin = bytes && (await readSkin(new Uint8Array(bytes)));
       if (!skin) throw new MeshProblem("Não achei a textura desta peça.");
       swatch = swatchOf(file.items[0].solid, skin);
     }
-    const { hexes, cells } = tonesOf(swatch, most);
-    return { hexes, bases: [0], marks: [inkMarks(cells)] };
+    const { hexes, cells, kinds, keep } = tonesOf(swatch, pick);
+    return { hexes, kinds, keep, bases: [0], marks: [inkMarks(cells)] };
   },
   write({ title, bed, material }) {
     if (!cut) throw new MeshProblem("Corte a peça antes de baixar.");

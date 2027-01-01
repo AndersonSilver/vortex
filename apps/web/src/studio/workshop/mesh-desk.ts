@@ -5,6 +5,7 @@ import type { Bill, SplitRule, SplitView } from "./color-split";
 import type { CutResult, Cuts, PinRule } from "./mesh-cut";
 import type { Finder } from "./paint-find";
 import type { Ink } from "./mesh-ink";
+import type { Tones } from "./mesh-tones";
 import type { Marks, Paint, PlateMap, Sliced, Solid } from "./mesh-file";
 import type { Axis, Report } from "./mesh-measure";
 import type { PartView } from "./mesh-parts";
@@ -100,7 +101,8 @@ export interface MeshTasks {
   /** Um corpo fechado para cada cor. `fused`: quantas partes não deram para dividir em sólidos e foram pintadas por cima. */
   inkWrite: { in: { title: string; pose: Pose; loose: boolean; bed: number; material: MaterialKey; process?: Record<string, string> }; out: Written & { fused: number } };
   /** As cores da textura, em até `most`. `bytes` é o GLB, que só precisa vir na primeira vez. */
-  tones: { in: { bytes: ArrayBuffer | null; most: number }; out: Ink };
+  /** `pick`: até quantas cores, ou quais das achadas. */
+  tones: { in: { bytes: ArrayBuffer | null; pick: number | number[] }; out: Ink & Pick<Tones, "kinds" | "keep"> };
 }
 /** Uma parte no cavalete. */
 export interface Slab {

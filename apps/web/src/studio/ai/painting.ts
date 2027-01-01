@@ -13,6 +13,7 @@ import { tintAt } from "../workshop/cut-colors";
 import type { MeshDesk, Slab } from "../workshop/mesh-desk";
 import { extent } from "../workshop/mesh-file";
 import { cellsOf, marksOf, MOST_INKS, type Ink } from "../workshop/mesh-ink";
+import type { Kind } from "../workshop/mesh-tones";
 import { facesOut, inBox } from "../workshop/paint-find";
 import { ball, dab, dye, hasTint, type Cell } from "../workshop/paint-tree";
 import { dropPainting, fetchPainting, keepPainting, separateColors, useHoldCreation, useRefreshAi } from "./data";
@@ -104,8 +105,9 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   /** Largura do pincel, em mm da peça impressa. */
   const [size, setSize] = useState(8);
   const [angle, setAngle] = useState(35);
-  const [most, setMost] = useState(4);
-  const [found, setFound] = useState(0);
+  /** As cores achadas na textura, e quais delas ficam. */
+  const [kinds, setKinds] = useState<Kind[]>([]);
+  const [keep4, setKeep4] = useState<number[]>([]);
   /** Muda a cada pincelada, e a cada pintura que o worker passa a usar nas contas. */
   const [version, setVersion] = useState(0);
   const [kept, setKept] = useState(0);
@@ -556,15 +558,16 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
 
   // ---- As cores da textura ----
 
-  const tones = async (count: number) => {
+  const tones = async (pick: number | number[]) => {
     if (!piece) return;
     const turn = ++asked.current;
     setBusy("Achando as cores…");
     try {
-      const ink = await desk.ask("tones", { bytes: piece.bytes, most: count });
+      const ink = await desk.ask("tones", { bytes: piece.bytes, pick });
       if (turn !== asked.current || !board.current) return;
       pour(ink.marks.map(cellsOf), ink.bases, ink.hexes);
-      setFound(ink.hexes.length);
+      setKinds(ink.kinds);
+      setKeep4(ink.keep);
       setTint(0);
     } catch (error) {
       if (turn !== asked.current) return;
@@ -577,7 +580,8 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   const separate = async () => {
     if (busy || !id) return;
     setMode("preview");
-    setFound(0);
+    setKinds([]);
+    setKeep4([]);
     onTextured(false);
     if (!(await setUp()) || !board.current) return;
     await queue.current;
@@ -585,11 +589,16 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
     if (latest.current.mode !== "preview" || !board.current) return;
     const { bases, cells } = board.current;
     backup.current = { hexes: latest.current.hexes, bases: [...bases], cells: cells.map((own) => own.slice()), has: latest.current.has };
-    await tones(most);
+    await tones(MOST_INKS);
   };
-  const look4 = (count: number) => {
-    setMost(count);
-    void tones(count);
+  /** Tira ou devolve uma das cores achadas. */
+  const toggle = (kind: number) => {
+    const on = keep4.includes(kind);
+    if (on && keep4.length <= 2) return showToast("A separação precisa de pelo menos 2 cores. Ponha outra antes de tirar esta.", "error");
+    if (!on && keep4.length >= MOST_INKS) return showToast(`O arquivo leva até ${MOST_INKS} cores. Tire uma antes de pôr esta.`, "error");
+    const next = on ? keep4.filter((one) => one !== kind) : [...keep4, kind].sort((a, b) => a - b);
+    setKeep4(next);
+    void tones(next);
   };
   const discard = () => {
     asked.current++;
@@ -641,7 +650,7 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
     mode,
     easel,
     /** A pintura aparece no lugar da peça lisa. */
-    painted: !!easel && (mode === "edit" || has || (mode === "preview" && found > 0)),
+    painted: !!easel && (mode === "edit" || has || (mode === "preview" && kinds.length > 0)),
     has,
     /** A pintura guardada ainda não chegou: o palco espera por ela. */
     waiting: !!creation?.painting && settled !== creation.id,
@@ -668,10 +677,11 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
     start,
     finish,
     remove,
-    most,
-    found,
+    kinds,
+    keep: keep4,
+    toggle,
     separate: () => void separate(),
-    setMost: look4,
+    most: (count: number) => void tones(count),
     apply: (price: number) => void apply(price),
     discard,
     hand,
