@@ -12,8 +12,7 @@
   padding: 4rem 1.5rem 2rem;
   color: var(--text);
   pointer-events: none;
-  /* Conta rápida termina antes de esta tela aparecer. */
-  animation: st-forge-in 0.4s 0.2s ease-out backwards;
+  animation: st-forge-in 0.3s ease-out backwards;
   transition: opacity 0.45s 0.15s ease-in;
 }
 .st-forge.ready {
@@ -24,6 +23,26 @@
   flex: 0 1 auto;
   height: min(46vh, 26rem);
   min-height: 9rem;
+}
+.st-forge.landing {
+  animation: none;
+}
+.st-forge-piece > div {
+  position: relative;
+  height: 100%;
+}
+/* Kit: as peças nascem juntas, lado a lado. */
+.st-forge-piece.many {
+  display: flex;
+  justify-content: center;
+  gap: clamp(0.5rem, 1.5vw, 1.75rem);
+  height: min(34vh, 17rem);
+}
+.st-forge-piece.many img {
+  max-width: min(24vw, 15rem);
+}
+.st-forge-piece.many .made {
+  max-width: none;
 }
 .st-forge-piece img {
   display: block;
@@ -162,6 +181,14 @@
 .st-stage.remaking canvas {
   opacity: 0.38;
   transition: opacity 0.6s 0.35s ease-in-out;
+}
+/* A abertura esconde o palco: a peça pronta só aparece inteira, no fim da subida. */
+.st-stage:has(.st-forge:not(.ready)) canvas {
+  opacity: 0;
+  transition: none;
+}
+.st-stage:has(.st-forge:not(.ready)) .st-remake {
+  display: none;
 }
 .st-remake {
   position: absolute;

@@ -1058,7 +1058,7 @@ export function pieceSize(built: Built): { width: number; height: number; depth:
 export const flatSlabs = (built: Built | null): Slab[] =>
   [...(built?.flat ?? built?.objects[0]?.slabs ?? [])].sort((a, b) => a.z1 - b.z1);
 
-const builtCache = new WeakMap<Design, WeakMap<Params, { model: StudioModel; /** Fontes e malhas prontas quando a conta foi feita. */ age: number; built: Built | null }>>();
+const builtCache = new WeakMap<Design, WeakMap<Params, { model: StudioModel; /** Fontes e malhas prontas quando a conta foi feita. */ fonts: number; meshes: number; carved: boolean; built: Built | null }>>();
 
 /**
  * O mesmo que `model.build`, sem refazer a conta para o mesmo desenho e os mesmos ajustes. A
@@ -1072,9 +1072,11 @@ export function buildPiece(model: StudioModel, design: Design, params: Params): 
     builtCache.set(design, byParams);
   }
   const cached = byParams.get(params);
-  const age = currentFontVersion() + sculptVersion();
-  if (cached && cached.model === model && cached.age === age) return cached.built;
+  const [fonts, meshes] = [currentFontVersion(), sculptVersion()];
+  // Malha nova só interessa a quem tem parte esculpida: num kit, as outras peças não são refeitas por causa dela.
+  if (cached && cached.model === model && cached.fonts === fonts && (cached.meshes === meshes || !cached.carved)) return cached.built;
   const built = model.build(design, params);
-  byParams.set(params, { model, age, built });
+  const carved = Boolean(built && [...built.objects, ...(built.ghosts ?? [])].some(({ slabs }) => slabs.some((slab) => slab.order)));
+  byParams.set(params, { model, fonts, meshes, carved, built });
   return built;
 }

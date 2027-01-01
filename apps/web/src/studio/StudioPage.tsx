@@ -24,11 +24,11 @@ import { crestsIn, hasText, listOf, perFileOf, teamsOf, titleOf, type Project } 
 import { ShareButton } from "./ShareButton";
 import { projectOf } from "./recipe";
 import { useIncoming } from "./share";
-import { Remaking, Sculpting } from "./Sculpting";
+import { Remaking, Sculpting, useCurtain } from "./Sculpting";
 import { isCarving, isSculpting, onSculpted, sculptVersion } from "./sculptor";
 import { follow } from "./model-kit";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
-import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
+import { fontsIn, ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
 
 /** O projeto em andamento de cada produto fica guardado no navegador: fechar a aba não perde o trabalho. */
@@ -114,6 +114,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   const design = project?.design ?? null;
   const params = project?.params ?? model.defaults;
   const fontTick = useDesignFonts(design);
+  const raised = useCurtain(fontsIn(design, fontTick));
   const sculptTick = useSyncExternalStore(onSculpted, sculptVersion);
   const sculpting = useSyncExternalStore(onSculpted, isSculpting);
   const carving = useSyncExternalStore(onSculpted, isCarving);
@@ -121,10 +122,10 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   // Arrastar uma régua dispara dezenas de mudanças; a conta da peça acompanha no ritmo que der.
   const deferred = useDeferredValue(project);
   const built = useMemo(
-    () => (deferred ? buildPiece(model, deferred.design, deferred.params) : null),
+    () => (deferred && raised ? buildPiece(model, deferred.design, deferred.params) : null),
     // fontTick: os contornos de texto só existem depois que a fonte chega. sculptTick: chegou malha melhor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [deferred, model, fontTick, sculptTick],
+    [deferred, model, fontTick, sculptTick, raised],
   );
   // Peça esculpida leva uns segundos. Até lá fica na tela a anterior ou, na primeira vez, a foto do modelo.
   const sculpted = built?.objects.flatMap((object) => object.slabs) ?? [];
@@ -204,7 +205,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   /** A peça da tela continua lá, apagada, enquanto a nova é esculpida. */
   const remaking = carving && onStage === product.slug && !webglFailed;
   /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
-  const generating = (waiting || sculpting) && !webglFailed;
+  const generating = (!raised || waiting || sculpting) && !webglFailed;
 
   async function handleDownload() {
     if (!recipe || !built || built.objects.length === 0 || downloading) return;
@@ -240,7 +241,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
       <div className={remaking ? "st-stage remaking" : "st-stage"} ref={stageRef}>
         <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D de ${product.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
-        <Sculpting key={product.slug} active={waiting && onStage !== product.slug && !webglFailed} piece={pieceOf(product.slug)} cover={product.imageUrl ?? coverOf(product.slug)} />
+        {!webglFailed && <Sculpting key={product.slug} ready={(raised && !waiting) || onStage === product.slug} pieces={[pieceOf(product.slug)]} cover={product.imageUrl ?? coverOf(product.slug)} />}
         <Remaking active={remaking} />
         {size && (
           <span className="st-chip st-chip-size">
@@ -264,7 +265,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
               <NameField model={model} design={design} label={product.textFields[0]?.label || "Nome"} onChange={(next) => setProject((prev) => prev && { ...prev, design: next })} />
               <section className="st-design-card">
                 <div className="st-design-thumb">
-                  <ModelThumb model={model} design={design} params={params} />
+                  {raised ? <ModelThumb model={model} design={design} params={params} /> : <svg className="st-thumb" aria-hidden="true" />}
                 </div>
                 <button type="button" className="st-primary" onClick={() => setEditing(true)}>
                   ✏️ Criar seu design

@@ -173,16 +173,7 @@
   color: #0b0a10;
   filter: none;
 }
-.cl-waiting {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-}
-.cl-waiting img {
-  width: min(70%, 620px);
-}
-/* Onde pousa a peça clicada na lista: na foto, ou já no palco se a peça montou na hora. */
+/* Onde pousa a peça clicada na lista: no recorte do carregamento. */
 .cl-landing {
   view-transition-name: piece;
 }
@@ -726,6 +717,9 @@
   .sh-bench {
     padding-bottom: 0;
   }
+  .sh-bench .sh-dock {
+    display: none;
+  }
   .sh-dock {
     top: auto;
     bottom: calc(14px + env(safe-area-inset-bottom));
@@ -762,7 +756,6 @@
   }
 }
 @media (max-width: 900px) {
-  .sh-bench .sh-dock,
   .sh-dock .sh-credits {
     display: none;
   }
