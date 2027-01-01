@@ -122,7 +122,7 @@ export const KITS: Kit[] = [
   {
     key: "quarto",
     name: "Kit do quarto",
-    description: "Letra grande, placa de maçaneta, porta-canetas e cofrinho para o quarto da criança.",
+    description: "Letra grande, placa de maçaneta e porta-canetas para o quarto da criança. Dá para somar cofrinho e chaveiro.",
     by: "look",
     start: "stars",
     example: "Bento",

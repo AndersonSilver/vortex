@@ -95,6 +95,17 @@ function filled(context: CanvasRenderingContext2D, width: number, height: number
   return right < 0 ? { x: 0, y: 0, w: width, h: height } : { x: left, y: top, w: right - left + 1, h: bottom - top + 1 };
 }
 
+/** A peça como está na tela, recortada, e onde ela fica no palco. Medidas em pixels da página. */
+export interface Portrait {
+  image: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+/** O lado maior do retrato, em pixels da imagem. */
+const PORTRAIT_MAX = 1400;
+
 /** O que a API aceita guardar de retrato, em letras. */
 const SNAPSHOT_LIMIT = 90_000;
 
@@ -113,6 +124,8 @@ export class PreviewEngine {
   /** Balanço de apresentação: liga até o cliente tocar na peça. */
   private swaying: boolean;
   private swayStart = performance.now();
+  /** De frente e sem balanço enquanto o retrato dela está na tela. */
+  private held = false;
   /** Até quanto o balanço vira a peça para cada lado, em radianos. */
   sway = 0.42;
   private framedFor = "";
@@ -352,6 +365,39 @@ export class PreviewEngine {
     return { turn: (Math.atan2(-away.x, away.z) * 180) / Math.PI, height: (Math.atan2(away.y, Math.hypot(away.x, away.z)) * 180) / Math.PI };
   }
 
+  /** Retrato no tamanho do palco: posto em cima da peça, não se vê a troca. */
+  portrait(): Portrait | null {
+    if (!this.piece || this.disposed) return null;
+    const turn = this.pivot.rotation.y;
+    const floor = this.shadow.visible;
+    this.pivot.rotation.y = 0;
+    this.shadow.visible = false;
+    this.renderer.render(this.scene, this.camera);
+    const { width, height } = this.canvas;
+    const full = document.createElement("canvas");
+    [full.width, full.height] = [width, height];
+    const context = full.getContext("2d", { willReadFrequently: true })!;
+    context.drawImage(this.canvas, 0, 0);
+    this.pivot.rotation.y = turn;
+    this.shadow.visible = floor;
+    this.dirty = true;
+    const { x, y, w, h } = filled(context, width, height);
+    const scale = Math.min(1, PORTRAIT_MAX / Math.max(w, h));
+    const cut = document.createElement("canvas");
+    [cut.width, cut.height] = [Math.round(w * scale), Math.round(h * scale)];
+    cut.getContext("2d")!.drawImage(full, x, y, w, h, 0, 0, cut.width, cut.height);
+    const unit = width / this.container.clientWidth;
+    return { image: cut.toDataURL("image/webp", 0.92), left: x / unit, top: y / unit, width: w / unit, height: h / unit };
+  }
+
+  /** Segura a peça de frente, ou solta: aí o balanço começa do meio. */
+  hold(still: boolean): void {
+    this.held = still;
+    if (still) this.pivot.rotation.set(0, 0, 0);
+    else this.swayStart = performance.now();
+    this.dirty = true;
+  }
+
   /** Retrato da peça como está na tela, sem fundo, para a estante. */
   snapshot(width: number, height: number): string | null {
     if (!this.piece || this.disposed) return null;
@@ -413,7 +459,7 @@ export class PreviewEngine {
         this.pivot.rotation.x += tilt * 0.07;
         this.dirty = true;
       }
-    } else if (this.swaying) {
+    } else if (this.swaying && !this.held) {
       const phase = (now - this.swayStart) / 1400;
       this.pivot.rotation.y = Math.sin(phase) * this.sway;
       this.dirty = true;

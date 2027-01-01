@@ -8,7 +8,7 @@ import { useToast } from "../components/Toast";
 import { useStoreSettings } from "../hooks/useSettings";
 import { api, extractErrorMessage } from "../lib/api-client";
 import type { MaterialKey } from "../lib/bambu-project";
-import { loginPath } from "../lib/return-to";
+import { leavePiece, loginPath } from "../lib/return-to";
 import { downloadBlob } from "../lib/three-mf";
 import { useAuthStore } from "../state/auth-store";
 import { canonical } from "./produce";
@@ -212,6 +212,9 @@ export interface Order {
   recipe: unknown;
   material: MaterialKey;
   thumb?: () => string | null;
+  /** O nome e o retrato da peça, para a tela de entrar. */
+  title?: string;
+  portrait?: () => string | undefined;
 }
 
 /**
@@ -226,9 +229,12 @@ export function useDelivery() {
   const navigate = useNavigate();
   const here = useLocation();
 
-  return async function deliver({ slug, template, recipe, material, thumb }: Order): Promise<boolean> {
+  return async function deliver({ slug, template, recipe, material, thumb, title = "", portrait }: Order): Promise<boolean> {
     const askLogin = () => {
-      showToast("Entre na sua conta para baixar. O desenho fica guardado neste navegador.", "info");
+      const image = portrait?.();
+      // A tela de entrar mostra a peça e diz por que a pessoa foi parar lá.
+      if (image) leavePiece({ path: here.pathname, title, image });
+      else showToast("Entre na sua conta para baixar. O desenho fica guardado neste navegador.", "info");
       navigate(loginPath(here.pathname));
       return false;
     };

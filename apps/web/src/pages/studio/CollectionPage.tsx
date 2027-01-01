@@ -12,7 +12,8 @@ import { buildPiece, MODELS, pieceSize } from "../../studio/models";
 import { fontsIn, QueuedThumb, useDesignFonts } from "../../studio/parts";
 import { usePageTitle } from "../../lib/page-title";
 import { READY, readyProject, type ReadyPack } from "../../studio/ready";
-import { Sculpting, useCurtain } from "../../studio/Sculpting";
+import { PriceNote } from "../../studio/PriceNote";
+import { Sculpting, useCurtain, useOpening } from "../../studio/Sculpting";
 import { onSculpted, sculptVersion } from "../../studio/sculptor";
 import { pieceCount } from "../../studio/pack-piece";
 import "../../studio/studio.css";
@@ -49,6 +50,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [engine, setEngine] = useState<PreviewEngine | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+  const { open, pose, curtain } = useOpening();
   useEffect(() => {
     if (!stageRef.current || !canvasRef.current) return;
     let made: PreviewEngine;
@@ -72,17 +74,18 @@ function PackBench({ pack }: { pack: ReadyPack }) {
     const [only] = built;
     if (built.length === 1) engine.show(groups[0], pack.slug, only.built.view?.elevation ?? only.model.elevation ?? 0.16, only.built.view?.azimuth ?? only.model.azimuth);
     else engine.show(groups.length ? shelf(groups) : null, pack.slug, 0.12, -0.1, 0.8);
+    if (groups.length) pose(engine);
     // `slabs` e `waiting` saem de `built`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engine, built, waiting, pack.slug]);
 
   /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
-  const generating = (!raised || waiting) && !webglFailed;
+  const generating = (!open || waiting) && !webglFailed;
   const [busy, setBusy] = useState(false);
   async function download() {
     if (busy) return;
     setBusy(true);
-    await deliver({ slug, recipe: { pack: pack.slug }, material, thumb: () => engine?.snapshot(...THUMB) ?? null });
+    await deliver({ slug, recipe: { pack: pack.slug }, material, thumb: () => engine?.snapshot(...THUMB) ?? null, title: pack.name, portrait: () => engine?.portrait()?.image });
     setBusy(false);
   }
 
@@ -96,7 +99,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
       <div className="st-stage" ref={stageRef}>
         <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D de ${pack.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
-        {!webglFailed && <Sculpting ready={raised && !waiting} pieces={[cutoutOf(pack.slug)]} landing />}
+        {!webglFailed && <Sculpting ready={raised && !waiting} {...curtain} piece={cutoutOf(pack.slug)} landing />}
         <span className="st-chip st-chip-hint">Arraste para girar</span>
       </div>
       <aside className="st-panel">
@@ -146,6 +149,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
         </div>
         <footer className="st-panel-foot">
           <MaterialSelect value={material} onChange={setMaterial} />
+          <PriceNote slug={slug} />
           <button type="button" className="st-download" disabled={busy || built.length === 0 || generating} onClick={() => void download()}>
             {busy ? making : generating ? "Gerando…" : `⬇ Baixar .3mf${price}`}
           </button>

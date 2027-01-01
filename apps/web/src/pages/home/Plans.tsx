@@ -145,7 +145,7 @@ function Board({ open }: { open: boolean }) {
               {extra > 0
                 ? `O ${plan.name} cobre ${plan.credits} e ${extra === 1 ? "o que falta sai avulso" : `os outros ${extra} saem avulsos`}: ${brl(total)} por mês no total.`
                 : `O ${plan.name} cobre tudo por ${brl(total)} por mês.`}{" "}
-              Só no avulso seriam {brl(looseCost(files))}. {extra === 0 && "O que sobrar passa para o mês seguinte. "}Você cancela quando quiser.
+              Só no avulso seriam cerca de {brl(looseCost(files))}. {extra === 0 && "O que sobrar passa para o mês seguinte. "}Você cancela quando quiser.
             </>
           ) : (
             <>

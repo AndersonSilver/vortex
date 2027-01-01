@@ -19,6 +19,29 @@ export function keepReturn(query: URLSearchParams) {
   else if (!query.has("googleError")) sessionStorage.removeItem(KEY);
 }
 
+const PIECE_KEY = "vortex-voltar-peca";
+/** A peça que a pessoa estava fazendo, para a tela de entrar mostrar. */
+export interface LeftPiece {
+  path: string;
+  title: string;
+  image: string;
+}
+export function leavePiece(piece: LeftPiece) {
+  try {
+    sessionStorage.setItem(PIECE_KEY, JSON.stringify(piece));
+  } catch {
+    // Sem espaço na aba: a tela de entrar mostra a foto do modelo.
+  }
+}
+export function leftPiece(path: string | null): LeftPiece | null {
+  try {
+    const piece = JSON.parse(sessionStorage.getItem(PIECE_KEY) ?? "null") as LeftPiece | null;
+    return piece && piece.path === path ? piece : null;
+  } catch {
+    return null;
+  }
+}
+
 /** O destino guardado, sem gastar. */
 export const returnPath = (): string | null => safe(sessionStorage.getItem(KEY));
 
@@ -26,5 +49,6 @@ export const returnPath = (): string | null => safe(sessionStorage.getItem(KEY))
 export function takeReturn(user: UserDTO): string {
   const path = returnPath();
   sessionStorage.removeItem(KEY);
+  sessionStorage.removeItem(PIECE_KEY);
   return path ?? homePathFor(user);
 }

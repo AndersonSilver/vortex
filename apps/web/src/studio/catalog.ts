@@ -304,28 +304,6 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
 export const catalogOf = (products: PersonalizedProductDTO[] = []) =>
   products.filter(({ previewTemplate: template }) => template in TEMPLATE_GROUPS && !FREE_TEMPLATES.includes(template)).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.sortOrder - a.sortOrder);
 
-const DOWNLOADS_KEY = "vortex-studio:baixados";
-const MAX_DOWNLOADS = 24;
-
-/** Endereços dos últimos modelos baixados neste navegador, do mais recente para o mais antigo. */
-export function recentDownloads(): string[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(DOWNLOADS_KEY) ?? "[]");
-    return Array.isArray(saved) ? saved.filter((slug): slug is string => typeof slug === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-export function rememberDownload(slug: string) {
-  try {
-    const next = [slug, ...recentDownloads().filter((item) => item !== slug)].slice(0, MAX_DOWNLOADS);
-    localStorage.setItem(DOWNLOADS_KEY, JSON.stringify(next));
-  } catch {
-    // Sem espaço no navegador: o arquivo já foi baixado, só não entra na lista de recentes.
-  }
-}
-
 /** Capas prontas, uma por endereço de modelo. Foram feitas no Blender com a própria peça (`tools/capas`). */
 const COVERS = import.meta.glob<string>("../assets/capas/*.webp", { eager: true, query: "?url", import: "default" });
 export const coverOf = (slug: string): string | undefined => COVERS[`../assets/capas/${slug}.webp`];

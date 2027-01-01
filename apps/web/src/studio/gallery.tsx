@@ -12,6 +12,12 @@ export const searchable = (text: string) =>
     .replace(/-/g, " ")
     .toLowerCase();
 
+/** Cada palavra da busca aparece em algum lugar do texto, em qualquer ordem; no plural também vale. `text` já vem de `searchable`. */
+export const hits = (text: string, search: string) =>
+  searchable(search)
+    .split(/\s+/)
+    .every((word) => text.includes(word.length > 3 ? word.replace(/s$/, "") : word));
+
 // ---- Índice ----
 
 export interface IndexLine {
