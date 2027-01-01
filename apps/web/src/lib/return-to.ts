@@ -19,9 +19,12 @@ export function keepReturn(query: URLSearchParams) {
   else if (!query.has("googleError")) sessionStorage.removeItem(KEY);
 }
 
+/** O destino guardado, sem gastar. */
+export const returnPath = (): string | null => safe(sessionStorage.getItem(KEY));
+
 /** O destino guardado, uma vez só, ou a entrada de sempre. */
 export function takeReturn(user: UserDTO): string {
-  const path = safe(sessionStorage.getItem(KEY));
+  const path = returnPath();
   sessionStorage.removeItem(KEY);
   return path ?? homePathFor(user);
 }
