@@ -91,7 +91,7 @@
 .sh-tabs {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--tabs), 112px);
+  grid-template-columns: repeat(var(--tabs), 108px);
 }
 .sh-tabs::before {
   content: "";
@@ -735,6 +735,15 @@
   min-width: 0;
 }
 
+/* Barra apertada: o menu fica só com os nomes, para não encostar na marca nem na conta. */
+@media (min-width: 1241px) and (max-width: 1439px) {
+  .sh-tabs {
+    grid-template-columns: repeat(var(--tabs), 82px);
+  }
+  .sh-tabs svg {
+    display: none;
+  }
+}
 /* Sem lugar na barra do site: o menu flutua embaixo. */
 @media (max-width: 1240px) {
   .sh {
@@ -758,7 +767,7 @@
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
   }
   .sh-tabs {
-    grid-template-columns: repeat(var(--tabs), clamp(62px, 18vw, 120px));
+    grid-template-columns: repeat(var(--tabs), clamp(50px, calc((100vw - 30px) / var(--tabs)), 112px));
   }
   .sh-tabs a {
     flex-direction: column;

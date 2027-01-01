@@ -1,0 +1,120 @@
+/** O Estúdio IA visto da tela: preços, criações da conta, pedido e arquivo. */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AI_SIDES, type AiChoice, type AiControlDTO, type AiCreationDTO, type AiCreationPage, type AiOfferDTO, type AiPatch, type AiReleaseDTO, type AiSettings, type AiSide, type StudioAccountDTO } from "@vortex/shared";
+import { api } from "../../lib/api-client";
+import { useAuthStore } from "../../state/auth-store";
+import type { Photo } from "./photo";
+
+const KEY = "studio-ia";
+const BASE = "/studio/ia";
+export const isOpen = ({ status }: AiCreationDTO) => status === "waiting" || status === "working";
+
+export const useAiOffer = () =>
+  useQuery({
+    queryKey: [KEY, "offer"],
+    queryFn: async () => (await api.get<AiOfferDTO>(`${BASE}/offer`)).data,
+    refetchInterval: 60_000,
+  });
+
+/** As criações da conta. Com alguma em andamento, pergunta a cada dois segundos. */
+export function useCreations(page = 0) {
+  const userId = useAuthStore((state) => state.user?.id);
+  return useQuery({
+    queryKey: [KEY, "creations", userId, page],
+    enabled: !!userId,
+    placeholderData: (previous) => previous,
+    queryFn: async () => (await api.get<AiCreationPage>(`${BASE}/creations`, { params: { page } })).data,
+    refetchInterval: ({ state }) => (state.data?.items.some(isOpen) ? 2000 : false),
+  });
+}
+
+/** Uma criação só: a que está no palco, que pode ser de outra página da lista. */
+export function useCreation(id: string | null) {
+  const userId = useAuthStore((state) => state.user?.id);
+  return useQuery({
+    queryKey: [KEY, "creation", userId, id],
+    enabled: !!userId && !!id,
+    retry: false,
+    queryFn: async () => (await api.get<AiCreationDTO>(`${BASE}/creations/${id}`)).data,
+    refetchInterval: ({ state }) => (state.data && isOpen(state.data) ? 1500 : false),
+  });
+}
+
+/** Depois de mexer: listas, saldo e extrato. */
+export function useRefreshAi() {
+  const client = useQueryClient();
+  return () => {
+    void client.invalidateQueries({ queryKey: [KEY] });
+    void client.invalidateQueries({ queryKey: ["studio"] });
+  };
+}
+
+export interface AiOrder extends AiChoice {
+  prompt: string;
+  photos: Partial<Record<AiSide, Photo>>;
+  credits: number;
+}
+export function useAskPiece() {
+  const client = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id);
+  const refresh = useRefreshAi();
+  return useMutation({
+    mutationFn: async ({ mode, model, texture, prompt, photos, credits }: AiOrder) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ mode, model, texture, prompt: mode === "text" ? prompt : "", credits })) form.append(key, String(value));
+      for (const side of mode === "text" ? [] : mode === "photo" ? AI_SIDES.slice(0, 1) : AI_SIDES) if (photos[side]) form.append(side, photos[side]!.blob, side);
+      return (await api.post<{ creation: AiCreationDTO; balance: number }>(`${BASE}/creations`, form)).data;
+    },
+    onSuccess: ({ creation, balance }) => {
+      client.setQueryData([KEY, "creation", userId, creation.id], creation);
+      client.setQueryData<StudioAccountDTO>(["studio", "me", userId], (account) => account && { ...account, balance, reserved: account.reserved + creation.credits });
+    },
+    // Também no erro: a resposta pode ter se perdido com a geração já começada.
+    onSettled: refresh,
+  });
+}
+
+export function usePatchCreation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...patch }: AiPatch & { id: string }) => (await api.patch<AiCreationDTO>(`${BASE}/creations/${id}`, patch)).data,
+    onSuccess: () => client.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+export function useDeleteCreation() {
+  const refresh = useRefreshAi();
+  return useMutation({ mutationFn: (id: string) => api.delete(`${BASE}/creations/${id}`), onSuccess: refresh });
+}
+
+export const releasePiece = async (id: string) => (await api.post<AiReleaseDTO>(`${BASE}/creations/${id}/release`)).data;
+export const fetchPiece = async (id: string, signal?: AbortSignal) => (await api.get<ArrayBuffer>(`${BASE}/creations/${id}/model`, { responseType: "arraybuffer", signal })).data;
+
+/** A foto enviada, para o card de quem ainda não tem retrato. O endereço dela pede a entrada da pessoa. */
+export const useSentPhoto = (id: string | null) =>
+  useQuery({
+    queryKey: [KEY, "photo", id],
+    enabled: !!id,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    queryFn: async () => URL.createObjectURL((await api.get<Blob>(`${BASE}/creations/${id}/photo`, { responseType: "blob" })).data),
+  }).data;
+
+// ---- Admin ----
+
+export const useAiControl = () =>
+  useQuery({
+    queryKey: [KEY, "control"],
+    queryFn: async () => (await api.get<AiControlDTO>(`${BASE}/control`)).data,
+    refetchInterval: 60_000,
+  });
+export function useSaveAiControl() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (settings: AiSettings) => (await api.put<AiControlDTO>(`${BASE}/control`, settings)).data,
+    onSuccess: (control) => {
+      client.setQueryData([KEY, "control"], control);
+      void client.invalidateQueries({ queryKey: [KEY, "offer"] });
+    },
+  });
+}

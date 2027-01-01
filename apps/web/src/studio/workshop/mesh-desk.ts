@@ -53,7 +53,7 @@ export interface MeshTasks {
   /** O que a pintura precisa: achar triângulo depressa e a cor que ele já tem. */
   canvas: { in: Pose; out: { finder: Finder; marks: Marks | null } };
   /** `base` é a cor do corpo e `marks`, o que foi pintado por cima. */
-  paintWrite: { in: { title: string; pose: Pose; colors: string[]; base: number; tints: number[]; marks: Map<number, string>; bed: number; material: MaterialKey }; out: Written };
+  paintWrite: { in: { title: string; pose: Pose; colors: string[]; base: number; tints: number[]; marks: Map<number, string>; bed: number; material: MaterialKey; /** Ajustes do fatiador que a peça pede. */ process?: Record<string, string> }; out: Written };
   write: { in: { title: string; bed: number; material: MaterialKey }; out: Written };
 }
 export interface MeshTask {

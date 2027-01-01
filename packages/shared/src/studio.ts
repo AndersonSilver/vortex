@@ -4,8 +4,9 @@ import type { PaymentStatus, PreviewTemplate } from "./enums";
 /**
  * `grant`: dado ou tirado pelo admin. `download`: gasto num arquivo. `purchase`: comprado. `refund`: compra devolvida.
  * `plan`: créditos do mês de um plano. `expired`: créditos de plano que venceram.
+ * `ai_hold`: reservado para uma geração em andamento. `ai`: geração que terminou. `ai_back`: reserva devolvida.
  */
-export type CreditEntryKind = "grant" | "download" | "purchase" | "refund" | "plan" | "expired";
+export type CreditEntryKind = "grant" | "download" | "purchase" | "refund" | "plan" | "expired" | "ai_hold" | "ai" | "ai_back";
 
 /** Quanto custa um arquivo de uma peça, e um que leva várias (lista de nomes ou kit). */
 export const CREDITS_PER_FILE = 1;
@@ -190,6 +191,8 @@ export interface StudioAccountDTO {
   /** Esta conta paga? O admin da loja nunca paga. */
   exempt: boolean;
   balance: number;
+  /** Já fora do saldo, mas ainda não gastos: gerações em andamento. Se falharem, voltam. */
+  reserved: number;
   entries: CreditEntryDTO[];
   subscription: SubscriptionDTO | null;
 }

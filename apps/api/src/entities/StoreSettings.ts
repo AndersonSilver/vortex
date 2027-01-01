@@ -1,4 +1,5 @@
 import { Column, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
+import type { AiSettings } from "@vortex/shared";
 import { OwnedEntity } from "./OwnedEntity";
 
 @Entity({ name: "store_settings" })
@@ -76,6 +77,14 @@ export class StoreSettings extends OwnedEntity {
   /** WhatsApp da loja só com dígitos e DDI. É o destino do botão "Encomendar no WhatsApp". */
   @Column({ name: "whatsapp_number", type: "varchar", default: "5535999523630" })
   whatsappNumber!: string;
+
+  /** Preços e limites do Estúdio IA. Nulo vale o padrão. Fica fora do que `/settings` mostra, que é público. */
+  @Column({ name: "ai_settings", type: "jsonb", nullable: true })
+  aiSettings!: AiSettings | null;
+
+  /** O que o admin precisa saber do gerador: saldo no fim, chave recusada. */
+  @Column({ name: "ai_alert", type: "jsonb", nullable: true })
+  aiAlert!: { at: string; text: string } | null;
 
   @UpdateDateColumn({ name: "updated_at" })
   updatedAt!: Date;

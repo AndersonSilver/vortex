@@ -169,6 +169,12 @@ Em **Configurações > Créditos do estúdio** (desligado de fábrica). Ligado, 
 O admin dá créditos em **Clientes** e o site vende pacotes e planos em `/planos`. Quem não tem crédito
 não recebe o arquivo: ele é gerado no servidor, depois de conferido o saldo. A prévia em 3D continua no navegador.
 
+### Estúdio IA
+
+`/estudio-ia` transforma foto ou texto em peça com a API do Tripo. A chave fica em `TRIPO_API_KEY`, no `.env` do servidor, e nunca vai para o navegador. Sem chave, no computador de quem desenvolve, a página roda em modo de teste: todo pedido devolve o mesmo vaso, "falhar" no texto simula uma falha e "sem saldo" simula o gerador sem saldo. Em produção, sem chave, a geração aparece como indisponível.
+
+O crédito é reservado no pedido, cobrado quando a peça fica pronta e devolvido se ela falha, mesmo com a cobrança da loja desligada, porque cada geração custa dinheiro de verdade. Preços, teto de gasto por dia e saldo do Tripo ficam em `/admin/estudio-ia`. Fotos e malhas ficam num bucket privado (`<bucket>-privado`) e só saem para quem é dono.
+
 ### Quem gera o `.3mf`
 
 `apps/web/maker`, um módulo que a API abre numa thread (`apps/api/src/modules/studio/maker.ts`: fila, limite por

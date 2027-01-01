@@ -26,6 +26,7 @@ import { clientIp, rateLimit } from "../../middleware/rate-limit";
 import { validateBody } from "../../middleware/validate";
 import { asyncHandler, HttpError } from "../../utils/async-handler";
 import { getSettingsEntity } from "../settings/settings.service";
+import { reservedOf } from "../studio-ai/studio-ai.service";
 import { buyCredits, findPurchase, refreshOpenPurchases, toPurchaseDTO } from "./purchases.service";
 import { placeOf, readView, type Made } from "./maker";
 import { deliverDownload, grantCredits, prepareDrawing, remake, type Asker } from "./studio.service";
@@ -121,14 +122,16 @@ studioRouter.get(
     const { userId, role } = req.auth!;
     // Primeiro o plano: pôr em dia pode acrescentar linhas ao extrato.
     const { balance, subscription } = await readAccount(userId);
-    const [settings, entries] = await Promise.all([
+    const [settings, reserved, entries] = await Promise.all([
       getSettingsEntity(),
+      reservedOf(userId),
       AppDataSource.getRepository(CreditEntry).find({ where: { userId }, order: { createdAt: "DESC" }, take: 50 }),
     ]);
     const account: StudioAccountDTO = {
       charging: settings.creditsEnabled,
       exempt: role === "admin",
       balance,
+      reserved,
       subscription,
       entries: entries.map(({ id, amount, kind, note, createdAt }) => ({ id, amount, kind, note, createdAt: createdAt.toISOString() })),
     };

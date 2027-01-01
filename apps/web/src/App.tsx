@@ -19,6 +19,7 @@ import { AdminProductsPage } from "./pages/admin/AdminProductsPage";
 import { AdminCouponsPage } from "./pages/admin/AdminCouponsPage";
 import { AdminCustomersPage } from "./pages/admin/AdminCustomersPage";
 import { AdminQuotesPage } from "./pages/admin/AdminQuotesPage";
+import { AdminAiPage } from "./pages/admin/AdminAiPage";
 import { AdminSettingsPage } from "./pages/admin/AdminSettingsPage";
 import { AdminFilamentsPage } from "./pages/admin/AdminFilamentsPage";
 import { AdminPricingCalculatorPage } from "./pages/admin/AdminPricingCalculatorPage";
@@ -56,6 +57,7 @@ const CollectionPage = lazy(() => import("./pages/studio/CollectionPage"));
 const SchoolPage = lazy(() => import("./pages/studio/SchoolPage"));
 const ShelfPage = lazy(() => import("./pages/studio/ShelfPage"));
 const CreditsPage = lazy(() => import("./pages/studio/CreditsPage"));
+const AiPage = lazy(() => import("./pages/studio/AiPage"));
 const WorkshopPage = lazy(() => import("./pages/studio/WorkshopPage"));
 const ToolSvgPage = lazy(() => import("./pages/studio/ToolSvgPage"));
 const ToolQrPage = lazy(() => import("./pages/studio/ToolQrPage"));
@@ -111,6 +113,7 @@ export function App() {
               <Route path="/colecoes" element={later(<CollectionsPage />)} />
               <Route path="/colecoes/:slug" element={later(<CollectionPage />, "Abrindo a coleção...")} />
               <Route path="/volta-as-aulas" element={later(<SchoolPage />)} />
+              <Route path="/estudio-ia" element={later(<AiPage />, "Abrindo o Estúdio IA...")} />
               <Route path="/estante" element={later(<ShelfPage />)} />
               <Route path="/planos" element={later(<CreditsPage />)} />
               <Route path="/creditos" element={<OldPlansPath />} />
@@ -199,6 +202,7 @@ export function App() {
             <Route path="producao" element={<AdminProductionPage />} />
             <Route path="precificacao" element={<AdminPricingCalculatorPage />} />
             <Route path="financeiro" element={<AdminFinancialReportsPage />} />
+            <Route path="estudio-ia" element={<AdminAiPage />} />
             <Route path="configuracoes" element={<AdminSettingsPage />} />
             <Route path="consignados" element={<AdminConsignmentStoresPage />} />
             <Route path="consignados/reposicoes" element={<AdminConsignmentRequestsPage />} />

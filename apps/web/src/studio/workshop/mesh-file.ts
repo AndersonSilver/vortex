@@ -4,6 +4,7 @@
  * repetidos já juntos, que é o que permite dizer se a malha está fechada.
  */
 import { read3mf } from "./mesh-3mf";
+import { readGlb } from "./mesh-glb";
 import type { Cell } from "./paint-tree";
 import type { Filament, Recipe } from "./recipe";
 
@@ -190,8 +191,8 @@ export function readMesh(name: string, bytes: Uint8Array): Loaded {
   const kind = name.toLowerCase().split(".").pop();
   const title = name.replace(/\.[^.]+$/, "");
   if (kind === "3mf") return read3mf(title, bytes, tidy);
-  if (kind !== "stl" && kind !== "obj") throw new MeshProblem("Use um arquivo STL, .3mf ou OBJ.");
-  const soup = kind === "stl" ? readStl(bytes) : readObj(bytes);
+  if (kind !== "stl" && kind !== "obj" && kind !== "glb") throw new MeshProblem("Use um arquivo STL, .3mf ou OBJ.");
+  const soup = kind === "stl" ? readStl(bytes) : kind === "glb" ? readGlb(bytes) : readObj(bytes);
   const solid = soup.length && soup.every(Number.isFinite) ? tidy(soup) : null;
   if (!solid?.faces.length) throw new MeshProblem("Não achei nenhum triângulo neste arquivo.");
   return { items: [{ name: title, count: 1, solid, paint: null, marks: null, tint: 0, own: {} }], sliced: null, filaments: [], recipe: null, plates: [] };

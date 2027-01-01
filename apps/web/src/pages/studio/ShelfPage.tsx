@@ -20,8 +20,11 @@ import type { Project } from "../../studio/produce";
 import { projectOf } from "../../studio/recipe";
 import { Refusal } from "../../studio/refusal";
 import { SearchBox } from "../../studio/SearchBox";
+import { AiPicture } from "../../studio/ai/AiGallery";
+import { useCreations } from "../../studio/ai/data";
 import { Masthead } from "./Masthead";
 import "../../studio/studio.css";
+import "../../studio/ai/ai.css";
 
 const when = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const size = (bytes: number) => (bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`);
@@ -151,6 +154,7 @@ function Balance({ account }: { account: StudioAccountDTO }) {
       <div className="shelf-balance">
         <span>
           <strong>{account.balance}</strong> {account.balance === 1 ? "crédito" : "créditos"}
+          {account.reserved > 0 && ` e ${account.reserved} em uso`}
         </span>
         <button type="button" className="key-line" onClick={() => setOpen(true)}>
           Extrato
@@ -200,6 +204,23 @@ function EmptyShelf({ title, text, to, action }: { title: string; text: string; 
         </Link>
       </div>
     </section>
+  );
+}
+
+/** As últimas peças do Estúdio IA. A lista inteira fica lá. */
+function FromAi() {
+  const { data } = useCreations();
+  if (!data?.total) return null;
+  return (
+    <Section title="Feitas no Estúdio IA" action={{ to: "/estudio-ia#criacoes", label: data.total > 4 ? `Ver as ${data.total}` : "Abrir o Estúdio IA" }}>
+      <Grid className="ia-grid">
+        {data.items.slice(0, 4).map((creation, index) => (
+          <Tile key={creation.id} to={`/estudio-ia?peca=${creation.id}`} title={creation.title} sub={`${creation.status === "done" ? "Pronta" : creation.status === "failed" ? "Não saiu" : "Gerando"} · ${dayOf(creation.createdAt)}`} index={index}>
+            <AiPicture creation={creation} />
+          </Tile>
+        ))}
+      </Grid>
+    </Section>
   );
 }
 
@@ -327,6 +348,7 @@ export default function ShelfPage() {
         ) : data.total === 0 && !filtered ? (
           <>
             <EmptyShelf title="Falta a primeira peça" text="Escolha um modelo, faça o seu desenho e baixe. Ele aparece aqui." to="/personalizados" action="Escolher um modelo" />
+            <FromAi />
             <Suggestions recent />
           </>
         ) : data.total === 0 ? (
@@ -361,6 +383,7 @@ export default function ShelfPage() {
                 </button>
               </nav>
             )}
+            {!filtered && page === 0 && <FromAi />}
             {!filtered && data.total < 12 && <Suggestions recent={false} />}
           </>
         )}

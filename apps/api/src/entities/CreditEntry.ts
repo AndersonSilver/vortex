@@ -30,6 +30,10 @@ export class CreditEntry {
   @Column({ name: "purchase_id", type: "uuid", nullable: true })
   purchaseId!: string | null;
 
+  /** A criação com IA que gerou a linha. Também só uma de cada tipo. */
+  @Column({ name: "creation_id", type: "uuid", nullable: true })
+  creationId!: string | null;
+
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;
 }

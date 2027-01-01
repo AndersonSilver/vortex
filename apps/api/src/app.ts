@@ -32,6 +32,7 @@ import { assetsRouter } from "./modules/assets/assets.routes";
 import { recurringExpensesRouter } from "./modules/recurring-expenses/recurring-expenses.routes";
 import { expensesRouter } from "./modules/expenses/expenses.routes";
 import { panelRouter } from "./modules/panel/panel.routes";
+import { studioAiRouter } from "./modules/studio-ai/studio-ai.routes";
 import { studioRouter } from "./modules/studio/studio.routes";
 import { personalizationRouter } from "./modules/personalization/personalization.routes";
 
@@ -54,6 +55,8 @@ export function createApp() {
   // O desenho de um link pode levar a foto da litofania, que passa do limite comum de 100 KB.
   app.use("/personalization/shared", express.json({ limit: "1mb" }));
   app.use(["/studio/downloads", "/studio/prepare"], express.json({ limit: "4mb" }));
+  // O retrato da peça vem junto com o nome.
+  app.use("/studio/ia", express.json({ limit: "200kb" }));
   app.use(
     express.json({
       // Bling's webhook signature is HMAC'd over the exact request bytes — stash them before
@@ -99,6 +102,7 @@ export function createApp() {
   app.use("/recurring-expenses", recurringExpensesRouter);
   app.use("/expenses", expensesRouter);
   app.use("/personalization", personalizationRouter);
+  app.use("/studio/ia", studioAiRouter);
   app.use("/studio", studioRouter);
 
   app.use(notFoundHandler);

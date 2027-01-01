@@ -148,6 +148,10 @@ export class PreviewEngine {
   private zooming: { goal: number; at: Vector2 } | null = null;
   /** Avisa a cada mudança de zoom. */
   onZoom: ((zoom: number) => void) | null = null;
+  /** Giro contínuo de vitrine, em radianos por segundo. Para quando a pessoa pega na peça. */
+  spin = 0;
+  /** Numa página que rola, a rodinha só aproxima com Ctrl: sem ele, ela segue rolando a página. */
+  wheelNeedsCtrl = false;
   /** Desligado, a peça flutua: sem a mancha de sombra embaixo. */
   floor = true;
 
@@ -231,7 +235,7 @@ export class PreviewEngine {
   /** Fora das bancadas a rodinha continua rolando a página. Nelas, aproxima a peça no ponto do cursor. */
   private onWheel = (event: WheelEvent) => {
     event.stopPropagation();
-    if (!this.zoomable) return;
+    if (!this.zoomable || (this.wheelNeedsCtrl && !event.ctrlKey)) return;
     event.preventDefault();
     const { left, top, width, height } = this.canvas.getBoundingClientRect();
     const at = new Vector2(((event.clientX - left) / width) * 2 - 1, 1 - ((event.clientY - top) / height) * 2);
@@ -608,6 +612,9 @@ export class PreviewEngine {
         this.pivot.rotation.x += tilt * 0.07;
         this.dirty = true;
       }
+    } else if (this.swaying && !this.held && this.spin) {
+      this.pivot.rotation.y = (((now - this.swayStart) / 1000) * this.spin) % (Math.PI * 2);
+      this.dirty = true;
     } else if (this.swaying && !this.held) {
       const phase = (now - this.swayStart) / 1400;
       this.pivot.rotation.y = Math.sin(phase) * this.sway;

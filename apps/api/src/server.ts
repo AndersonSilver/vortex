@@ -4,6 +4,7 @@ import { env } from "./config/env";
 import { AppDataSource } from "./config/data-source";
 import { installDataScope } from "./config/data-scope";
 import { ensureBucketExists } from "./config/storage";
+import { wake } from "./modules/studio-ai/studio-ai.service";
 import { prepareModels } from "./modules/studio/studio.service";
 
 /** Primeiro o site atende quem estava esperando ele voltar. */
@@ -29,6 +30,9 @@ async function main() {
   app.listen(env.apiPort, () => {
     console.log(`[api] Servidor rodando em http://localhost:${env.apiPort}`);
   });
+
+  // Geração que estava em andamento quando o servidor parou segue de onde estava.
+  wake();
 
   // Esculpir ocupa a máquina: no computador de quem desenvolve, só com pedido.
   if (process.env.NODE_ENV === "production" || process.env.STUDIO_PREPARE) {

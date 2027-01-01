@@ -127,7 +127,7 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
   canvas(pose) {
     return { finder: finderOf(poseOf(pose).solid), marks: marksOf(pose.item) };
   },
-  paintWrite: ({ title, pose, colors, base, tints, marks, bed, material }) => writeSheets(title, [{ name: title, bodies: [{ solid: poseOf(pose).solid, tint: base, marks, tints }] }], colors, bed, material),
+  paintWrite: ({ title, pose, colors, base, tints, marks, bed, material, process }) => writeSheets(title, [{ name: title, bodies: [{ solid: poseOf(pose).solid, tint: base, marks, tints }] }], colors, bed, material, process),
   write({ title, bed, material }) {
     if (!cut) throw new MeshProblem("Corte a peça antes de baixar.");
     const { result: { parts }, cells, pins } = cut;

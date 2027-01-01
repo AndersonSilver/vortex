@@ -1,4 +1,5 @@
-import { AsyncLocalStorage } from "async_hooks";
+import { AsyncLocalStorage, AsyncResource } from "async_hooks";
+import type { RequestHandler } from "express";
 import type { DataSource } from "typeorm";
 
 /**
@@ -21,6 +22,14 @@ const storage = new AsyncLocalStorage<DataScope>();
 
 export function runInScope<T>(ownerId: string | null, work: () => T): T {
   return storage.run({ ownerId }, work);
+}
+
+/**
+ * Para middleware que lê o corpo da requisição em pedaços, como o multer: ele chama o próximo de dentro do evento da
+ * conexão, que nasceu antes do escopo, e a consulta seguinte ao banco falharia.
+ */
+export function keepScope(middleware: RequestHandler): RequestHandler {
+  return (req, res, next) => middleware(req, res, AsyncResource.bind(next));
 }
 
 /** Id do dono do painel aberto nesta requisição, ou null quando ela é da loja. */
