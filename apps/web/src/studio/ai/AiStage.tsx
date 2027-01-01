@@ -1,5 +1,5 @@
-/** O palco do Estúdio IA: a espera, a peça pronta, zoom e tela cheia. */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+/** O palco do Estúdio IA: a espera, a imagem ou a peça pronta, zoom e tela cheia. */
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { AiCreationDTO } from "@vortex/shared";
 import { PreviewEngine } from "../../components/personalizer/engine";
 import { ZoomBar } from "../ZoomBar";
@@ -7,13 +7,17 @@ import { calm } from "../motion";
 import { isOpen } from "./data";
 import { pieceCloud, type Cloud } from "./clouds";
 import { howMany, Particles, type Shape } from "./Particles";
-import { dress, sceneOf, type Piece } from "./piece";
+import { dress, light, sceneOf, spread, type Piece } from "./piece";
 
 const PRINT_MS = 3200;
 /** As partículas chegam ao lugar da peça antes de ela se imprimir ali. */
 const LANDING_MS = 1500;
 /** E somem enquanto as camadas sobem. */
 const FADING_MS = 2200;
+/** A imagem gerada aparece por cima das partículas que a desenharam. */
+const DRAWN_MS = 1700;
+const SPREAD_MS = 800;
+const GLOW_MS = 900;
 /** A mesma criação espera sempre com a mesma forma. */
 const formOf = (id: string) => parseInt(id.slice(0, 6), 16);
 
@@ -21,18 +25,26 @@ interface Props {
   creation: AiCreationDTO | null;
   piece: Piece | null;
   problem: string | null;
-  color: string;
+  /** A cor de cada parte; a peça inteira tem uma só. */
+  paint: string[];
   textured: boolean;
-  /** A foto do pedido: a escolhida no formulário ou a que já foi enviada. */
+  /** As partes se afastam, para ver cada uma. */
+  apart: boolean;
+  /** A parte que a pessoa está colorindo. */
+  part: number | null;
+  onPart: (part: number | null) => void;
+  /** A foto do pedido, a que já foi enviada ou a imagem que o gerador fez. */
   photo: string | null;
   /** A página empilhada rola: a rodinha só aproxima a peça com Ctrl. */
   scrolls: boolean;
   /** Retrato para a galeria, tirado assim que a peça aparece. */
   onPortrait: (id: string, image: string) => void;
+  /** Lugar do botão de gerar, embaixo da imagem pronta. */
+  onEcho: (place: HTMLElement | null) => void;
   children?: ReactNode;
 }
 
-export function AiStage({ creation, piece, problem, color, textured, photo, scrolls, onPortrait, children }: Props) {
+export function AiStage({ creation, piece, problem, paint, textured, apart, part, onPart, photo, scrolls, onPortrait, onEcho, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [engine, setEngine] = useState<PreviewEngine | null>(null);
@@ -41,8 +53,8 @@ export function AiStage({ creation, piece, problem, color, textured, photo, scro
   const [shown, setShown] = useState<string | null>(null);
   const [landing, setLanding] = useState<{ id: string; cloud: Cloud } | null>(null);
   const [full, setFull] = useState(false);
-  const latest = useRef({ color, textured, onPortrait });
-  latest.current = { color, textured, onPortrait };
+  const latest = useRef({ paint, textured, onPortrait });
+  latest.current = { paint, textured, onPortrait };
 
   useEffect(() => {
     let made: PreviewEngine;
@@ -64,17 +76,17 @@ export function AiStage({ creation, piece, problem, color, textured, photo, scro
   }, [engine, scrolls, full]);
 
   // A cena só muda quando a peça é outra. A cor se troca por cima dela.
-  const bytes = piece?.bytes;
+  const source = piece && (piece.divided ? piece.ready?.parts : piece.bytes);
   const id = piece?.id ?? null;
   useEffect(() => {
     if (!engine) return;
-    if (!bytes || !id) {
+    if (!source || !id) {
       engine.show(null, "");
       setLanding(null);
       return setShown(null);
     }
     let alive = true;
-    sceneOf(bytes)
+    sceneOf(source)
       .then(async (group) => {
         if (!alive) return;
         if (!calm()) {
@@ -82,8 +94,8 @@ export function AiStage({ creation, piece, problem, color, textured, photo, scro
           await new Promise((done) => setTimeout(done, LANDING_MS));
           if (!alive) return;
         }
-        const { color, textured, onPortrait } = latest.current;
-        dress(group, color, textured);
+        const { paint, textured, onPortrait } = latest.current;
+        dress(group, paint, textured);
         engine.show(group, id, 0.2, 0.35);
         setShown(id);
         const image = engine.snapshot(520, 420);
@@ -94,8 +106,63 @@ export function AiStage({ creation, piece, problem, color, textured, photo, scro
     return () => {
       alive = false;
     };
-  }, [engine, bytes, id]);
-  useEffect(() => engine?.adjust((group) => dress(group, color, textured)), [engine, color, textured]);
+  }, [engine, source, id]);
+  const colors = paint.join();
+  useEffect(() => engine?.adjust((group) => dress(group, colors.split(","), textured)), [engine, colors, textured]);
+
+  // Afastar e juntar as partes. A peça que já abre separada espera a impressão terminar.
+  const gap = useRef({ id: "", share: 0 });
+  useEffect(() => {
+    if (!engine || !shown || !piece?.divided) return;
+    const fresh = gap.current.id !== shown;
+    if (fresh) gap.current = { id: shown, share: 0 };
+    const from = gap.current.share;
+    const goal = apart ? 1 : 0;
+    if (from === goal) return;
+    let frame = 0;
+    const wait = fresh && !calm() ? PRINT_MS + 200 : 0;
+    const began = performance.now() + wait;
+    const step = (now: number) => {
+      const t = calm() ? 1 : Math.min(1, Math.max(0, (now - began) / SPREAD_MS));
+      gap.current.share = from + (goal - from) * (1 - (1 - t) ** 3);
+      engine.adjust((group) => spread(group, gap.current.share));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    const timer = window.setTimeout(() => {
+      engine.zoomTo(goal ? 0.76 : 1);
+      frame = requestAnimationFrame(step);
+    }, wait);
+    return () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  }, [engine, shown, piece?.divided, apart]);
+
+  useEffect(() => {
+    if (!engine || part === null) return;
+    let frame = 0;
+    const began = performance.now();
+    const step = (now: number) => {
+      const left = Math.max(0, 1 - (now - began) / GLOW_MS);
+      engine.adjust((group) => light(group, part, left));
+      if (left) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      engine.adjust((group) => light(group, null, 0));
+    };
+  }, [engine, part]);
+
+  // Toque curto escolhe a parte; arrasto gira a peça.
+  const press = useRef<{ x: number; y: number; at: number } | null>(null);
+  const choosePart = (event: ReactPointerEvent) => {
+    const from = press.current;
+    press.current = null;
+    if (!from || !engine || !piece?.divided || shown !== piece.id) return;
+    if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6 || event.timeStamp - from.at > 500) return;
+    onPart((engine.pick(event.clientX, event.clientY)?.object.userData.part as number | undefined) ?? null);
+  };
 
   useEffect(() => {
     if (!full) return;
@@ -111,7 +178,8 @@ export function AiStage({ creation, piece, problem, color, textured, photo, scro
   const ready = !!creation && shown === creation.id;
   const working = !!creation && isOpen(creation);
   // Pronta no servidor e ainda a caminho daqui.
-  const coming = creation?.status === "done" && !ready && !problem && !blind;
+  const picture = creation?.status === "done" && creation.mode === "image";
+  const coming = creation?.status === "done" && !ready && !problem && (picture ? !photo : !blind);
   const failed = creation?.status === "failed";
 
   // As partículas ficam mais um pouco, apagando, e só então saem de cena.
@@ -121,6 +189,14 @@ export function AiStage({ creation, piece, problem, color, textured, photo, scro
     const timer = window.setTimeout(() => setSwarming(false), calm() ? 0 : FADING_MS);
     return () => window.clearTimeout(timer);
   }, [ready]);
+
+  const drawn = picture ? photo : null;
+  const [bare, setBare] = useState<string | null>(null);
+  useEffect(() => {
+    if (!drawn) return setBare(null);
+    const timer = window.setTimeout(() => setBare(drawn), calm() ? 0 : DRAWN_MS);
+    return () => window.clearTimeout(timer);
+  }, [drawn]);
 
   const shape: Shape =
     landing && landing.id === creation?.id
@@ -143,14 +219,15 @@ export function AiStage({ creation, piece, problem, color, textured, photo, scro
     eye.observe(box.current!);
     if (note.current) eye.observe(note.current);
     return () => eye.disconnect();
-  }, [ready]);
+  }, [ready, drawn]);
 
   return (
     <div className={`ia-stage${full ? " full" : ""}${ready ? " ready" : ""}`}>
-      <div ref={box} className="ia-canvas">
+      <div ref={box} className="ia-canvas" onPointerDown={({ clientX: x, clientY: y, timeStamp: at }) => (press.current = { x, y, at })} onPointerUp={choosePart}>
         <canvas ref={canvas} role="img" aria-label={ready ? `${creation.title}, em 3D` : "Prévia 3D"} />
       </div>
-      {(!ready || swarming) && <Particles shape={shape} progress={share} tint={creation?.texture ? 0.2 + 0.7 * (share ?? 0) : 0} below={below} leaving={ready} />}
+      {(!ready || swarming) && <Particles shape={shape} progress={share} tint={creation?.texture ? 0.2 + 0.7 * (share ?? 0) : 0} below={below} leaving={ready || (!!drawn && bare === drawn)} />}
+      {drawn && <img className={`ia-drawn${bare === drawn ? " on" : ""}`} src={drawn} alt={creation!.title} style={{ "--below": `${below + 12}px` } as CSSProperties} />}
       <div className="ia-stage-top">
         {children}
         {ready && (
@@ -163,7 +240,8 @@ export function AiStage({ creation, piece, problem, color, textured, photo, scro
       </div>
       {!ready && (
         <div ref={note} className="ia-note-place">
-          <StageNote creation={creation} photo={!!photo} problem={problem ?? (blind && creation?.status === "done" ? "Este navegador não abriu a prévia em 3D. O arquivo pode ser baixado do mesmo jeito." : null)} coming={coming} />
+          <StageNote creation={creation} photo={!!photo} problem={problem ?? (blind && !picture && creation?.status === "done" ? "Este navegador não abriu a prévia em 3D. O arquivo pode ser baixado do mesmo jeito." : null)} coming={coming} />
+          {drawn && <div ref={onEcho} className="ia-echo" />}
         </div>
       )}
       {ready && <ZoomBar engine={engine} />}
@@ -181,13 +259,17 @@ function StageNote({ creation, photo, problem, coming }: { creation: AiCreationD
         <p>Uma foto ou uma frase vira uma peça em 3D, pronta para a sua impressora.</p>
       </div>
     );
+  const image = creation?.mode === "image";
+  const stays = `Pode sair desta página: a ${image ? "imagem" : "peça"} fica em Minhas criações.`;
   const note = (() => {
     if (problem) return { head: "Não deu para mostrar", text: problem };
-    if (!creation || (creation.status === "failed" && photo)) return { head: "A foto está pronta", text: "Confira a qualidade e a textura e gere a peça." };
-    if (creation.status === "failed") return { head: "A peça não saiu", text: `${creation.problem ?? "O gerador não conseguiu fazer esta peça."}${creation.credits > 0 ? ` ${creation.credits === 1 ? "O crédito voltou" : `Os ${creation.credits} créditos voltaram`} para a sua conta.` : ""}` };
-    if (coming) return { head: "Trazendo a peça", text: "Ela já está pronta e guardada na sua conta." };
-    if (creation.status === "waiting") return { head: "Na fila do gerador", text: "Começa em instantes. Pode sair desta página: a peça fica em Minhas criações." };
-    return { head: "Imprimindo a ideia", percent: creation.progress, text: "Leva alguns minutos. Pode sair desta página: a peça fica em Minhas criações." };
+    if (!creation || (creation.status === "failed" && photo)) return { head: "A foto está pronta", text: "Confira a qualidade e o acabamento e gere a peça." };
+    if (creation.status === "failed")
+      return { head: image ? "A imagem não saiu" : "A peça não saiu", text: `${creation.problem ?? "O gerador não conseguiu."}${creation.credits > 0 ? ` ${creation.credits === 1 ? "O crédito voltou" : `Os ${creation.credits} créditos voltaram`} para a sua conta.` : ""}` };
+    if (coming) return { head: image ? "Trazendo a imagem" : "Trazendo a peça", text: "Ela já está pronta e guardada na sua conta." };
+    if (creation.status === "done") return { head: "A imagem está pronta", text: "Gostou? Ela vira peça em 3D com um clique." };
+    if (creation.status === "waiting") return { head: "Na fila do gerador", text: `Começa em instantes. ${stays}` };
+    return { head: image ? "Desenhando a ideia" : "Imprimindo a ideia", percent: creation.progress, text: image ? stays : `Leva alguns minutos. ${stays}` };
   })();
   return (
     <div className={`ia-note${(creation?.status === "failed" && !photo) || problem ? " bad" : ""}`} role="status">
@@ -195,7 +277,7 @@ function StageNote({ creation, photo, problem, coming }: { creation: AiCreationD
         {note.head}
         {note.percent !== undefined && <b aria-hidden="true">{note.percent}%</b>}
       </strong>
-      {note.percent !== undefined && <i className="ia-bar" style={{ "--done": note.percent / 100 } as React.CSSProperties} aria-hidden="true" />}
+      {note.percent !== undefined && <i className="ia-bar" style={{ "--done": note.percent / 100 } as CSSProperties} aria-hidden="true" />}
       <p>{note.text}</p>
     </div>
   );

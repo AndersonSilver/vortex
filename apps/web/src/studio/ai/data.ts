@@ -59,10 +59,10 @@ export function useAskPiece() {
   const userId = useAuthStore((state) => state.user?.id);
   const refresh = useRefreshAi();
   return useMutation({
-    mutationFn: async ({ mode, model, texture, prompt, photos, credits }: AiOrder) => {
+    mutationFn: async ({ mode, model, texture, parts, prompt, photos, credits }: AiOrder) => {
       const form = new FormData();
-      for (const [key, value] of Object.entries({ mode, model, texture, prompt: mode === "text" ? prompt : "", credits })) form.append(key, String(value));
-      for (const side of mode === "text" ? [] : mode === "photo" ? AI_SIDES.slice(0, 1) : AI_SIDES) if (photos[side]) form.append(side, photos[side]!.blob, side);
+      for (const [key, value] of Object.entries({ mode, model, texture, parts, prompt, credits })) form.append(key, String(value));
+      for (const side of mode === "photos" ? AI_SIDES : mode === "photo" ? AI_SIDES.slice(0, 1) : []) if (photos[side]) form.append(side, photos[side]!.blob, side);
       return (await api.post<{ creation: AiCreationDTO; balance: number }>(`${BASE}/creations`, form)).data;
     },
     onSuccess: ({ creation, balance }) => {
@@ -90,15 +90,16 @@ export function useDeleteCreation() {
 export const releasePiece = async (id: string) => (await api.post<AiReleaseDTO>(`${BASE}/creations/${id}/release`)).data;
 export const fetchPiece = async (id: string, signal?: AbortSignal) => (await api.get<ArrayBuffer>(`${BASE}/creations/${id}/model`, { responseType: "arraybuffer", signal })).data;
 
-/** A foto enviada, para o card de quem ainda não tem retrato. O endereço dela pede a entrada da pessoa. */
-export const useSentPhoto = (id: string | null) =>
+/** A foto enviada, ou a imagem gerada. O endereço dela pede a entrada da pessoa, por isso vem pela API. */
+export const useSentImage = (id: string | null) =>
   useQuery({
     queryKey: [KEY, "photo", id],
     enabled: !!id,
     staleTime: Infinity,
     gcTime: Infinity,
     queryFn: async () => URL.createObjectURL((await api.get<Blob>(`${BASE}/creations/${id}/photo`, { responseType: "blob" })).data),
-  }).data;
+  });
+export const useSentPhoto = (id: string | null) => useSentImage(id).data;
 
 // ---- Admin ----
 

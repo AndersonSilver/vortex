@@ -4,11 +4,14 @@ import { env } from "../../config/env";
 import { GeneratorError, photoKind, type Brief, type Generator, type Look } from "./generator";
 
 const MODELS: Record<AiModel, string> = { h31: "v3.1-20260211", h35: "v3.5-20261108" };
+const PICTURES = "seedream_v5";
+/** O que uma imagem precisa ter para virar uma boa peça: um objeto só, inteiro, sem cenário. Em inglês, que o gerador entende melhor. */
+const POSE = "A single complete object, centered, three-quarter front view, fully inside the frame, plain white background, soft even light, no text, no watermark, no other objects.";
 const ASK_MS = 20_000;
 const SEND_MS = 60_000;
 const FETCH_MS = 180_000;
 /** Peça maior que isto não abre num navegador comum. */
-const MAX_MODEL_BYTES = 200_000_000;
+const MAX_BYTES = 200_000_000;
 
 const POLICY = "O gerador não aceita este conteúdo. Mude a descrição ou a foto e tente de novo.";
 /** Códigos do Tripo que têm explicação melhor que a geral. */
@@ -64,37 +67,42 @@ async function upload(photo: Buffer): Promise<string> {
   return String(token);
 }
 
+function numberOf({ task_id: id }: Record<string, unknown>): string {
+  if (typeof id !== "string" || !id) throw new GeneratorError("lost", "Tripo: tarefa sem número.");
+  return id;
+}
+
 export const tripo: Generator = {
   demo: false,
 
-  async start({ mode, model, texture, prompt, photos }: Brief) {
-    // Sem textura é preciso desligar os dois: `pbr` ligado traz a textura de volta, e o preço dela.
-    const shape = { model: MODELS[model], texture, pbr: false };
+  async start({ mode, model, texture, parts, prompt, photos }: Brief) {
+    if (mode === "image") return numberOf(await post("/generation/text-to-image", { model: PICTURES, prompt: `${prompt}\n\n${POSE}`, output_format: "jpeg" }, true));
+    // Sem textura é preciso desligar os dois: `pbr` ligado traz a textura de volta, e o preço dela. Em partes, o Tripo só aceita assim.
+    const shape = { model: MODELS[model], texture, pbr: false, ...(parts && { generate_parts: true }) };
     const tokens = await Promise.all(photos.map((photo) => (photo ? upload(photo) : "")));
-    const { task_id: id } =
+    return numberOf(
       mode === "text"
         ? await post("/generation/text-to-model", { ...shape, prompt }, true)
         : mode === "photo"
           ? await post("/generation/image-to-model", { ...shape, input: tokens[0] }, true)
-          : await post("/generation/multiview-to-model", { ...shape, inputs: tokens }, true);
-    if (typeof id !== "string" || !id) throw new GeneratorError("lost", "Tripo: tarefa sem número.");
-    return id;
+          : await post("/generation/multiview-to-model", { ...shape, inputs: tokens }, true),
+    );
   },
 
   async look(taskId): Promise<Look> {
     const data = await call(`/tasks/${encodeURIComponent(taskId)}`, {}, false);
-    const output = data.output as { model_url?: string; pbr_model_url?: string } | undefined;
+    const output = data.output as { model_url?: string; pbr_model_url?: string; generated_image_url?: string } | undefined;
     switch (data.status) {
       case "success": {
-        const modelUrl = output?.model_url ?? output?.pbr_model_url;
-        return modelUrl ? { state: "done", modelUrl } : { state: "failed", problem: "O gerador terminou sem entregar a peça." };
+        const url = output?.model_url ?? output?.pbr_model_url ?? output?.generated_image_url;
+        return url ? { state: "done", url } : { state: "failed", problem: "O gerador terminou sem entregar nada." };
       }
       case "failed":
       case "cancelled":
       case "banned":
       case "expired":
         console.error(`[estúdio ia] Tarefa ${taskId} do Tripo: ${data.status}, código ${data.error_code}, ${data.error_message}`);
-        return { state: "failed", problem: data.status === "banned" ? POLICY : (REFUSALS[Number(data.error_code)] ?? "O gerador não conseguiu fazer esta peça. Tente outra foto ou outra descrição.") };
+        return { state: "failed", problem: data.status === "banned" ? POLICY : (REFUSALS[Number(data.error_code)] ?? "O gerador não conseguiu desta vez. Mude o pedido e tente de novo.") };
       case "running":
         return { state: "working", progress: Number(data.progress) || 0 };
       default:
@@ -102,10 +110,10 @@ export const tripo: Generator = {
     }
   },
 
-  async fetchModel(url) {
+  async fetch(url) {
     const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS) });
-    if (!response.ok) throw new Error(`A peça não baixou: HTTP ${response.status}`);
-    if (Number(response.headers.get("content-length")) > MAX_MODEL_BYTES) throw new Error("A peça veio grande demais.");
+    if (!response.ok) throw new Error(`O arquivo não baixou: HTTP ${response.status}`);
+    if (Number(response.headers.get("content-length")) > MAX_BYTES) throw new Error("O arquivo veio grande demais.");
     return Buffer.from(await response.arrayBuffer());
   },
 

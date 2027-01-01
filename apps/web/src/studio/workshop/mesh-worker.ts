@@ -5,6 +5,7 @@ import { forgetSplit, split, splitBill, wholeBill, writeSplit } from "./color-sp
 import { cutMesh, pinSheet, type CutResult } from "./mesh-cut";
 import { MeshProblem, readMesh, rest, extent, type Loaded, type Marks, type Paint, type Solid } from "./mesh-file";
 import { measureMesh, turnSolid } from "./mesh-measure";
+import { divide, paintParts, pull, viewOf, type Division } from "./mesh-parts";
 import { loadOf, plateCost, type Load, type Seat } from "./mesh-print";
 import { ONE_COLOR, writeSheets, type Sheet } from "./mesh-write";
 import type { MeshTask, MeshTasks, Pose, Shown, Wish } from "./mesh-desk";
@@ -17,6 +18,8 @@ const EMPTY: Loaded = { items: [], sliced: null, filaments: [], recipe: null, pl
 let file: Loaded = EMPTY;
 let posed: { key: string; solid: Solid; paint: Paint | null } | null = null;
 let cut: { result: CutResult; pins: Solid | null; cells: Cell[][] } | null = null;
+/** As partes da peça do arquivo, quando ela já veio dividida. */
+let division: Division | null = null;
 /** O que cada peça já pediu da impressora, com o ajuste em que foi medida. */
 let loads = new Map<string, Load>();
 
@@ -63,6 +66,14 @@ function marksOf(item: number): Marks | null {
   return { base: Uint8Array.from(kept, (from) => marks.base[from]), cells: marks.cells.flatMap(([from, cell]): Marks["cells"] => (seat.has(from) ? [[seat.get(from)!, cell]] : [])) };
 }
 
+const divisionOf = (item: number) => (division ??= divide(file.items[item].solid, file.items[item].seams ?? []));
+/** Cada parte assentada na mesa, para imprimir solta. */
+const looseParts = (pose: Pose) => {
+  const own = divisionOf(pose.item);
+  const { solid } = poseOf(pose);
+  return Array.from({ length: own.count }, (_, part) => rest(pull(solid, own, part)));
+};
+
 let kit: Promise<ManifoldToplevel> | null = null;
 /** O cortador de sólidos pesa: só baixa quando alguém separa cores. */
 const kitOf = () =>
@@ -75,7 +86,7 @@ const kitOf = () =>
 const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTasks[Kind]["out"] | Promise<MeshTasks[Kind]["out"]> } = {
   open({ name, bytes }) {
     file = readMesh(name, new Uint8Array(bytes));
-    posed = cut = null;
+    posed = cut = division = null;
     forgetSplit();
     loads = new Map();
     const items = file.items.map(({ name: title, count, solid, paint, tint, own }) => ({
@@ -128,6 +139,28 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
     return { finder: finderOf(poseOf(pose).solid), marks: marksOf(pose.item) };
   },
   paintWrite: ({ title, pose, colors, base, tints, marks, bed, material, process }) => writeSheets(title, [{ name: title, bodies: [{ solid: poseOf(pose).solid, tint: base, marks, tints }] }], colors, bed, material, process),
+  parts({ item }) {
+    const own = divisionOf(item);
+    return Array.from({ length: own.count }, (_, part) => viewOf(pull(file.items[item].solid, own, part)));
+  },
+  partsMeasure({ pose, tints, loose, filaments, recipe }) {
+    const asked = recipeOf(filaments, file.recipe, file.items[pose.item].own, recipe);
+    const seat = (solid: Solid, paint: Paint | null, tint: number): Seat => ({ load: loadOf(solid, paint, tint, asked, filaments.length), count: 1, recipe: asked });
+    // Solta, cada cor tem a sua placa: ninguém troca de filamento no meio.
+    const trays = loose
+      ? [...new Set(tints)].map((tint) => looseParts(pose).filter((_, part) => tints[part] === tint).map((solid) => seat(solid, null, tint)))
+      : [[seat(poseOf(pose).solid, paintParts(poseOf(pose).solid, divisionOf(pose.item), tints), tints[0])]];
+    const costs = trays.map((seats) => plateCost(seats, asked, filaments));
+    const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+    return { grams: sum(costs.map(({ grams }) => grams)), hours: sum(costs.map(({ hours }) => hours)), changes: sum(costs.map(({ changes }) => changes)), overhang: sum(trays.flat().map(({ load }) => load.overhang)) / 100 };
+  },
+  partsWrite({ title, pose, colors, tints, loose, bed, material, process }) {
+    const own = divisionOf(pose.item);
+    const sheets: Sheet[] = loose
+      ? looseParts(pose).map((solid, part) => ({ name: `${title}, parte ${part + 1}`, tray: String(tints[part]), bodies: [{ solid, tint: tints[part] }] }))
+      : [{ name: title, bodies: Array.from({ length: own.count }, (_, part) => ({ name: `${title}, parte ${part + 1}`, solid: pull(poseOf(pose).solid, own, part), tint: tints[part] })) }];
+    return writeSheets(title, sheets, colors, bed, material, process);
+  },
   write({ title, bed, material }) {
     if (!cut) throw new MeshProblem("Corte a peça antes de baixar.");
     const { result: { parts }, cells, pins } = cut;

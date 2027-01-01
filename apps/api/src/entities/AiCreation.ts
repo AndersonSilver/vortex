@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from "typeorm";
 import type { AiMode, AiModel, AiStatus } from "@vortex/shared";
 
-/** Uma peça pedida no Estúdio IA. Os arquivos ficam no armazenamento privado. */
+/** Uma peça ou uma imagem pedida no Estúdio IA. Os arquivos ficam no armazenamento privado. */
 @Entity({ name: "ai_creations" })
 export class AiCreation {
   @PrimaryGeneratedColumn("uuid")
@@ -19,13 +19,16 @@ export class AiCreation {
   @Column({ type: "boolean", default: false })
   texture!: boolean;
 
+  @Column({ type: "boolean", default: false })
+  parts!: boolean;
+
   @Column({ type: "varchar", length: 160 })
   title!: string;
 
   @Column({ type: "text", default: "" })
   prompt!: string;
 
-  /** Onde está cada foto, na ordem de AI_SIDES. Vazio no lado que não foi enviado. */
+  /** Onde está cada foto, na ordem de AI_SIDES. Vazio no lado que não foi enviado. No modo de imagem, a que foi gerada. */
   @Column({ type: "jsonb", default: [] })
   photos!: string[];
 
@@ -53,7 +56,7 @@ export class AiCreation {
   @Column({ name: "task_id", type: "varchar", length: 120, nullable: true })
   taskId!: string | null;
 
-  /** O GLB, como veio do gerador. */
+  /** O GLB, como veio do gerador. A imagem não tem. */
   @Column({ name: "model_key", type: "varchar", length: 200, nullable: true })
   modelKey!: string | null;
 

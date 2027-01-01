@@ -1,19 +1,33 @@
 /** A peça pronta: a cena para o palco, as medidas e o arquivo de imprimir. A malha é trabalhada num worker. */
-import { Box3, Group, Mesh, MeshStandardMaterial, Vector3, type Texture } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Texture } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { useEffect, useState } from "react";
 import type { AiCreationDTO } from "@vortex/shared";
 import { MATERIALS, type MaterialKey } from "../../lib/bambu-project";
 import { MeshDesk, type Opened, type Pose } from "../workshop/mesh-desk";
 import { densityOf, flowOf, type Filament } from "../workshop/recipe";
+import type { PartView } from "../workshop/mesh-parts";
 import { fetchPiece } from "./data";
 
 /** Lado maior da peça no palco, na medida do motor. */
 const ON_STAGE = 3;
 
-/** Monta a cena, com a base na mesa e o meio no centro. */
-export async function sceneOf(bytes: ArrayBuffer): Promise<Group> {
-  const { scene } = await new GLTFLoader().parseAsync(bytes.slice(0), "");
+const partsOf = (views: PartView[]): Group => {
+  const scene = new Group();
+  views.forEach(({ points, normals, faces }, part) => {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new BufferAttribute(points, 3));
+    geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+    geometry.setIndex(new BufferAttribute(faces, 1));
+    const mesh = new Mesh(geometry, new MeshStandardMaterial());
+    mesh.userData.part = part;
+    scene.add(mesh);
+  });
+  return scene;
+};
+/** Monta a cena, com a base na mesa e o meio no centro: do arquivo ou, na peça dividida, das partes dela. */
+export async function sceneOf(source: ArrayBuffer | PartView[]): Promise<Group> {
+  const scene = Array.isArray(source) ? partsOf(source) : (await new GLTFLoader().parseAsync(source.slice(0), "")).scene;
   const box = new Box3().setFromObject(scene);
   const size = box.getSize(new Vector3());
   const scale = ON_STAGE / Math.max(size.x, size.y, size.z, 1e-6);
@@ -35,16 +49,34 @@ export async function sceneOf(bytes: ArrayBuffer): Promise<Group> {
   group.add(scene);
   return group;
 }
-/** Com a textura, ou na cor do filamento, que é como ela sai da impressora. */
-export function dress(group: Group, color: string, textured: boolean) {
+/** Com a textura, ou na cor do filamento, que é como ela sai da impressora. Na peça dividida, `paint` tem a cor de cada parte. */
+export function dress(group: Group, paint: string[], textured: boolean) {
   group.traverse((object) => {
     if (!(object instanceof Mesh)) return;
     const material = object.material as MeshStandardMaterial;
     const map = textured ? (material.userData.skin as Texture | null) : null;
     if (material.map !== map) material.needsUpdate = true;
     material.map = map;
-    material.color.set(map ? "#ffffff" : color);
+    material.color.set(map ? "#ffffff" : (paint[object.userData.part ?? 0] ?? paint[0]));
   });
+}
+/** Acende uma parte, para a pessoa ver qual escolheu. `strength` de 0 a 1. */
+export function light(group: Group, part: number | null, strength: number) {
+  group.traverse((object) => {
+    if (object instanceof Mesh) (object.material as MeshStandardMaterial).emissive.set("#a98bff").multiplyScalar(object.userData.part === part ? strength * 0.7 : 0);
+  });
+}
+/** Quanto cada parte se afasta do meio da peça, em relação à distância em que já está dele. */
+const AWAY = 0.5;
+/** Afasta as partes umas das outras. `share`: 0 é a peça montada, 1 é tudo separado. A de baixo não sai da mesa. */
+export function spread(group: Group, share: number) {
+  const meshes: Mesh[] = [];
+  group.traverse((object) => object instanceof Mesh && object.userData.part !== undefined && meshes.push(object));
+  const boxes = meshes.map(({ geometry }) => (geometry.boundingBox ?? (geometry.computeBoundingBox(), geometry.boundingBox))!);
+  const whole = boxes.reduce((sum, box) => sum.union(box), new Box3()).getCenter(new Vector3());
+  const ways = boxes.map((box) => box.getCenter(new Vector3()).sub(whole).multiplyScalar(AWAY));
+  const drop = Math.min(...boxes.map((box, i) => box.min.y + ways[i].y)) - Math.min(...boxes.map(({ min }) => min.y));
+  meshes.forEach((mesh, i) => mesh.position.copy(ways[i]).setY(ways[i].y - drop).multiplyScalar(share));
 }
 
 // ---- Medidas e arquivo ----
@@ -54,6 +86,10 @@ export interface Look {
   color: string;
   /** Altura em mm. `null`: ainda não mexeu. */
   tall: number | null;
+  /** Na peça dividida, as partes que têm cor diferente da geral. */
+  parts: Record<number, string>;
+  /** As partes vão soltas para a mesa, em vez de a peça montada. */
+  loose: boolean;
 }
 export const COLORS: [string, string][] = [
   ["#8F7BE0", "Lilás"],
@@ -66,13 +102,24 @@ export const COLORS: [string, string][] = [
   ["#3E9B5F", "Verde"],
   ["#F2B632", "Amarelo"],
 ];
+/** Quantos filamentos cabem num arquivo: os que um AMS carrega. */
+export const MOST_COLORS = 4;
+/** A cor de cada parte. A peça inteira é uma parte só. */
+export const paintOf = ({ color, parts }: Look, count: number): string[] => Array.from({ length: count }, (_, part) => parts[part] ?? color);
+
 const lookKey = (id: string) => `vortex-ia:${id}`;
 export function readLook(id: string): Look {
   try {
-    const { color, tall } = JSON.parse(localStorage.getItem(lookKey(id)) ?? "null") as Look;
-    return { color: /^#[0-9a-f]{6}$/i.test(color) ? color : COLORS[0][0], tall: Number.isFinite(tall) ? tall : null };
+    const { color, tall, parts, loose } = JSON.parse(localStorage.getItem(lookKey(id)) ?? "null") as Look;
+    const known = (hex: unknown): hex is string => COLORS.some(([one]) => one === hex);
+    return {
+      color: known(color) ? color : COLORS[0][0],
+      tall: Number.isFinite(tall) ? tall : null,
+      parts: Object.fromEntries(Object.entries(parts ?? {}).filter(([, hex]) => known(hex))),
+      loose: loose === true,
+    };
   } catch {
-    return { color: COLORS[0][0], tall: null };
+    return { color: COLORS[0][0], tall: null, parts: {}, loose: false };
   }
 }
 export function keepLook(id: string, look: Look) {
@@ -105,36 +152,52 @@ const filamentOf = (color: string, material: MaterialKey): Filament => {
 export interface Facts {
   grams: number;
   hours: number;
+  /** Trocas de filamento. */
+  changes: number;
   /** Bocas abertas na malha. */
   mouths: number;
   /** cm² que ficam no ar. */
   overhang: number;
 }
-export async function measure(desk: MeshDesk, opened: Opened, look: Look, material: MaterialKey): Promise<Facts> {
+/** Os filamentos que o arquivo usa, sem repetir, e qual deles vai em cada parte. */
+const spoolsOf = (look: Look, count: number) => {
+  const paint = paintOf(look, count);
+  const colors = [...new Set(paint)];
+  return { colors, tints: paint.map((hex) => colors.indexOf(hex)) };
+};
+/** `parts`: quando a peça já veio dividida. */
+export async function measure(desk: MeshDesk, { opened, parts }: Ready, look: Look, material: MaterialKey): Promise<Facts> {
+  if (parts) {
+    const { colors, tints } = spoolsOf(look, parts.length);
+    const cost = await desk.ask("partsMeasure", { pose: poseFor(opened, look), tints, loose: look.loose, filaments: colors.map((color) => filamentOf(color, material)), recipe: {} });
+    return { ...cost, mouths: parts.reduce((sum, { mouths }) => sum + mouths, 0) };
+  }
   const { report, cost } = await desk.ask("measure", { pose: poseFor(opened, look), filaments: [filamentOf(look.color, material)], recipe: {} });
-  return { grams: cost.grams, hours: cost.hours, mouths: report.mouths, overhang: report.overhang };
+  return { grams: cost.grams, hours: cost.hours, changes: cost.changes, mouths: report.mouths, overhang: report.overhang };
 }
 /** Área no ar a partir da qual o arquivo já sai pedindo suporte. */
 const NEEDS_SUPPORT = 1;
 export const needsSupport = ({ overhang }: Facts) => overhang > NEEDS_SUPPORT;
 
-export const openPiece = (desk: MeshDesk, bytes: ArrayBuffer) => desk.ask("open", { name: "peca.glb", bytes: bytes.slice(0) });
+/** O que o arquivo precisa: as medidas da peça e, se ela veio dividida, as partes. */
+export interface Ready {
+  opened: Opened;
+  parts: PartView[] | null;
+}
+async function openPiece(desk: MeshDesk, bytes: ArrayBuffer, divided: boolean): Promise<Ready> {
+  const opened = await desk.ask("open", { name: "peca.glb", bytes: bytes.slice(0) });
+  return { opened, parts: divided ? await desk.ask("parts", { item: 0 }) : null };
+}
 
-/** O .3mf em uma cor. Suporte em árvore, que sai fácil e gasta menos, só quando a forma pede. */
-export async function printFile(desk: MeshDesk, opened: Opened, title: string, look: Look, material: MaterialKey): Promise<Blob> {
+/** O .3mf: em uma cor ou, na peça dividida, com um filamento para cada cor. Suporte em árvore, que sai fácil e gasta menos, só quando a forma pede. */
+export async function printFile(desk: MeshDesk, ready: Ready, title: string, look: Look, material: MaterialKey): Promise<Blob> {
+  const { opened, parts } = ready;
   const pose = poseFor(opened, look);
-  const facts = await measure(desk, opened, look, material);
-  const { bytes } = await desk.ask("paintWrite", {
-    title,
-    pose,
-    colors: [look.color],
-    base: 0,
-    tints: [],
-    marks: new Map(),
-    bed: bedFor(opened.items[0].size, pose.scale),
-    material,
-    process: needsSupport(facts) ? { enable_support: "1", support_type: "tree(auto)" } : {},
-  });
+  const facts = await measure(desk, ready, look, material);
+  const order = { title, pose, bed: bedFor(opened.items[0].size, pose.scale), material, process: needsSupport(facts) ? { enable_support: "1", support_type: "tree(auto)" } : ({} as Record<string, string>) };
+  const { bytes } = parts
+    ? await desk.ask("partsWrite", { ...order, ...spoolsOf(look, parts.length), loose: look.loose })
+    : await desk.ask("paintWrite", { ...order, colors: [look.color], base: 0, tints: [], marks: new Map() });
   return new Blob([bytes as BlobPart], { type: "model/3mf" });
 }
 
@@ -142,7 +205,7 @@ export async function printFile(desk: MeshDesk, opened: Opened, title: string, l
 export async function fileOf(creation: AiCreationDTO, material: MaterialKey): Promise<Blob> {
   const desk = new MeshDesk();
   try {
-    return await printFile(desk, await openPiece(desk, await fetchPiece(creation.id)), creation.title, readLook(creation.id), material);
+    return await printFile(desk, await openPiece(desk, await fetchPiece(creation.id), creation.parts), creation.title, readLook(creation.id), material);
   } finally {
     desk.close();
   }
@@ -151,11 +214,13 @@ export async function fileOf(creation: AiCreationDTO, material: MaterialKey): Pr
 export interface Piece {
   id: string;
   bytes: ArrayBuffer;
+  /** O arquivo inteiro tem de ser lido antes de ela aparecer: é das partes que a cena é feita. */
+  divided: boolean;
   /** As medidas chegam um pouco depois da cena. */
-  opened: Opened | null;
+  ready: Ready | null;
 }
 /** Traz a peça do servidor e a abre no worker. */
-export function usePiece(desk: MeshDesk, id: string | null): { piece: Piece | null; problem: string | null } {
+export function usePiece(desk: MeshDesk, id: string | null, divided: boolean): { piece: Piece | null; problem: string | null } {
   const [state, setState] = useState<{ id: string; piece: Piece | null; problem: string | null } | null>(null);
   useEffect(() => {
     if (!id) return;
@@ -163,12 +228,12 @@ export function usePiece(desk: MeshDesk, id: string | null): { piece: Piece | nu
     fetchPiece(id, stop.signal)
       .then(async (bytes) => {
         if (stop.signal.aborted) return;
-        setState({ id, piece: { id, bytes, opened: null }, problem: null });
-        const opened = await openPiece(desk, bytes);
-        if (!stop.signal.aborted) setState({ id, piece: { id, bytes, opened }, problem: null });
+        setState({ id, piece: { id, bytes, divided, ready: null }, problem: null });
+        const ready = await openPiece(desk, bytes, divided);
+        if (!stop.signal.aborted) setState({ id, piece: { id, bytes, divided, ready }, problem: null });
       })
       .catch((error: Error) => !stop.signal.aborted && setState((now) => ({ id, piece: now?.id === id ? now.piece : null, problem: "isAxiosError" in error ? "Não consegui trazer a peça. Veja a sua conexão e abra de novo." : error.message })));
     return () => stop.abort();
-  }, [desk, id]);
+  }, [desk, id, divided]);
   return state && state.id === id ? state : { piece: null, problem: null };
 }

@@ -50,19 +50,18 @@ html.ia-locked {
 }
 .ia-modes {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: 12px;
   background: #0e0c14;
 }
 .ia-modes button {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 0.35rem;
-  min-height: 76px;
-  padding: 0.5rem 0.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 54px;
+  padding: 0.5rem 0.7rem;
   border: none;
   border-radius: 9px;
   background: none;
@@ -71,11 +70,13 @@ html.ia-locked {
   transition: background 0.3s, color 0.3s;
 }
 .ia-modes svg {
-  width: 30px;
-  height: 30px;
+  flex: none;
+  width: 28px;
+  height: 28px;
 }
 .ia-modes strong {
   font: 500 clamp(0.78rem, 0.2vw + 0.6rem, 0.98rem) / 1.25 "Inter", sans-serif;
+  text-align: left;
 }
 .ia-modes button:hover {
   color: #fff;
@@ -255,7 +256,7 @@ html.ia-locked {
   color: #fff;
 }
 
-/* Qualidade e textura: duas opções lado a lado, com o preço em cada uma */
+/* Qualidade: duas opções lado a lado. Acabamento: três, uma embaixo da outra. O preço vai em cada uma. */
 .ia-pick {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -316,6 +317,20 @@ html.ia-locked {
   color: #d5cbfa;
   font-size: 0.92rem;
   font-weight: 600;
+}
+.ia-pick.rows {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ia-pick.rows label {
+  grid-template: "name price" auto "about about" auto / minmax(0, 1fr) auto;
+  padding: 0.7rem 0.85rem;
+}
+.ia-pick.rows b {
+  grid-area: price;
+  padding: 0;
+}
+.ia-pick.rows span {
+  grid-area: about;
 }
 .ia-go {
   display: grid;
@@ -454,6 +469,35 @@ html.ia-locked {
   padding: 0 1.4rem clamp(1.2rem, 4dvh, 2.8rem);
   pointer-events: none;
 }
+/* A imagem gerada, por cima das partículas que a desenharam */
+.ia-drawn {
+  position: absolute;
+  top: 4.6rem;
+  left: 50%;
+  max-width: calc(100% - 2.8rem);
+  max-height: calc(100% - 4.6rem - var(--below, 0px));
+  border-radius: 14px;
+  opacity: 0;
+  transform: translateX(-50%) scale(0.97);
+  transition: opacity 0.9s, transform 1.2s var(--ease);
+}
+.ia-drawn.on {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+.ia-echo {
+  display: grid;
+  justify-content: center;
+  margin-top: 1rem;
+  pointer-events: auto;
+}
+.ia-echo .key {
+  min-height: 50px;
+  padding-inline: 1.7rem;
+}
+.ia-echo:empty {
+  display: none;
+}
 .ia-note {
   display: grid;
   justify-items: center;
@@ -570,6 +614,66 @@ html.ia-locked {
   gap: 0.5rem;
   padding: 0.8rem 1rem 0.9rem;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.ia-dock-go.two {
+  grid-template-columns: 1fr 1fr;
+}
+.ia-dock-go .key-line {
+  min-height: 46px;
+  padding: 0 0.6rem;
+  font-size: 0.9rem;
+}
+.ia-asked {
+  color: #cbc5d9;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ia-parts > span {
+  display: grid;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.ia-parts em {
+  color: var(--s);
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.ia-parts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+.ia-parts button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0 0.75rem;
+  border: none;
+  border-radius: 99px;
+  background: #211c2e;
+  color: #cbc5d9;
+  font: 500 0.86rem "Inter", sans-serif;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s;
+}
+.ia-parts button:hover {
+  color: #fff;
+}
+.ia-parts button[aria-pressed="true"] {
+  background: #2f2745;
+  box-shadow: inset 0 0 0 1.5px var(--light);
+  color: #fff;
+}
+.ia-parts i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
 }
 .ia-colors > span {
   font-size: 0.85rem;
@@ -894,5 +998,8 @@ html.ia-locked {
   .ia-colors button {
     width: 36px;
     height: 36px;
+  }
+  .ia-parts button {
+    min-height: 42px;
   }
 }

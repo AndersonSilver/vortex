@@ -10,7 +10,7 @@ import { installDataScope, runInScope } from "../../config/data-scope";
 import { AppDataSource as db } from "../../config/data-source";
 import { AiCreation, User } from "../../entities";
 import { issueTokens } from "../auth/auth.service";
-import { demoModel } from "./demo";
+import { demoModel, demoPicture } from "./demo";
 import { GeneratorError, type Brief, type Look } from "./generator";
 import { round } from "./studio-ai.service";
 
@@ -47,11 +47,13 @@ vi.mock("./tripo", () => ({
       return `tarefa-${fake.briefs.length}`;
     },
     look: async () => fake.look as Look,
-    fetchModel: async () => demoModel(false),
+    fetch: async (what: string) => what === "imagem" ? demoPicture() : what === "pdf" ? Buffer.from("%PDF") : demoModel("lisa"),
     balance: async () => fake.balance,
   },
 }));
 
+// Todos os testes pedem do mesmo endereço: o limite de pedidos por minuto pararia os últimos.
+vi.mock("../../middleware/rate-limit", () => ({ rateLimit: () => (_req: unknown, _res: unknown, next: () => void) => next() }));
 
 const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
@@ -73,7 +75,7 @@ describe.skipIf(!url)("Estúdio IA", () => {
   }
   function ask(who: string, fields: Record<string, string> = {}, photos: Record<string, Buffer> = {}) {
     const form = new FormData();
-    for (const [key, value] of Object.entries({ mode: "text", model: "h31", texture: "false", prompt: "um dragão dormindo", credits: "3", ...fields })) form.append(key, value);
+    for (const [key, value] of Object.entries({ mode: "text", model: "h31", texture: "false", parts: "false", prompt: "um dragão dormindo", credits: "3", ...fields })) form.append(key, value);
     for (const [key, photo] of Object.entries(photos)) form.append(key, new Blob([new Uint8Array(photo)]), "foto.jpg");
     return call(who, "POST", "/ia/creations", form);
   }
@@ -137,7 +139,7 @@ describe.skipIf(!url)("Estúdio IA", () => {
     expect(await read("ana", asked.body.creation.id)).toMatchObject({ status: "working", progress: 40 });
     expect(await money("ana")).toEqual({ balance: 7, reserved: 3 });
 
-    fake.look = { state: "done", modelUrl: "x" };
+    fake.look = { state: "done", url: "x" };
     await settle();
     expect(await read("ana", asked.body.creation.id)).toMatchObject({ status: "done", progress: 100 });
     expect(await money("ana")).toEqual({ balance: 7, reserved: 0 });
@@ -191,7 +193,7 @@ describe.skipIf(!url)("Estúdio IA", () => {
   });
 
   it("cobra o preço do admin, mesmo com a cobrança da loja desligada", async () => {
-    await control({ prices: { single: { h31: 3, h35: 9 }, photos: { h31: 4, h35: 5 }, texture: 1 } });
+    await control({ prices: { single: { h31: 3, h35: 9 }, photos: { h31: 4, h35: 5 }, texture: 1, parts: 2, image: 1 } });
     expect((await ask("ana", { model: "h35", texture: "true", credits: "6" })).status).toBe(409);
     expect((await ask("ana", { model: "h35", texture: "true", credits: "10" })).body.balance).toBe(0);
     expect(await ask("ana")).toMatchObject({ status: 402 });
@@ -229,7 +231,7 @@ describe.skipIf(!url)("Estúdio IA", () => {
     const path = `/ia/creations/${body.creation.id}`;
     expect((await call("ana", "DELETE", path)).status).toBe(409);
     expect((await call("ana", "POST", `${path}/release`)).status).toBe(404);
-    fake.look = { state: "done", modelUrl: "x" };
+    fake.look = { state: "done", url: "x" };
     await settle();
     await runInScope(null, () => db.query(`UPDATE "store_settings" SET "credits_enabled" = true`));
     expect((await call("ana", "POST", `${path}/release`)).body).toEqual({ charged: 1, balance: 6 });
@@ -240,6 +242,53 @@ describe.skipIf(!url)("Estúdio IA", () => {
     expect(files.size).toBe(0);
     expect((await call("ana", "GET", "/ia/creations")).body.total).toBe(0);
     expect((await call("loja", "GET", "/ia/control")).body).toMatchObject({ spentTodayUsd: 0.2, madeToday: 1 });
+  });
+
+  it("a imagem custa 1, fica guardada, vira foto de uma peça e não tem arquivo para imprimir", async () => {
+    expect((await ask("ana", { mode: "image", prompt: "" })).status).toBe(400);
+    expect((await ask("ana", { mode: "image", texture: "true", credits: "1" })).status).toBe(400);
+    const { body } = await ask("ana", { mode: "image", credits: "1" });
+    expect(body).toMatchObject({ balance: 9, creation: { title: "um dragão dormindo", photos: 0 } });
+    fake.look = { state: "done", url: "imagem" };
+    await settle();
+    const path = `/ia/creations/${body.creation.id}`;
+    expect(await read("ana", body.creation.id)).toMatchObject({ status: "done", photos: 1 });
+    expect((await call("ana", "GET", `${path}/photo`)).status).toBe(200);
+    expect((await call("ana", "GET", `${path}/model`)).status).toBe(404);
+    expect((await call("ana", "POST", `${path}/release`)).status).toBe(404);
+    expect((await call("loja", "GET", "/ia/control")).body.spentTodayUsd).toBe(0.05);
+    const next = await ask("ana", { mode: "photo" }, { front: [...files.values()][0] });
+    expect(next.body).toMatchObject({ balance: 6, creation: { title: "um dragão dormindo", photos: 1 } });
+    expect((await call("ana", "DELETE", path)).status).toBe(204);
+    expect(await money("ana")).toEqual({ balance: 6, reserved: expect.any(Number) });
+  });
+
+  it("imagem que falha ou vem errada devolve o crédito; só sai uma por vez no gerador", async () => {
+    const { body } = await ask("ana", { mode: "image", credits: "1" });
+    await ask("loja", { mode: "image", credits: "1" });
+    await ask("loja");
+    await settle();
+    expect((fake.briefs as Brief[]).map(({ mode }) => mode).sort()).toEqual(["image", "text"]);
+    fake.look = { state: "done", url: "pdf" };
+    await settle();
+    expect((await read("ana", body.creation.id)).status).toBe("failed");
+    expect(await money("ana")).toEqual({ balance: 10, reserved: 0 });
+    expect(fake.briefs).toHaveLength(3);
+  });
+
+  it("em partes soma ao preço e não aceita textura junto", async () => {
+    expect((await ask("ana", { parts: "true", texture: "true", credits: "7" })).status).toBe(400);
+    expect((await ask("ana", { parts: "true" })).status).toBe(409);
+    expect((await ask("ana", { parts: "true", credits: "5" })).body).toMatchObject({ balance: 5, creation: { parts: true } });
+    await settle();
+    expect((fake.briefs[0] as Brief).parts).toBe(true);
+    expect((await call("loja", "GET", "/ia/control")).body.spentTodayUsd).toBe(0.3);
+  });
+
+  it("preço novo entra com o valor padrão sem perder os que o admin já tinha mudado", async () => {
+    const old = { ...AI_DEFAULTS, prices: { single: { h31: 7, h35: 8 }, photos: { h31: 9, h35: 10 }, texture: 3 } };
+    await runInScope(null, () => db.query(`UPDATE "store_settings" SET "ai_settings" = $1`, [JSON.stringify(old)]));
+    expect((await call(null, "GET", "/ia/offer")).body.prices).toEqual({ ...old.prices, parts: 2, image: 1 });
   });
 
   it("o pedido de orçamento, que também envia arquivo, chega ao banco", async () => {

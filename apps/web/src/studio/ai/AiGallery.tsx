@@ -13,14 +13,14 @@ import { Layers } from "./Layers";
 import { fileOf } from "./piece";
 
 const when = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
-const stateOf = ({ status, progress }: AiCreationDTO) => (status === "done" ? "Pronta" : status === "failed" ? "Não saiu" : status === "waiting" ? "Na fila" : `Gerando, ${progress}%`);
+const stateOf = ({ mode, status, progress }: AiCreationDTO) => (status === "done" ? (mode === "image" ? "Imagem" : "Pronta") : status === "failed" ? "Não saiu" : status === "waiting" ? "Na fila" : `Gerando, ${progress}%`);
 
 /** O retrato da peça; sem ele, a foto enviada; sem foto, o que a pessoa escreveu. */
 export function AiPicture({ creation }: { creation: AiCreationDTO }) {
   const photo = useSentPhoto(!creation.thumb && creation.photos > 0 ? creation.id : null);
   if (isOpen(creation)) return <Layers done={0.04 + (creation.progress / 100) * 0.94} form={parseInt(creation.id.slice(0, 6), 16)} />;
-  if (creation.thumb) return <img src={creation.thumb} alt="" draggable={false} />;
-  if (photo) return <img className="photo sent" src={photo} alt="" draggable={false} />;
+  if (creation.thumb) return <img className={creation.mode === "image" ? "photo" : undefined} src={creation.thumb} alt="" draggable={false} />;
+  if (photo) return <img className={`photo${creation.mode === "image" ? "" : " sent"}`} src={photo} alt="" draggable={false} />;
   return <q>{creation.prompt || creation.title}</q>;
 }
 
@@ -56,7 +56,7 @@ export function AiGallery({ current, onOpen, onGone }: { current: string | null;
               {when(creation.createdAt)} · <span className={creation.status}>{stateOf(creation)}</span>
             </p>
             <div>
-              {creation.status === "done" && (
+              {creation.status === "done" && creation.mode !== "image" && (
                 <button type="button" disabled={saving !== null} onClick={() => void save(creation, () => fileOf(creation, material))}>
                   {saving === creation.id ? "Montando…" : pays && !creation.released ? "Baixar · 1 crédito" : "Baixar"}
                 </button>
@@ -87,7 +87,7 @@ export function AiGallery({ current, onOpen, onGone }: { current: string | null;
         <StudioDialog
           request={{
             title: "Apagar esta criação?",
-            message: removing.status === "done" ? `"${removing.title}" sai da sua conta de vez. Para ter a peça de novo, só gerando outra.` : `"${removing.title}" sai da lista.`,
+            message: removing.status === "done" ? `"${removing.title}" sai da sua conta de vez. Para ter de novo, só gerando outra.` : `"${removing.title}" sai da lista.`,
             confirmLabel: "Apagar",
             danger: true,
             onConfirm: () =>

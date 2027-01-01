@@ -1,4 +1,4 @@
-/** Prepara a foto antes de sair do aparelho: tamanho que o gerador aproveita e sem os dados escondidos da câmera. */
+/** A foto do pedido. Prepara a da pessoa antes de sair do aparelho: tamanho que o gerador aproveita e sem os dados escondidos da câmera. */
 
 const LONGEST = 2048;
 const SHORTEST = 256;
@@ -8,6 +8,8 @@ const HEAVIEST = 9_000_000;
 export interface Photo {
   blob: Blob;
   url: string;
+  /** Quando é uma imagem gerada aqui: o texto de onde ela saiu, que dá nome à peça. */
+  prompt?: string;
 }
 export class PhotoProblem extends Error {}
 
@@ -35,4 +37,17 @@ export async function readPhoto(file: File): Promise<Photo> {
   }
   if (!blob) throw new PhotoProblem("Não consegui preparar esta foto. Tente outra.");
   return { blob, url: URL.createObjectURL(blob) };
+}
+
+const THUMB = 480;
+/** Retrato pequeno da imagem gerada, para a galeria. */
+export async function thumbOf(url: string): Promise<string | null> {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const scale = THUMB / Math.max(image.naturalWidth, image.naturalHeight);
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [Math.round(image.naturalWidth * scale), Math.round(image.naturalHeight * scale)];
+  canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return [0.82, 0.6, 0.4].map((quality) => canvas.toDataURL("image/jpeg", quality)).find((data) => data.length < 88_000) ?? null;
 }

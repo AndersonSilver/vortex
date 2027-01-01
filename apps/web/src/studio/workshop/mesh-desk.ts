@@ -6,6 +6,7 @@ import type { CutResult, Cuts, PinRule } from "./mesh-cut";
 import type { Finder } from "./paint-find";
 import type { Marks, Paint, PlateMap, Sliced, Solid } from "./mesh-file";
 import type { Axis, Report } from "./mesh-measure";
+import type { PartView } from "./mesh-parts";
 import type { PlateCost } from "./mesh-print";
 import type { Written } from "./mesh-write";
 import type { Filament, Recipe } from "./recipe";
@@ -54,6 +55,11 @@ export interface MeshTasks {
   canvas: { in: Pose; out: { finder: Finder; marks: Marks | null } };
   /** `base` é a cor do corpo e `marks`, o que foi pintado por cima. */
   paintWrite: { in: { title: string; pose: Pose; colors: string[]; base: number; tints: number[]; marks: Map<number, string>; bed: number; material: MaterialKey; /** Ajustes do fatiador que a peça pede. */ process?: Record<string, string> }; out: Written };
+  /** As partes de uma peça que já veio dividida, da maior para a menor, no tamanho do arquivo. */
+  parts: { in: { item: number }; out: PartView[] };
+  /** `tints` é a cor de cada parte. `loose`: cada parte sozinha na mesa, e uma placa para cada cor. */
+  partsMeasure: { in: Wish & { pose: Pose; tints: number[]; loose: boolean }; out: { grams: number; hours: number; changes: number; /** cm² */ overhang: number } };
+  partsWrite: { in: { title: string; pose: Pose; colors: string[]; tints: number[]; loose: boolean; bed: number; material: MaterialKey; process?: Record<string, string> }; out: Written };
   write: { in: { title: string; bed: number; material: MaterialKey }; out: Written };
 }
 export interface MeshTask {

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** De onde a peça nasce: uma foto, um texto ou várias fotos do mesmo objeto. */
-export const AI_MODES = ["photo", "text", "photos"] as const;
+/** O que se pede: uma peça (de uma foto, de um texto ou de várias fotos) ou só a imagem que depois vira peça. */
+export const AI_MODES = ["photo", "text", "photos", "image"] as const;
 export type AiMode = (typeof AI_MODES)[number];
 
 /** Os dois geradores. O H3.5 acerta mais detalhe e custa mais. */
@@ -24,6 +24,10 @@ export const aiSettingsSchema = z.object({
     photos: byModel,
     /** Soma ao preço da forma. */
     texture: price,
+    /** Gerar a peça já dividida em partes. Soma ao preço da forma. */
+    parts: price,
+    /** Uma imagem de referência. */
+    image: price,
   }),
   /** Quanto o site pode gastar com o gerador num dia. Zero pausa a geração. */
   dailyCapUsd: z.number().min(0).max(1000),
@@ -33,7 +37,7 @@ export const aiSettingsSchema = z.object({
 export type AiSettings = z.infer<typeof aiSettingsSchema>;
 
 export const AI_DEFAULTS: AiSettings = {
-  prices: { single: { h31: 3, h35: 4 }, photos: { h31: 4, h35: 5 }, texture: 2 },
+  prices: { single: { h31: 3, h35: 4 }, photos: { h31: 4, h35: 5 }, texture: 2, parts: 2, image: 1 },
   dailyCapUsd: 10,
   lowBalanceUsd: 5,
 };
@@ -42,23 +46,30 @@ export interface AiChoice {
   mode: AiMode;
   model: AiModel;
   texture: boolean;
+  /** Dividida em partes. O gerador não faz isto junto com textura. */
+  parts: boolean;
 }
 /** O custo em créditos, igual na tela e na API. */
-export const aiCost = (prices: AiSettings["prices"], { mode, model, texture }: AiChoice): number => (mode === "photos" ? prices.photos : prices.single)[model] + (texture ? prices.texture : 0);
+export const aiCost = (prices: AiSettings["prices"], { mode, model, texture, parts }: AiChoice): number =>
+  mode === "image" ? prices.image : (mode === "photos" ? prices.photos : prices.single)[model] + (texture ? prices.texture : 0) + (parts ? prices.parts : 0);
 
 export const AI_PROMPT_MIN = 3;
 export const AI_PROMPT_MAX = 600;
+const flag = z.enum(["true", "false"]).transform((value) => value === "true");
 /** O pedido vai como formulário, por causa das fotos: tudo chega como texto. */
 export const aiRequestSchema = z
   .object({
     mode: z.enum(AI_MODES),
     model: z.enum(AI_MODELS),
-    texture: z.enum(["true", "false"]).transform((value) => value === "true"),
+    texture: flag,
+    parts: flag,
     prompt: z.string().trim().max(AI_PROMPT_MAX, `Use no máximo ${AI_PROMPT_MAX} letras na descrição.`).default(""),
     /** Quanto a tela mostrou. Se o preço mudou no meio, nada é cobrado sem a pessoa ver o novo. */
     credits: z.coerce.number().int().min(0),
   })
-  .refine(({ mode, prompt }) => mode !== "text" || prompt.length >= AI_PROMPT_MIN, "Descreva a peça em algumas palavras.");
+  .refine(({ mode, prompt }) => (mode !== "text" && mode !== "image") || prompt.length >= AI_PROMPT_MIN, "Descreva a peça em algumas palavras.")
+  .refine(({ texture, parts }) => !texture || !parts, "Em partes, a peça sai sem textura. Escolha uma das duas.")
+  .refine(({ mode, texture, parts }) => mode !== "image" || (!texture && !parts), "A imagem não tem textura nem partes.");
 export type AiRequest = z.infer<typeof aiRequestSchema>;
 
 export const aiPatchSchema = z.object({
@@ -85,7 +96,7 @@ export interface AiCreationDTO extends AiChoice {
   id: string;
   title: string;
   prompt: string;
-  /** Quantas fotos foram enviadas. */
+  /** Quantas fotos há: as que a pessoa enviou ou, no modo de imagem, a que foi gerada. */
   photos: number;
   status: AiStatus;
   /** De 0 a 100. */

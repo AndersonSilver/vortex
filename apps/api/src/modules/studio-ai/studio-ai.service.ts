@@ -6,7 +6,7 @@
  * custa dinheiro de verdade no gerador.
  */
 import { randomUUID } from "crypto";
-import { In, IsNull, type EntityManager } from "typeorm";
+import { In, IsNull, Not, type EntityManager } from "typeorm";
 import { AI_DEFAULTS, AI_MIN_PHOTOS, AI_MODES, aiCost, aiSettingsSchema, CREDITS_PER_FILE, type AiControlDTO, type AiCreationDTO, type AiCreationPage, type AiOfferDTO, type AiPatch, type AiReleaseDTO, type AiRequest, type AiSettings, type AiStatus } from "@vortex/shared";
 import { AppDataSource } from "../../config/data-source";
 import { runInScope } from "../../config/data-scope";
@@ -24,8 +24,9 @@ import { tripo } from "./tripo";
 const OPEN: AiStatus[] = ["waiting", "working"];
 /** Quantas uma pessoa pode ter em andamento. */
 const PER_USER = 2;
-/** O Tripo aceita 10 ao mesmo tempo nos dois geradores; sobra folga para o que ele ainda não deu por encerrado. */
-const AT_ONCE = 8;
+/** O Tripo aceita 10 peças ao mesmo tempo nos dois geradores; sobra folga para o que ele ainda não deu por encerrado. Imagem, só uma. */
+const AT_ONCE = { piece: 8, image: 1 };
+const lineOf = ({ mode }: Pick<AiCreation, "mode">) => (mode === "image" ? "image" : "piece");
 const ROUND_MS = 2000;
 /** Depois disto a peça não vem mais. */
 const GIVE_UP_MS = 25 * 60_000;
@@ -45,7 +46,8 @@ export function generatorNow(): Generator | null {
 
 export async function readAiSettings(): Promise<AiSettings> {
   const saved = (await getSettingsEntity()).aiSettings;
-  return aiSettingsSchema.safeParse({ ...AI_DEFAULTS, ...saved }).data ?? AI_DEFAULTS;
+  // Preço que ainda não existia quando o admin salvou entra com o valor padrão, sem perder os dele.
+  return aiSettingsSchema.safeParse({ ...AI_DEFAULTS, ...saved, prices: { ...AI_DEFAULTS.prices, ...saved?.prices } }).data ?? AI_DEFAULTS;
 }
 
 export async function saveAiSettings(settings: AiSettings): Promise<void> {
@@ -89,7 +91,8 @@ async function spentToday(manager: EntityManager = AppDataSource.manager): Promi
   return { cents: Number(row?.cents ?? 0), made: Number(row?.made ?? 0) };
 }
 
-const CHEAPEST_CENTS = costCents({ mode: "text", model: "h31", texture: false });
+/** A peça mais barata: com menos que isto, não adianta abrir. */
+const CHEAPEST_CENTS = costCents({ mode: "text", model: "h31", texture: false, parts: false });
 export async function readOffer(): Promise<AiOfferDTO> {
   const generator = generatorNow();
   const settings = await readAiSettings();
@@ -107,11 +110,12 @@ export async function readControl(): Promise<AiControlDTO> {
 
 // ---- Pedir ----
 
-export const toCreationDTO = ({ id, mode, model, texture, title, prompt, photos, status, progress, problem, credits, thumb, sizeBytes, releasedAt, createdAt }: AiCreation): AiCreationDTO => ({
+export const toCreationDTO = ({ id, mode, model, texture, parts, title, prompt, photos, status, progress, problem, credits, thumb, sizeBytes, releasedAt, createdAt }: AiCreation): AiCreationDTO => ({
   id,
   mode,
   model,
   texture,
+  parts,
   title,
   prompt,
   photos: photos.filter(Boolean).length,
@@ -125,16 +129,17 @@ export const toCreationDTO = ({ id, mode, model, texture, title, prompt, photos,
   createdAt: createdAt.toISOString(),
 });
 
-const NAMES: Record<(typeof AI_MODES)[number], string> = { photo: "Peça da foto", text: "Peça do texto", photos: "Peça de várias fotos" };
+const NAMES: Record<(typeof AI_MODES)[number], string> = { photo: "Peça da foto", text: "Peça do texto", photos: "Peça de várias fotos", image: "Imagem" };
 const titleOf = ({ mode, prompt }: AiRequest) => {
-  if (mode !== "text") return NAMES[mode];
+  // A foto só traz descrição quando é uma imagem que a pessoa criou aqui.
+  if (!prompt) return NAMES[mode];
   const line = prompt.replace(/\s+/g, " ");
   return line.length <= 60 ? line : `${line.slice(0, 60).replace(/\s+\S*$/, "")}…`;
 };
 
 /** As fotos chegam na ordem de AI_SIDES, com `null` no lado que falta. */
 function checkPhotos(mode: AiRequest["mode"], photos: (Buffer | null)[]): (Buffer | null)[] {
-  if (mode === "text") return [];
+  if (mode === "text" || mode === "image") return [];
   if (!photos[0]) throw new HttpError(400, mode === "photo" ? "Escolha a foto da peça." : "A foto da frente é obrigatória.");
   const used = mode === "photo" ? [photos[0]] : photos;
   if (mode === "photos" && used.filter(Boolean).length < AI_MIN_PHOTOS) throw new HttpError(400, "Envie pelo menos duas fotos: a da frente e mais um lado.");
@@ -159,7 +164,7 @@ export async function startCreation(userId: string, admin: boolean, request: AiR
     const made = await AppDataSource.transaction(async (manager) => {
       await lockUser(manager, userId);
       await bringPlanUpToDate(manager, userId);
-      if ((await manager.countBy(AiCreation, { userId, status: In(OPEN) })) >= PER_USER) throw new HttpError(409, `Você já tem ${PER_USER} peças sendo geradas. Espere uma terminar.`);
+      if ((await manager.countBy(AiCreation, { userId, status: In(OPEN) })) >= PER_USER) throw new HttpError(409, `Você já tem ${PER_USER} gerações em andamento. Espere uma terminar.`);
       // Um pedido de cada vez olha o gasto do dia: dois juntos não passam do limite.
       await manager.query("SELECT pg_advisory_xact_lock($1)", [DAY_KEY]);
       if ((await spentToday(manager)).cents + cents > settings.dailyCapUsd * 100) {
@@ -169,7 +174,7 @@ export async function startCreation(userId: string, admin: boolean, request: AiR
       const wallet = await walletOf(userId, manager);
       const credits = admin ? 0 : price;
       if (credits > wallet.balance) throw new HttpError(402, `Esta geração custa ${credits === 1 ? "1 crédito" : `${credits} créditos`} e você tem ${wallet.balance}.`);
-      const creation = await manager.save(manager.create(AiCreation, { id, userId, mode: request.mode, model: request.model, texture: request.texture, prompt: request.prompt, title: titleOf(request), photos: keys, credits, costCents: cents }));
+      const creation = await manager.save(manager.create(AiCreation, { id, userId, mode: request.mode, model: request.model, texture: request.texture, parts: request.parts, prompt: request.prompt, title: titleOf(request), photos: keys, credits, costCents: cents }));
       if (credits > 0) await manager.insert(CreditEntry, { userId, creationId: id, amount: -credits, planAmount: -Math.min(credits, Math.max(0, wallet.plan)), kind: "ai_hold", note: noteOf(creation) });
       return { creation, balance: wallet.balance - credits };
     });
@@ -196,13 +201,13 @@ async function close(id: string, finish: (manager: EntityManager, creation: AiCr
   });
 }
 
-const complete = (id: string, modelKey: string, sizeBytes: number) => close(id, async () => ({ status: "done", progress: 100, modelKey, sizeBytes, problem: null }));
+const complete = (id: string, made: Pick<AiCreation, "sizeBytes"> & Partial<Pick<AiCreation, "modelKey" | "photos">>) => close(id, async () => ({ ...made, status: "done", progress: 100, problem: null }));
 
 /** `charged`: o gerador pode ter cobrado mesmo assim, e isso segue contando no gasto do dia. */
 const fail = (id: string, problem: string, charged = false) =>
   close(id, async (manager, creation) => {
     const hold = await manager.findOneBy(CreditEntry, { creationId: id, kind: "ai_hold" });
-    if (hold) await manager.insert(CreditEntry, { userId: creation.userId, creationId: id, amount: -hold.amount, planAmount: -hold.planAmount, kind: "ai_back", note: `Devolvido, a peça não saiu: ${creation.title}`.slice(0, 200) });
+    if (hold) await manager.insert(CreditEntry, { userId: creation.userId, creationId: id, amount: -hold.amount, planAmount: -hold.planAmount, kind: "ai_back", note: `Devolvido, a geração não saiu: ${creation.title}`.slice(0, 200) });
     return { status: "failed", problem, ...(!charged && { costCents: 0 }) };
   });
 
@@ -247,11 +252,18 @@ async function look(generator: Generator, creation: AiCreation): Promise<void> {
     if (progress !== creation.progress || creation.status !== seen.state) await creations().update({ id, status: In(OPEN) }, { status: seen.state, progress });
     return;
   }
-  const bytes = await generator.fetchModel(seen.modelUrl);
+  const bytes = await generator.fetch(seen.url);
+  if (creation.mode === "image") {
+    const kind = photoKind(bytes);
+    if (!kind) return fail(id, "A imagem veio num formato que não abrimos.", true);
+    const key = `ia/${id}/imagem.${kind[1]}`;
+    await putPrivate(key, bytes, kind[0]);
+    return complete(id, { photos: [key], sizeBytes: bytes.length });
+  }
   if (bytes.subarray(0, 4).toString("latin1") !== "glTF") return fail(id, "A peça veio num formato que não abrimos.", true);
   const key = `ia/${id}/peca.glb`;
   await putPrivate(key, bytes, "model/gltf-binary");
-  await complete(id, key, bytes.length);
+  await complete(id, { modelKey: key, sizeBytes: bytes.length });
 }
 
 /** Um passo de cada geração aberta. Devolve se ainda sobrou alguma. */
@@ -259,7 +271,8 @@ export async function round(): Promise<boolean> {
   const open = await creations().find({ where: { status: In(OPEN) }, order: { createdAt: "ASC" } });
   if (open.length === 0) return false;
   const generator = generatorNow();
-  let room = AT_ONCE - open.filter(({ taskId }) => taskId).length;
+  const busy = (line: keyof typeof AT_ONCE) => open.filter((creation) => creation.taskId && lineOf(creation) === line).length;
+  const room = { piece: AT_ONCE.piece - busy("piece"), image: AT_ONCE.image - busy("image") };
   await Promise.all(
     open.map(async (creation) => {
       const { id, taskId, sentAt } = creation;
@@ -271,7 +284,7 @@ export async function round(): Promise<boolean> {
         if (sending.has(id)) return;
         if (sentAt) return await fail(id, "A geração foi interrompida. Tente de novo.", true);
         if (late(creation)) return await fail(id, LATE);
-        if (room-- > 0) {
+        if (room[lineOf(creation)]-- > 0) {
           sending.add(id);
           await send(generator, creation).finally(() => sending.delete(id));
         }
@@ -326,7 +339,7 @@ export async function patchCreation(id: string, userId: string, patch: AiPatch):
 /** Some da tela e leva junto as fotos, o texto e a peça. Fica só a linha do gasto. */
 export async function deleteCreation(id: string, userId: string): Promise<void> {
   const { status, photos, modelKey } = await findCreation(id, userId);
-  if (OPEN.includes(status)) throw new HttpError(409, "Espere a peça terminar para apagar.");
+  if (OPEN.includes(status)) throw new HttpError(409, "Espere a geração terminar para apagar.");
   await deletePrivate([...photos.filter(Boolean), ...(modelKey ? [modelKey] : [])]);
   await creations().update({ id }, { deletedAt: new Date(), photos: [], prompt: "", thumb: null, modelKey: null });
 }
@@ -337,7 +350,7 @@ export async function releaseCreation(id: string, userId: string, admin: boolean
   return AppDataSource.transaction(async (manager) => {
     await lockUser(manager, userId);
     await bringPlanUpToDate(manager, userId);
-    const creation = await manager.findOneBy(AiCreation, { id: UUID.test(id) ? id : randomUUID(), userId, status: "done", deletedAt: IsNull() });
+    const creation = await manager.findOneBy(AiCreation, { id: UUID.test(id) ? id : randomUUID(), userId, status: "done", modelKey: Not(IsNull()), deletedAt: IsNull() });
     if (!creation) throw new HttpError(404, "Peça não encontrada.");
     const { balance, plan } = await walletOf(userId, manager);
     const cost = creation.releasedAt || admin || !creditsEnabled ? 0 : CREDITS_PER_FILE;

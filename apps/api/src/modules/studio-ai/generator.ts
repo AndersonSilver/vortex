@@ -5,20 +5,21 @@ export interface Brief {
   mode: AiMode;
   model: AiModel;
   texture: boolean;
+  parts: boolean;
   prompt: string;
   /** Na ordem de AI_SIDES; `null` no lado que falta. */
   photos: (Buffer | null)[];
 }
 
-export type Look = { state: "waiting" | "working"; progress: number } | { state: "done"; modelUrl: string } | { state: "failed"; problem: string };
+export type Look = { state: "waiting" | "working"; progress: number } | { state: "done"; url: string } | { state: "failed"; problem: string };
 
 export interface Generator {
   demo: boolean;
   /** Começa a gerar e devolve o número da tarefa. */
   start(brief: Brief): Promise<string>;
   look(taskId: string): Promise<Look>;
-  /** Baixa a peça pronta (GLB). */
-  fetchModel(url: string): Promise<Buffer>;
+  /** Baixa o que ficou pronto: a peça (GLB) ou a imagem. */
+  fetch(url: string): Promise<Buffer>;
   /** Saldo pré-pago, em dólares. */
   balance(): Promise<number>;
 }
@@ -42,7 +43,11 @@ const COSTS: Record<"text" | "image", Record<AiModel, [number, number]>> = {
   text: { h31: [10, 20], h35: [30, 40] },
   image: { h31: [20, 30], h35: [30, 40] },
 };
-export const costCents = ({ mode, model, texture }: Pick<Brief, "mode" | "model" | "texture">): number => COSTS[mode === "text" ? "text" : "image"][model][texture ? 1 : 0];
+/** Dividir em partes, somado à forma. */
+const PARTS: Record<AiModel, number> = { h31: 20, h35: 30 };
+const PICTURE = 5;
+export const costCents = ({ mode, model, texture, parts }: Pick<Brief, "mode" | "model" | "texture" | "parts">): number =>
+  mode === "image" ? PICTURE : COSTS[mode === "text" ? "text" : "image"][model][texture ? 1 : 0] + (parts ? PARTS[model] : 0);
 
 const KINDS: [string, string, (bytes: Buffer) => boolean][] = [
   ["image/jpeg", "jpg", (bytes) => bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))],

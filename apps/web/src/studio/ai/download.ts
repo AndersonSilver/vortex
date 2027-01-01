@@ -35,3 +35,9 @@ export function useSavePiece() {
   }
   return { save, saving };
 }
+
+/** A imagem gerada não custa nada para baixar. `url` é a que já está na tela. */
+export async function saveImage(title: string, url: string) {
+  const image = await (await fetch(url)).blob();
+  downloadBlob(image, fileNameFor(title).replace(/3mf$/, image.type === "image/png" ? "png" : "jpg"));
+}

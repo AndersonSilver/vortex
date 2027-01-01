@@ -215,7 +215,7 @@ function FromAi() {
     <Section title="Feitas no Estúdio IA" action={{ to: "/estudio-ia#criacoes", label: data.total > 4 ? `Ver as ${data.total}` : "Abrir o Estúdio IA" }}>
       <Grid className="ia-grid">
         {data.items.slice(0, 4).map((creation, index) => (
-          <Tile key={creation.id} to={`/estudio-ia?peca=${creation.id}`} title={creation.title} sub={`${creation.status === "done" ? "Pronta" : creation.status === "failed" ? "Não saiu" : "Gerando"} · ${dayOf(creation.createdAt)}`} index={index}>
+          <Tile key={creation.id} to={`/estudio-ia?peca=${creation.id}`} title={creation.title} sub={`${creation.status === "done" ? (creation.mode === "image" ? "Imagem" : "Pronta") : creation.status === "failed" ? "Não saiu" : "Gerando"} · ${dayOf(creation.createdAt)}`} index={index}>
             <AiPicture creation={creation} />
           </Tile>
         ))}

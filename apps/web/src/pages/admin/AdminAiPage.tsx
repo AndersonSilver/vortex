@@ -74,7 +74,7 @@ export function AdminAiPage() {
           <div style={{ fontSize: ".72rem", color: "var(--text-muted)" }}>Teto: {usd(control.settings.dailyCapUsd)}</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Peças hoje</div>
+          <div className="kpi-label">Gerações hoje</div>
           <div className="kpi-value">{control.madeToday}</div>
         </div>
       </div>
@@ -88,6 +88,8 @@ export function AdminAiPage() {
             <Amount key={model} label={`Várias fotos, ${NAMES[model]}`} value={now.prices.photos[model]} onChange={(value) => price({ photos: { ...now.prices.photos, [model]: value } })} />
           ))}
           <Amount label="Textura, a mais" value={now.prices.texture} onChange={(value) => price({ texture: value })} />
+          <Amount label="Em partes, a mais" value={now.prices.parts} onChange={(value) => price({ parts: value })} />
+          <Amount label="Imagem de referência" value={now.prices.image} onChange={(value) => price({ image: value })} />
           <button className="btn-primary" disabled={!form || save.isPending} onClick={submit}>
             Salvar
           </button>

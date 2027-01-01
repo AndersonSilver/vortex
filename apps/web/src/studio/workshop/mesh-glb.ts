@@ -1,6 +1,6 @@
 /**
  * Lê só a forma de um GLB: pontos e triângulos, já com a posição de cada parte. No GLB a altura é o y e a medida
- * é o metro; aqui sai com a altura em z e em milímetros. As cores e a textura ficam com quem desenha a prévia.
+ * é o metro; aqui sai com a altura em z e em milímetros. `seams` diz em que triângulo cada malha começa. As cores e a textura ficam com quem desenha a prévia.
  */
 import { MAX_TRIANGLES, MeshProblem } from "./mesh-file";
 
@@ -45,7 +45,7 @@ function placeOf({ matrix, translation: [x, y, z] = [0, 0, 0], rotation: [a, b, 
 const BAD = "A peça veio num formato que não consigo abrir.";
 const SIZES: Record<number, number> = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 };
 
-export function readGlb(bytes: Uint8Array): Float32Array {
+export function readGlb(bytes: Uint8Array): { soup: Float32Array; seams: number[] } {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.length < 28 || view.getUint32(0, true) !== 0x46546c67) throw new MeshProblem(BAD);
   const head = view.getUint32(12, true);
@@ -80,8 +80,10 @@ export function readGlb(bytes: Uint8Array): Float32Array {
   const corners = pieces.reduce((sum, { points, order }) => sum + (order ?? points).count, 0);
   if (corners / 3 > MAX_TRIANGLES) throw new MeshProblem("A peça tem triângulos demais para abrir no navegador.");
   const soup = new Float32Array(corners * 3);
+  const seams: number[] = [];
   let used = 0;
   for (const { place, points, order } of pieces) {
+    seams.push(used / 9);
     // Parte espelhada troca o lado de fora: a volta do triângulo se inverte junto.
     const [a, b, c, , d, e, f, , g, h, i] = place;
     const mirrored = a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e) < 0;
@@ -96,5 +98,5 @@ export function readGlb(bytes: Uint8Array): Float32Array {
       soup[used++] = to(1);
     }
   }
-  return soup;
+  return { soup, seams };
 }

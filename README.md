@@ -171,9 +171,11 @@ não recebe o arquivo: ele é gerado no servidor, depois de conferido o saldo. A
 
 ### Estúdio IA
 
-`/estudio-ia` transforma foto ou texto em peça com a API do Tripo. A chave fica em `TRIPO_API_KEY`, no `.env` do servidor, e nunca vai para o navegador. Sem chave, no computador de quem desenvolve, a página roda em modo de teste: todo pedido devolve o mesmo vaso, "falhar" no texto simula uma falha e "sem saldo" simula o gerador sem saldo. Em produção, sem chave, a geração aparece como indisponível.
+`/estudio-ia` transforma foto ou texto em peça com a API do Tripo. A chave fica em `TRIPO_API_KEY`, no `.env` do servidor, e nunca vai para o navegador. Sem chave, no computador de quem desenvolve, a página roda em modo de teste: todo pedido devolve o mesmo vaso (pintado, em partes ou só a imagem dele, conforme o pedido), "falhar" no texto simula uma falha e "sem saldo" simula o gerador sem saldo. Em produção, sem chave, a geração aparece como indisponível.
 
 O crédito é reservado no pedido, cobrado quando a peça fica pronta e devolvido se ela falha, mesmo com a cobrança da loja desligada, porque cada geração custa dinheiro de verdade. Preços, teto de gasto por dia e saldo do Tripo ficam em `/admin/estudio-ia`. Fotos e malhas ficam num bucket privado (`<bucket>-privado`) e só saem para quem é dono.
+
+"Gerar imagem" faz uma imagem de referência a partir do texto (Seedream v5, pelo Tripo). Ela fica guardada como foto da própria criação, é grátis para baixar e entra como a foto do próximo pedido, então virar peça é um clique. O Tripo só faz uma imagem por vez por conta; as outras esperam na fila. "Em partes" pede ao Tripo a peça já dividida, o que ele não faz junto com textura. O navegador separa as partes (`workshop/mesh-parts.ts`: cada malha do arquivo ou, se vier uma só, cada pedaço solto) e o `.3mf` sai com a peça montada, um filamento por cor, ou com as partes soltas, uma placa por cor.
 
 O palco é `apps/web/src/studio/ai/swarm.ts`: partículas presas por molas a uma forma, que o mouse empurra. As formas saem de `clouds.ts` (a marca, a foto da pessoa recortada do fundo no próprio navegador, a peça pronta). Sem WebGL aparece a impressão em traço, de `Layers.tsx`; com "menos movimento" ligado no sistema, a nuvem fica parada.
 
