@@ -1,7 +1,9 @@
 import type { CSSProperties, ReactNode } from "react";
+import { usePageTitle } from "../../lib/page-title";
 
-/** Cabeçalho das telas do estúdio. Cada letra do nome sobe de trás de uma linha, uma depois da outra. */
+/** Cabeçalho das telas do estúdio. Cada letra do nome assenta no lugar, uma depois da outra. Também dá nome à aba. */
 export function Masthead({ title, lead, children }: { title: string; lead: string; children?: ReactNode }) {
+  usePageTitle(title);
   let step = 0;
   return (
     <header className="mast">

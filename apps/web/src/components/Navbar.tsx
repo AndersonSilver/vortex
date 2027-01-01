@@ -5,8 +5,10 @@ import { PANEL_BASE } from "../lib/panel";
 import { useCartCount } from "../hooks/useCart";
 import { Logo } from "./Logo";
 
-/** Início e telas do estúdio: ele põe o próprio menu no meio da barra (`StudioShell`). */
-const STUDIO = /^\/($|personalizados|colecoes|oficina|estante|planos|creditos|volta-as-aulas)(\/|$)/;
+/** Os painéis têm menu próprio, na lateral. No resto do site, `StudioShell` põe o menu no meio da barra. */
+const PANELS = /^\/(admin|painel|consignado)(\/|$)/;
+/** Onde se compra peça pronta, o carrinho aparece mesmo vazio. */
+const SHOP = /^\/(catalogo|produtos|carrinho)(\/|$)/;
 
 export function Navbar() {
   const navigate = useNavigate();
@@ -17,23 +19,13 @@ export function Navbar() {
   const hasPanel = useHasPanel();
   useMe();
   const cartCount = useCartCount();
-  const inStudio = STUDIO.test(useLocation().pathname);
+  const { pathname } = useLocation();
 
   return (
-    <nav className={inStudio ? "app-nav in-studio" : "app-nav"}>
+    <nav className={PANELS.test(pathname) ? "app-nav" : "app-nav in-studio"}>
       <Link to="/" className="nav-logo">
         <Logo />
       </Link>
-      {!inStudio && (
-        <div className="nav-links">
-          <Link to="/">Início</Link>
-          <a href="/#catalog">Catálogo</a>
-          <a href="/#custom">Personalizado</a>
-          <a href="/#how">Como funciona</a>
-          <Link to="/personalizados">Estúdio 3D</Link>
-          <Link to="/planos">Planos</Link>
-        </div>
-      )}
       <div className="nav-actions">
         {user ? (
           <>
@@ -58,7 +50,7 @@ export function Navbar() {
             Entrar
           </Link>
         )}
-        {(!inStudio || cartCount > 0) && (
+        {(SHOP.test(pathname) || cartCount > 0) && (
           <button className="cart-btn" onClick={() => navigate("/carrinho")}>
             🛒 <span className="nav-text">Carrinho</span> <span className="cart-badge">{cartCount}</span>
           </button>

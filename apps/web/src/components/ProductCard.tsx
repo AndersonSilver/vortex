@@ -4,7 +4,7 @@ import { useAddToCart } from "../hooks/useCart";
 import { useCategoryLabel } from "../hooks/useProductCategories";
 import { useToast } from "./Toast";
 import { useAuthStore } from "../state/auth-store";
-import { brl } from "../lib/format";
+import { brl, struckPrice } from "../lib/format";
 
 const BADGE_LABEL: Record<string, string> = { hot: "🔥 Hot", new: "Novo", sale: "Sale" };
 
@@ -14,6 +14,7 @@ export function ProductCard({ product }: { product: ProductDTO }) {
   const { showToast } = useToast();
   const accessToken = useAuthStore((s) => s.accessToken);
   const categoryLabel = useCategoryLabel();
+  const struck = struckPrice(product);
 
   function handleAddToCart(e: React.MouseEvent) {
     e.stopPropagation();
@@ -60,7 +61,7 @@ export function ProductCard({ product }: { product: ProductDTO }) {
         <div className="product-footer">
           <div>
             <span className="product-price">{brl(product.price)}</span>
-            {product.oldPrice && <span className="product-price-old">{brl(product.oldPrice)}</span>}
+            {struck && <span className="product-price-old">{brl(struck)}</span>}
           </div>
           <button className="btn-cart" onClick={handleAddToCart} disabled={addToCart.isPending}>
             + Carrinho

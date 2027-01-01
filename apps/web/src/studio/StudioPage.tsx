@@ -5,6 +5,7 @@ import { usePersonalizedProduct } from "../hooks/usePersonalization";
 import { PreviewEngine } from "../components/personalizer/engine";
 import { Waiting } from "../components/PageGuard";
 import { useToast } from "../components/Toast";
+import { usePageTitle } from "../lib/page-title";
 import { useAuthStore, useIsAdmin } from "../state/auth-store";
 import { THUMB, useDelivery, useMaking, usePreparing, usePrice } from "./account";
 import { DEFAULT_BED } from "./design";
@@ -51,6 +52,7 @@ const mm = (value: number) => (Math.round(value * 10) / 10).toString().replace("
 const beforeKey = (slug: string) => `${projectKey(slug)}:antes`;
 
 function Workbench({ product, incoming }: { product: PersonalizedProductDetailDTO; incoming: unknown }) {
+  usePageTitle(product.name);
   const model = MODELS[product.previewTemplate];
   const { showToast } = useToast();
   // A lista manda o filtro em que estava, para o "Modelos" voltar ao mesmo lugar.
@@ -198,6 +200,9 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   const making = useMaking();
   const price = usePrice(product.slug, { names: batch, template: product.previewTemplate });
 
+  /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
+  const generating = (waiting || sculpting) && !webglFailed;
+
   async function handleDownload() {
     if (!recipe || !built || built.objects.length === 0 || downloading) return;
     setDownloading(true);
@@ -342,8 +347,8 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
             </button>
             <ShareButton slug={product.slug} title={product.name} photo={Boolean(params.photo)} value={() => ({ design: project?.design, params: project?.params })} />
           </div>
-          <button type="button" className="st-download" disabled={!built || built.objects.length === 0 || downloading} onClick={() => void handleDownload()}>
-            {downloading ? making : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
+          <button type="button" className="st-download" disabled={!built || built.objects.length === 0 || downloading || generating} onClick={() => void handleDownload()}>
+            {downloading ? making : generating ? "Gerando…" : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
           </button>
         </footer>
       </aside>

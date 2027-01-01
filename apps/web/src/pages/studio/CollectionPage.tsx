@@ -10,6 +10,7 @@ import { MaterialSelect, useMaterial } from "../../studio/MaterialSelect";
 import { buildPreviewGroup } from "../../studio/mesh";
 import { buildPiece, MODELS, pieceSize } from "../../studio/models";
 import { QueuedThumb, useDesignFonts } from "../../studio/parts";
+import { usePageTitle } from "../../lib/page-title";
 import { READY, readyProject, type ReadyPack } from "../../studio/ready";
 import { onSculpted, sculptVersion } from "../../studio/sculptor";
 import { pieceCount } from "../../studio/pack-piece";
@@ -22,6 +23,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
   const { data: products = [] } = usePersonalizedProducts();
   const slug = `pronto/${pack.slug}`;
   const deliver = useDelivery();
+  usePageTitle(pack.name);
   const making = useMaking();
   const price = usePrice(slug);
   const [material, setMaterial] = useMaterial();
@@ -72,6 +74,8 @@ function PackBench({ pack }: { pack: ReadyPack }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engine, built, waiting, pack.slug]);
 
+  /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
+  const generating = waiting && !webglFailed;
   const [busy, setBusy] = useState(false);
   async function download() {
     if (busy) return;
@@ -144,8 +148,8 @@ function PackBench({ pack }: { pack: ReadyPack }) {
         </div>
         <footer className="st-panel-foot">
           <MaterialSelect value={material} onChange={setMaterial} />
-          <button type="button" className="st-download" disabled={busy || built.length === 0} onClick={() => void download()}>
-            {busy ? making : `⬇ Baixar .3mf${price}`}
+          <button type="button" className="st-download" disabled={busy || built.length === 0 || generating} onClick={() => void download()}>
+            {busy ? making : generating ? "Gerando…" : `⬇ Baixar .3mf${price}`}
           </button>
         </footer>
       </aside>

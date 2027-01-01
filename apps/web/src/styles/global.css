@@ -88,25 +88,6 @@ nav.app-nav {
   height: calc(var(--logo) * 0.7);
   aspect-ratio: 1244 / 202;
 }
-.nav-links {
-  display: flex;
-  gap: 2rem;
-  align-items: center;
-}
-.nav-links a {
-  color: var(--text-muted);
-  text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 500;
-  transition: 0.2s;
-  cursor: pointer;
-  background: none;
-  border: none;
-  font-family: inherit;
-}
-.nav-links a:hover {
-  color: var(--text);
-}
 .nav-actions {
   display: flex;
   gap: 1rem;
@@ -3011,9 +2992,6 @@ footer {
   }
   .order-cards {
     display: block;
-  }
-  .nav-links {
-    display: none;
   }
   nav.app-nav {
     padding: 0 1rem;

@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { PageGuard, Waiting } from "./components/PageGuard";
+import { useRouteTitle } from "./lib/page-title";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
@@ -44,6 +45,7 @@ import { ConsignadoFinancialPage } from "./pages/consignado/ConsignadoFinancialP
 import { ConsignadoHistoryPage } from "./pages/consignado/ConsignadoHistoryPage";
 
 // O estúdio traz o three.js e a biblioteca de polígonos; só baixa para quem abre a tela.
+const CatalogPage = lazy(() => import("./pages/CatalogPage"));
 const HomePage = lazy(() => import("./pages/HomePage"));
 const PersonalizedShowcasePage = lazy(() => import("./pages/PersonalizedShowcasePage"));
 const StudioPage = lazy(() => import("./studio/StudioPage"));
@@ -93,14 +95,14 @@ function StorefrontLayout() {
 
 export function App() {
   const { pathname } = useLocation();
+  useRouteTitle(pathname);
   return (
     <>
       <Navbar />
       <PageGuard at={pathname}>
         <Routes>
           <Route element={<StorefrontLayout />}>
-            <Route path="/produtos/:slug" element={<ProductDetailPage />} />
-            {/* Estúdio: aberto a todos, sem login. O cadastro dos modelos segue só no admin. */}
+            {/* O mesmo menu em todo o site. O estúdio é aberto a todos, sem login; o cadastro dos modelos segue só no admin. */}
             <Route element={later(<StudioShell />)}>
               <Route path="/" element={later(<HomePage />)} />
               <Route path="/personalizados" element={later(<PersonalizedShowcasePage />, "Carregando modelos...")} />
@@ -129,43 +131,47 @@ export function App() {
               <Route path="/oficina/quanto-resta" element={later(<ToolRestPage />)} />
               {/* O QR code da etiqueta usa este endereço, curto para o código sair com menos quadradinhos. */}
               <Route path="/rolo" element={<RollLink />} />
+              {/* Peças prontas: só por link direto, nada no site aponta para elas. */}
+              <Route path="/catalogo" element={later(<CatalogPage />)} />
+              <Route path="/produtos" element={<Navigate to="/catalogo" replace />} />
+              <Route path="/produtos/:slug" element={<ProductDetailPage />} />
+              <Route path="/carrinho" element={<CartPage />} />
+              <Route
+                path="/checkout"
+                element={
+                  <RequireAuth>
+                    <CheckoutPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/pedido/:orderId/pagamento"
+                element={
+                  <RequireAuth>
+                    <PaymentPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/pedido/:orderId/sucesso"
+                element={
+                  <RequireAuth>
+                    <SuccessPage />
+                  </RequireAuth>
+                }
+              />
+              <Route path="/entrar" element={<LoginPage />} />
+              <Route path="/cadastrar" element={<RegisterPage />} />
+              <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
+              <Route
+                path="/conta"
+                element={
+                  <RequireAuth>
+                    <AccountPage />
+                  </RequireAuth>
+                }
+              />
             </Route>
-            <Route path="/carrinho" element={<CartPage />} />
-            <Route
-              path="/checkout"
-              element={
-                <RequireAuth>
-                  <CheckoutPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/pedido/:orderId/pagamento"
-              element={
-                <RequireAuth>
-                  <PaymentPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/pedido/:orderId/sucesso"
-              element={
-                <RequireAuth>
-                  <SuccessPage />
-                </RequireAuth>
-              }
-            />
-            <Route path="/entrar" element={<LoginPage />} />
-            <Route path="/cadastrar" element={<RegisterPage />} />
-            <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
-            <Route
-              path="/conta"
-              element={
-                <RequireAuth>
-                  <AccountPage />
-                </RequireAuth>
-              }
-            />
           </Route>
 
           <Route

@@ -62,7 +62,7 @@ export function SuccessPage() {
             )}
           </p>
         )}
-        <button className="btn-primary" style={{ marginRight: ".8rem" }} onClick={() => navigate("/")}>
+        <button className="btn-primary" style={{ marginRight: ".8rem" }} onClick={() => navigate("/catalogo")}>
           Continuar comprando
         </button>
         <button className="btn-outline" onClick={() => navigate("/conta")}>
