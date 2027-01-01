@@ -77,10 +77,10 @@ export const labelOutline = (drawn: Poly[]) => fillHoles(offset(offset(fillHoles
  * Uma peça fina colada na parede redonda. `drawn` é o desenho, com x na volta (0 no meio da frente ou
  * das costas) e y na altura da mesa. `wall` é o raio da parede em cada altura.
  */
-export function glued({ name, base, drawn = [], outline = labelOutline(drawn), inks, wall, back, quiet }: { name: string; base: SlabColor; drawn?: Poly[]; outline?: Poly[]; inks: Tone[]; wall: (z: number) => number; back: boolean; quiet?: boolean }): Glued {
+export function glued({ name, base, drawn = [], outline = labelOutline(drawn), inks, wall, back, quiet, floor = -DEPTH, top = 0 }: { name: string; base: SlabColor; drawn?: Poly[]; outline?: Poly[]; inks: Tone[]; wall: (z: number) => number; back: boolean; quiet?: boolean; /** Fundo do encaixe e ponto mais alto do tecido, contados da parede lisa. */ floor?: number; top?: number }): Glued {
   const box = boundsOf(outline)!;
   // A volta é medida onde a etiqueta assenta: enrolada, ela fica do tamanho exato do encaixe.
-  const radius = wall((box.minY + box.maxY) / 2) - DEPTH + BASE / 2;
+  const radius = wall((box.minY + box.maxY) / 2) + floor + BASE / 2;
   const turn = back ? Math.PI * radius : 0;
   const round = (region: Poly[], part: string, color: SlabColor, z0: number, z1: number): Slab => ({ part, color, region: transform(region, 1, 0, turn, 0), z0, z1, wrap: { radius, profile: wall } });
   const colored = inks.filter(({ region }) => area(region) > 0.3);
@@ -98,8 +98,8 @@ export function glued({ name, base, drawn = [], outline = labelOutline(drawn), i
         ...colored.map(({ color, region }, i): Slab => ({ part: `${name} ${i + 2}`, color, region: lying(region), z0: BASE, z1: BASE + INK })),
       ],
     },
-    socket: { ...round(offset(outline, LOOSE), `Encaixe: ${name}`, "a", -DEPTH, 4), hole: true },
-    // Na tela não há encaixe: o fundo sobe um fio, para o pano não aparecer por cima dele.
-    worn: { name, printed: true, lay: { y: 0, z: 0 }, slabs: [round(outline, name, base, -0.6, single ? INK : quiet ? -0.1 : 0.04), ...colored.map(({ color, region }, i) => round(region, `${name} ${i + 2}`, color, 0, INK))] },
+    socket: { ...round(offset(outline, LOOSE), `Encaixe: ${name}`, "a", floor, 4), hole: true },
+    // Na tela não há encaixe: o fundo sobe até cobrir o fio do tecido, para o pano não aparecer por cima dele.
+    worn: { name, printed: true, lay: { y: 0, z: 0 }, slabs: [round(outline, name, base, -0.6, top + (single ? INK : quiet && !top ? -0.1 : 0.04)), ...colored.map(({ color, region }, i) => round(region, `${name} ${i + 2}`, color, 0, top + INK))] },
   };
 }

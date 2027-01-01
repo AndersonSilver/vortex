@@ -8,8 +8,6 @@ import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { PaymentPage } from "./pages/PaymentPage";
 import { SuccessPage } from "./pages/SuccessPage";
-import { LoginPage } from "./pages/LoginPage";
-import { RegisterPage } from "./pages/RegisterPage";
 import { GoogleCallbackPage } from "./pages/GoogleCallbackPage";
 import { AccountPage } from "./pages/AccountPage";
 import { RequireAdmin, RequirePanel, RequireRole, RequireAuth } from "./components/ProtectedRoute";
@@ -51,6 +49,8 @@ const PersonalizedShowcasePage = lazy(() => import("./pages/PersonalizedShowcase
 const StudioPage = lazy(() => import("./studio/StudioPage"));
 const KitPage = lazy(() => import("./studio/KitPage"));
 const StudioShell = lazy(() => import("./studio/StudioShell").then((module) => ({ default: module.StudioShell })));
+const LoginPage = lazy(() => import("./pages/LoginPage").then((module) => ({ default: module.LoginPage })));
+const RegisterPage = lazy(() => import("./pages/RegisterPage").then((module) => ({ default: module.RegisterPage })));
 const CollectionsPage = lazy(() => import("./pages/studio/CollectionsPage"));
 const CollectionPage = lazy(() => import("./pages/studio/CollectionPage"));
 const SchoolPage = lazy(() => import("./pages/studio/SchoolPage"));
@@ -160,8 +160,8 @@ export function App() {
                   </RequireAuth>
                 }
               />
-              <Route path="/entrar" element={<LoginPage />} />
-              <Route path="/cadastrar" element={<RegisterPage />} />
+              <Route path="/entrar" element={later(<LoginPage />)} />
+              <Route path="/cadastrar" element={later(<RegisterPage />)} />
               <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
               <Route
                 path="/conta"

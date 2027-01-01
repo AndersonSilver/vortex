@@ -94,6 +94,9 @@ nav.app-nav {
   align-items: center;
   flex-shrink: 0;
 }
+.nav-actions a {
+  text-decoration: none;
+}
 .nav-greeting {
   display: flex;
   align-items: center;
@@ -1877,47 +1880,6 @@ footer {
 }
 .track-line.done {
   background: var(--purple);
-}
-
-/* AUTH */
-.auth-page {
-  padding: 8rem 2rem 5rem;
-  display: flex;
-  justify-content: center;
-}
-.auth-card {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 2.5rem;
-  width: 100%;
-  max-width: 420px;
-}
-.auth-card h1 {
-  font-family: "Orbitron", monospace;
-  font-size: 1.4rem;
-  margin-bottom: 0.5rem;
-  color: var(--purple);
-}
-.auth-card p.auth-sub {
-  color: var(--text-muted);
-  font-size: 0.88rem;
-  margin-bottom: 1.5rem;
-}
-.auth-switch {
-  text-align: center;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  margin-top: 1rem;
-}
-.auth-switch button {
-  background: none;
-  border: none;
-  color: var(--purple-light);
-  cursor: pointer;
-  font-weight: 600;
-  font-family: inherit;
-  font-size: inherit;
 }
 
 /* ADMIN */

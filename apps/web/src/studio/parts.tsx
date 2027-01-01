@@ -4,6 +4,8 @@ import { boundsOf, toSvgPath } from "./geometry";
 import { NUMBER_FONT } from "./model-kit";
 import { buildPiece, flatSlabs, hexOf, type Params, type StudioModel } from "./models";
 
+/** As letras já chegaram, ou já se tentou buscar. `tick` é o de `useDesignFonts`. */
+export const fontsIn = (design: Design | null, tick: number) => tick > 0 || (design?.objects ?? []).every((object) => object.kind !== "text" || fontReady(object.fontUrl));
 /**
  * Garante que as fontes dos textos do desenho estejam na memória. Devolve um contador que muda
  * quando alguma termina de chegar, para quem depende dos contornos refazer a conta.

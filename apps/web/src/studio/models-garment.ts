@@ -3,7 +3,7 @@
  * barril. Cada uma tem as suas opções. As formas estão no forms-garment.ts e no forms-barrel.ts.
  */
 import { carved, embossed } from "./carved";
-import { FABRIC_OPTIONS } from "./fabrics";
+import { bedOf, FABRIC_OPTIONS } from "./fabrics";
 import { bandsOf, contrast, coreOf, GLUE, glued, isApart, labelOutline, SAVINGS, together, type Band, type Glued, type Layered, type Tone } from "./apart";
 import { crestObjects, teamCrest, type CrestSpot } from "./crests";
 import { designRegion, type Design, type DesignObject, type DesignPreset } from "./design";
@@ -216,8 +216,9 @@ function dress(outfit: Outfit, design: Design, params: Params): Built {
     ...parts.map(([part, name, color]) => carved(name, color, "garment", { ...base, part, ...(part === "cord" ? gaps : {}) }, { ...TOGETHER, storeys: 6, pieces: true })),
   ];
   // As letras seguem o pano liso, sem cordão nem zíper por baixo.
-  const host: Spec = { ...base, part: "main", split: "c", cords: 0, front: zipped(params) ? "none" : base.front, mark: "plain", extra: "", flower: 0, level: 1 };
-  const raise = num(params, "raise");
+  const host: Spec = { ...base, part: "main", split: "c", cords: 0, front: zipped(params) ? "none" : base.front, mark: "plain", extra: "", flower: 0, level: 1, skin: "smooth" };
+  // O tecido passa por baixo das letras, e elas nascem lisas por cima do ponto mais alto dele.
+  const raise = num(params, "raise") + (outfit.wear === "puffer" ? 0 : bedOf(String(params.skin ?? "smooth")).top);
   // No acolchoado a letra nasce dentro da parede e atravessa o vão dos gomos.
   const core = outfit.wear === "puffer" ? { core: inner + 1.4 } : {};
   const lettering = (part: string, region: Poly[], x: number, isBack: boolean) => {
@@ -275,6 +276,7 @@ function dressApart(outfit: Outfit, design: Design, params: Params): Built {
   const torso = torsoOf(wear);
   const wall = (z: number) => torso(z / grow) + wide;
   const puffed = wear === "puffer" ? 2.6 : 0;
+  const bed = puffed ? {} : bedOf(String(params.skin ?? "smooth"));
   const pieces: Glued[] = [];
   const flats: string[] = [];
   /** Na camisa listrada o número ganha a beirada na cor que mais o destaca, como nas de verdade. */
@@ -286,13 +288,13 @@ function dressApart(outfit: Outfit, design: Design, params: Params): Built {
     const rows: [number, number][] = [];
     for (const outline of area(drawn) < 0.5 ? [] : labelOutline(drawn)) {
       const edge = boundsOf([outline])!;
-      pieces.push(glued({ name, base: striped ?? toneAt((edge.minY + edge.maxY) / 2), outline: [outline], wall: (z) => wall(z) + puffed, back: isBack, quiet: !striped, inks: inks.map(({ color, region: own }) => ({ color, region: intersect(own, [outline]) })) }));
+      pieces.push(glued({ name, base: striped ?? toneAt((edge.minY + edge.maxY) / 2), outline: [outline], wall: (z) => wall(z) + puffed, back: isBack, quiet: !striped, ...bed, inks: inks.map(({ color, region: own }) => ({ color, region: intersect(own, [outline]) })) }));
       const across = [edge.minX, edge.maxX].map((value) => value * (GARMENT.around / radius));
       const crosses = !isBack && across[0] < 6 && across[1] > -6;
       if (crosses) rows.push([edge.minY / grow, edge.maxY / grow]);
       // De 6 em 6 mm: mudar uma letra não obriga a esculpir a roupa de novo, e mais nomes dividem a mesma malha.
       const step = (value: number, up: boolean) => (up ? Math.ceil(value / 6) : Math.floor(value / 6)) * 6;
-      if (puffed || isBack || crosses || String(params.skin ?? "smooth") !== "smooth") flats.push([step(across[0], false), step(across[1], true), step(edge.minY / grow, false), step(edge.maxY / grow, true), isBack ? 1 : 0].join(","));
+      if (puffed || isBack || crosses) flats.push([step(across[0], false), step(across[1], true), step(edge.minY / grow, false), step(edge.maxY / grow, true), isBack ? 1 : 0].join(","));
     }
     return rows;
   };
@@ -362,7 +364,7 @@ const NOTES = [
 const CREST_LEFT: CrestSpot = { xs: [-APART + 20], y: 17, width: 17, height: 19, inside: (object) => object.kind !== "text" && object.x > -APART + 4 && object.x < 0 && object.y > 4 };
 const ICONS = ["skull", "bolt", "star", "crown", "heart", "gamepad", "dumbbell", "trophy", "rocket", "paw", "coffee", "camera"] as const;
 const keepImages = (object: DesignObject) => object.kind === "image";
-const skinField: Field = { kind: "skin", key: "skin", label: "Tecido", hint: "Atrás do desenho fica liso.", on: "colorA", scale: 5, options: FABRIC_OPTIONS };
+const skinField: Field = { kind: "skin", key: "skin", label: "Tecido", hint: "Passa inteiro por trás do nome e do escudo.", on: "colorA", scale: 5, options: FABRIC_OPTIONS };
 const color = (key: "colorA" | "colorB" | "colorC" | "colorD" | "colorE", label: string, hint = "", when?: (params: Params) => boolean): Field => ({ kind: "color", key, label, hint, ...(when && { when }) });
 const raiseField = field("raise", "Altura do desenho", [0.6, 2, 0.2], undefined, { when: together });
 /** Vale para a etiqueta e para a placa do barril. */

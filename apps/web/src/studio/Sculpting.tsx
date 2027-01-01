@@ -3,6 +3,7 @@
  * por dentro do próprio contorno em arame. As etapas são as da conta de verdade (sculpt.ts).
  */
 import { useEffect, useRef, useState } from "react";
+import { Rising } from "./Rising";
 import { onSculpted, sculptProgress } from "./sculptor";
 import "./sculpting.css";
 
@@ -32,57 +33,103 @@ const FACT_MS = 5200;
 const LAYERS = 64;
 /** Quanto a tela demora para dar lugar à peça pronta. */
 const LEAVE_MS = 650;
+/** A subida inteira, da mesa ao topo, quando não há conta a esperar. */
+const SWEEP_MS = 1500;
 
 const stageAt = (done: number) => STAGES.reduce((last, { from }, i) => (done >= from ? i : last), 0);
 
-export function Sculpting({ active, piece, cover }: { active: boolean; /** Recorte sem fundo. */ piece?: string; /** Foto, para quem não tem recorte. */ cover?: string }) {
-  const [shown, setShown] = useState(active);
-  // Voltou a esculpir: aparece na mesma hora. Acabou: sai em seguida, já com a peça inteira.
-  if (active && !shown) setShown(true);
+/**
+ * A abertura de toda bancada. `ready`: a peça está montada no palco. Peça esculpida fica aqui o tempo da conta;
+ * a de forma simples já está pronta e só passa pela subida, de um segundo e meio. Enquanto isto está na tela,
+ * o palco fica escondido (sculpting.css).
+ */
+export function Sculpting({ ready, share = 0, pieces = [], cover, landing }: { ready: boolean; /** Quanto das peças já foi montado, num kit. */ share?: number; /** Recortes sem fundo, lado a lado. */ pieces?: (string | undefined)[]; /** Foto, para quem não tem recorte. */ cover?: string; /** A peça clicada na lista pousa aqui. */ landing?: boolean }) {
+  const [phase, setPhase] = useState<"run" | "leave" | "gone">("run");
+  // A peça saiu do palco e está sendo esculpida de novo: volta na mesma hora.
+  if (!ready && phase !== "run") setPhase("run");
   useEffect(() => {
-    if (active || !shown) return;
-    const timer = setTimeout(() => setShown(false), LEAVE_MS);
+    if (!ready || phase === "gone") return;
+    // Com a aba escondida o navegador para a animação; o relógio garante a saída.
+    const timer = phase === "run" ? setTimeout(() => setPhase("leave"), SWEEP_MS * 2) : setTimeout(() => setPhase("gone"), LEAVE_MS);
     return () => clearTimeout(timer);
-  }, [active, shown]);
-  return shown ? <Forge ready={!active} image={piece ?? cover} cut={Boolean(piece)} /> : null;
+  }, [ready, phase]);
+  const [end] = useState(() => () => setPhase("leave"));
+  const cutouts = pieces.filter((image): image is string => Boolean(image));
+  return phase === "gone" ? null : <Forge ready={ready} share={share} leaving={phase === "leave"} onEnd={end} images={cutouts.length ? cutouts : cover ? [cover] : []} cut={cutouts.length > 0} landing={landing} />;
 }
 
-function Forge({ ready, image, cut }: { ready: boolean; image?: string; cut: boolean }) {
+/** Letra que demora mais do que isto não segura a peça. */
+const PATIENCE_MS = 2500;
+/**
+ * Hora de montar a primeira peça: depois que o carregamento já está pintado na tela e as letras chegaram. A conta
+ * de uma caneca trava a página por um instante; assim ela é feita uma vez só, e com algo bonito à vista.
+ */
+export function useCurtain(fontsIn: boolean): boolean {
+  const [painted, setPainted] = useState(false);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => setPainted(true))));
+    // Aba escondida não desenha.
+    const hidden = setTimeout(() => setPainted(true), 300);
+    const limit = setTimeout(() => setLate(true), PATIENCE_MS);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(hidden);
+      clearTimeout(limit);
+    };
+  }, []);
+  const [open, setOpen] = useState(false);
+  const due = painted && (fontsIn || late);
+  if (due && !open) setOpen(true);
+  return open || due;
+}
+
+/** O andamento na tela: a etapa, a porcentagem e os triângulos. */
+function useRun(ready: boolean, onEnd?: () => void, share = 0) {
   const root = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLElement>(null);
   const count = useRef<HTMLElement>(null);
   const [stage, setStage] = useState(0);
-  const [fact, setFact] = useState(() => Math.floor(Math.random() * FACTS.length));
-
-  useEffect(() => {
-    const timer = setInterval(() => setFact((now) => (now + 1) % FACTS.length), FACT_MS);
-    return () => clearInterval(timer);
-  }, []);
+  /** Onde o número estava: na hora de fechar em 100% ele segue dali. */
+  const at = useRef(0);
+  const least = useRef(0);
+  least.current = share * 0.7;
 
   // As novidades chegam aos saltos, várias de uma vez. O número na tela corre atrás delas sem parar nem voltar.
   useEffect(() => {
-    let [real, faces, now, drawn] = [0, 0, 0, 0];
+    let [real, faces, now, drawn] = [0, 0, at.current, 0];
+    let { round } = sculptProgress();
     const read = () => {
       const next = sculptProgress();
+      // Trocou de ideia no meio: a conta é outra.
+      if (next.faces && next.round !== round) [real, faces, now, drawn, round] = [0, 0, 0, 0, next.round];
       real = Math.max(real, next.done);
       faces = Math.max(faces, next.faces);
     };
     read();
     const stop = onSculpted(read);
     let frame = 0;
+    let ended = false;
     let last = performance.now();
     const step = (time: number) => {
-      const passed = Math.min(0.1, (time - last) / 1000);
+      const passed = Math.min(0.1, Math.max(0, time - last) / 1000);
       last = time;
       // Entre uma notícia e outra anda devagar, sempre um pouco à frente da conta e nunca perto do fim.
+      real = Math.max(real, least.current);
       const goal = ready ? 1 : Math.min(0.97, real + (1 - real) * 0.22);
-      now += Math.max(0, goal - now) * (1 - Math.exp(-passed * (ready ? 9 : now < real ? 2.6 : 0.35)));
+      if (ready && onEnd) now = Math.min(1, now + (passed * 1000) / SWEEP_MS);
+      else now += Math.max(0, goal - now) * (1 - Math.exp(-passed * (ready ? 9 : now < real ? 2.6 : 0.35)));
+      at.current = now;
       drawn += (faces - drawn) * (1 - Math.exp(-passed * 3));
       root.current?.style.setProperty("--done", String(Math.ceil(now * LAYERS) / LAYERS));
       root.current?.style.setProperty("--run", now.toFixed(4));
       if (percent.current) percent.current.textContent = `${Math.round(now * 100)}%`;
       if (count.current) count.current.textContent = drawn > 500 ? `${(Math.round(drawn / 10) * 10).toLocaleString("pt-BR")} triângulos` : "";
       setStage(stageAt(now));
+      if (now === 1 && !ended) {
+        ended = true;
+        onEnd?.();
+      }
       frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
@@ -90,37 +137,51 @@ function Forge({ ready, image, cut }: { ready: boolean; image?: string; cut: boo
       stop();
       cancelAnimationFrame(frame);
     };
-  }, [ready]);
+  }, [ready, onEnd]);
+  return { root, percent, count, stage };
+}
 
+function Steps({ run: { percent, count, stage }, quick }: { run: ReturnType<typeof useRun>; quick?: boolean }) {
   const { name, note } = STAGES[stage];
   return (
-    <div ref={root} className={ready ? "st-forge ready" : "st-forge"} style={image ? { ["--piece" as string]: `url("${image}")` } : undefined}>
-      {image && (
-        <div className={cut ? "st-forge-piece" : "st-forge-piece photo"} aria-hidden="true">
-          <img className="ghost" src={image} alt="" />
-          {cut && <i className="net" />}
-          <img className="made" src={image} alt="" />
-          <i className="beam">
-            <b />
-          </i>
-        </div>
-      )}
+    <>
+      <p className="st-forge-head">
+        <strong key={stage} role="status">
+          {name}
+        </strong>
+        <span ref={percent} aria-hidden="true" />
+      </p>
+      <ol aria-hidden="true">
+        {STAGES.map(({ from }, i) => (
+          <li key={from} style={{ ["--from" as string]: from, ["--to" as string]: STAGES[i + 1]?.from ?? 1 }} />
+        ))}
+      </ol>
+      <p className="st-forge-note">
+        <span>{quick ? "Está quase: falta só montar." : note}</span>
+        <span ref={count} aria-hidden="true" />
+      </p>
+    </>
+  );
+}
+
+function Forge({ ready, share, leaving, onEnd, images, cut, landing }: { ready: boolean; share: number; leaving: boolean; onEnd: () => void; images: string[]; cut: boolean; landing?: boolean }) {
+  const run = useRun(ready, onEnd, share);
+  /** Ficou pronta logo de cara: as explicações de cada etapa passariam rápido demais para ler. */
+  const [quick, setQuick] = useState<boolean | null>(null);
+  if (quick === null && (ready || run.stage > 1)) setQuick(ready);
+  const { root } = run;
+  const [fact, setFact] = useState(() => Math.floor(Math.random() * FACTS.length));
+
+  useEffect(() => {
+    const timer = setInterval(() => setFact((now) => (now + 1) % FACTS.length), FACT_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div ref={root} className={`st-forge${leaving ? " ready" : ""}${landing ? " landing" : ""}`}>
+      {images.length > 0 && <Rising images={images} cut={cut} landing={landing} />}
       <div className="st-forge-text">
-        <p className="st-forge-head">
-          <strong key={stage} role="status">
-            {name}
-          </strong>
-          <span ref={percent} aria-hidden="true" />
-        </p>
-        <ol aria-hidden="true">
-          {STAGES.map(({ from }, i) => (
-            <li key={from} style={{ ["--from" as string]: from, ["--to" as string]: STAGES[i + 1]?.from ?? 1 }} />
-          ))}
-        </ol>
-        <p className="st-forge-note">
-          <span>{note}</span>
-          <span ref={count} aria-hidden="true" />
-        </p>
+        <Steps run={run} quick={quick === true} />
         <p className="st-forge-fact" key={fact} aria-hidden="true">
           {FACTS[fact]}
         </p>
@@ -129,17 +190,26 @@ function Forge({ ready, image, cut }: { ready: boolean; image?: string; cut: boo
   );
 }
 
-/** O aviso discreto de quando a peça já está na tela e só um ajuste está sendo esculpido. */
-export function SculptingChip() {
-  const text = useRef<HTMLSpanElement>(null);
+/**
+ * A peça que está na tela está sendo refeita: outro tecido, outra gola. A anterior fica, inteira e
+ * apagada, até a nova chegar.
+ */
+export function Remaking({ active }: { active: boolean }) {
+  const [shown, setShown] = useState(active);
+  if (active && !shown) setShown(true);
   useEffect(() => {
-    let most = 0;
-    const read = () => {
-      most = Math.max(most, sculptProgress().done);
-      if (text.current) text.current.textContent = `${STAGES[stageAt(most)].name} · ${Math.round(most * 100)}%`;
-    };
-    read();
-    return onSculpted(read);
-  }, []);
-  return <span ref={text} className="st-chip st-chip-busy" />;
+    if (active || !shown) return;
+    const timer = setTimeout(() => setShown(false), LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [active, shown]);
+  return shown ? <RemakingCard ready={!active} /> : null;
+}
+
+function RemakingCard({ ready }: { ready: boolean }) {
+  const run = useRun(ready);
+  return (
+    <div ref={run.root} className={ready ? "st-remake st-forge-text ready" : "st-remake st-forge-text"}>
+      <Steps run={run} />
+    </div>
+  );
 }

@@ -9,9 +9,10 @@ import type { Design } from "../../studio/design";
 import { MaterialSelect, useMaterial } from "../../studio/MaterialSelect";
 import { buildPreviewGroup } from "../../studio/mesh";
 import { buildPiece, MODELS, pieceSize } from "../../studio/models";
-import { QueuedThumb, useDesignFonts } from "../../studio/parts";
+import { fontsIn, QueuedThumb, useDesignFonts } from "../../studio/parts";
 import { usePageTitle } from "../../lib/page-title";
 import { READY, readyProject, type ReadyPack } from "../../studio/ready";
+import { Sculpting, useCurtain } from "../../studio/Sculpting";
 import { onSculpted, sculptVersion } from "../../studio/sculptor";
 import { pieceCount } from "../../studio/pack-piece";
 import "../../studio/studio.css";
@@ -30,15 +31,16 @@ function PackBench({ pack }: { pack: ReadyPack }) {
   const parts = useMemo(() => pack.pieces.map((piece) => ({ piece, model: MODELS[piece.template], project: readyProject(piece) })), [pack]);
   const everyText = useMemo(() => ({ format: { kind: "square", size: 10 }, objects: parts.flatMap(({ project }) => project.design.objects), border: { enabled: false, width: 0 } }) as Design, [parts]);
   const fontTick = useDesignFonts(everyText);
+  const raised = useCurtain(fontsIn(everyText, fontTick));
   const sculptTick = useSyncExternalStore(onSculpted, sculptVersion);
   const built = useMemo(
-    () => parts.flatMap(({ piece, model, project }) => {
+    () => (raised ? parts : []).flatMap(({ piece, model, project }) => {
       const one = buildPiece(model, project.design, project.params);
       return one?.objects.length ? [{ piece, model, params: project.params, built: one }] : [];
     }),
     // fontTick e sculptTick: chegou letra ou malha nova.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [parts, fontTick, sculptTick],
+    [parts, fontTick, sculptTick, raised],
   );
   const slabs = built.flatMap((item) => item.built.objects.flatMap((object) => object.slabs));
   const waiting = slabs.some((slab) => slab.pending?.());
@@ -75,7 +77,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
   }, [engine, built, waiting, pack.slug]);
 
   /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
-  const generating = waiting && !webglFailed;
+  const generating = (!raised || waiting) && !webglFailed;
   const [busy, setBusy] = useState(false);
   async function download() {
     if (busy) return;
@@ -92,13 +94,9 @@ function PackBench({ pack }: { pack: ReadyPack }) {
         ← Coleções
       </Link>
       <div className="st-stage" ref={stageRef}>
-        <canvas ref={canvasRef} className={waiting ? "" : "cl-landing"} role="img" aria-label={`Prévia 3D de ${pack.name}`} />
+        <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D de ${pack.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
-        {waiting && (
-          <p className="cl-waiting" role="status" aria-label="Montando as peças">
-            <img className="cl-landing" src={cutoutOf(pack.slug)} alt="" />
-          </p>
-        )}
+        {!webglFailed && <Sculpting ready={raised && !waiting} pieces={[cutoutOf(pack.slug)]} landing />}
         <span className="st-chip st-chip-hint">Arraste para girar</span>
       </div>
       <aside className="st-panel">
@@ -116,7 +114,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
               const size = one && !one.objects[0].slabs[0]?.pending?.() ? pieceSize(one) : null;
               return (
                 <li key={piece.title}>
-                  <QueuedThumb model={model} design={project.design} params={project.params} />
+                  {raised ? <QueuedThumb model={model} design={project.design} params={project.params} /> : <svg className="st-thumb" aria-hidden="true" />}
                   <span>
                     {(piece.count ?? 1) > 1 && `${piece.count} × `}
                     {piece.title}
