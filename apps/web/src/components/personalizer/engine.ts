@@ -106,6 +106,10 @@ export interface Portrait {
 /** O lado maior do retrato, em pixels da imagem. */
 const PORTRAIT_MAX = 1400;
 
+/** Até onde a bancada deixa afastar e aproximar. 1 é a peça inteira no quadro. */
+export const ZOOM_MIN = 0.6;
+export const ZOOM_MAX = 6;
+
 /** O que a API aceita guardar de retrato, em letras. */
 const SNAPSHOT_LIMIT = 90_000;
 
@@ -134,6 +138,16 @@ export class PreviewEngine {
   private printing: { start: number; duration: number; box: Box3; cut: Plane; tools: Group; glow: Mesh; head: Group } | null = null;
   private facing: { x: number; y: number } | null = null;
   private reach = 0.6;
+  private zoomable = false;
+  private lastTick = 0;
+  /** Distância da câmera com a peça inteira no quadro, e o raio e o centro da peça. */
+  private home = 1;
+  private radius = 1;
+  private center = new Vector3();
+  /** Zoom a caminho: aonde chegar e o ponto do quadro que fica parado, de -1 a 1. */
+  private zooming: { goal: number; at: Vector2 } | null = null;
+  /** Avisa a cada mudança de zoom. */
+  onZoom: ((zoom: number) => void) | null = null;
   /** Desligado, a peça flutua: sem a mancha de sombra embaixo. */
   floor = true;
 
@@ -148,10 +162,9 @@ export class PreviewEngine {
     // com a bolinha que o cliente tocou.
     this.renderer.toneMapping = NeutralToneMapping;
 
-    const pmrem = new PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.lightRoom();
     this.scene.environmentIntensity = 0.75;
-    pmrem.dispose();
+    canvas.addEventListener("webglcontextrestored", this.onRestored);
     const key = new DirectionalLight(0xffffff, 1.1);
     key.position.set(3, 6, 5);
     this.scene.add(key);
@@ -173,10 +186,9 @@ export class PreviewEngine {
     this.controls.maxPolarAngle = Math.PI * 0.53;
     this.controls.addEventListener("start", () => {
       this.swaying = false;
+      this.zooming = null;
     });
-    // A rodinha do mouse continua rolando a página em vez de dar zoom na peça. No celular o zoom
-    // é de pinça, que não passa por aqui.
-    container.addEventListener("wheel", this.stopWheel, { capture: true });
+    container.addEventListener("wheel", this.onWheel, { capture: true, passive: false });
 
     this.swaying = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -186,7 +198,133 @@ export class PreviewEngine {
     this.frame = requestAnimationFrame(this.tick);
   }
 
-  private stopWheel = (event: Event) => event.stopPropagation();
+  /** A luz do ambiente mora na placa de vídeo: some junto com o contexto e é refeita na volta. */
+  private lightRoom() {
+    const pmrem = new PMREMGenerator(this.renderer);
+    this.scene.environment?.dispose();
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+  }
+
+  private onRestored = () => {
+    if (this.disposed) return;
+    this.lightRoom();
+    this.dirty = true;
+  };
+
+  /**
+   * Desenha um quadro. Placa de vídeo fraca ou ocupada derruba o contexto no meio do desenho, e aí o three.js
+   * estoura: sem este cuidado a página inteira cai por causa da prévia. Devolve se o quadro saiu.
+   */
+  private draw(): boolean {
+    const lost = () => this.renderer.getContext().isContextLost();
+    if (lost()) return false;
+    try {
+      this.renderer.render(this.scene, this.camera);
+      return !lost();
+    } catch (error) {
+      if (lost()) return false;
+      throw error;
+    }
+  }
+
+  /** Fora das bancadas a rodinha continua rolando a página. Nelas, aproxima a peça no ponto do cursor. */
+  private onWheel = (event: WheelEvent) => {
+    event.stopPropagation();
+    if (!this.zoomable) return;
+    event.preventDefault();
+    const { left, top, width, height } = this.canvas.getBoundingClientRect();
+    const at = new Vector2(((event.clientX - left) / width) * 2 - 1, 1 - ((event.clientY - top) / height) * 2);
+    const lines = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 400 : 1;
+    // Pinça no touchpad chega como rodinha com Ctrl e passo bem menor.
+    const travel = Math.max(-240, Math.min(240, event.deltaY * lines)) * (event.ctrlKey ? 6 : 1);
+    this.zoomBy(Math.exp(-travel * 0.0018), at);
+  };
+
+  /**
+   * Liga o zoom da bancada: rodinha, pinça e `zoomTo`. O zoom é da lente, e não da distância: de perto, a
+   * câmera nunca atravessa a peça. Aproximada, a peça anda com o botão direito ou com dois dedos.
+   */
+  allowZoom(): void {
+    this.zoomable = true;
+    this.controls.enablePan = true;
+    this.controls.minDistance = 0;
+    this.controls.maxDistance = Infinity;
+  }
+
+  /** Vai até este zoom sem sair do ângulo. `at` é o ponto do quadro que fica parado. */
+  zoomTo(zoom: number, at = new Vector2()): void {
+    if (!this.zoomable || !this.piece || this.held || this.disposed) return;
+    this.swaying = false;
+    this.zooming = { goal: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)), at };
+  }
+
+  /** Soma ao zoom que já está a caminho: clique ou rodinha em sequência não perde passo. */
+  zoomBy(times: number, at?: Vector2): void {
+    this.zoomTo((this.zooming?.goal ?? this.camera.zoom) * times, at);
+  }
+
+  private setZoom(zoom: number) {
+    this.camera.zoom = zoom;
+    this.camera.updateProjectionMatrix();
+    // De perto o mesmo arrasto vira menos a peça e anda junto com o dedo.
+    this.controls.rotateSpeed = 1 / Math.sqrt(Math.max(1, zoom));
+    this.controls.panSpeed = 1 / zoom;
+    this.dirty = true;
+    this.onZoom?.(zoom);
+  }
+
+  /** Um passo do zoom, `passed` ms depois do último: aparelho lento chega no mesmo tempo. O que sobra de desvio do centro some sozinho conforme a peça volta a caber no quadro. */
+  private stepZoom(passed: number) {
+    const { camera, controls } = this;
+    if (this.zooming) {
+      const { goal, at } = this.zooming;
+      const gap = Math.log(goal / camera.zoom);
+      const close = Math.abs(gap) < 0.002 || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const next = close ? goal : camera.zoom * Math.exp(gap * (1 - Math.exp(-passed / 75)));
+      // Meia altura do quadro, na profundidade do centro da peça, antes e depois.
+      const half = Math.tan((camera.fov * Math.PI) / 360) * this.home;
+      const slide = half / camera.zoom - half / next;
+      const shift = new Vector3(at.x * slide * camera.aspect, at.y * slide, 0).applyQuaternion(camera.quaternion);
+      camera.position.add(shift);
+      controls.target.add(shift);
+      if (next !== camera.zoom) this.setZoom(next);
+      if (close) this.zooming = null;
+    }
+    // A pinça anda com a câmera: vira zoom da lente e a câmera volta para a distância dela.
+    const away = new Vector3().subVectors(camera.position, controls.target);
+    const pinched = this.home / away.length();
+    if (Math.abs(pinched - 1) > 1e-4) {
+      this.setZoom(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, camera.zoom * pinched)));
+      camera.position.copy(controls.target).add(away.setLength(this.home));
+    }
+    this.keepInside();
+  }
+
+  /** A mira não sai da peça, e com ela inteira no quadro fica no centro. */
+  private keepInside() {
+    const offset = new Vector3().subVectors(this.controls.target, this.center);
+    const most = this.radius * Math.max(0, 1 - 1 / this.camera.zoom);
+    if (offset.length() <= most + 1e-6) return;
+    const back = offset.clone().setLength(most).sub(offset);
+    this.controls.target.add(back);
+    this.camera.position.add(back);
+    this.dirty = true;
+  }
+
+  /** Desenha um quadro com a peça inteira e centrada, sem mexer no zoom de quem está olhando. */
+  private renderWhole(): boolean {
+    const { zoom } = this.camera;
+    const place = this.camera.position.clone();
+    this.camera.zoom = 1;
+    this.camera.position.sub(this.controls.target).add(this.center);
+    this.camera.updateProjectionMatrix();
+    const drawn = this.draw();
+    this.camera.zoom = zoom;
+    this.camera.position.copy(place);
+    this.camera.updateProjectionMatrix();
+    return drawn;
+  }
 
   private resize() {
     const { clientWidth: width, clientHeight: height } = this.container;
@@ -206,19 +344,29 @@ export class PreviewEngine {
     const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
     const distance = (sphere.radius / Math.sin(Math.min(vertical, horizontal) / 2)) * 1.1 * (this.closeness === "tight" ? 1 : this.closeness);
 
+    const direction = new Vector3().subVectors(this.camera.position, this.controls.target).normalize();
+    const offset = new Vector3().subVectors(this.controls.target, this.center);
     this.controls.target.copy(sphere.center);
-    this.controls.minDistance = distance * 0.55;
-    this.controls.maxDistance = distance * 1.6;
+    this.center.copy(sphere.center);
+    this.radius = sphere.radius;
+    this.home = distance;
+    if (!this.zoomable) {
+      this.controls.minDistance = distance * 0.55;
+      this.controls.maxDistance = distance * 1.6;
+    }
     if (resetAngle) {
+      this.zooming = null;
+      if (this.zoomable) this.setZoom(1);
       this.camera.position.set(
         sphere.center.x + Math.cos(elevation) * Math.sin(azimuth) * distance,
         sphere.center.y + Math.sin(elevation) * distance,
         sphere.center.z + Math.cos(elevation) * Math.cos(azimuth) * distance,
       );
     } else {
-      // Mesma direção de antes, só corrige a distância para o novo tamanho.
-      const direction = new Vector3().subVectors(this.camera.position, this.controls.target).normalize();
-      this.camera.position.copy(sphere.center).addScaledVector(direction, distance);
+      // Mesma direção, mesmo zoom e mesmo ponto de antes, só corrige a distância para o novo tamanho.
+      if (this.zoomable) this.controls.target.add(offset);
+      this.camera.position.copy(this.controls.target).addScaledVector(direction, distance);
+      if (this.zoomable) this.keepInside();
     }
     this.controls.update();
     if (this.closeness === "tight") this.fillFrame();
@@ -372,7 +520,7 @@ export class PreviewEngine {
     const floor = this.shadow.visible;
     this.pivot.rotation.y = 0;
     this.shadow.visible = false;
-    this.renderer.render(this.scene, this.camera);
+    const drawn = this.renderWhole();
     const { width, height } = this.canvas;
     const full = document.createElement("canvas");
     [full.width, full.height] = [width, height];
@@ -381,6 +529,7 @@ export class PreviewEngine {
     this.pivot.rotation.y = turn;
     this.shadow.visible = floor;
     this.dirty = true;
+    if (!drawn) return null;
     const { x, y, w, h } = filled(context, width, height);
     const scale = Math.min(1, PORTRAIT_MAX / Math.max(w, h));
     const cut = document.createElement("canvas");
@@ -410,7 +559,7 @@ export class PreviewEngine {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.renderer.render(this.scene, this.camera);
+    const drawn = this.renderWhole();
     // Copiado antes de o navegador limpar o quadro, que não fica guardado.
     const full = document.createElement("canvas");
     [full.width, full.height] = [width, height];
@@ -433,7 +582,7 @@ export class PreviewEngine {
     this.camera.aspect = oldWidth / Math.max(1, oldHeight);
     this.camera.updateProjectionMatrix();
     this.dirty = true;
-    return image.length > SNAPSHOT_LIMIT ? null : image;
+    return !drawn || image.length > SNAPSHOT_LIMIT ? null : image;
   }
 
   private tick = (now: number) => {
@@ -470,17 +619,22 @@ export class PreviewEngine {
       this.pivot.rotation.y *= 0.9;
       this.dirty = true;
     }
-    if (this.controls.update() || this.dirty) {
-      this.renderer.render(this.scene, this.camera);
+    const moved = this.controls.update();
+    if (this.zoomable && this.piece) this.stepZoom(now - this.lastTick);
+    this.lastTick = now;
+    if (moved || this.dirty) {
+      this.draw();
       this.dirty = false;
     }
   };
 
-  dispose() {
+  /** `release` devolve a placa de vídeo na hora, sem esperar a limpeza do navegador. Só para quadro que não volta a ser usado. */
+  dispose(release = false) {
     this.disposed = true;
+    this.canvas.removeEventListener("webglcontextrestored", this.onRestored);
     cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();
-    this.container.removeEventListener("wheel", this.stopWheel, { capture: true });
+    this.container.removeEventListener("wheel", this.onWheel, { capture: true });
     this.controls.dispose();
     this.finishPrint();
     if (this.piece) disposeGroup(this.piece);
@@ -490,5 +644,6 @@ export class PreviewEngine {
     shadowMaterial.dispose();
     this.scene.environment?.dispose();
     this.renderer.dispose();
+    if (release) this.renderer.forceContextLoss();
   }
 }

@@ -166,6 +166,6 @@ export class Turntable {
 
   dispose() {
     this.clear();
-    this.engine.dispose();
+    this.engine.dispose(true);
   }
 }

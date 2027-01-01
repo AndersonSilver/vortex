@@ -652,6 +652,42 @@
   font-size: 1rem;
   cursor: pointer;
 }
+.st-zoom button:hover:not(:disabled) {
+  background: var(--purple);
+}
+.st-zoom button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* Na bancada fica no meio, embaixo da peça. */
+.st-zoom-stage {
+  right: auto;
+  left: 50%;
+  bottom: 1rem;
+  gap: 0.2rem;
+  padding: 0.25rem;
+  background: rgba(10, 10, 15, 0.72);
+  backdrop-filter: blur(6px);
+  transform: translateX(-50%);
+}
+/* O cartão do carregamento usa o mesmo lugar: enquanto ele está na tela, o zoom sai. */
+.st-stage:has(.st-remake) .st-zoom-stage,
+.st-stage:has(.st-forge:not(.ready)) .st-zoom-stage {
+  visibility: hidden;
+}
+.st-zoom-stage button {
+  width: 34px;
+  height: 34px;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.st-zoom-stage .st-zoom-home {
+  width: 56px;
+  border-radius: 999px;
+  background: none;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
 .st-layers,
 .st-models {
   border-left: 1px solid var(--border);
@@ -835,6 +871,14 @@
     position: relative;
     right: auto;
     height: 46vh;
+  }
+  /* Embaixo já estão a medida e a dica: o zoom sobe uma linha. */
+  .st-zoom-stage {
+    bottom: 3.4rem;
+  }
+  .st-zoom-stage button {
+    width: 40px;
+    height: 40px;
   }
   .st-panel {
     position: static;

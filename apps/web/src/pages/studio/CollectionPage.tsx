@@ -18,6 +18,7 @@ import { Sculpting, useCurtain, useOpening } from "../../studio/Sculpting";
 import { onSculpted, sculptVersion } from "../../studio/sculptor";
 import { pieceCount } from "../../studio/pack-piece";
 import "../../studio/studio.css";
+import { ZoomBar } from "../../studio/ZoomBar";
 
 const mm = (value: number) => (Math.round(value * 10) / 10).toString().replace(".", ",");
 
@@ -102,6 +103,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
         {!webglFailed && <Sculpting ready={raised && !waiting} {...curtain} piece={poseOf(`colecao-${pack.slug}`) ?? cutoutOf(pack.slug)} landing />}
         <span className="st-chip st-chip-hint">Arraste para girar</span>
+        {!webglFailed && <ZoomBar engine={engine} />}
       </div>
       <aside className="st-panel">
         <header className="st-panel-head">
