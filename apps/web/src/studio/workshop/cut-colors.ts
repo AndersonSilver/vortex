@@ -20,7 +20,7 @@ function within(p: Point, a: Point, b: Point, c: Point): number {
   return Math.min(s, t, 1 - s - t);
 }
 /** A cor da peça original neste ponto do triângulo. */
-function tintAt(cell: Cell, a: Point, b: Point, c: Point, p: Point): number {
+export function tintAt(cell: Cell, a: Point, b: Point, c: Point, p: Point): number {
   if (typeof cell === "number") return cell;
   const kids = parts(cell.code, a, b, c);
   let best = 0;
@@ -31,14 +31,14 @@ function tintAt(cell: Cell, a: Point, b: Point, c: Point, p: Point): number {
   });
   return tintAt(cell.kids[best], ...kids[best], p);
 }
-/** Pinta um pedaço de triângulo pelo que havia ali antes do corte. */
-function repaint(a: Point, b: Point, c: Point, tint: (p: Point) => number, depth = 0): Cell {
+/** Pinta um triângulo ponto a ponto, em pedaços de até `least` mm. */
+export function repaint(a: Point, b: Point, c: Point, tint: (p: Point) => number, least = 0.4, depth = 0): Cell {
   const far = (u: Point, v: Point) => (u[0] - v[0]) ** 2 + (u[1] - v[1]) ** 2 + (u[2] - v[2]) ** 2;
   const sides = [far(b, c), far(c, a), far(a, b)];
   const longest = Math.max(...sides);
-  if (longest < 0.16 || depth > 14) return tint([(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3]);
+  if (longest < least * least || depth > 14) return tint([(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3]);
   const code = (sides.indexOf(longest) << 2) | 1;
-  const kids = parts(code, a, b, c).map((corners) => repaint(...corners, tint, depth + 1));
+  const kids = parts(code, a, b, c).map((corners) => repaint(...corners, tint, least, depth + 1));
   return typeof kids[0] === "number" && kids[0] === kids[1] ? kids[0] : { code, kids };
 }
 

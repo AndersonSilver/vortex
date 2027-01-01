@@ -3,6 +3,7 @@ import multer from "multer";
 import path from "path";
 import { customQuoteSchema, type CustomQuoteDTO } from "@vortex/shared";
 import { AppDataSource } from "../../config/data-source";
+import { keepScope } from "../../config/data-scope";
 import { uploadQuoteFile } from "../../config/storage";
 import { CustomQuoteRequest } from "../../entities";
 import { optionalAuth, requireAuth, requireRole } from "../../middleware/auth";
@@ -45,7 +46,7 @@ function toCustomQuoteDTO(quote: CustomQuoteRequest): CustomQuoteDTO {
 quotesRouter.post(
   "/",
   optionalAuth,
-  upload.single("file"),
+  keepScope(upload.single("file")),
   asyncHandler(async (req, res) => {
     if (!req.file) {
       throw new HttpError(400, "Envie um arquivo STL, OBJ ou 3MF.");

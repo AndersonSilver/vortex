@@ -5,10 +5,13 @@ import { CustomQuoteModal } from "../components/CustomQuoteModal";
 import { usePersonalizedProducts } from "../hooks/usePersonalization";
 import deskPicture from "../assets/escola.webp";
 import { catalogOf, coverOf, cutoutOf } from "../studio/catalog";
+import { ClubStrip } from "../studio/ClubStrip";
 import { calm, useSeen } from "../studio/motion";
+import "../studio/scene.css";
 import { TOOL_GROUPS, TOOLS } from "../studio/workshop/list";
 import { KINDS } from "./home/kinds";
 import { Plans, PlansCall } from "./home/Plans";
+import { Profit } from "./home/Profit";
 import { StageWait } from "./home/StageWait";
 import "./home/home.css";
 
@@ -60,12 +63,13 @@ function Opening() {
       <div className="hm-lead">
         <h1>
           <span>
-            <b>Escreva um nome.</b>
+            <b>Venda personalizados</b>
           </span>
           <span>
-            <b>Ele vira peça.</b>
+            <b>sem saber modelar.</b>
           </span>
         </h1>
+        <Profit kind={kind} />
         <PlansCall />
       </div>
       <form
@@ -79,7 +83,7 @@ function Opening() {
         <input
           value={shown}
           maxLength={14}
-          aria-label="Nome da peça"
+          aria-label="Escreva um nome: a peça muda na hora"
           autoComplete="off"
           spellCheck={false}
           onFocus={(event) => {
@@ -160,7 +164,7 @@ function Models() {
 /** A chamada da época. */
 function Season() {
   return (
-    <Link to="/volta-as-aulas" className="hm-season">
+    <Link to="/volta-as-aulas" className="scene">
       <img src={deskPicture} alt="" loading="lazy" decoding="async" />
       <div>
         <h2>Volta às aulas</h2>
@@ -291,7 +295,10 @@ export default function HomePage() {
       <Models />
       <How />
       <Plans />
-      <Season />
+      <div className="hm-scene">
+        <ClubStrip />
+        <Season />
+      </div>
       <section className="hm-packs">
         <header className="hm-head">
           <h2>Coleções prontas, é só imprimir</h2>

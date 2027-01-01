@@ -17,6 +17,7 @@ import "./school.css";
 
 /** Onde cada modelo é usado, na ordem em que aparece. */
 const PLACES: { name: string; templates: PreviewTemplate[] }[] = [
+  { name: "Kit completo", templates: ["school_set"] },
   { name: "No estojo", templates: ["pencil_topper", "pencil_case", "pencil_tube", "name_ruler", "geometry_set", "eraser_sleeve", "shape_stencil", "name_cup", "tube_case", "pen_holder"] },
   { name: "Na mochila", templates: ["school_tag", "bottle_tag", "lunch_tag", "zipper_pull", "bag_hook"] },
   { name: "No caderno", templates: ["notebook_label", "subject_clip", "open_bookmark", "bookmark", "page_holder", "book_stand", "paper_clip"] },

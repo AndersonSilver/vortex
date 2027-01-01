@@ -4,6 +4,7 @@
  * repetidos já juntos, que é o que permite dizer se a malha está fechada.
  */
 import { read3mf } from "./mesh-3mf";
+import { readGlb } from "./mesh-glb";
 import type { Cell } from "./paint-tree";
 import type { Filament, Recipe } from "./recipe";
 
@@ -57,6 +58,8 @@ export interface LoadedItem {
   tint: number;
   /** Ajuste que vale só para este objeto. */
   own: Partial<Recipe>;
+  /** Em que triângulo do arquivo cada malha começa, quando ele traz várias. */
+  seams?: number[];
 }
 /** Uma placa do arquivo: que objetos ela tem e onde fica o meio de cada um, em mm. */
 export interface PlateMap {
@@ -190,11 +193,11 @@ export function readMesh(name: string, bytes: Uint8Array): Loaded {
   const kind = name.toLowerCase().split(".").pop();
   const title = name.replace(/\.[^.]+$/, "");
   if (kind === "3mf") return read3mf(title, bytes, tidy);
-  if (kind !== "stl" && kind !== "obj") throw new MeshProblem("Use um arquivo STL, .3mf ou OBJ.");
-  const soup = kind === "stl" ? readStl(bytes) : readObj(bytes);
+  if (kind !== "stl" && kind !== "obj" && kind !== "glb") throw new MeshProblem("Use um arquivo STL, .3mf ou OBJ.");
+  const { soup, seams } = kind === "glb" ? readGlb(bytes) : { soup: kind === "stl" ? readStl(bytes) : readObj(bytes), seams: undefined };
   const solid = soup.length && soup.every(Number.isFinite) ? tidy(soup) : null;
   if (!solid?.faces.length) throw new MeshProblem("Não achei nenhum triângulo neste arquivo.");
-  return { items: [{ name: title, count: 1, solid, paint: null, marks: null, tint: 0, own: {} }], sliced: null, filaments: [], recipe: null, plates: [] };
+  return { items: [{ name: title, count: 1, solid, paint: null, marks: null, tint: 0, own: {}, seams }], sliced: null, filaments: [], recipe: null, plates: [] };
 }
 
 /** Assenta a peça na mesa, com o meio dela em (0, 0). */

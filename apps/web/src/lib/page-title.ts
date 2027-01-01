@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect } from "react";
 const SITE = "Vórtex 3D";
 
 const show = (name: string | undefined) => {
-  document.title = name ? `${name} — ${SITE}` : `${SITE} — Impressões do Futuro`;
+  document.title = name ? `${name} — ${SITE}` : `${SITE} — Venda personalizados sem saber modelar`;
 };
 
 /** O nome da página na aba. Enquanto `name` não chega, fica o que `useRouteTitle` pôs. */

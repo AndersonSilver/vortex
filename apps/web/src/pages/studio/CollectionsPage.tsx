@@ -6,6 +6,7 @@ import { Premiere, hits, searchable, Section, SideIndex, type IndexLine } from "
 import { Cutout, pieceCount, pieces, useOpen } from "../../studio/pack-piece";
 import { READY, READY_GROUPS, type ReadyGroup, type ReadyPack } from "../../studio/ready";
 import type { Turntable } from "../../studio/turntable";
+import { ClubStrip } from "../../studio/ClubStrip";
 import { SearchBox } from "../../studio/SearchBox";
 import { Masthead } from "./Masthead";
 import { PackCard, Packs } from "./PackCard";
@@ -81,7 +82,10 @@ export default function CollectionsPage() {
           <SearchBox label="Buscar coleção" placeholder={`Buscar em ${count(pool.length)}`} />
         </Masthead>
         {view === null ? (
-          <Showcase />
+          <>
+            <ClubStrip />
+            <Showcase />
+          </>
         ) : found.length === 0 ? (
           <p className="pz-empty">
             Nenhuma coleção com esse nome. <Link to="/colecoes">Ver a vitrine</Link>

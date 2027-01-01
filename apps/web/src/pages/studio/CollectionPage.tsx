@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PreviewEngine } from "../../components/personalizer/engine";
 import { usePersonalizedProducts } from "../../hooks/usePersonalization";
-import { THUMB, useDelivery, useMaking, usePrice } from "../../studio/account";
+import { THUMB, useDelivery, useMaking, useFirst, usePrice } from "../../studio/account";
 import { shelf } from "../../studio/arrange";
 import { cutoutOf, poseOf } from "../../studio/catalog";
 import type { Design } from "../../studio/design";
@@ -29,7 +29,9 @@ function PackBench({ pack }: { pack: ReadyPack }) {
   const deliver = useDelivery();
   usePageTitle(pack.name);
   const making = useMaking();
-  const price = usePrice(slug);
+  const first = useFirst(slug);
+  const cost = usePrice(slug);
+  const price = first ? " · grátis" : cost;
   const [material, setMaterial] = useMaterial();
   const parts = useMemo(() => pack.pieces.map((piece) => ({ piece, model: MODELS[piece.template], project: readyProject(piece) })), [pack]);
   const everyText = useMemo(() => ({ format: { kind: "square", size: 10 }, objects: parts.flatMap(({ project }) => project.design.objects), border: { enabled: false, width: 0 } }) as Design, [parts]);
@@ -87,7 +89,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
   async function download() {
     if (busy) return;
     setBusy(true);
-    await deliver({ slug, recipe: { pack: pack.slug }, material, thumb: () => engine?.snapshot(...THUMB) ?? null, title: pack.name, portrait: () => engine?.portrait()?.image });
+    await deliver({ slug, recipe: { pack: pack.slug }, material, thumb: () => engine?.snapshot(...THUMB) ?? null, title: pack.name, portrait: () => engine?.portrait()?.image, first });
     setBusy(false);
   }
 

@@ -12,7 +12,7 @@ export interface Finder {
 }
 
 /** Quem encosta em quem. Aresta com mais de dois triângulos só liga os dois primeiros. */
-function neighbours({ points, faces }: Solid): Int32Array {
+export function neighbours({ points, faces }: Solid): Int32Array {
   const near = new Int32Array(faces.length).fill(-1);
   let size = 4;
   while (size < faces.length * 1.5) size *= 2;
@@ -93,8 +93,8 @@ export function finderOf(solid: Solid): Finder {
   return { box: Float32Array.from(box), link: Int32Array.from(link), order, near: neighbours(solid) };
 }
 
-/** O primeiro triângulo que a reta encontra pela frente. */
-export function castAt({ points, faces }: Solid, { box, link, order }: Finder, from: ArrayLike<number>, way: ArrayLike<number>): { face: number; far: number } | null {
+/** O primeiro triângulo que a reta encontra pela frente; com `inside`, pelas costas, que é como se vê a parede de dentro da peça. */
+export function castAt({ points, faces }: Solid, { box, link, order }: Finder, from: ArrayLike<number>, way: ArrayLike<number>, inside = false): { face: number; far: number } | null {
   let best = Infinity;
   let face = -1;
   const stack = [0];
@@ -120,8 +120,8 @@ export function castAt({ points, faces }: Solid, { box, link, order }: Finder, f
       const [e2x, e2y, e2z] = [points[c] - points[a], points[c + 1] - points[a + 1], points[c + 2] - points[a + 2]];
       const [px, py, pz] = [way[1] * e2z - way[2] * e2y, way[2] * e2x - way[0] * e2z, way[0] * e2y - way[1] * e2x];
       const det = e1x * px + e1y * py + e1z * pz;
-      // Só a frente da face conta.
-      if (det <= 1e-12) continue;
+      // Só um dos lados da face conta.
+      if ((inside ? -det : det) <= 1e-12) continue;
       const [tx, ty, tz] = [from[0] - points[a], from[1] - points[a + 1], from[2] - points[a + 2]];
       const u = (tx * px + ty * py + tz * pz) / det;
       if (u < 0 || u > 1) continue;

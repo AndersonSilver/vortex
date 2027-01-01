@@ -175,6 +175,10 @@ export type Field =
   | { kind: "pattern"; key: "pattern"; label: string }
   /** Textura em relevo da parede. `on` é a cor em que a amostra aparece. */
   | { kind: "skin"; key: string; label: string; hint?: string; on: ColorKey; scale: number; options: { key: string; label: string; relief: (x: number, z: number) => number }[]; when?: (params: Params) => boolean }
+  /** Várias opções ligadas ao mesmo tempo. O valor é a lista das chaves, separadas por vírgula. Com `own`, a pessoa também escreve as dela. */
+  | { kind: "picks"; key: string; label: string; hint?: string; options: { key: string; label: string; art?: () => Poly[] }[]; own?: string; most: number; when?: (params: Params) => boolean }
+  /** Uma linha escrita pela pessoa, fora do desenho: um telefone, um recado. */
+  | { kind: "text"; key: string; label: string; hint?: string; placeholder?: string; most: number; when?: (params: Params) => boolean }
   /** Desenho do encontro das duas partes da caneca. */
   | { kind: "seam"; key: string; label: string; hint?: string }
   /** Times e temas. Escolher um troca as cores, que continuam livres, e o escudo do desenho. */
@@ -203,6 +207,15 @@ export interface StudioModel {
   rename?: (design: Design, name: string) => Design;
   /** Cores com que a peça abre, por cima das do estilo: a madeira da moldura, o verde da guirlanda. */
   opening?: Params;
+  /** Quais objetos do desenho têm letra própria, que os estilos não trocam. Vale no lugar de `keepsFirstFont`. */
+  keepsFonts?: number[];
+  /**
+   * Ajustes que deixam a conta leve onde a peça inteira não aparece: `desk` na mesa do editor, que
+   * desenha só o `flat`, e `tile` nas miniaturas de estilo. Para modelo de muitas peças.
+   */
+  lighter?: { desk?: Params; tile?: Params };
+  /** Ajuste da bancada que também muda o desenho: a figura do tema, por exemplo. */
+  redraw?: (design: Design, before: Params, after: Params) => Design;
   /** Estampa e estilos prontos fazem sentido aqui? */
   styled?: boolean;
   /** Sobre qual cor a estampa vai. Serve à amostra do seletor. */
@@ -236,7 +249,8 @@ export interface StudioModel {
 }
 
 /** O desenho levado do lugar que tinha numa opção para o que tem na outra. Desfaz por inteiro na volta. */
-export function follow(model: StudioModel, design: Design, before: Params | null, after: Params): Design {
+export function follow(model: StudioModel, drawn: Design, before: Params | null, after: Params): Design {
+  const design = (before && model.redraw?.(drawn, before, after)) || drawn;
   if (!model.place) return design;
   const { key, at, only } = model.place;
   const [k0, x0, y0] = (before && at[String(before[key])]) || [1, 0, 0];
@@ -248,6 +262,8 @@ export function follow(model: StudioModel, design: Design, before: Params | null
 
 export const num = (params: Params, key: string) => Number(params[key]);
 export const on = (params: Params, key: string) => params[key] === true;
+/** O que está ligado num campo de várias opções. */
+export const listed = (params: Params, key: string): string[] => String(params[key] ?? "").split(",").map((item) => item.trim()).filter(Boolean);
 /** Círculo, em mm. */
 export const circle = (diameter: number, x = 0, y = 0): Poly[] => transform(shape("circle"), diameter, 0, x, y);
 /** Um objeto da peça no desenho inicial de um modelo. */
@@ -621,7 +637,7 @@ export function balanceWarnings(region: Poly[], line: number): string[] {
 
 export const PATTERN_DEFAULTS: Params = { pattern: "none", patternScale: 1, patternHeight: 0.4, patternTile: "", colorP: "#D4AF37" };
 
-const patterned = (params: Params) => params.pattern !== "none";
+export const patterned = (params: Params) => params.pattern !== "none";
 
 export const patternGroup = (extra: Field[] = []): StudioModel["groups"][number] => ({
   label: "Estampa",

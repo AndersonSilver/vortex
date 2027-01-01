@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { useLocation } from "react-router-dom";
-import type { PersonalizationFontDTO, PersonalizedProductDTO } from "@vortex/shared";
+import { clubEdition, type PersonalizationFontDTO, type PersonalizedProductDTO } from "@vortex/shared";
 import { coverOf, GROUPS, pieceOf, TEMPLATE_GROUPS } from "./catalog";
 import { Picture, Tile } from "./gallery";
 
@@ -24,7 +24,7 @@ export function ModelCard({ product, fonts, index, view = null }: { product: Per
   // Dentro de um grupo, o nome dele em cada card não diria nada.
   const groups = TEMPLATE_GROUPS[product.previewTemplate];
   const inView = groups.some((group) => group === view);
-  const about = [!inView && GROUPS[groups[0]], !product.active && "inativo"].filter(Boolean).join(" · ");
+  const about = [clubEdition(product.slug) ? "Coleção do mês" : !inView && GROUPS[groups[0]], !product.active && "inativo"].filter(Boolean).join(" · ");
   const { pathname, search } = useLocation();
   return (
     <Tile

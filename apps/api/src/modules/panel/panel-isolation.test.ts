@@ -5,7 +5,7 @@ import type { Server } from "http";
 import type { AddressInfo } from "net";
 import { deflateRawSync } from "zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { STUDIO_FILE_HEADER } from "@vortex/shared";
+import { CLUB_EDITIONS, STUDIO_FILE_HEADER } from "@vortex/shared";
 import { createApp } from "../../app";
 import { installDataScope, runInScope } from "../../config/data-scope";
 import { AppDataSource as db } from "../../config/data-source";
@@ -415,9 +415,30 @@ describe.skipIf(!url)("painel próprio", () => {
       expect(await balance("bia")).toBe(0);
     });
 
-    it("ligada, cobra 1 por arquivo e 3 por lista; o mesmo arquivo de novo não custa", async () => {
+    it("ligada, o primeiro arquivo é grátis: um por conta, e só o de uma peça", async () => {
+      // O que saiu com a cobrança desligada não conta.
+      expect((await call("ana", "GET", "/studio/me")).body.firstFree).toBe(false);
       await charge(true);
-      expect((await call("ana", "POST", "/studio/downloads", file("um"))).body).toMatchObject({ charged: 1, balance: 4 });
+      expect((await call("ana", "GET", "/studio/me")).body).toMatchObject({ firstFree: true, member: false });
+      expect((await call("loja", "GET", "/studio/me")).body.firstFree).toBe(false);
+      expect((await call("bia", "POST", "/studio/downloads", file("lista", { names: "Ana\nBia" }))).status).toBe(402);
+      // O que não foi gerado não gasta o presente.
+      maker.fail = new HttpError(422, "O desenho está vazio.");
+      expect((await call("ana", "POST", "/studio/downloads", file("vazio"))).status).toBe(422);
+      maker.fail = null;
+      expect((await call("ana", "POST", "/studio/downloads", file("estreia"))).body).toMatchObject({ charged: 0, first: true, balance: 5 });
+      expect((await call("ana", "POST", "/studio/downloads", file("estreia"))).body).toMatchObject({ charged: 0, first: false, balance: 5 });
+      const { entries, firstFree } = (await call("ana", "GET", "/studio/me")).body;
+      expect(firstFree).toBe(false);
+      expect(entries[0]).toMatchObject({ kind: "first", amount: 0, note: "estreia" });
+      // Apagar da estante não devolve o presente.
+      const { items } = (await call("ana", "GET", "/studio/downloads?busca=estreia")).body;
+      expect((await call("ana", "DELETE", `/studio/downloads/${items[0].id}`)).status).toBe(204);
+      expect((await call("ana", "GET", "/studio/me")).body.firstFree).toBe(false);
+    });
+
+    it("ligada, cobra 1 por arquivo e 3 por lista; o mesmo arquivo de novo não custa", async () => {
+      expect((await call("ana", "POST", "/studio/downloads", file("um"))).body).toMatchObject({ charged: 1, first: false, balance: 4 });
       expect((await call("ana", "POST", "/studio/downloads", file("um"))).body).toMatchObject({ charged: 0, balance: 4 });
       expect((await call("ana", "POST", "/studio/downloads", file("lista", { names: "Ana\nBia" }))).body).toMatchObject({ charged: 3, balance: 1 });
       expect((await call("ana", "POST", "/studio/downloads", file("planilha", { names: "Ana;Rosa;Palmeiras" }))).body).toMatchObject({ charged: 1, balance: 0 });
@@ -463,10 +484,11 @@ describe.skipIf(!url)("painel próprio", () => {
       await call("loja", "POST", `/studio/credits/${id.ana}`, { amount: -1 });
     });
 
-    it("dois pedidos ao mesmo tempo não gastam o mesmo crédito", async () => {
+    it("dois pedidos ao mesmo tempo não gastam o mesmo crédito nem repetem o arquivo grátis", async () => {
       await call("loja", "POST", `/studio/credits/${id.bia}`, { amount: 2 });
       const replies = await Promise.all(["a", "b", "c", "d", "e"].map((text) => call("bia", "POST", "/studio/downloads", file(text))));
-      expect(replies.map((reply) => reply.status).sort()).toEqual([201, 201, 402, 402, 402]);
+      expect(replies.map((reply) => reply.status).sort()).toEqual([201, 201, 201, 402, 402]);
+      expect(replies.filter((reply) => reply.body.first)).toHaveLength(1);
       expect(await balance("bia")).toBe(0);
       await charge(false);
     });
@@ -581,8 +603,8 @@ describe.skipIf(!url)("painel próprio", () => {
     /** Faz o tempo passar para a assinatura da pessoa. */
     const rewind = (who: string, by: string) =>
       runInScope(null, () => db.query(`UPDATE credit_subscriptions SET period_start = period_start - $2::interval, period_end = period_end - $2::interval WHERE user_id = $1 AND status <> 'ended'`, [id[who], by]));
-    /** Zera a conta para o teste começar do nada. */
-    const clear = (who: string) => runInScope(null, async () => { await db.query(`DELETE FROM credit_subscriptions WHERE user_id = $1`, [id[who]]); await db.query(`DELETE FROM credit_entries WHERE user_id = $1`, [id[who]]); });
+    /** Zera a conta para o teste começar do nada, já sem o arquivo grátis. */
+    const clear = (who: string) => runInScope(null, async () => { await db.query(`DELETE FROM credit_subscriptions WHERE user_id = $1`, [id[who]]); await db.query(`DELETE FROM credit_entries WHERE user_id = $1`, [id[who]]); await db.query(`INSERT INTO credit_entries (user_id, amount, kind, note) VALUES ($1, 0, 'first', '')`, [id[who]]); });
 
     it("plano: não vende com a cobrança desligada; o valor é o da tabela; os créditos esperam a cobrança passar", async () => {
       await clear("ana");
@@ -650,6 +672,43 @@ describe.skipIf(!url)("painel próprio", () => {
       await call("ana", "DELETE", "/studio/subscription");
       await rewind("ana", "1 month");
       expect(await account("ana")).toMatchObject({ balance: 5, subscription: null });
+    });
+
+    it("coleção do mês: só quem assina baixa, e cancelado vale até o fim do que foi pago", async () => {
+      const editions = [
+        { slug: "topo-de-bolo", name: "", month: "2000-01", occasion: "", day: "" },
+        { slug: "chaveiro-de-nome", name: "", month: "2999-01", occasion: "", day: "" },
+      ];
+      CLUB_EDITIONS.push(...editions);
+      try {
+        await clear("bia");
+        await call("loja", "POST", `/studio/credits/${id.bia}`, { amount: 5 });
+        const refused = await call("bia", "POST", "/studio/downloads", file("clube"));
+        expect(refused).toMatchObject({ status: 402, body: { message: expect.stringContaining("só para quem assina") } });
+        expect((await call(null, "POST", "/studio/downloads", file("clube"))).status).toBe(401);
+        // Ainda não abriu: nem quem assina. O admin confere antes.
+        expect((await call("bia", "POST", "/studio/downloads", { ...file("cedo"), slug: "chaveiro-de-nome" })).body.message).toContain("1º de janeiro");
+        expect((await call("loja", "POST", "/studio/downloads", { ...file("cedo"), slug: "chaveiro-de-nome" })).status).toBe(201);
+
+        await join("bia", "camada");
+        expect((await call("bia", "POST", "/studio/downloads", file("clube"))).status).toBe(402);
+        await bill(newest(), 19.9);
+        expect((await account("bia")).member).toBe(true);
+        expect((await call("bia", "POST", "/studio/downloads", file("clube"))).body).toMatchObject({ charged: 1, balance: 19 });
+        await call("bia", "DELETE", "/studio/subscription");
+        expect((await call("bia", "POST", "/studio/downloads", file("clube 2"))).body).toMatchObject({ charged: 1 });
+        await rewind("bia", "1 month");
+        expect((await account("bia")).member).toBe(false);
+        expect((await call("bia", "POST", "/studio/downloads", file("clube 3"))).status).toBe(402);
+        // O que já foi pago continua saindo.
+        expect((await call("bia", "POST", "/studio/downloads", file("clube"))).body).toMatchObject({ charged: 0 });
+        // Com a cobrança desligada não há como assinar: fica aberta.
+        await charge(false);
+        expect((await call(null, "POST", "/studio/downloads", file("clube"))).status).toBe(201);
+        await charge(true);
+      } finally {
+        CLUB_EDITIONS.splice(-editions.length);
+      }
     });
 
     it("plano anual: cobra uma vez e entrega todo mês", async () => {

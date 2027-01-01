@@ -3,7 +3,7 @@
 import { CARVER } from "./shims";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { setPriority } from "node:os";
+import { getPriority, setPriority } from "node:os";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parentPort, workerData } from "node:worker_threads";
@@ -47,7 +47,8 @@ function startMaker({ storage }: { storage: { shown: string; real: string } }) {
   const PUBLIC = fileURLToPath(new URL("../../public/", import.meta.url));
   const FONTS = resolve(PUBLIC, "fonts") + sep;
   // A loja vem primeiro. No Linux isto vale só para esta thread e para as ajudantes que ela abrir.
-  setPriority(NICE);
+  // Se a API já roda com prioridade mais baixa, o sistema não deixa subir: fica a que está.
+  setPriority(Math.max(NICE, getPriority()));
   const [shells, version] = [fileURLToPath(new URL("./shells/", import.meta.url)), readFileSync(new URL("./sculpt-version.txt", import.meta.url), "utf8")];
   keepShellsOn(diskShelf(shells, version, noteMiss));
   keepLightOn(shells, version);

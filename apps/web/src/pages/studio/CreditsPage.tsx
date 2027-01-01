@@ -10,6 +10,7 @@ import { loginPath } from "../../lib/return-to";
 import { useAuthStore } from "../../state/auth-store";
 import { plainCredits, useBuyCredits, usePurchase, useStudioAccount } from "../../studio/account";
 import { cutoutOf } from "../../studio/catalog";
+import { ClubStrip } from "../../studio/ClubStrip";
 import { Picture } from "../../studio/gallery";
 import { qrImage } from "../../studio/qr-image";
 import { CardForm } from "./CardForm";
@@ -21,6 +22,7 @@ import "./credits.css";
 type Method = "pix" | "card";
 
 const PRICES = [
+  { what: "Primeiro arquivo da conta", cost: 0 },
   { what: "Baixar um arquivo", cost: CREDITS_PER_FILE },
   { what: "Kit, ou vários nomes no mesmo arquivo", cost: CREDITS_PER_BATCH },
   { what: "Baixar de novo um arquivo da Estante", cost: 0 },
@@ -28,6 +30,7 @@ const PRICES = [
 ];
 
 const RULES = [
+  { what: "Coleção do mês", rule: "Só para quem assina, em qualquer plano" },
   { what: "Crédito de plano que sobra", rule: "Passa para o mês seguinte, até um mês de plano" },
   { what: "Crédito avulso", rule: "Não vence" },
 ];
@@ -355,6 +358,9 @@ export default function CreditsPage() {
                 </dl>
               </section>
             </div>
+        <div className="cr-club">
+          <ClubStrip />
+        </div>
       </div>
     </div>
   );

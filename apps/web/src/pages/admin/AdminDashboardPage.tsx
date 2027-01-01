@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useDashboardStats } from "../../hooks/useAdmin";
 import { useAdminOrders } from "../../hooks/useOrders";
 import { StatusBadge } from "../../components/StatusBadge";
+import { AiAlert } from "./AdminAiPage";
 import { brl } from "../../lib/format";
 
 export function AdminDashboardPage() {
@@ -21,6 +22,7 @@ export function AdminDashboardPage() {
         <h1>Dashboard</h1>
         <span style={{ color: "var(--text-muted)", fontSize: ".85rem" }}>Atualizado agora</span>
       </div>
+      <AiAlert />
       <div className="kpi-grid">
         <div className="kpi-card">
           <div className="kpi-label">Faturamento Mês</div>

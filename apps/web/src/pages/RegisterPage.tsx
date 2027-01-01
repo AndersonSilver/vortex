@@ -27,7 +27,7 @@ export function RegisterPage() {
   return (
     <AuthScreen
       title="Crie a sua conta"
-      lead={(piece, download) => (download ? "Para baixar, crie a sua conta. É rápido, e você volta direto para a sua peça." : piece ? `É rápido, e você volta direto para a sua peça: ${piece}.` : "Guarde seus desenhos na Estante e baixe o .3mf pronto para imprimir.")}
+      lead={(piece, download, free) => (download && free ? "Seu primeiro arquivo é grátis, sem cartão. Crie a conta e volte direto para a sua peça." : download ? "Para baixar, crie a sua conta. É rápido, e você volta direto para a sua peça." : piece ? `É rápido, e você volta direto para a sua peça: ${piece}.` : free ? "Seu primeiro arquivo é grátis, sem cartão. Os desenhos ficam guardados na Estante." : "Guarde seus desenhos na Estante e baixe o .3mf pronto para imprimir.")}
       google="Continuar com Google"
       action="Criar conta"
       busy={register.isPending}

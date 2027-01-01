@@ -94,6 +94,17 @@ grupos. Apontar o mouse para um card troca a imagem pela peça em 3D (`studio/tu
 `/volta-as-aulas` é o catálogo da época: os dois kits de escola, os modelos do grupo `escola` e as coleções do mesmo
 assunto. O kit da turma recebe uma lista de até 40 nomes e entrega um `.zip` com um arquivo por modelo.
 
+`/clube` é a coleção do mês: um kit novo por mês, feito para a próxima data, que só quem assina baixa. As edições ficam
+em `packages/shared/src/club.ts`. Edição nova: uma linha lá, o modelo no cadastro (por migração) e a cena larga em
+`assets/clube/<slug>.webp`. Antes do dia 1º do mês dela o modelo não aparece na lista, mas a página dele já abre para
+montar. As anteriores continuam abertas enquanto a pessoa assina. Com a cobrança desligada, a coleção é de todos.
+
+O primeiro arquivo da conta é grátis, uma vez só e só no que custa 1 crédito: kit da turma, lista de nomes, Estúdio IA e
+coleção do mês fechada ficam de fora. Quem já gastou crédito não recebe. A regra está em `settle`, no `studio.service.ts`.
+
+A página inicial mostra quanto sobra vendendo a peça da demonstração (`pages/home/Profit.tsx`). A conta é a mesma de
+"Quanto cobrar", com o peso, o tempo e o preço de exemplo de cada peça em `pages/home/kinds.ts`.
+
 - `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
 - `design.ts`: o desenho que o editor produz. `trace.ts`: separa PNG/JPG em cores chapadas e
   contorna cada uma; `ImportImageDialog.tsx` é a tela onde isso é ajustado.
@@ -114,6 +125,10 @@ assunto. O kit da turma recebe uma lista de até 40 nomes e entrega um `.zip` co
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
 - `figures.ts`: as figuras para colorir, desenhadas em partes de trás para a frente. As linhas saem na hora, na
   largura pedida em mm. No editor ficam no botão Figuras; fora dos modelos de colorir entram cheias, com as linhas vazadas.
+- `models-schoolset.ts`: o kit escolar com nome, várias peças num arquivo só. O desenho guarda os dois nomes, a inicial e
+  as duas figuras; os campos `picks` (várias opções ligadas, com item próprio) e `text` escolhem peças, matérias e telefone.
+  `redraw` no modelo passa para o desenho o que mudou na bancada, e `keepsFonts` diz quais textos não trocam de fonte com o estilo.
+- `models-easter.ts` e `models-mother.ts`: os kits da coleção do mês. `set-parts.ts`: o que os kits de várias peças têm em comum.
 - `models-coloring.ts`: jogos de figuras soltas, tabuleiro, quebra-cabeça, mandala, nome e cenas para pintar.
 - `models-overlap.ts`: o chaveiro com sobreposição e o carimbo circular de imagem.
 - `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.
@@ -168,6 +183,20 @@ Em **Configurações > Créditos do estúdio** (desligado de fábrica). Ligado, 
 1 crédito por arquivo, ou 3 com lista de nomes e kit. O mesmo arquivo de novo e os testes não custam.
 O admin dá créditos em **Clientes** e o site vende pacotes e planos em `/planos`. Quem não tem crédito
 não recebe o arquivo: ele é gerado no servidor, depois de conferido o saldo. A prévia em 3D continua no navegador.
+
+### Estúdio IA
+
+`/estudio-ia` transforma foto ou texto em peça com a API do Tripo. A chave fica em `TRIPO_API_KEY`, no `.env` do servidor, e nunca vai para o navegador. Sem chave, no computador de quem desenvolve, a página roda em modo de teste: todo pedido devolve o mesmo vaso (pintado, em partes ou só a imagem dele, conforme o pedido), "falhar" no texto simula uma falha e "sem saldo" simula o gerador sem saldo. Em produção, sem chave, a geração aparece como indisponível.
+
+O crédito é reservado no pedido, cobrado quando a peça fica pronta e devolvido se ela falha, mesmo com a cobrança da loja desligada, porque cada geração custa dinheiro de verdade. Preços, teto de gasto por dia e saldo do Tripo ficam em `/admin/estudio-ia`. Fotos e malhas ficam num bucket privado (`<bucket>-privado`) e só saem para quem é dono.
+
+"Gerar imagem" faz uma imagem de referência a partir do texto (Seedream v5, pelo Tripo). Ela fica guardada como foto da própria criação, é grátis para baixar e entra como a foto do próximo pedido, então virar peça é um clique. O Tripo só faz uma imagem por vez por conta; as outras esperam na fila. "Em partes" pede ao Tripo a peça já dividida, o que ele não faz junto com textura. O navegador separa as partes (`workshop/mesh-parts.ts`: cada malha do arquivo ou, se vier uma só, cada pedaço solto) e o `.3mf` sai com a peça montada, um filamento por cor, ou com as partes soltas, uma placa por cor.
+
+"Pintar a peça" (`studio/ai/painting.ts`) tem pincel, balde, borracha e desfazer, com até quatro filamentos. A pintura é guardada sozinha no bucket privado (`ia/<id>/pintura-…`), pela posição de cada triângulo no arquivo, e não custa crédito. No `.3mf` cada cor vira um sólido fechado (`workshop/mesh-coat.ts`: a tinta entra 1,2 mm na peça), todos num objeto só. Se a malha não virar sólido nem com os buracos fechados, as cores vão marcadas na superfície, e a tela avisa. "Separar as cores" (`workshop/mesh-tones.ts`) acha até quatro cores na textura, no próprio navegador: a prévia é grátis, o crédito só sai ao aplicar, junto com a pintura guardada, e refazer na mesma peça não custa.
+
+"Ajustar tamanho e posição" (`studio/ai/AiAdjust.tsx`) muda a medida em mm, vira, gira e corta a base reta, sem custo. A escolha fica neste navegador (`Look`, em `piece.ts`) e vale na conta, no `.3mf` e no download pela galeria. Quem vira e corta é `workshop/mesh-stand.ts`; a pintura acompanha o corte. Os avisos saem de `judge`, em `piece.ts`: parede com menos de um fio do bico (0,4 mm) ou de dois, apoio pequeno para a altura, tamanho da mesa, buracos na malha (fechados no arquivo) e suporte. A espessura é medida em 24 mil pontos espalhados pela superfície, uma vez por peça.
+
+O palco é `apps/web/src/studio/ai/swarm.ts`: partículas presas por molas a uma forma, que o mouse empurra. As formas saem de `clouds.ts` (a marca, a foto da pessoa recortada do fundo no próprio navegador, a peça pronta). Sem WebGL aparece a impressão em traço, de `Layers.tsx`; com "menos movimento" ligado no sistema, a nuvem fica parada.
 
 ### Quem gera o `.3mf`
 

@@ -1,4 +1,4 @@
-import { FREE_TEMPLATES, type PersonalizedProductDTO, type PreviewTemplate } from "@vortex/shared";
+import { clubEdition, isClubOpen, FREE_TEMPLATES, type PersonalizedProductDTO, type PreviewTemplate } from "@vortex/shared";
 
 /** Grupos da lista de modelos, na ordem em que aparecem. A chave vai no endereço da página. */
 export const GROUPS = {
@@ -266,6 +266,9 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   controller_wall: ["gamer", "casa"],
   pencil_topper: ["escola"],
   name_ruler: ["escola"],
+  school_set: ["escola", "chaveiros", "marcadores"],
+  easter_set: ["lembrancinhas", "confeitaria", "aniversario"],
+  mother_set: ["lembrancinhas", "confeitaria", "marcadores"],
   bottle_tag: ["escola", "lembrancinhas"],
   subject_clip: ["escola", "marcadores"],
   teacher_stamp: ["escola"],
@@ -296,13 +299,19 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   barrel_mug: ["canecas", "times", "lembrancinhas"],
 };
 
+/** Coleção do mês que ainda não abriu: aparece só na página do clube. */
+const isClosed = (slug: string) => {
+  const edition = clubEdition(slug);
+  return edition !== undefined && !isClubOpen(edition);
+};
+
 /**
  * Os modelos do catálogo, os mais novos primeiro. Os que entraram juntos vêm do fim do cadastro para o
  * começo. Produto de um modelo que esta versão do site ainda não conhece fica de fora, em vez de derrubar a página.
  * As peças de teste moram na Oficina.
  */
 export const catalogOf = (products: PersonalizedProductDTO[] = []) =>
-  products.filter(({ previewTemplate: template }) => template in TEMPLATE_GROUPS && !FREE_TEMPLATES.includes(template)).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.sortOrder - a.sortOrder);
+  products.filter(({ previewTemplate: template, slug }) => template in TEMPLATE_GROUPS && !FREE_TEMPLATES.includes(template) && !isClosed(slug)).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.sortOrder - a.sortOrder);
 
 /** Capas prontas, uma por endereço de modelo. Foram feitas no Blender com a própria peça (`tools/capas`). */
 const COVERS = import.meta.glob<string>("../assets/capas/*.webp", { eager: true, query: "?url", import: "default" });
@@ -318,6 +327,10 @@ export const pieceOf = (slug: string): string | undefined => PIECES[`../assets/s
  */
 const POSES = import.meta.glob<string>("../assets/poses/*.webp", { eager: true, query: "?url", import: "default" });
 export const poseOf = (slug: string): string | undefined => POSES[`../assets/poses/${slug}.webp`];
+
+/** A cena larga de cada coleção do mês (`tools/capas/cenas.py`). */
+const SCENES = import.meta.glob<string>("../assets/clube/*.webp", { eager: true, query: "?url", import: "default" });
+export const sceneOf = (slug: string): string | undefined => SCENES[`../assets/clube/${slug}.webp`];
 
 /** Peças recortadas, sem fundo, para as coleções e a oficina (`tools/capas/recortes.py`). */
 const CUTOUTS = import.meta.glob<string>("../assets/recortes/*.webp", { eager: true, query: "?url", import: "default" });

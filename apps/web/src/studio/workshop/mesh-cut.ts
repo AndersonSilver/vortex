@@ -58,7 +58,7 @@ function clearPlane(points: ArrayLike<number>, axis: Axis, at: number): number {
 }
 
 /** Passa por todos os triângulos: entrega os inteiros e os pedaços dos cortados, e guarda o contorno. */
-function cross({ points, faces }: Solid, axis: Axis, plane: number, emit?: (above: boolean, a: number, b: number, c: number) => void): Segments {
+function cross({ points, faces }: Solid, axis: Axis, plane: number, emit?: (above: boolean, a: number, b: number, c: number, face: number) => void): Segments {
   const total = points.length / 3;
   const added: number[] = [];
   const made = new Map<number, number>();
@@ -80,7 +80,7 @@ function cross({ points, faces }: Solid, axis: Axis, plane: number, emit?: (abov
     let [a, b, c] = [faces[i], faces[i + 1], faces[i + 2]];
     const [oa, ob, oc] = [over(a), over(b), over(c)];
     if (oa === ob && ob === oc) {
-      emit?.(oa, a, b, c);
+      emit?.(oa, a, b, c, i / 3);
       continue;
     }
     // `a` fica sozinho de um lado.
@@ -88,9 +88,9 @@ function cross({ points, faces }: Solid, axis: Axis, plane: number, emit?: (abov
     else if (oa === ob) [a, b, c] = [c, a, b];
     const alone = over(a);
     const [p, q] = [between(a, b), between(a, c)];
-    emit?.(alone, a, p, q);
-    emit?.(!alone, p, b, c);
-    emit?.(!alone, p, c, q);
+    emit?.(alone, a, p, q, i / 3);
+    emit?.(!alone, p, b, c, i / 3);
+    emit?.(!alone, p, c, q, i / 3);
     const [from, to] = alone ? [p, q] : [q, p];
     const known = next.get(from);
     if (known) known.push(to);
@@ -256,10 +256,13 @@ function pinSpots(solid: Solid, axis: Axis, plane: number, rule: PinRule, others
 }
 
 /** Um corte: o que fica abaixo e o que fica acima do plano, os dois já tampados. */
-function halve(solid: Solid, axis: Axis, at: number, rule: PinRule | null, others: Cuts): { below: Solid | null; above: Solid | null; pins: number; met: boolean } {
+function halve(solid: Solid, axis: Axis, at: number, rule: PinRule | null, others: Cuts, trail?: number[]): { below: Solid | null; above: Solid | null; pins: number; met: boolean } {
   const plane = clearPlane(solid.points, axis, at);
   const [under, over]: [number[], number[]] = [[], []];
-  const { added, next } = cross(solid, axis, plane, (above, a, b, c) => (above ? over : under).push(a, b, c));
+  const { added, next } = cross(solid, axis, plane, (above, a, b, c, face) => {
+    (above ? over : under).push(a, b, c);
+    if (above) trail?.push(face);
+  });
   // Nada cruza o plano: cada corpo solto fica inteiro no lado dele.
   if (!added.length) return { below: under.length ? keep(solid.points, under) : null, above: over.length ? keep(solid.points, over) : null, pins: 0, met: false };
   const total = solid.points.length / 3;
@@ -323,6 +326,13 @@ function halve(solid: Solid, axis: Axis, at: number, rule: PinRule | null, other
   points.set(solid.points);
   points.set(extra, solid.points.length);
   return { below: under.length ? keep(points, under) : null, above: over.length ? keep(points, over) : null, pins, met: true };
+}
+
+/** Tira o que está abaixo de `at` e fecha o corte. `from` diz de que triângulo veio cada um, ou -1 na tampa nova. */
+export function shave(solid: Solid, at: number): { solid: Solid; from: Int32Array } | null {
+  const trail: number[] = [];
+  const { above } = halve(solid, 2, at, null, [[], [], []], trail);
+  return above && { solid: above, from: Int32Array.from({ length: above.faces.length / 3 }, (_, face) => trail[face] ?? -1) };
 }
 
 /** Separa o que não se toca. Casca dentro de casca (peça oca) continua junto. */

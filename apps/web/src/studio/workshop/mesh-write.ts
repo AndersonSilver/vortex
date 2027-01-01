@@ -16,7 +16,7 @@ export interface Written {
 export interface Sheet {
   name: string;
   /** `marks` pinta triângulos por cima da cor do corpo, no texto que o Bambu Studio lê; `tints` diz quais cores ele usa. */
-  bodies: { solid: Solid; tint: number; marks?: Map<number, string>; tints?: number[] }[];
+  bodies: { /** Sem nome, leva o da peça e o número da cor. */ name?: string; solid: Solid; tint: number; marks?: Map<number, string>; tints?: number[] }[];
   /** Só divide a placa com quem tem a mesma. */
   tray?: string;
 }
@@ -86,7 +86,7 @@ export function writeSheets(title: string, sheets: Sheet[], colors: string[], be
     const whole = ++last;
     model.push(`<object id="${whole}" type="model" name="${escape(name)}"><components>${parts.map((id) => `<component objectid="${id}"/>`).join("")}</components></object>`);
     settings.push(`<object id="${whole}">`, meta("name", name), meta("extruder", bodies[0].tint + 1));
-    parts.forEach((id, k) => settings.push(`<part id="${id}" subtype="normal_part">`, meta("name", bodies.length > 1 ? `${name}, cor ${k + 1}` : name), meta("extruder", bodies[k].tint + 1), "</part>"));
+    parts.forEach((id, k) => settings.push(`<part id="${id}" subtype="normal_part">`, meta("name", bodies[k].name ?? (bodies.length > 1 ? `${name}, cor ${k + 1}` : name)), meta("extruder", bodies[k].tint + 1), "</part>"));
     settings.push("</object>");
     return whole;
   });

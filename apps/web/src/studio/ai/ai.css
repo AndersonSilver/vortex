@@ -1,0 +1,1504 @@
+/* Estúdio IA. As cores, os botões e as letras vêm de `studio/shell.css`. */
+.ia {
+  --panel: #14111c;
+  --gap: clamp(0.7rem, 0.8vw, 1.1rem);
+  display: grid;
+  grid-template-columns: clamp(330px, 20vw, 470px) minmax(0, 1fr) clamp(290px, 18vw, 430px);
+  gap: var(--gap);
+  height: calc(100dvh - 64px);
+  min-height: 620px;
+  padding: var(--gap);
+}
+.ia-small {
+  color: var(--s);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.ia-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+html.ia-locked {
+  overflow: hidden;
+}
+
+/* De um lado, o pedido. O que se escolhe rola; o botão, o preço e a regra ficam sempre à vista. */
+.ia-form,
+.ia-mine,
+.ia-dock {
+  min-width: 0;
+  min-height: 0;
+  border-radius: 14px;
+  background: var(--panel);
+}
+.ia-form {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.ia-form-body {
+  display: grid;
+  align-content: start;
+  gap: 1.35rem;
+  padding: 1rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #3a3350 transparent;
+}
+.ia-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #0e0c14;
+}
+.ia-modes button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 54px;
+  padding: 0.5rem 0.7rem;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: var(--s);
+  cursor: pointer;
+  transition: background 0.3s, color 0.3s;
+}
+.ia-modes svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.ia-modes strong {
+  font: 500 clamp(0.78rem, 0.2vw + 0.6rem, 0.98rem) / 1.25 "Inter", sans-serif;
+  text-align: left;
+}
+.ia-modes button:hover {
+  color: #fff;
+}
+.ia-modes button[aria-selected="true"] {
+  background: #2a233c;
+  color: #fff;
+}
+.ia-modes button[aria-selected="true"] svg {
+  color: #c7bdf0;
+}
+
+.ia-source {
+  display: grid;
+  gap: 0.9rem;
+}
+.ia-slot {
+  position: relative;
+  min-width: 0;
+}
+.ia-slot label {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.7rem;
+  height: clamp(118px, 7.4vw, 180px);
+  overflow: hidden;
+  border: 1px dashed rgba(167, 139, 255, 0.36);
+  border-radius: 10px;
+  background: #110e18;
+  color: #cbc5d9;
+  font-size: 0.88rem;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.3s, border-color 0.3s;
+}
+.ia-slot.big label {
+  height: clamp(190px, 24dvh, 340px);
+  font-size: 1rem;
+}
+.ia-slot label:hover,
+.ia-slot.over label {
+  border-color: var(--light);
+  background: #1a1526;
+}
+.ia-slot svg {
+  width: 62px;
+  height: 62px;
+  color: #a99adf;
+}
+.ia-slot input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.ia-slot:has(input:focus-visible) label {
+  outline: 2px solid var(--light);
+  outline-offset: 3px;
+}
+.ia-slot img {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.ia-slot.filled label {
+  grid-template-rows: 100%;
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.ia-slot.filled span {
+  grid-area: 1 / 1;
+  align-self: end;
+  margin-bottom: 0.6rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 99px;
+  background: rgba(10, 9, 15, 0.8);
+  color: #fff;
+  font-size: 0.8rem;
+}
+.ia-slot > button {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(10, 9, 15, 0.8);
+  color: #fff;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.ia-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.ia-tips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.3rem;
+  color: #cbc5d9;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  list-style: none;
+}
+.ia-tips li {
+  display: flex;
+  gap: 0.55rem;
+}
+.ia-tips li::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 5px;
+  margin-top: 0.44em;
+  border: solid var(--light);
+  border-width: 0 0 1.5px 1.5px;
+  transform: rotate(-45deg);
+}
+.ia-prompt {
+  position: relative;
+  display: grid;
+  gap: 0.6rem;
+  color: #fff;
+  font-weight: 500;
+}
+.ia-prompt textarea {
+  width: 100%;
+  min-height: clamp(150px, 20dvh, 260px);
+  padding: 0.9rem 1rem 2.1rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: #110e18;
+  color: #fff;
+  font: 400 1rem / 1.55 "Inter", sans-serif;
+  resize: vertical;
+  transition: border-color 0.25s;
+}
+.ia-prompt textarea::placeholder {
+  color: #8f88a0;
+}
+.ia-prompt textarea:focus {
+  outline: none;
+  border-color: var(--light);
+}
+.ia-prompt small {
+  position: absolute;
+  right: 1rem;
+  bottom: 0.8rem;
+  color: var(--s);
+  font-size: 0.78rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ia-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ia-ideas button {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 99px;
+  background: none;
+  color: #cbc5d9;
+  font: 400 0.84rem / 1.35 "Inter", sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.25s, color 0.25s;
+}
+.ia-ideas button:hover {
+  border-color: var(--light);
+  color: #fff;
+}
+
+/* Qualidade: duas opções lado a lado. Acabamento: três, uma embaixo da outra. O preço vai em cada uma. */
+.ia-pick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  min-width: 0;
+  border: none;
+}
+.ia-pick legend {
+  padding-bottom: 0.6rem;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.ia-pick label {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.2rem;
+  padding: 0.8rem 0.85rem;
+  border-radius: 10px;
+  background: #191523;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+  transition: background 0.3s, box-shadow 0.3s;
+}
+.ia-pick label:hover {
+  background: #1a1625;
+}
+.ia-pick label:has(:checked) {
+  background: #211b32;
+  box-shadow: inset 0 0 0 1.5px var(--light);
+}
+.ia-pick label:has(:focus-visible) {
+  outline: 2px solid var(--light);
+  outline-offset: 3px;
+}
+.ia-pick input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.ia-pick strong {
+  font-weight: 600;
+}
+.ia-pick i {
+  margin-left: 0.3rem;
+  color: var(--s);
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 400;
+}
+.ia-pick span {
+  color: var(--s);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.ia-pick b {
+  padding-top: 0.45rem;
+  color: #d5cbfa;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.ia-pick.rows {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ia-pick.rows label {
+  grid-template: "name price" auto "about about" auto / minmax(0, 1fr) auto;
+  padding: 0.7rem 0.85rem;
+}
+.ia-pick.rows b {
+  grid-area: price;
+  padding: 0;
+}
+.ia-pick.rows span {
+  grid-area: about;
+}
+.ia-go {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.ia-go .key {
+  min-height: 54px;
+  font-size: clamp(1.02rem, 0.3vw + 0.78rem, 1.25rem);
+}
+.ia-after {
+  min-height: 1.5em;
+  color: #cbc5d9;
+  font-size: 0.9rem;
+  text-align: center;
+  text-wrap: balance;
+}
+.ia-go .ia-small {
+  font-size: 0.78rem;
+  text-align: center;
+  text-wrap: balance;
+}
+.ia-warn {
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: #241a1f;
+  color: #e3c9c6;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.ia-warn strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+/* No meio, o palco */
+.ia-center {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 0;
+  scroll-margin-top: calc(64px + 0.6rem);
+}
+.ia-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: radial-gradient(ellipse 62% 58% at 50% 44%, #2b2639, #181521 60%, #100e16);
+}
+.ia-canvas,
+.ia-canvas canvas,
+.ia-swarm,
+.ia-swarm > canvas,
+.ia-layers {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ia-stage:not(.ready) .ia-canvas {
+  visibility: hidden;
+}
+/* Com a peça em cena, o mouse é dela. */
+.ia-stage.ready .ia-swarm {
+  pointer-events: none;
+}
+/* O palco tem a própria camada: em tela cheia ele sobe inteiro, por cima da barra do site. */
+.ia-center:has(.full) {
+  position: relative;
+  z-index: 1300;
+}
+.ia-stage.full {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  height: auto;
+  border-radius: 0;
+}
+.ia-stage-top {
+  position: absolute;
+  inset: 1rem 1rem auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.ia-stage-top > * {
+  pointer-events: auto;
+}
+.ia-balance {
+  padding: 0.55rem 1rem;
+  border-radius: 99px;
+  background: rgba(10, 9, 15, 0.62);
+  color: #cbc5d9;
+  font-size: 0.88rem;
+}
+.ia-balance a {
+  text-decoration: none;
+}
+.ia-balance strong {
+  color: #fff;
+  font-size: 1rem;
+}
+.ia-balance em {
+  color: #c3b2ff;
+  font-style: normal;
+}
+.ia-full {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border: none;
+  border-radius: 50%;
+  background: rgba(10, 9, 15, 0.62);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.25s;
+}
+.ia-full:hover {
+  background: var(--purple);
+}
+.ia-full svg {
+  width: 21px;
+  height: 21px;
+}
+.ia-note-place {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0 1.4rem clamp(1.2rem, 4dvh, 2.8rem);
+  pointer-events: none;
+}
+/* A imagem gerada, por cima das partículas que a desenharam */
+.ia-drawn {
+  position: absolute;
+  top: 4.6rem;
+  left: 50%;
+  max-width: calc(100% - 2.8rem);
+  max-height: calc(100% - 4.6rem - var(--below, 0px));
+  border-radius: 14px;
+  opacity: 0;
+  transform: translateX(-50%) scale(0.97);
+  transition: opacity 0.9s, transform 1.2s var(--ease);
+}
+.ia-drawn.on {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+.ia-echo {
+  display: grid;
+  justify-content: center;
+  margin-top: 1rem;
+  pointer-events: auto;
+}
+.ia-echo .key {
+  min-height: 50px;
+  padding-inline: 1.7rem;
+}
+.ia-echo:empty {
+  display: none;
+}
+.ia-note {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  text-align: center;
+}
+.ia-note h1 {
+  font: 300 clamp(1.3rem, 1.9vw, 2.9rem) / 1.25 var(--face);
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+.ia-note h1 span {
+  display: inline-block;
+}
+.ia-note strong {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  font: 300 clamp(1.15rem, 1.5vw, 2rem) / 1.25 var(--face);
+  letter-spacing: -0.04em;
+}
+.ia-note b {
+  color: #c3b2ff;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ia-note p {
+  max-width: 52ch;
+  color: #b9b2c8;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.ia-note.bad strong {
+  color: #ffc9bf;
+}
+.ia-bar {
+  width: min(300px, 70%);
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.ia-bar::after {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--light);
+  transform: scaleX(var(--done));
+  transform-origin: 0 50%;
+  transition: transform 1.2s var(--ease);
+}
+.ia-demo {
+  color: var(--s);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Do outro lado, o que já foi feito e, com uma peça aberta, os ajustes dela */
+.ia-right {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+  min-height: 0;
+}
+.ia-dock {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.ia-dock-body {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #3a3350 transparent;
+}
+.ia-dock-name {
+  display: grid;
+  gap: 0.15rem;
+}
+.ia-name {
+  width: 100%;
+  padding: 0.1rem 0;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: #fff;
+  font: 300 clamp(1.02rem, 0.95vw, 1.4rem) / 1.3 var(--face);
+  letter-spacing: -0.04em;
+  text-overflow: ellipsis;
+  transition: border-color 0.25s;
+}
+.ia-name:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.sh-main .ia-name:focus-visible {
+  outline: none;
+  border-color: var(--light);
+}
+.ia-dock-name p {
+  color: #cbc5d9;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+.ia-dock-go {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem 0.9rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.ia-dock-go.two {
+  grid-template-columns: 1fr 1fr;
+}
+.ia-dock-go .key-line {
+  min-height: 46px;
+  padding: 0 0.6rem;
+  font-size: 0.9rem;
+}
+.ia-asked {
+  color: #cbc5d9;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ia-parts > span {
+  display: grid;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.ia-parts em {
+  color: var(--s);
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.ia-parts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+.ia-parts button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0 0.75rem;
+  border: none;
+  border-radius: 99px;
+  background: #211c2e;
+  color: #cbc5d9;
+  font: 500 0.86rem "Inter", sans-serif;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s;
+}
+.ia-parts button:hover {
+  color: #fff;
+}
+.ia-parts button[aria-pressed="true"] {
+  background: #2f2745;
+  box-shadow: inset 0 0 0 1.5px var(--light);
+  color: #fff;
+}
+.ia-parts i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.ia-colors > span {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.ia-colors em {
+  margin-left: 0.4rem;
+  color: var(--s);
+  font-style: normal;
+  font-weight: 400;
+}
+.ia-colors > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.6rem;
+}
+.ia-colors button {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+}
+.ia-colors button[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--light);
+}
+.ia-see {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 10px;
+  background: #0e0c14;
+}
+.ia-see button {
+  min-height: 40px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--s);
+  font: 500 0.88rem "Inter", sans-serif;
+  cursor: pointer;
+}
+.ia-see button[aria-pressed="true"] {
+  background: #2a233c;
+  color: #fff;
+}
+.ia-dock .st-material {
+  margin: 0;
+}
+.ia-check {
+  display: grid;
+  gap: 0.4rem;
+  color: #cbc5d9;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  list-style: none;
+}
+.ia-check li {
+  padding-left: 1rem;
+  border-left: 2px solid rgba(167, 139, 255, 0.5);
+}
+.ia-check .bad {
+  border-color: #ff9d8a;
+  color: #ffd2c9;
+}
+.ia-dock-go .ia-small {
+  font-size: 0.78rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Pintando ou ajustando: o pedido e a lista saem, e o palco fica com o lugar deles. */
+.ia.solo {
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 19vw, 450px);
+}
+.ia.solo > .ia-form,
+.ia.solo .ia-mine,
+.ia.solo .ia-demo {
+  display: none;
+}
+.ia.painting .ia-canvas canvas {
+  touch-action: none !important;
+}
+.ia-tools {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  z-index: 2;
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border-radius: 14px;
+  background: rgba(10, 9, 15, 0.78);
+  transform: translateY(-50%);
+}
+.ia-tools button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: #cbc5d9;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.ia-tools button:hover:not(:disabled) {
+  background: #2a233c;
+  color: #fff;
+}
+.ia-tools button[aria-pressed="true"] {
+  background: var(--purple);
+  color: #fff;
+}
+.ia-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ia-tools svg {
+  width: 23px;
+  height: 23px;
+}
+.ia-tools hr {
+  width: 60%;
+  margin: 0.15rem auto;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.ia-slots {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.45rem 0.5rem 0.35rem;
+  border-radius: 16px;
+  background: rgba(10, 9, 15, 0.78);
+  transform: translateX(-50%);
+}
+.ia-slots button {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  width: 52px;
+  padding: 0.25rem 0 0.1rem;
+  border: none;
+  background: none;
+  color: #b9b2c8;
+  cursor: pointer;
+}
+.ia-slots i {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  transition: box-shadow 0.2s;
+}
+.ia-slots [aria-checked="true"] {
+  color: #fff;
+}
+.ia-slots [aria-checked="true"] i {
+  box-shadow: 0 0 0 3px #15121d, 0 0 0 5px var(--light);
+}
+.ia-slots small {
+  font: 500 0.74rem "Inter", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.ia-stage .ia-finish {
+  display: none;
+}
+.ia-stage.full .ia-finish {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  min-height: 44px;
+  padding-inline: 1.6rem;
+  transform: translateX(-50%);
+}
+.ia.painting .ia-stage:has(.ia-slots) .st-zoom-stage {
+  right: 1rem;
+  left: auto;
+  transform: none;
+}
+.ia-busy {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  padding: 0.8rem 1.3rem;
+  border-radius: 99px;
+  background: rgba(10, 9, 15, 0.86);
+  font-size: 0.95rem;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.ia-dock-name h2 {
+  font: 300 clamp(1.02rem, 0.95vw, 1.4rem) / 1.3 var(--face);
+  letter-spacing: -0.04em;
+}
+.ia-dock-name h2 + p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ia-how {
+  min-height: 2.9em;
+  color: #cbc5d9;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.ia-dock-body > .key-line,
+.ia-entry .key-line {
+  min-height: 44px;
+  padding: 0 1.1rem;
+  font-size: 0.9rem;
+}
+.ia-colors label {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: conic-gradient(#e05c5c, #e0c65c, #6fc46f, #5cb8e0, #7c6be0, #d86bc0, #e05c5c);
+  cursor: pointer;
+}
+.ia-colors label:is(.on, :focus-within) {
+  overflow: visible;
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--light);
+}
+.ia-colors input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.ia-entry {
+  display: grid;
+  gap: 0.6rem;
+}
+.ia-entry > span,
+.ia-amount > span {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.ia-entry p {
+  color: var(--s);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.ia-entry > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+.ia-quiet {
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #cbc5d9;
+  font: 500 0.86rem "Inter", sans-serif;
+  cursor: pointer;
+}
+.ia-quiet:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ia-found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  list-style: none;
+}
+.ia-found li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #cbc5d9;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.ia-found i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.ia-amount > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 0.6rem;
+  padding: 4px;
+  border-radius: 10px;
+  background: #0e0c14;
+}
+.ia-amount button {
+  min-height: 40px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--s);
+  font: 500 0.95rem "Inter", sans-serif;
+  cursor: pointer;
+}
+.ia-amount button[aria-pressed="true"] {
+  background: #2a233c;
+  color: #fff;
+}
+
+/* Ajustes: tamanho, posição e base */
+.ia-sizes > span,
+.ia-ways > span,
+.ia-flat label > span {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.ia-sizes em,
+.ia-flat em {
+  color: var(--s);
+  font-style: normal;
+  font-weight: 400;
+}
+.ia-sizes em {
+  margin-left: 0.4rem;
+}
+.ia-sizes > div:first-of-type {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.ia-sizes label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--s);
+  font-size: 0.78rem;
+}
+.ia-sizes label input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 0.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: #110e18;
+  color: #fff;
+  font: 500 1.05rem "Inter", sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transition: border-color 0.25s;
+}
+.ia-sizes label input:focus {
+  outline: none;
+  border-color: var(--light);
+}
+.ia-ways {
+  display: grid;
+  gap: 0.6rem;
+}
+.ia-ways > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.ia-ways > div button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 48px;
+  padding: 0.3rem 0.7rem;
+  border: none;
+  border-radius: 10px;
+  background: #191523;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  color: #cbc5d9;
+  font: 500 0.86rem/1.2 "Inter", sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s, box-shadow 0.25s;
+}
+.ia-ways > div button:hover {
+  color: #fff;
+}
+.ia-ways > div button[aria-pressed="true"] {
+  background: #211b32;
+  box-shadow: inset 0 0 0 1.5px var(--light);
+  color: #fff;
+}
+.ia-ways svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: #a99adf;
+}
+.ia-ways .key-line {
+  min-height: 46px;
+  padding: 0 0.8rem;
+  font-size: 0.9rem;
+}
+.ia-ways .key-line[aria-pressed="true"] {
+  background: var(--purple);
+  color: #fff;
+}
+.ia-flat {
+  display: grid;
+  gap: 0.8rem;
+}
+.ia-flat label:has([role="switch"]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+}
+.ia-flat em {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.ia-flat [role="switch"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 27px;
+  margin: 0;
+  border-radius: 99px;
+  background: #342c48;
+  cursor: pointer;
+  transition: background 0.25s;
+}
+.ia-flat [role="switch"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.25s var(--ease);
+}
+.ia-flat [role="switch"]:checked {
+  background: var(--purple);
+}
+.ia-flat [role="switch"]:checked::after {
+  transform: translateX(19px);
+}
+.ia-verdict {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.85rem 0.9rem;
+  border-radius: 12px;
+  background: #191523;
+}
+.ia-verdict strong {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #cbc5d9;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.ia-verdict.fine strong,
+.ia-verdict.warn strong {
+  color: #fff;
+}
+.ia-verdict svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: #b7a4ff;
+}
+.ia-verdict.warn svg {
+  color: #ff9d8a;
+}
+.ia-check li > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.45rem 0 0.2rem;
+}
+.ia-check li button {
+  min-height: 38px;
+  padding: 0 0.9rem;
+  border: none;
+  border-radius: 99px;
+  background: #33294a;
+  color: #fff;
+  font: 500 0.82rem "Inter", sans-serif;
+  cursor: pointer;
+  transition: background 0.25s;
+}
+.ia-check li button:is(:hover, [aria-pressed="true"]) {
+  background: var(--purple);
+}
+.ia-stage.laying .ia-canvas canvas {
+  cursor: crosshair;
+}
+.ia-ask {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 8.5rem);
+  padding: 0.7rem 1.2rem;
+  border-radius: 99px;
+  background: rgba(10, 9, 15, 0.86);
+  font-size: 0.92rem;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Minhas criações */
+.ia-mine {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 250px;
+  scroll-margin-top: 90px;
+}
+.ia-mine header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 52px;
+  padding: 0.5rem 1rem 0;
+}
+.ia-mine h2 {
+  font: 500 1rem "Inter", sans-serif;
+}
+.ia-mine header button {
+  min-height: 34px;
+  padding: 0 0.9rem;
+  border: none;
+  border-radius: 99px;
+  background: #2a233c;
+  color: #fff;
+  font: 500 0.84rem "Inter", sans-serif;
+  cursor: pointer;
+  transition: background 0.25s;
+}
+.ia-mine header button:hover {
+  background: var(--purple);
+}
+.ia-none {
+  max-width: 60ch;
+  padding: 0.4rem 1rem 1rem;
+  color: var(--s);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+.ia-none a {
+  color: #fff;
+}
+.ia-mine .ia-grid {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 1rem 0.7rem;
+  padding: 0.5rem 1rem 1rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #3a3350 transparent;
+}
+.ia-card {
+  position: relative;
+  min-width: 0;
+}
+.ia-card .ct-art {
+  width: 100%;
+  padding: 0;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+}
+.ia-card.on .ct-art {
+  box-shadow: inset 0 0 0 1.5px var(--light);
+}
+.ia-card .ct-art > span {
+  position: absolute;
+  left: 50%;
+  bottom: 0.5rem;
+  padding: 0.25rem 0.8rem;
+  border-radius: 99px;
+  background: rgba(10, 9, 15, 0.82);
+  font: 500 0.78rem "Inter", sans-serif;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.25s, transform 0.25s;
+}
+.ia-card:not(.on) .ct-art:is(:hover, :focus-visible) > span {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.ia-grid .ct-art img.sent {
+  opacity: 0.5;
+}
+.ia-grid q {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 10%;
+  overflow: hidden;
+  color: #d9d3e6;
+  font: 300 clamp(0.92rem, 1.05vw, 1.4rem) / 1.45 var(--face);
+  letter-spacing: -0.03em;
+  quotes: none;
+  text-align: left;
+}
+.ia-mine q {
+  font-size: clamp(0.72rem, 0.6vw, 0.94rem);
+}
+.ia-card > strong {
+  display: block;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ia-card p {
+  color: var(--s);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+.ia-card p :is(.waiting, .working) {
+  color: #c3b2ff;
+}
+.ia-card p .failed {
+  color: #ffb3a5;
+}
+.ia-card > div {
+  min-height: 32px;
+}
+.ia-card svg {
+  width: 17px;
+  height: 17px;
+}
+.ia-card > div button {
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #d5cbfa;
+  font: 500 0.82rem "Inter", sans-serif;
+  cursor: pointer;
+}
+/* Apagar fica no canto do retrato. */
+.ia-card > div button:has(svg) {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  border-radius: 50%;
+  background: rgba(10, 9, 15, 0.72);
+  color: #cbc5d9;
+  transition: background 0.25s, color 0.25s;
+}
+.ia-card > div button:has(svg):hover {
+  background: #5a2530;
+  color: #fff;
+}
+.ia-card > div button:hover:not(:disabled) {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ia-card > div button:disabled {
+  opacity: 0.5;
+}
+.ia-mine .shelf-pages {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 0.8rem;
+}
+.ia-mine .shelf-pages .key-line {
+  min-height: 36px;
+  padding: 0 0.7rem;
+  font-size: 0.8rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ia-note,
+  .ia-dock {
+    animation: appear 0.6s both;
+  }
+}
+/* O menu flutua embaixo: a bancada termina antes dele. */
+@media (max-width: 1240px) {
+  .ia {
+    grid-template-columns: 310px minmax(0, 1fr) 272px;
+    height: calc(100dvh - 64px - 92px);
+  }
+  .ia.solo {
+    grid-template-columns: minmax(0, 1fr) 310px;
+  }
+}
+/* Uma coluna: palco, ajustes da peça aberta, pedido e o que já foi feito. */
+@media (max-width: 1100px) {
+  .ia {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+  .ia-right {
+    display: contents;
+  }
+  .ia-center {
+    order: 1;
+  }
+  .ia-dock {
+    order: 2;
+  }
+  .ia-form {
+    order: 3;
+  }
+  .ia-mine {
+    flex: none;
+    order: 4;
+  }
+  .ia-form-body,
+  .ia-dock-body,
+  .ia-mine .ia-grid {
+    overflow: visible;
+  }
+  .ia-stage {
+    height: clamp(380px, 58dvh, 720px);
+  }
+  /* O dedo que sobe e desce rola a página. */
+  .ia-stage:not(.full) .ia-canvas canvas,
+  .ia-swarm {
+    touch-action: pan-y !important;
+  }
+  .ia-slot.big label {
+    height: clamp(200px, 34vw, 340px);
+  }
+  .ia-slot label {
+    height: clamp(132px, 24vw, 240px);
+  }
+  .ia-mine .ia-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .ia-card > div button,
+  .ia-mine header button {
+    min-height: 40px;
+  }
+  .ia-card > div button:has(svg) {
+    width: 40px;
+  }
+}
+@media (max-width: 1100px) {
+  .ia.painting .ia-stage:not(.full) {
+    height: clamp(430px, 64dvh, 760px);
+  }
+  /* Ajustando, a peça fica à vista enquanto os controles passam por baixo. */
+  .ia.adjusting .ia-center {
+    position: sticky;
+    top: 64px;
+    z-index: 4;
+  }
+  .ia.adjusting .ia-dock :is(button, input, label) {
+    scroll-margin: calc(42dvh + 84px) 0 110px;
+  }
+  .ia.adjusting .ia-stage:not(.full) {
+    height: clamp(260px, 42dvh, 520px);
+    box-shadow: 0 18px 26px -10px var(--bg, #0a090f);
+  }
+}
+@media (max-width: 640px) {
+  .ia-ask {
+    top: auto;
+    bottom: 0.8rem;
+    max-width: calc(100% - 1.6rem);
+  }
+  .ia-tools {
+    left: 0.6rem;
+  }
+  .ia-tools button {
+    width: 44px;
+    height: 44px;
+  }
+  .ia-slots {
+    bottom: 0.7rem;
+  }
+  /* Embaixo ficam as cores, ou a mesa: o zoom é com dois dedos. */
+  .ia.painting .ia-stage:has(.ia-slots) .st-zoom-stage,
+  .ia.adjusting .ia-stage:not(.full) .st-zoom-stage {
+    display: none;
+  }
+  .ia-colors label {
+    width: 36px;
+    height: 36px;
+  }
+  .ia-slot > button {
+    width: 40px;
+    height: 40px;
+  }
+  .ia-colors button {
+    width: 36px;
+    height: 36px;
+  }
+  .ia-parts button {
+    min-height: 42px;
+  }
+}

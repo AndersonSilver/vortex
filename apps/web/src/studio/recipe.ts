@@ -121,6 +121,15 @@ function paramsOf(value: unknown, { defaults, groups }: StudioModel): Params {
     const field = fields.find((item) => item.key === key);
     if (field?.kind === "mm" && (Number(next) < field.range[0] || Number(next) > field.range[1])) continue;
     if (field && (field.kind === "choice" || field.kind === "skin") && !field.options.some((option) => option.key === next)) continue;
+    if (field?.kind === "picks") {
+      const items = String(next).split(",").map((item) => item.trim().slice(0, 40)).filter((item) => item && (field.own !== undefined || field.options.some((option) => option.key === item)));
+      out[key] = [...new Set(items)].slice(0, field.most).join(",");
+      continue;
+    }
+    if (field?.kind === "text") {
+      out[key] = String(next).slice(0, field.most);
+      continue;
+    }
     out[key] = next as Params[string];
   }
   return out;

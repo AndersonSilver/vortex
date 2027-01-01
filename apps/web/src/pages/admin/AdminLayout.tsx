@@ -7,6 +7,7 @@ const NAV_ITEMS: SidebarNavItem[] = [
   { to: "/admin/produtos", icon: "🖨️", label: "Produtos" },
   { to: "/personalizados", icon: "🎛️", label: "Estúdio 3D" },
   { to: "/admin/personalizados", icon: "✨", label: "Modelos do estúdio" },
+  { to: "/admin/estudio-ia", icon: "🪄", label: "Estúdio IA" },
   { to: "/admin/cupons", icon: "🎟️", label: "Cupons" },
   { to: "/admin/clientes", icon: "👥", label: "Clientes" },
   { to: "/admin/acessos", icon: "🔑", label: "Acessos" },

@@ -27,7 +27,7 @@ export function LoginPage() {
   return (
     <AuthScreen
       title="Que bom te ver"
-      lead={(piece, download) => (download ? "Para baixar, entre na sua conta. Você volta direto para a sua peça." : piece ? `Entre e volte direto para a sua peça: ${piece}.` : "Seus desenhos, seus créditos e seus arquivos .3mf estão te esperando.")}
+      lead={(piece, download, free) => (download && free ? "Para baixar, entre na sua conta. Se ainda não tem uma, crie: o primeiro arquivo é grátis, sem cartão." : download ? "Para baixar, entre na sua conta. Você volta direto para a sua peça." : piece ? `Entre e volte direto para a sua peça: ${piece}.` : "Seus desenhos, seus créditos e seus arquivos .3mf estão te esperando.")}
       google="Entrar com Google"
       action="Entrar"
       busy={login.isPending}

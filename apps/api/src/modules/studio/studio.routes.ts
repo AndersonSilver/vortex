@@ -26,9 +26,10 @@ import { clientIp, rateLimit } from "../../middleware/rate-limit";
 import { validateBody } from "../../middleware/validate";
 import { asyncHandler, HttpError } from "../../utils/async-handler";
 import { getSettingsEntity } from "../settings/settings.service";
+import { reservedOf } from "../studio-ai/studio-ai.service";
 import { buyCredits, findPurchase, refreshOpenPurchases, toPurchaseDTO } from "./purchases.service";
 import { placeOf, readView, type Made } from "./maker";
-import { deliverDownload, grantCredits, prepareDrawing, remake, type Asker } from "./studio.service";
+import { deliverDownload, grantCredits, hasFirstFree, isMember, prepareDrawing, remake, type Asker } from "./studio.service";
 import { cancelSubscription, changePlan, lookSubscription, readAccount, refreshWaitingSubscription, subscribe } from "./subscriptions.service";
 
 /** A conta da pessoa no estúdio: o que ela baixou e os créditos dela. */
@@ -38,8 +39,8 @@ export const studioRouter = Router();
 const makingLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 120, message: "Muitos arquivos em pouco tempo. Espere alguns minutos e tente de novo." });
 const askerOf = (req: Request): Asker => ({ userId: req.auth?.userId ?? null, admin: req.auth?.role === "admin", key: req.auth?.userId ?? clientIp(req), ticket: req.get(STUDIO_TICKET_HEADER)?.slice(0, 64) });
 
-function sendFile(res: Response, { fileName, summary, caution, bytes }: Made, charged: number, balance: number | null) {
-  const info: StudioFileInfo = { fileName, summary, caution, charged, balance };
+function sendFile(res: Response, { fileName, summary, caution, bytes }: Made, charged: number, balance: number | null, first = false) {
+  const info: StudioFileInfo = { fileName, summary, caution, charged, first, balance };
   res.status(201).set({ "Content-Type": "application/octet-stream", "Content-Length": String(bytes.length), "Cache-Control": "no-store", [STUDIO_FILE_HEADER]: encodeURIComponent(JSON.stringify(info)) });
   res.end(bytes);
 }
@@ -54,7 +55,7 @@ studioRouter.post(
     // Entrada vencida não vira visita: a tela renova e repete, e o arquivo fica guardado na conta.
     if (req.headers.authorization && !req.auth) throw new HttpError(401, "Token de autenticação inválido ou expirado.");
     const done = await deliverDownload(askerOf(req), req.body as StudioDownloadInput, () => res.destroyed);
-    if (done) sendFile(res, done.made, done.charged, done.balance);
+    if (done) sendFile(res, done.made, done.charged, done.balance, done.first);
   }),
 );
 
@@ -121,14 +122,20 @@ studioRouter.get(
     const { userId, role } = req.auth!;
     // Primeiro o plano: pôr em dia pode acrescentar linhas ao extrato.
     const { balance, subscription } = await readAccount(userId);
-    const [settings, entries] = await Promise.all([
+    const [settings, reserved, firstFree, member, entries] = await Promise.all([
       getSettingsEntity(),
+      reservedOf(userId),
+      hasFirstFree(userId),
+      isMember(userId),
       AppDataSource.getRepository(CreditEntry).find({ where: { userId }, order: { createdAt: "DESC" }, take: 50 }),
     ]);
     const account: StudioAccountDTO = {
       charging: settings.creditsEnabled,
       exempt: role === "admin",
       balance,
+      reserved,
+      firstFree: settings.creditsEnabled && role !== "admin" && firstFree,
+      member,
       subscription,
       entries: entries.map(({ id, amount, kind, note, createdAt }) => ({ id, amount, kind, note, createdAt: createdAt.toISOString() })),
     };

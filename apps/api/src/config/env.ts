@@ -32,6 +32,12 @@ export const env = {
     webhookSecret: process.env.MERCADOPAGO_WEBHOOK_SECRET ?? "",
   },
 
+  /** Gerador de peças do Estúdio IA. A chave nunca sai do servidor. */
+  tripo: {
+    apiKey: process.env.TRIPO_API_KEY ?? "",
+    baseUrl: "https://openapi.tripo3d.ai/v3",
+  },
+
   google: {
     clientId: process.env.GOOGLE_CLIENT_ID ?? "",
     clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",

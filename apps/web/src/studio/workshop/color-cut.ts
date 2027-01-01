@@ -80,8 +80,8 @@ export interface Cut {
   pegs: Peg[];
 }
 
-/** `gap`: folga em volta de cada parte, em mm. A tinta que sai junto com a peça não leva folga. */
-export function cutColors(kit: ManifoldToplevel, solid: Solid, grid: Grid, { owner, pieces }: Plan, gap: number, rule: PegRule | null): Cut {
+/** `gap`: folga em volta de cada parte, em mm. A tinta que sai junto com a peça não leva folga. `crumb`: lasca com menos mm³ que isto some. */
+export function cutColors(kit: ManifoldToplevel, solid: Solid, grid: Grid, { owner, pieces }: Plan, gap: number, rule: PegRule | null, crumb = 0.4): Cut {
   const { size, step, from } = grid;
   const [wide, deep] = size;
   // Do lado de fora vale quem está mais perto, para o corte atravessar a superfície reto.
@@ -109,7 +109,6 @@ export function cutColors(kit: ManifoldToplevel, solid: Solid, grid: Grid, { own
   const made: (Manifold | null)[] = pieces.map(() => null);
   const past = new Uint8Array(pieces.length);
   let rest = solidOf(kit, solid);
-  const crumb = 0.4;
   for (const [index, id] of line.entries()) {
     if (index === line.length - 1) {
       made[id] = rest;

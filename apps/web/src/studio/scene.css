@@ -1,0 +1,84 @@
+/* Faixa larga com uma cena: a foto ocupa tudo e o lado esquerdo dela é escuro, para o texto. */
+.scene {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: clamp(420px, 36vw, 920px);
+  margin: 0 0 7rem;
+  overflow: hidden;
+  border-radius: 10px;
+  color: #fff;
+  text-decoration: none;
+}
+.scene img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 100% 60%;
+  transition: transform 1.2s var(--ease);
+}
+.scene:hover img {
+  transform: scale(1.025);
+}
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(11, 10, 16, 0.9), rgba(11, 10, 16, 0.5) 26%, transparent 44%);
+}
+.scene > div {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: 1.1rem;
+  max-width: 35%;
+  padding: clamp(1.4rem, 3.4vw, 5rem);
+  padding-right: 0;
+}
+.scene h2 {
+  font: 300 clamp(1.8rem, 3.3vw, 4.8rem) / 1.12 var(--face);
+  letter-spacing: -0.05em;
+}
+.scene p {
+  max-width: 32ch;
+  margin-bottom: 0.5rem;
+  color: #cfc9dd;
+  font-size: clamp(0.98rem, 0.35vw + 0.7rem, 1.25rem);
+  line-height: 1.6;
+}
+.scene:hover .key {
+  background-size: 100% 100%;
+  color: #0b0a10;
+}
+/* Ao lado de um menu a faixa é mais estreita: fica na proporção da foto, que assim não perde o lado escuro. */
+@media (min-width: 901px) {
+  .ct-main .scene {
+    min-height: 0;
+    aspect-ratio: 2.46;
+  }
+  .ct-main .scene h2 {
+    font-size: clamp(1.6rem, 2.7vw, 4rem);
+  }
+}
+@media (max-width: 900px) {
+  .scene {
+    min-height: 0;
+    margin-bottom: 4rem;
+    background: #14111d;
+  }
+  .scene img {
+    position: static;
+    height: 58vw;
+    object-position: 74% 50%;
+  }
+  .scene::after {
+    display: none;
+  }
+  .scene > div {
+    max-width: none;
+    padding: 1.5rem 1.3rem 1.8rem;
+  }
+}

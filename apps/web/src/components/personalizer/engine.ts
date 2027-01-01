@@ -16,6 +16,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   NeutralToneMapping,
+  type Object3D,
   PerspectiveCamera,
   Plane,
   PlaneGeometry,
@@ -66,6 +67,9 @@ function softGlow(): CanvasTexture {
   glowTexture.colorSpace = SRGBColorSpace;
   return glowTexture;
 }
+
+/** O chão: fica o que está acima dele. */
+const GROUND = new Plane(new Vector3(0, 1, 0), 0);
 
 function disposeGroup(group: Group) {
   const materials = new Set<Material>();
@@ -136,6 +140,9 @@ export class PreviewEngine {
   private closeness: number | "tight" = 1;
   /** Impressão em curso: o plano que corta a peça na altura da camada, a luz da camada e o bico. */
   private printing: { start: number; duration: number; box: Box3; cut: Plane; tools: Group; glow: Mesh; head: Group } | null = null;
+  /** Nada aparece abaixo do chão: é a base plana. */
+  private sunk = false;
+  private plate: Mesh | null = null;
   private facing: { x: number; y: number } | null = null;
   private reach = 0.6;
   private zoomable = false;
@@ -148,6 +155,10 @@ export class PreviewEngine {
   private zooming: { goal: number; at: Vector2 } | null = null;
   /** Avisa a cada mudança de zoom. */
   onZoom: ((zoom: number) => void) | null = null;
+  /** Giro contínuo de vitrine, em radianos por segundo. Para quando a pessoa pega na peça. */
+  spin = 0;
+  /** Numa página que rola, a rodinha só aproxima com Ctrl: sem ele, ela segue rolando a página. */
+  wheelNeedsCtrl = false;
   /** Desligado, a peça flutua: sem a mancha de sombra embaixo. */
   floor = true;
 
@@ -231,7 +242,7 @@ export class PreviewEngine {
   /** Fora das bancadas a rodinha continua rolando a página. Nelas, aproxima a peça no ponto do cursor. */
   private onWheel = (event: WheelEvent) => {
     event.stopPropagation();
-    if (!this.zoomable) return;
+    if (!this.zoomable || (this.wheelNeedsCtrl && !event.ctrlKey)) return;
     event.preventDefault();
     const { left, top, width, height } = this.canvas.getBoundingClientRect();
     const at = new Vector2(((event.clientX - left) / width) * 2 - 1, 1 - ((event.clientY - top) / height) * 2);
@@ -336,10 +347,20 @@ export class PreviewEngine {
     this.dirty = true;
   }
 
+  /** O tamanho da peça. Quem a montou pode dizer qual é: girada, a conta pelas caixas dela sai maior. */
+  private boxOf(piece: Group): Box3 {
+    return (piece.userData.box as Box3 | undefined)?.clone() ?? new Box3().setFromObject(piece);
+  }
+  /** A peça mudou de posição ou de tamanho: enquadra de novo, do mesmo ângulo. */
+  reframe(): void {
+    if (this.piece && !this.disposed) this.frameCamera(false);
+    this.dirty = true;
+  }
+
   /** Afasta a câmera até a peça caber inteira, na largura e na altura. */
   private frameCamera(resetAngle: boolean, elevation = 0.12, azimuth = 0) {
     if (!this.piece) return;
-    const sphere = new Box3().setFromObject(this.piece).getBoundingSphere(new Sphere());
+    const sphere = this.boxOf(this.piece).getBoundingSphere(new Sphere());
     const vertical = (this.camera.fov * Math.PI) / 180;
     const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
     const distance = (sphere.radius / Math.sin(Math.min(vertical, horizontal) / 2)) * 1.1 * (this.closeness === "tight" ? 1 : this.closeness);
@@ -405,6 +426,7 @@ export class PreviewEngine {
       return;
     }
     this.finishPrint();
+    this.sunk = false;
     if (this.piece) {
       this.pivot.remove(this.piece);
       disposeGroup(this.piece);
@@ -439,7 +461,12 @@ export class PreviewEngine {
     const { left, top, width, height } = this.canvas.getBoundingClientRect();
     const ray = new Raycaster();
     ray.setFromCamera(new Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2), this.camera);
-    return ray.intersectObject(this.piece, true)[0] ?? null;
+    // Quem está escondido não conta.
+    const seen = ({ object }: Intersection) => {
+      for (let node: Object3D | null = object; node; node = node.parent) if (!node.visible) return false;
+      return true;
+    };
+    return ray.intersectObject(this.piece, true).find(seen) ?? null;
   }
 
   /** Solta ou prende o giro: pintando, arrastar é pincel. */
@@ -450,6 +477,10 @@ export class PreviewEngine {
   /** Sem o balanço de apresentação: quem vai mexer na peça precisa dela parada. */
   still(): void {
     this.swaying = false;
+    // O giro passa para a câmera: a peça para como a pessoa a estava vendo.
+    const up = new Vector3(0, 1, 0);
+    this.camera.position.applyAxisAngle(up, -this.pivot.rotation.y);
+    this.controls.target.applyAxisAngle(up, -this.pivot.rotation.y);
     this.pivot.rotation.set(0, 0, 0);
   }
 
@@ -457,16 +488,10 @@ export class PreviewEngine {
   print(duration = 2800): void {
     this.finishPrint();
     if (!this.piece || this.disposed || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const box = new Box3().setFromObject(this.piece);
+    const box = this.boxOf(this.piece);
     const size = box.getSize(new Vector3());
     const unit = Math.max(size.x, size.y) / 100;
     const cut = new Plane(new Vector3(0, -1, 0), box.min.y);
-    this.renderer.localClippingEnabled = true;
-    this.eachMaterial((material) => {
-      material.clippingPlanes = [cut];
-      material.side = DoubleSide;
-      material.needsUpdate = true;
-    });
     const light = { map: softGlow(), transparent: true, depthWrite: false, toneMapped: false, side: DoubleSide };
     const glow = new Mesh(new PlaneGeometry(size.x * 1.5, size.z * 2.4), new MeshBasicMaterial({ ...light, opacity: 0.85 }));
     glow.rotation.x = -Math.PI / 2;
@@ -480,6 +505,7 @@ export class PreviewEngine {
     const tools = new Group().add(glow, head);
     this.pivot.add(tools);
     this.printing = { start: performance.now(), duration, box, cut, tools, glow, head };
+    this.clip();
     this.dirty = true;
   }
 
@@ -487,17 +513,41 @@ export class PreviewEngine {
     this.piece?.traverse((object) => object instanceof Mesh && change(object.material as Material));
   }
 
+  /** Corta a peça na camada que está sendo impressa e, com a base plana, no chão. */
+  private clip() {
+    const planes = [...(this.printing ? [this.printing.cut] : []), ...(this.sunk ? [GROUND] : [])];
+    if (planes.length) this.renderer.localClippingEnabled = true;
+    const side = this.printing ? DoubleSide : FrontSide;
+    this.eachMaterial((material) => {
+      if ((material.clippingPlanes?.length ?? 0) !== planes.length || material.side !== side) material.needsUpdate = true;
+      material.clippingPlanes = planes.length ? planes : null;
+      material.side = side;
+    });
+    this.dirty = true;
+  }
+  /** Esconde o que passa para baixo do chão. Vale para a peça em cena: outra que entra começa inteira. */
+  sink(on: boolean): void {
+    if (this.disposed || (!on && !this.sunk)) return;
+    this.sunk = on;
+    this.clip();
+  }
+  /** A mesa da impressora embaixo da peça. Não conta no enquadramento nem sai no retrato. */
+  lay(plate: Mesh | null): void {
+    if (this.plate) {
+      this.pivot.remove(this.plate);
+      disposeGroup(new Group().add(this.plate));
+    }
+    this.plate = plate;
+    if (plate) this.pivot.add(plate);
+    this.dirty = true;
+  }
+
   private finishPrint() {
     if (!this.printing) return;
     this.pivot.remove(this.printing.tools);
     disposeGroup(this.printing.tools);
-    this.eachMaterial((material) => {
-      material.clippingPlanes = null;
-      material.side = FrontSide;
-      material.needsUpdate = true;
-    });
     this.printing = null;
-    this.dirty = true;
+    this.clip();
   }
 
   /** Vira a peça para o cursor: de -1 a 1 em cada eixo, até `reach` radianos. `null` volta para a frente. */
@@ -555,6 +605,7 @@ export class PreviewEngine {
     const turn = this.pivot.rotation.y;
     this.pivot.rotation.y = 0;
     this.shadow.visible = false;
+    if (this.plate) this.plate.visible = false;
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
@@ -577,6 +628,7 @@ export class PreviewEngine {
     for (const scale of [0.7, 0.5, 0.35]) if (image.length > SNAPSHOT_LIMIT) image = copy(scale);
     this.pivot.rotation.y = turn;
     this.shadow.visible = true;
+    if (this.plate) this.plate.visible = true;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(oldWidth, oldHeight, false);
     this.camera.aspect = oldWidth / Math.max(1, oldHeight);
@@ -608,6 +660,9 @@ export class PreviewEngine {
         this.pivot.rotation.x += tilt * 0.07;
         this.dirty = true;
       }
+    } else if (this.swaying && !this.held && this.spin) {
+      this.pivot.rotation.y = (((now - this.swayStart) / 1000) * this.spin) % (Math.PI * 2);
+      this.dirty = true;
     } else if (this.swaying && !this.held) {
       const phase = (now - this.swayStart) / 1400;
       this.pivot.rotation.y = Math.sin(phase) * this.sway;
@@ -638,6 +693,7 @@ export class PreviewEngine {
     this.controls.dispose();
     this.finishPrint();
     if (this.piece) disposeGroup(this.piece);
+    this.lay(null);
     this.shadow.geometry.dispose();
     const shadowMaterial = this.shadow.material as MeshBasicMaterial;
     shadowMaterial.map?.dispose();

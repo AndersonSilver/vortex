@@ -5,6 +5,7 @@
 import { useEffect, useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { usePersonalizedProducts } from "../../hooks/usePersonalization";
+import { useStoreSettings } from "../../hooks/useSettings";
 import { API_URL } from "../../lib/api-client";
 import { keepReturn, leftPiece, returnPath, type LeftPiece } from "../../lib/return-to";
 import { pieceOf } from "../../studio/catalog";
@@ -62,8 +63,8 @@ const GOOGLE = (
 
 export interface AuthScreenProps {
   title: string;
-  /** Com a pessoa vindo de um modelo, `piece` é o nome dele. `download`: ela clicou em baixar. */
-  lead: (piece: string | null, download: boolean) => string;
+  /** Com a pessoa vindo de um modelo, `piece` é o nome dele. `download`: ela clicou em baixar. `free`: conta nova não paga pelo primeiro arquivo. */
+  lead: (piece: string | null, download: boolean, free: boolean) => string;
   google: string;
   action: string;
   busy: boolean;
@@ -83,6 +84,7 @@ export function AuthScreen({ title, lead, google, action, busy, error, onSubmit,
   });
   const [own] = useState(() => leftPiece(back));
   const { data: products } = usePersonalizedProducts();
+  const { data: settings } = useStoreSettings();
   const slug = back?.match(/^\/personalizados\/([\w-]+)(?:\?|$)/)?.[1] ?? null;
   const known = slug && pieceOf(slug) ? slug : null;
   const piece = own?.title ?? products?.find((product) => product.slug === known)?.name ?? null;
@@ -92,7 +94,7 @@ export function AuthScreen({ title, lead, google, action, busy, error, onSubmit,
       <section className="au-side">
         <div className="au-form">
           <h1>{title}</h1>
-          <p className="au-lead">{lead(piece, own !== null)}</p>
+          <p className="au-lead">{lead(piece, own !== null, own ? own.free === true : settings?.creditsEnabled === true)}</p>
           <button type="button" className="au-google" onClick={() => window.location.assign(`${API_URL}/auth/google`)}>
             {GOOGLE}
             {google}
