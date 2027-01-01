@@ -53,7 +53,9 @@ export function useOpen() {
     event.preventDefault();
     if (image) {
       // A foto voa até o palco; se a peça em 3D estava no lugar dela, sai antes.
-      image.closest(".live")?.classList.remove("live");
+      const live = image.closest<HTMLElement>(".live");
+      live?.classList.remove("live");
+      live?.querySelector<HTMLElement>(".ct-live")?.style.setProperty("display", "none");
       image.style.transition = "none";
       image.style.viewTransitionName = "piece";
     }

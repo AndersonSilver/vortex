@@ -11,8 +11,11 @@
 }
 
 /* ---- Palco ---- */
+/* Do tamanho da janela e parado: formulário mais alto que ela rola sozinho, e o nome da peça continua à vista. */
 .au-stage {
-  position: relative;
+  position: sticky;
+  top: 64px;
+  height: calc(100dvh - 64px);
   overflow: hidden;
   background: radial-gradient(ellipse 62% 62% at 50% 46%, #3b344d, #1b1824 58%, #0f0d15);
 }
@@ -59,8 +62,9 @@
 }
 .au-plaque strong {
   color: var(--text);
-  font: 400 1.05rem/1.3 var(--face);
+  font: 400 1.05rem/1.5 var(--face);
   letter-spacing: -0.015em;
+  white-space: nowrap;
   animation: au-in 0.6s var(--ease);
 }
 .au-stage ol {
@@ -286,6 +290,8 @@
     grid-template-rows: auto 1fr;
   }
   .au-stage {
+    position: relative;
+    top: 0;
     height: 10.5rem;
   }
   .au-piece {
@@ -314,6 +320,15 @@
   }
   .au-lead {
     margin-bottom: 1.6rem;
+  }
+}
+/* Aqui o menu do site flutua embaixo: o nome da peça fica acima dele. */
+@media (min-width: 901px) and (max-width: 1240px) {
+  .au-stage .au-plaque {
+    bottom: 6.5rem;
+  }
+  .au-stage .au-piece {
+    bottom: 9rem;
   }
 }
 /* Notebook: o formulário inteiro cabe sem rolar. */

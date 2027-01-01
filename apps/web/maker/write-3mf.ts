@@ -5,13 +5,14 @@
 import { BAMBU_VERSION, plateOrigin, projectSettings, type MaterialKey, type Packing, type Plate } from "../src/lib/bambu-project";
 import type { MfObject, MfPart } from "../src/lib/three-mf";
 import { layOut, type PrintItem } from "../src/studio/mesh";
+import { lighter } from "./lighter";
 import { zip } from "./zip";
 
 const escapeXml = (value: string) =>
   value.replace(/[<>&"']/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[char]!);
 
 /** Quatro casas, sem zeros sobrando. Somar 0 tira o sinal do "-0", que confunde alguns leitores. */
-const fmt = (value: number) => String(Math.round(value * 1e4) / 1e4 + 0);
+const fmt = (value: number, scale = 1e4) => String(Math.round(value * scale) / scale + 0);
 
 /** Quantas linhas viram um texto só. Uma caneca tem mais de um milhão delas, e uma lista desse tamanho pesa. */
 const BLOCK = 4096;
@@ -58,10 +59,12 @@ function modelXml(title: string, numbered: Numbered[], colors: string[], plates:
   ];
   for (const { id, object, parts } of numbered) {
     for (const { id: partId, part, filament } of parts) {
+      const { vertices, triangles, places } = lighter(part);
+      const scale = 10 ** places;
       out.push(`<object id="${partId}" type="model" name="${escapeXml(part.name)}" pid="1" pindex="${filament - 1}">`, "<mesh>", "<vertices>");
-      rows(out, part.vertices, (x, y, z) => `<vertex x="${fmt(x)}" y="${fmt(y)}" z="${fmt(z)}"/>\n`);
+      rows(out, vertices, (x, y, z) => `<vertex x="${fmt(x, scale)}" y="${fmt(y, scale)}" z="${fmt(z, scale)}"/>\n`);
       out.push("</vertices>", "<triangles>");
-      rows(out, part.triangles, (a, b, c) => `<triangle v1="${a}" v2="${b}" v3="${c}"/>\n`);
+      rows(out, triangles, (a, b, c) => `<triangle v1="${a}" v2="${b}" v3="${c}"/>\n`);
       out.push("</triangles>", "</mesh>", "</object>");
     }
     // Um objeto só, com uma parte por cor: o fatiador abre como peça única.

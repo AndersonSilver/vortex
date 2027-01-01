@@ -23,7 +23,7 @@
   flex: none;
   height: var(--tall);
 }
-/* O recorte do modelo e, por cima, o retrato da peça da pessoa. */
+/* O retrato do modelo e, no lugar dele assim que fica pronto, o da peça da pessoa. */
 .st-forge-slot {
   --tall: min(46vh, 26rem);
   --wide: min(64vw, 44rem);
@@ -33,19 +33,19 @@
 .st-forge-slot > * {
   grid-area: 1 / 1;
 }
-.st-forge-slot .ghost {
-  max-width: var(--wide);
+.st-forge-slot .st-forge-piece:not(.real) {
+  height: auto;
 }
-.st-forge-piece.old {
-  opacity: 0;
-  transition: opacity 0.3s;
+.st-forge-slot .ghost {
+  height: auto;
+  max-width: var(--wide);
+  max-height: var(--tall);
 }
 .st-forge-piece.real {
   width: min(var(--wide), calc(var(--tall) * var(--ratio)));
   height: auto;
   aspect-ratio: var(--ratio);
   transform-origin: 0 0;
-  animation: st-forge-in 0.3s backwards;
   transition: transform 0.5s cubic-bezier(0.4, 0, 0.15, 1);
 }
 .st-forge-piece.real img {
@@ -53,8 +53,13 @@
   max-width: none;
   object-fit: fill;
 }
+/* Anda sempre inteira. */
+.st-forge.landed .made {
+  clip-path: none;
+}
 .st-forge.landed .st-forge-text,
 .st-forge.landed .beam,
+.st-forge.landed .net,
 .st-forge.landed .ghost {
   opacity: 0;
   transition: opacity 0.25s;
@@ -72,9 +77,10 @@
   max-width: min(72vw, 30rem);
   object-fit: contain;
 }
+/* O que falta imprimir já se lê, nas cores da peça: cortada na altura da camada, letra parece de ponta-cabeça. */
 .st-forge-piece .ghost {
-  opacity: 0.22;
-  filter: grayscale(1) brightness(0.9);
+  opacity: 0.42;
+  filter: saturate(0.6) brightness(0.85);
 }
 .st-forge-piece .made,
 .st-forge-piece .net {
@@ -96,7 +102,7 @@
   mask: var(--piece) center / contain no-repeat;
   -webkit-mask: var(--piece) center / contain no-repeat;
   clip-path: inset(0 0 calc(var(--done) * 100%) 0);
-  opacity: 0.6;
+  opacity: 0.35;
 }
 /* A linha da camada em que o bico está. */
 .st-forge-piece .beam {
@@ -222,8 +228,8 @@
   color: var(--text);
   pointer-events: none;
   transform: translateX(-50%);
-  animation: st-forge-in 0.4s 0.4s ease-out backwards;
-  transition: opacity 0.35s 0.2s ease-in;
+  animation: st-forge-in 0.3s ease-out backwards;
+  transition: opacity 0.35s ease-in;
 }
 .st-remake.ready {
   opacity: 0;
@@ -281,7 +287,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .st-forge,
-  .st-forge-piece.real,
   .st-forge-head strong,
   .st-forge-fact,
   .st-forge-piece .beam b,

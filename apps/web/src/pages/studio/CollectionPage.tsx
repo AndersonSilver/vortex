@@ -4,8 +4,9 @@ import { PreviewEngine } from "../../components/personalizer/engine";
 import { usePersonalizedProducts } from "../../hooks/usePersonalization";
 import { THUMB, useDelivery, useMaking, usePrice } from "../../studio/account";
 import { shelf } from "../../studio/arrange";
-import { cutoutOf } from "../../studio/catalog";
+import { cutoutOf, poseOf } from "../../studio/catalog";
 import type { Design } from "../../studio/design";
+import { MakingBar } from "../../studio/MakingBar";
 import { MaterialSelect, useMaterial } from "../../studio/MaterialSelect";
 import { buildPreviewGroup } from "../../studio/mesh";
 import { buildPiece, MODELS, pieceSize } from "../../studio/models";
@@ -99,7 +100,7 @@ function PackBench({ pack }: { pack: ReadyPack }) {
       <div className="st-stage" ref={stageRef}>
         <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D de ${pack.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
-        {!webglFailed && <Sculpting ready={raised && !waiting} {...curtain} piece={cutoutOf(pack.slug)} landing />}
+        {!webglFailed && <Sculpting ready={raised && !waiting} {...curtain} piece={poseOf(`colecao-${pack.slug}`) ?? cutoutOf(pack.slug)} landing />}
         <span className="st-chip st-chip-hint">Arraste para girar</span>
       </div>
       <aside className="st-panel">
@@ -150,7 +151,8 @@ function PackBench({ pack }: { pack: ReadyPack }) {
         <footer className="st-panel-foot">
           <MaterialSelect value={material} onChange={setMaterial} />
           <PriceNote slug={slug} />
-          <button type="button" className="st-download" disabled={busy || built.length === 0 || generating} onClick={() => void download()}>
+          <button type="button" className={busy ? "st-download making" : "st-download"} disabled={busy || built.length === 0 || generating} onClick={() => void download()}>
+            {busy && <MakingBar />}
             {busy ? making : generating ? "Gerando…" : `⬇ Baixar .3mf${price}`}
           </button>
         </footer>

@@ -1,6 +1,7 @@
 /**
  * As malhas esculpidas, guardadas em disco: um vaso leva dezenas de segundos na primeira vez e nada nas
  * outras. Cada uma tem dois arquivos: `.shell`, a que vai para o .3mf, e `.view`, a que a tela do site busca.
+ * Aqui moram também as `.light`, do `lighter.ts`.
  */
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, stat, unlink, utimes, writeFile } from "node:fs/promises";
@@ -22,7 +23,7 @@ export function diskShelf(folder: string, version: string, missed: () => void): 
 
   async function trim() {
     const files = await Promise.all(
-      (await readdir(folder)).filter((name) => /\.(shell|view)$/.test(name)).map(async (name) => {
+      (await readdir(folder)).filter((name) => /\.(shell|view|light)$/.test(name)).map(async (name) => {
         const path = join(folder, name);
         const { size, mtimeMs } = await stat(path);
         // As de uma conta antiga são as primeiras a sair, e em um dia saem mesmo com espaço sobrando.

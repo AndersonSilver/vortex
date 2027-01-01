@@ -1,6 +1,6 @@
 /** A conta da pessoa no estúdio: créditos, downloads guardados e a entrega de um arquivo. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
+import { isAxiosError, type AxiosRequestConfig } from "axios";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { downloadCost, FREE_TEMPLATES, STUDIO_FILE_HEADER, STUDIO_TICKET_HEADER, type PreviewTemplate, type StudioFileInfo, type StudioQueueDTO, type CreditPurchaseDTO, type CreditPurchaseInput, type StudioAccountDTO, type StudioDownloadDTO, type StudioDownloadInput, type SubscriptionDTO, type SubscriptionInput } from "@vortex/shared";
@@ -118,23 +118,46 @@ export function usePrice(slug: string, { names, template }: { names?: string; te
 
 // ---- A fila do servidor ----
 
-let queue: StudioQueueDTO | null = null;
+interface Making {
+  /** Quando a pessoa clicou e quando se espera que o arquivo fique pronto. */
+  began: number;
+  due: number;
+  place: StudioQueueDTO | null;
+  /** O arquivo já está vindo, em bytes. */
+  coming: { loaded: number; total?: number } | null;
+}
+let making: Making | null = null;
 const watchers = new Set<() => void>();
-const tell = (next: StudioQueueDTO | null) => {
-  queue = next;
+const tell = (next: Making | null) => {
+  making = next;
   watchers.forEach((watcher) => watcher());
 };
+const watch = (watcher: () => void) => {
+  watchers.add(watcher);
+  return () => void watchers.delete(watcher);
+};
+/** Quanto se espera por um arquivo antes de o servidor dizer. */
+const GUESS_MS = 2500;
 const about = (seconds: number) => (seconds < 60 ? `${Math.max(5, Math.ceil(seconds / 5) * 5)} s` : `${Math.ceil(seconds / 60)} min`);
 
-/** O que o botão de baixar diz enquanto o arquivo não vem: o lugar na fila e quanto falta. */
+const size = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1e6).toFixed(1).replace(".", ",")} MB`);
+
+/** Quanto do arquivo já foi, de 0 a 1: gerar é estimativa e vai até a metade; baixar é a conta dos bytes. */
+export function makingShare(): number {
+  if (!making) return 0;
+  const { began, due, coming } = making;
+  if (coming?.total) return 0.5 + (0.5 * coming.loaded) / coming.total;
+  return 0.5 * (1 - Math.exp((-2 * (Date.now() - began)) / Math.max(1, due - began)));
+}
+
+/** O que o botão de baixar diz enquanto o arquivo não vem: o lugar na fila, quanto falta e, no fim, quanto já baixou. */
 export function useMaking(): string {
-  const place = useSyncExternalStore(
-    (watcher) => {
-      watchers.add(watcher);
-      return () => void watchers.delete(watcher);
-    },
-    () => queue,
-  );
+  const now = useSyncExternalStore(watch, () => making);
+  if (now?.coming) {
+    const { loaded, total } = now.coming;
+    return total ? `Baixando: ${Math.floor((100 * loaded) / total)}% de ${size(total)}` : `Baixando: ${size(loaded)}`;
+  }
+  const place = now?.place;
   if (!place) return "Gerando o arquivo…";
   const { stage, ahead, seconds } = place;
   if (stage === "waiting" && ahead > 0) return `Na fila: ${ahead} na sua frente, cerca de ${about(seconds)}`;
@@ -145,23 +168,33 @@ export function useMaking(): string {
 const ASK_AFTER_MS = 1500;
 const ASK_EVERY_MS = 2500;
 /** Faz o pedido e, enquanto ele não volta, pergunta em que pé está. */
-async function follow<T>(send: (headers: Record<string, string>) => Promise<T>): Promise<T> {
+async function follow<T>(send: (config: Pick<AxiosRequestConfig, "headers" | "onDownloadProgress">) => Promise<T>): Promise<T> {
   const ticket = newTicket();
+  let mine: Making = { began: Date.now(), due: Date.now() + GUESS_MS, place: null, coming: null };
+  const change = (next: Partial<Making>) => tell((mine = { ...mine, ...next }));
+  change({});
   let over = false;
   let timer: ReturnType<typeof setTimeout>;
   const ask = async () => {
     const { data, status } = await api.get<StudioQueueDTO>(`/studio/queue/${ticket}`).catch(() => ({ data: null, status: 0 }));
-    if (over) return;
-    if (status === 200) tell(data);
+    if (over || mine.coming) return;
+    if (status === 200) change({ place: data, ...(data && { due: Date.now() + data.seconds * 1000 }) });
     timer = setTimeout(() => void ask(), ASK_EVERY_MS);
   };
   timer = setTimeout(() => void ask(), ASK_AFTER_MS);
   try {
-    return await send({ [STUDIO_TICKET_HEADER]: ticket });
+    return await send({
+      headers: { [STUDIO_TICKET_HEADER]: ticket },
+      onDownloadProgress: ({ loaded, total, event }) => {
+        // Resposta de erro também tem corpo, e não é o arquivo.
+        if ((event?.target as XMLHttpRequest | undefined)?.status === 201) change({ coming: { loaded, total } });
+      },
+    });
   } finally {
     over = true;
     clearTimeout(timer);
-    tell(null);
+    // O botão volta ao normal um instante depois: até lá ele não pode recomeçar a contar.
+    setTimeout(() => making === mine && tell(null), 1000);
   }
 }
 const newTicket = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -185,7 +218,7 @@ const SETTLED_MS = 5000;
 /** Pede um arquivo ao servidor. */
 async function fetchFile(path: string, input: object): Promise<StudioFileInfo & { blob: Blob }> {
   try {
-    const answer = await follow((headers) => api.post<Blob>(path, input, { responseType: "blob", headers }));
+    const answer = await follow((config) => api.post<Blob>(path, input, { responseType: "blob", ...config }));
     return { ...(JSON.parse(decodeURIComponent(answer.headers[STUDIO_FILE_HEADER.toLowerCase()])) as StudioFileInfo), blob: answer.data };
   } catch (error) {
     // Com o corpo pedido como arquivo, o aviso de erro também chega como um.

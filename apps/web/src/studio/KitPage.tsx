@@ -5,6 +5,7 @@ import { Waiting } from "../components/PageGuard";
 import { PreviewEngine } from "../components/personalizer/engine";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../hooks/usePersonalization";
 import { useIsAdmin } from "../state/auth-store";
+import { MakingBar } from "./MakingBar";
 import { THUMB, useDelivery, useMaking, usePrice } from "./account";
 import { onFloor, shelf } from "./arrange";
 import { ownCrestOf, teamCrest, useOwnCrests } from "./crests";
@@ -26,7 +27,7 @@ import { useIncoming } from "./share";
 import type { Built } from "./model-kit";
 import { usePageTitle } from "../lib/page-title";
 import { PriceNote } from "./PriceNote";
-import { Remaking, Sculpting, useCurtain, useOpening } from "./Sculpting";
+import { RemakingCard, Sculpting, useCurtain, useOpening, useRemaking } from "./Sculpting";
 import { isCarving, onSculpted, sculptVersion } from "./sculptor";
 import { cutoutOf } from "./catalog";
 import { TeamPicker } from "./TeamPicker";
@@ -148,9 +149,10 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
   const photoPiece = useCallback(() => onFloor(built.map((item) => buildPreviewGroup(item.built, item.params))), [built]);
 
   const [downloading, setDownloading] = useState(false);
-  /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
-  const generating = (!open || waiting) && !webglFailed;
   const remaking = carving && shown && !webglFailed;
+  const redo = useRemaking(remaking);
+  /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
+  const generating = (!open || waiting || redo.busy) && !webglFailed;
   async function handleDownload() {
     if (!items.length || downloading) return;
     setDownloading(true);
@@ -183,7 +185,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
         <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D do ${kit.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
         {!webglFailed && <Sculpting ready={(raised && !waiting) || shown} share={Math.min(1, upTo / Math.max(1, chosen.length))} {...curtain} piece={cutoutOf(`kit-${kit.key}`)} />}
-        <Remaking active={remaking} />
+        <RemakingCard card={redo.card} />
         <span className="st-chip st-chip-hint">Arraste para girar</span>
       </div>
 
@@ -292,7 +294,8 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
           </div>
           {excess && <p className="st-warning">{`São ${total} peças, e cabem ${MAX_PIECES} por vez. Tire um modelo ou divida a lista.`}</p>}
           <PriceNote slug={slug} />
-          <button type="button" className="st-download" disabled={!total || excess || downloading || generating} onClick={() => void handleDownload()}>
+          <button type="button" className={downloading ? "st-download making" : "st-download"} disabled={!total || excess || downloading || generating} onClick={() => void handleDownload()}>
+            {downloading && <MakingBar />}
             {downloading ? making : people && !people.total ? "Cole a lista para baixar" : generating ? "Gerando…" : `⬇ Baixar kit (${total} ${total === 1 ? "peça" : "peças"})${price}`}
           </button>
         </footer>

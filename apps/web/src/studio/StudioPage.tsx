@@ -7,9 +7,10 @@ import { Waiting } from "../components/PageGuard";
 import { useToast } from "../components/Toast";
 import { usePageTitle } from "../lib/page-title";
 import { useAuthStore, useIsAdmin } from "../state/auth-store";
+import { MakingBar } from "./MakingBar";
 import { THUMB, useDelivery, useMaking, usePreparing, usePrice } from "./account";
 import { DEFAULT_BED } from "./design";
-import { coverOf, pieceOf } from "./catalog";
+import { coverOf, pieceOf, poseOf } from "./catalog";
 import { rememberDownload } from "./recent";
 import { PriceNote } from "./PriceNote";
 import { initialProject } from "./looks";
@@ -26,7 +27,7 @@ import { crestsIn, hasText, listOf, perFileOf, teamsOf, titleOf, type Project } 
 import { ShareButton } from "./ShareButton";
 import { projectOf } from "./recipe";
 import { useIncoming } from "./share";
-import { Remaking, Sculpting, useCurtain, useOpening } from "./Sculpting";
+import { RemakingCard, Sculpting, useCurtain, useOpening, useRemaking } from "./Sculpting";
 import { isCarving, isSculpting, onSculpted, sculptVersion } from "./sculptor";
 import { follow } from "./model-kit";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
@@ -208,8 +209,9 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
 
   /** A peça da tela continua lá, apagada, enquanto a nova é esculpida. */
   const remaking = carving && onStage === product.slug && !webglFailed;
+  const redo = useRemaking(remaking);
   /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
-  const generating = (!open || waiting || sculpting) && !webglFailed;
+  const generating = (!open || waiting || sculpting || redo.busy) && !webglFailed;
 
   async function handleDownload() {
     if (!recipe || !built || built.objects.length === 0 || downloading) return;
@@ -247,8 +249,8 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
       <div className={remaking ? "st-stage remaking" : "st-stage"} ref={stageRef}>
         <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D de ${product.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
-        {!webglFailed && <Sculpting key={product.slug} ready={(raised && !waiting) || onStage === product.slug} {...curtain} piece={pieceOf(product.slug)} cover={product.imageUrl ?? coverOf(product.slug)} />}
-        <Remaking active={remaking} />
+        {!webglFailed && <Sculpting key={product.slug} ready={(raised && !waiting) || onStage === product.slug} {...curtain} piece={poseOf(product.slug) ?? pieceOf(product.slug)} cover={product.imageUrl ?? coverOf(product.slug)} />}
+        <RemakingCard card={redo.card} />
         {size && (
           <span className="st-chip st-chip-size">
             📏 {mm(size.width)} × {mm(size.height)} × {mm(size.depth)} mm
@@ -358,7 +360,8 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
             <ShareButton slug={product.slug} title={product.name} photo={Boolean(params.photo)} value={() => ({ design: project?.design, params: project?.params })} />
           </div>
           <PriceNote slug={product.slug} names={batch} template={product.previewTemplate} />
-          <button type="button" className="st-download" disabled={!built || built.objects.length === 0 || downloading || generating} onClick={() => void handleDownload()}>
+          <button type="button" className={downloading ? "st-download making" : "st-download"} disabled={!built || built.objects.length === 0 || downloading || generating} onClick={() => void handleDownload()}>
+            {downloading && <MakingBar />}
             {downloading ? making : generating ? "Gerando…" : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
           </button>
         </footer>

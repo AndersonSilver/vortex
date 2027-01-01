@@ -168,6 +168,25 @@
   color: #fff;
   transition: background-size 0.4s var(--ease), color 0.25s;
 }
+/* Gerando e baixando: o botão se enche conforme o arquivo anda. */
+.sh .st-download.making {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #2d2547;
+  opacity: 1;
+  cursor: progress;
+  font-variant-numeric: tabular-nums;
+}
+.st-making {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--purple);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.18s linear;
+}
 .sh .st-download:hover:not(:disabled) {
   background-size: 100% 100%;
   color: #0b0a10;
@@ -178,6 +197,13 @@
   view-transition-name: piece;
 }
 
+/* Voa já na pose do palco, sem se misturar com a da lista. */
+::view-transition-old(piece) {
+  display: none;
+}
+::view-transition-new(piece) {
+  animation: none;
+}
 /* A peça clicada voa até o palco; o resto só esmaece. */
 ::view-transition-group(*) {
   animation-duration: 0.6s;

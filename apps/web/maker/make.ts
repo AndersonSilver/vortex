@@ -21,6 +21,7 @@ import { TESTS } from "../src/studio/tests";
 import { TOOL_BUILDS } from "../src/studio/workshop/builds";
 import { TOOL_FONT } from "../src/studio/workshop/kit";
 import { preparing, stopIfHeavy } from "./lane";
+import { lighterReady } from "./lighter";
 import { openingOf, variantsOf } from "./prepare";
 import { buildStudioFile, bundle, type StudioPrintFile } from "./write-3mf";
 
@@ -62,6 +63,7 @@ async function pack(title: string, sheets: Sheet[], bed: number, material: Mater
     for (const sheet of sheets) await carved(sheet.make());
     return { title, fileName: "", summary: "", caution: "", bytes: new Uint8Array() };
   }
+  await lighterReady();
   for (const [index, sheet] of sheets.entries()) {
     const items = sheet.make();
     await carved(items);
