@@ -12,7 +12,7 @@ import { plainCredits } from "../account";
 import { tintAt } from "../workshop/cut-colors";
 import type { MeshDesk, Slab } from "../workshop/mesh-desk";
 import { extent } from "../workshop/mesh-file";
-import { cellsOf, marksOf, MOST_INKS, type Ink } from "../workshop/mesh-ink";
+import { AMS_INKS, cellsOf, marksOf, MOST_INKS, type Ink } from "../workshop/mesh-ink";
 import type { Kind } from "../workshop/mesh-tones";
 import { facesOut, inBox } from "../workshop/paint-find";
 import { ball, dab, dye, hasTint, type Cell } from "../workshop/paint-tree";
@@ -68,9 +68,9 @@ function raise(id: string, divided: boolean, slabs: Slab[], cells: Cell[][], bas
   return { id, divided, group: new Group().add(root), canvases, cells, bases, outs: slabs.map(({ solid }) => facesOut(solid)), draw: () => {} };
 }
 
-/** Completa as quatro cores com as da lista que ainda não estão na peça. */
+/** Completa as quatro cores de um AMS com as da lista que ainda não estão na peça. Quem já tem mais fica como está. */
 const FILL = [2, 1, 5, 0, 6, 8, 7, 3, 4].map((i) => COLORS[i][0]);
-const padded = (hexes: string[]) => [...hexes, ...FILL.filter((hex) => !hexes.includes(hex))].slice(0, MOST_INKS);
+const padded = (hexes: string[]) => [...hexes, ...FILL.filter((hex) => !hexes.includes(hex))].slice(0, Math.max(AMS_INKS, hexes.length));
 
 interface Props {
   desk: MeshDesk;
@@ -279,7 +279,8 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   const fresh = (count: number) => {
     const paint = paintOf(latest.current.look, count);
     const own = [...new Set(paint)];
-    return { hexes: padded(own), bases: paint.map((hex) => own.indexOf(hex)), first: own.length % MOST_INKS };
+    const inks = padded(own);
+    return { hexes: inks, bases: paint.map((hex) => own.indexOf(hex)), first: own.length % inks.length };
   };
   const setUp = async (): Promise<boolean> => {
     if (!id || !piece) return false;
@@ -501,6 +502,15 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
     redraw();
     touch();
   };
+  /** Mais um filamento, já na mão de quem pinta. */
+  const addInk = () => {
+    if (hexes.length >= MOST_INKS) return;
+    const next = [...hexes, [...FILL, "#8C8C8C", "#5A3A22", "#F7C9B6", "#7FC8A9", "#1F3A5F", "#C9A227", "#A0522D"].find((hex) => !hexes.includes(hex)) ?? "#777777"];
+    setHexes(next);
+    latest.current.hexes = next;
+    board.current?.canvases.forEach((canvas) => canvas.recolor(next));
+    setTint(next.length - 1);
+  };
 
   /** Quanto da peça cada cor cobre, de 0 a 1. */
   const shares = useMemo(() => {
@@ -668,6 +678,7 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
     angle,
     setAngle,
     recolor,
+    addInk: hexes.length < MOST_INKS ? addInk : null,
     paintAll,
     undo: () => step("undo"),
     redo: () => step("redo"),

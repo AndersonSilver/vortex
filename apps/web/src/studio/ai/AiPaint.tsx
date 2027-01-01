@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { StudioAccountDTO } from "@vortex/shared";
 import { plainCredits } from "../account";
 import { MmSlider, StudioDialog } from "../parts";
-import { MOST_INKS } from "../workshop/mesh-ink";
+import { AMS_INKS } from "../workshop/mesh-ink";
 import type { Painting, Tool } from "./painting";
 import { COLORS } from "./piece";
 
@@ -35,16 +35,31 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => (
 const nameOf = (hex: string) => COLORS.find(([one]) => one === hex)?.[1];
 const percent = (share: number) => (share <= 0 ? "–" : share < 0.01 ? "<1%" : `${Math.round(share * 100)}%`);
 
-/** As quatro cores, na ordem dos filamentos. */
-function Slots({ painting: { hexes, tint, setTint, shares } }: { painting: Painting }) {
+/** As cores, na ordem dos filamentos. Muitas não cabem na largura do celular: a fila corre, e a escolhida fica à vista. */
+function Slots({ painting: { hexes, tint, setTint, shares, addInk } }: { painting: Painting }) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Só a fila corre: `scrollIntoView` levaria a página junto.
+    const now = row.current?.querySelector<HTMLElement>("[aria-checked=true]");
+    if (now) row.current!.scrollTo({ left: now.offsetLeft - (row.current!.clientWidth - now.offsetWidth) / 2 });
+  }, [tint, hexes.length]);
   return (
-    <div className="ia-slots" role="radiogroup" aria-label="Cor da tinta">
+    <div ref={row} className={hexes.length > 6 ? "ia-slots many" : "ia-slots"} role="radiogroup" aria-label="Cor da tinta">
       {hexes.map((hex, i) => (
-        <button key={i} type="button" role="radio" aria-checked={tint === i} aria-label={`Cor ${i + 1}, ${nameOf(hex) ?? hex}`} title={`${nameOf(hex) ?? hex} (${i + 1})`} onClick={() => setTint(i)}>
+        <button key={i} type="button" role="radio" aria-checked={tint === i} aria-label={`Cor ${i + 1}, ${nameOf(hex) ?? hex}`} title={i < 9 ? `${nameOf(hex) ?? hex} (${i + 1})` : (nameOf(hex) ?? hex)} onClick={() => setTint(i)}>
           <i style={{ background: hex }} />
           <small>{percent(shares[i] ?? 0)}</small>
         </button>
       ))}
+      {addInk && (
+        <button type="button" className="more" aria-label="Mais uma cor" title="Mais uma cor" onClick={addInk}>
+          <i>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 6v12M6 12h12" />
+            </svg>
+          </i>
+        </button>
+      )}
     </div>
   );
 }
@@ -67,7 +82,7 @@ export function PaintTools({ painting }: { painting: Painting }) {
       if (event.altKey) return;
       const own = TOOLS.find(([, , shortcut]) => shortcut.toLowerCase() === letter);
       if (own) setTool(own[0]);
-      else if (/^[1-4]$/.test(event.key) && +event.key <= now.current.hexes.length) setTint(+event.key - 1);
+      else if (/^[1-9]$/.test(event.key) && +event.key <= now.current.hexes.length) setTint(+event.key - 1);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -148,6 +163,7 @@ export function SeparateDock({ painting, price, account, had, see }: { painting:
   const { kinds, keep, toggle, most, busy, apply, discard } = painting;
   const cost = account?.exempt ? 0 : price;
   const short = !!account && cost > account.balance;
+  const counts = [...(kinds.length > AMS_INKS ? [AMS_INKS, AMS_INKS * 2] : [2, 3]).filter((count) => count < kinds.length), kinds.length];
   return (
     <section className="ia-dock" aria-label="Separar as cores da textura">
       <div className="ia-dock-body">
@@ -159,9 +175,9 @@ export function SeparateDock({ painting, price, account, had, see }: { painting:
           <div className="ia-amount" role="group" aria-label="Quantas cores">
             <span>Quantas cores</span>
             <div>
-              {[2, 3, MOST_INKS].map((count) => (
-                <button key={count} type="button" aria-pressed={keep.length === count} disabled={!!busy || count > kinds.length} onClick={() => most(count)}>
-                  {count}
+              {counts.map((count) => (
+                <button key={count} type="button" aria-pressed={keep.length === count} disabled={!!busy} onClick={() => most(count)}>
+                  {count === kinds.length ? `Todas (${count})` : count}
                 </button>
               ))}
             </div>
@@ -183,12 +199,13 @@ export function SeparateDock({ painting, price, account, had, see }: { painting:
                 );
               })}
             </ul>
-            {kinds.length > 2 && <p>{`O arquivo leva até ${MOST_INKS}. Toque numa cor para tirar ou pôr: a que sai vira a mais parecida.`}</p>}
+            {kinds.length > 2 && <p>Toque numa cor para tirar ou pôr: a que sai vira a mais parecida.</p>}
           </div>
         )}
         {see}
         <ul className="ia-check">
           {kinds.length === 1 && <li>Achei uma cor só nesta textura.</li>}
+          {keep.length > AMS_INKS && <li>{`${keep.length} cores na impressora: ${Math.ceil(keep.length / AMS_INKS)} AMS, com ${AMS_INKS} filamentos em cada. Para usar um só, fique com ${AMS_INKS}.`}</li>}
           <li>A separação vira uma pintura comum: depois você troca os filamentos e corrige com o pincel.</li>
           {had && <li className="bad">Ela entra no lugar da pintura que a peça tem hoje.</li>}
         </ul>
@@ -233,7 +250,7 @@ export function PaintEntry({ painting, texture, parts, price }: { painting: Pain
           )}
         </ul>
       ) : (
-        <p>{parts ? "Cada parte tem uma cor. Com o pincel você pinta os detalhes, em até 4 cores." : "Sem pintura, a peça sai em uma cor. Pinte do seu jeito, em até 4 cores."}</p>
+        <p>{parts ? "Cada parte tem uma cor. Com o pincel você pinta os detalhes, em até 16 cores." : "Sem pintura, a peça sai em uma cor. Pinte do seu jeito, em até 16 cores."}</p>
       )}
       <div>
         <button type="button" className="key-line" onClick={start}>

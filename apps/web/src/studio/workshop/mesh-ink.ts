@@ -5,14 +5,19 @@ import type { Division } from "./mesh-parts";
 import { leafOf, readMarks, tintsIn, writeMarks, type Cell } from "./paint-tree";
 
 export interface Ink {
-  /** Os filamentos da peça, até quatro. */
+  /** Os filamentos da peça. */
   hexes: string[];
   /** A cor de cada parte antes da tinta: é ela que a borracha traz de volta. */
   bases: number[];
   /** A cor de cada triângulo, parte por parte. */
   marks: Marks[];
 }
-export const MOST_INKS = 4;
+/** O máximo que o Bambu Studio aceita num projeto. */
+export const MOST_INKS = 16;
+/** Quantos filamentos um AMS carrega. */
+export const AMS_INKS = 4;
+/** O que a impressora precisa para trocar de filamento sozinha. */
+export const amsFor = (count: number) => (count > AMS_INKS ? `Precisa de ${Math.ceil(count / AMS_INKS)} AMS: cada um leva ${AMS_INKS} filamentos.` : "Precisa de AMS.");
 
 export const marksOf = (cells: Cell[]): Marks => ({ base: Uint8Array.from(cells, leafOf), cells: cells.flatMap((cell, face): Marks["cells"] => (typeof cell === "number" ? [] : [[face, cell]])) });
 export function cellsOf({ base, cells }: Marks): Cell[] {

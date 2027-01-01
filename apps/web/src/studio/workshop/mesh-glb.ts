@@ -119,8 +119,8 @@ export function readGlb(bytes: Uint8Array): { soup: Float32Array; seams: number[
   return { soup, seams };
 }
 
-/** Lado maior com que a textura é lida: mais que isto é grão, e o grão vira respingo na separação. */
-const SKIN_SIDE = 1024;
+/** Lado maior com que a textura é lida: mais que isto só gasta memória. */
+const SKIN_SIDE = 2048;
 async function pixelsOf(bytes: Uint8Array, type: string): Promise<ImageData> {
   const picture = await createImageBitmap(new Blob([bytes as BlobPart], { type }));
   const shrink = Math.min(1, SKIN_SIDE / Math.max(picture.width, picture.height));
