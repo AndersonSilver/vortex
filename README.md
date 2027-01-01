@@ -114,6 +114,9 @@ assunto. O kit da turma recebe uma lista de até 40 nomes e entrega um `.zip` co
 - `mesh.ts`: fatias em malha, para a prévia e para o arquivo.
 - `figures.ts`: as figuras para colorir, desenhadas em partes de trás para a frente. As linhas saem na hora, na
   largura pedida em mm. No editor ficam no botão Figuras; fora dos modelos de colorir entram cheias, com as linhas vazadas.
+- `models-schoolset.ts`: o kit escolar com nome, várias peças num arquivo só. O desenho guarda os dois nomes, a inicial e
+  as duas figuras; os campos `picks` (várias opções ligadas, com item próprio) e `text` escolhem peças, matérias e telefone.
+  `redraw` no modelo passa para o desenho o que mudou na bancada, e `keepsFonts` diz quais textos não trocam de fonte com o estilo.
 - `models-coloring.ts`: jogos de figuras soltas, tabuleiro, quebra-cabeça, mandala, nome e cenas para pintar.
 - `models-overlap.ts`: o chaveiro com sobreposição e o carimbo circular de imagem.
 - `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.

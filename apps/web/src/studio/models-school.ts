@@ -84,7 +84,7 @@ export function pencilGhost(from: number, to: number, r: number, z: number, eras
 }
 
 /** A região em camadas, com um furo deitado ao longo do x, de `from` a `to`. É a escada que o fatiador faria. */
-function bored(part: string, tone: SlabColor, region: Poly[], z0: number, z1: number, bore: { r: number; z: number; from: number; to: number }): Slab[] {
+export function bored(part: string, tone: SlabColor, region: Poly[], z0: number, z1: number, bore: { r: number; z: number; from: number; to: number }): Slab[] {
   const slabs: Slab[] = [];
   const cuts = [z0, bore.z - bore.r, bore.z + bore.r, z1].filter((z) => z >= z0 && z <= z1);
   const add = (a: number, b: number, half: number) => b - a > 0.01 && slabs.push({ part, color: tone, region: half > 0 ? subtract(region, [rect(bore.from, -half, bore.to, half)]) : region, z0: a, z1: b });

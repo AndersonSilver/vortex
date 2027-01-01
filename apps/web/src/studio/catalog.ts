@@ -266,6 +266,7 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   controller_wall: ["gamer", "casa"],
   pencil_topper: ["escola"],
   name_ruler: ["escola"],
+  school_set: ["escola", "chaveiros", "marcadores"],
   bottle_tag: ["escola", "lembrancinhas"],
   subject_clip: ["escola", "marcadores"],
   teacher_stamp: ["escola"],

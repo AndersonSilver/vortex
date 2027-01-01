@@ -73,7 +73,7 @@ function useTurn(enabled: boolean): boolean {
 }
 
 /** Miniatura que espera a vez: para listas, em que calcular todas juntas travaria a tela. */
-export function QueuedThumb(props: { model: StudioModel; design: Design; params: Params }) {
+export function QueuedThumb(props: { model: StudioModel; design: Design; params: Params; tile?: boolean }) {
   return useTurn(true) ? <ModelThumb {...props} /> : <svg className="st-thumb" aria-hidden="true" />;
 }
 
@@ -81,10 +81,10 @@ export function QueuedThumb(props: { model: StudioModel; design: Design; params:
  * Miniatura da peça vista de cima, feita das mesmas fatias que viram o arquivo: o que aparece
  * aqui é o que sai da impressora, nas cores escolhidas.
  */
-export function ModelThumb({ model, design, params }: { model: StudioModel; design: Design; params: Params }) {
+export function ModelThumb({ model, design, params, tile = false }: { model: StudioModel; design: Design; params: Params; /** Uma entre muitas: usa a versão leve do modelo, se ele tiver. */ tile?: boolean }) {
   const fontTick = useDesignFonts(design);
   const drawing = useMemo(() => {
-    const built = buildPiece(model, design, params);
+    const built = buildPiece(model, design, tile && model.lighter?.tile ? { ...params, ...model.lighter.tile } : params);
     // O que não é impresso (foto, espelho) entra por cima, só para mostrar o uso. Quando o desenho
     // plano já traz essa parte (tule, purpurina), ela fica na altura em que ele a pôs.
     const flat = flatSlabs(built);
@@ -99,7 +99,7 @@ export function ModelThumb({ model, design, params }: { model: StudioModel; desi
     };
     // fontTick: os contornos de texto só existem depois que a fonte chega.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, design, params, fontTick]);
+  }, [model, design, params, tile, fontTick]);
 
   if (!drawing) return <svg className="st-thumb" aria-hidden="true" />;
   const { bounds } = drawing;

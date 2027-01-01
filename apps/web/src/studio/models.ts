@@ -58,6 +58,7 @@ import { maternitySign, monthPlaques } from "./models-baby";
 import { neonSign } from "./models-neon";
 import { articulatedDoll } from "./models-robot";
 import { controllerWall } from "./models-wallgame";
+import { schoolSet } from "./models-schoolset";
 import { bottleTag, nameRuler, pencilCase, pencilTopper, subjectClip, teacherStamp } from "./models-school";
 import { bagHook, eraserSleeve, geometrySet, lunchTag, nameCup, notebookLabel, pencilTube, shapeStencil, zipperPull } from "./models-class";
 import { bookStand, classSign, fractionSet, learningClock, openBookmark, pageHolder, placeAbacus, timesWheel } from "./models-learn";
@@ -906,6 +907,7 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   times_wheel: timesWheel,
   fraction_set: fractionSet,
   learning_clock: learningClock,
+  school_set: schoolSet,
   place_abacus: placeAbacus,
   class_sign: classSign,
   articulated_doll: articulatedDoll,

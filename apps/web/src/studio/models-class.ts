@@ -436,7 +436,7 @@ export const geometrySet: StudioModel = {
 
 // ---- Gabarito de formas ----
 
-const STENCILS: Record<string, [label: string, items: string[]]> = {
+export const STENCILS: Record<string, [label: string, items: string[]]> = {
   shapes: ["Formas", ["#circle", "#square", "#triangle", "#hexagon", "#star", "#heart", "#oval", "#diamond"]],
   space: ["Espaço", ["rocket", "planet", "moon", "#star", "sparkle", "sun", "cloud", "bolt"]],
   garden: ["Jardim", ["flower", "butterfly", "leaf", "tulip", "sun", "cloud", "pine", "#heart"]],
@@ -444,7 +444,7 @@ const STENCILS: Record<string, [label: string, items: string[]]> = {
   party: ["Festa", ["balloon", "gift", "crown", "candy", "bell", "#heart", "sparkle", "bow"]],
 };
 /** Forma vazada: sem miolo solto e sem ponta fina demais para o lápis correr. */
-const stencilHole = (key: string, side: number, x: number, y: number): Poly[] => {
+export const stencilHole = (key: string, side: number, x: number, y: number): Poly[] => {
   const raw = key === "#diamond" ? turned([rect(-0.5, -0.5, 0.5, 0.5)], 45) : key === "#oval" ? circle(1).map((poly) => ({ outer: poly.outer.map(([px, py]): Point => [px, py * 0.66]), holes: [] })) : key.startsWith("#") ? shape(key.slice(1) as "circle") : fillHoles(iconOutline(key));
   return soft(fitted(raw, side, side, x, y), 0.5, 0.8);
 };

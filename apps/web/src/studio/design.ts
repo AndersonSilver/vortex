@@ -463,6 +463,8 @@ export function describeObject(object: DesignObject): string {
 export interface DesignPreset {
   key: string;
   label: string;
+  /** Cores e ajustes que vêm com o arranjo. */
+  style?: Record<string, number | boolean | string>;
   objects: (context: { font: { url: string; name: string }; text: string; s: number }) => DesignObject[];
 }
 

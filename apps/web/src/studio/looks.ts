@@ -216,11 +216,12 @@ function isCaption(design: Design, size: number, arc?: number): boolean {
 
 /** Troca a letra dos textos. Na letra grande, a inicial fica com a dela e o nome é sempre cursivo. */
 export function restyle(model: StudioModel, design: Design, item: Look): Design {
-  const font = FONTS[model.keepsFirstFont && UNJOINED.has(item.font) ? "leckerli" : item.font];
+  const own = model.keepsFonts ?? (model.keepsFirstFont ? [0] : []);
+  const font = FONTS[own.length && UNJOINED.has(item.font) ? "leckerli" : item.font];
   return {
     ...design,
     objects: design.objects.map((object, index) =>
-      object.kind === "text" && !(model.keepsFirstFont && index === 0)
+      object.kind === "text" && !own.includes(index)
         ? isCaption(design, object.size, object.arc)
           ? { ...object, fontUrl: NUMBER_FONT.url, fontName: NUMBER_FONT.name }
           : { ...object, fontUrl: font.url, fontName: font.name }

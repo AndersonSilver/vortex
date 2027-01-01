@@ -482,7 +482,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   // Arrastar a régua da estampa não pode esperar a peça ser recalculada.
   const pieceParams = useDeferredValue(params);
   const piece = useMemo(() => {
-    return flatSlabs(buildPiece(model, design, pieceParams)).map((slab) => ({ path: toSvgPath(slab.region), color: slab.color }));
+    return flatSlabs(buildPiece(model, design, model.lighter?.desk ? { ...pieceParams, ...model.lighter.desk } : pieceParams)).map((slab) => ({ path: toSvgPath(slab.region), color: slab.color }));
     // fontTick: os contornos de texto só existem depois que a fonte chega.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, design, pieceParams, fontTick]);
@@ -625,6 +625,8 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
     // Só modelo que guarda parte do desenho depende das medidas; nos outros, trocar uma cor não refaz a lista.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled, model, defaultFont, model.presets ? params : null]);
+  // Guardados à parte: objeto novo a cada clique refaria a miniatura de todos os arranjos.
+  const presetParams = useMemo(() => presetDesigns.map(({ preset }) => (preset.style ? { ...pieceParams, ...preset.style } : pieceParams)), [presetDesigns, pieceParams]);
   const savedDesigns = useMemo(
     () => saved.map((item) => ({
         item,
@@ -1249,7 +1251,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
                     onClick={() => commit(restyle(model, committed, sample.look), "", { ...params, ...lookParams(model, sample.look) })}
                   >
                     {/* A chave refaz a fila quando o desenho muda, em vez de recalcular tudo junto. */}
-                    <QueuedThumb key={settled.version} model={model} design={sample.design} params={sample.params} />
+                    <QueuedThumb key={settled.version} model={model} design={sample.design} params={sample.params} tile />
                     <span>{sample.look.label}</span>
                   </button>
                 ))}
@@ -1262,7 +1264,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
                 params={params}
                 model={model}
                 palette={palette}
-                onChange={(changes) => commit(committed, `param:${field.key}`, { ...params, ...changes })}
+                onChange={(changes) => commit(follow(model, committed, params, { ...params, ...changes }), `param:${field.key}`, { ...params, ...changes })}
                 onTeam={(changes, crest, force) => commit(model.crest ? placeCrest(committed, model.crest, crest, force) : committed, undefined, { ...params, ...changes })}
               />
             ))}
@@ -1270,9 +1272,9 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
               <p className="st-muted">Este modelo não tem uma face livre para estampa. As cores mudam em Cores.</p>
             )}
             {tab === "presets" &&
-              presetDesigns.map(({ preset, objects, design: sample }) => (
-                <button key={preset.key} type="button" className="st-model" onClick={() => applyObjects(objects)}>
-                  <QueuedThumb key={settled.version} model={model} design={sample} params={pieceParams} />
+              presetDesigns.map(({ preset, objects, design: sample }, index) => (
+                <button key={preset.key} type="button" className="st-model" onClick={() => applyObjects(objects, preset.style)}>
+                  <QueuedThumb key={settled.version} model={model} design={sample} params={presetParams[index]} tile />
                   <span>{preset.label}</span>
                 </button>
               ))}
@@ -1283,7 +1285,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
               savedDesigns.map(({ item, design: sample, params: sampleParams }) => (
                 <div key={item.id} className="st-model">
                   <button type="button" className="st-model-open" onClick={() => applyObjects(item.design.objects, item.style)}>
-                    <ModelThumb model={model} design={sample} params={sampleParams} />
+                    <ModelThumb model={model} design={sample} params={sampleParams} tile />
                     <span>{item.name}</span>
                   </button>
                   <button type="button" className="st-model-delete" onClick={() => deleteSaved(item.id)} aria-label={`Excluir ${item.name}`}>
