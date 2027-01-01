@@ -28,7 +28,7 @@ export async function portrait(items: PrintItem[], view: { elevation?: number; a
   } catch {
     return null;
   } finally {
-    engine?.dispose();
+    engine?.dispose(true);
     leave();
   }
 }

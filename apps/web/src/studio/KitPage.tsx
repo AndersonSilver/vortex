@@ -32,6 +32,7 @@ import { isCarving, onSculpted, sculptVersion } from "./sculptor";
 import { cutoutOf } from "./catalog";
 import { TeamPicker } from "./TeamPicker";
 import "./studio.css";
+import { ZoomBar } from "./ZoomBar";
 
 const storageKey = (kit: Kit) => `vortex-studio:kit:${kit.key}`;
 
@@ -187,6 +188,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
         {!webglFailed && <Sculpting ready={(raised && !waiting) || shown} share={Math.min(1, upTo / Math.max(1, chosen.length))} {...curtain} piece={cutoutOf(`kit-${kit.key}`)} />}
         <RemakingCard card={redo.card} />
         <span className="st-chip st-chip-hint">Arraste para girar</span>
+        {!webglFailed && <ZoomBar engine={engine} />}
       </div>
 
       <aside className="st-panel">

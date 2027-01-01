@@ -33,6 +33,7 @@ import { follow } from "./model-kit";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
 import { fontsIn, ModelThumb, StudioDialog, useDesignFonts } from "./parts";
 import "./studio.css";
+import { ZoomBar } from "./ZoomBar";
 
 /** O projeto em andamento de cada produto fica guardado no navegador: fechar a aba não perde o trabalho. */
 const projectKey = (slug: string) => `vortex-studio:v2:${slug}`;
@@ -257,6 +258,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
           </span>
         )}
         {onStage === product.slug && <span className="st-chip st-chip-hint">Arraste para girar</span>}
+        {onStage === product.slug && <ZoomBar engine={engineReady ? engineRef.current : null} />}
       </div>
 
       <aside className="st-panel">
