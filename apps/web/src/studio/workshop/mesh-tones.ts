@@ -5,6 +5,7 @@
  */
 import type { Solid } from "./mesh-file";
 import type { Skin } from "./mesh-glb";
+import { level } from "./mesh-flats";
 import { MOST_INKS } from "./mesh-ink";
 import { depthOf, facesIn, lengthOf, merge, regionsOf, rimOf, skyIn, type Faces, type Regions } from "./mesh-regions";
 import { repaint } from "./cut-colors";
@@ -92,8 +93,9 @@ export function swatchOf(solid: Solid, skin: Skin): Swatch {
   const inks = inksOf(regions, faces);
   const tints = Int32Array.from(regions.of, (region) => inks.of[region]);
   const blushes = blush(tints, regions, inks.of, faces);
-  const refs = straighten(tints, blushes, faces);
-  let cells = outline(tints, blushes, refs, read, faces);
+  const stale = level(tints, faces);
+  const refs = straighten(tints, blushes, stale, faces);
+  let cells = outline(tints, blushes, refs, stale, read, faces);
   for (let step = 0; step < steps; step++) cells = coarser(cells);
   return { kinds: kindsOf(tints, inks.tones.length, faces), tones: inks.tones, seen: inks.shares, cells };
 }
@@ -222,7 +224,7 @@ function blush(tints: Int32Array, { of, own, sizes, tones, rims, depth }: Region
 }
 
 /** Passa cada triângulo da divisa para o lado com que ele mais combina, e deixa a linha lisa. Devolve a cor de cada lado ali perto. */
-function straighten(tints: Int32Array, blushes: Blushes, { solid, many, near, tone }: Faces): Float32Array {
+function straighten(tints: Int32Array, blushes: Blushes, stale: Uint8Array, { solid, many, near, tone }: Faces): Float32Array {
   const depth = depthOf(near, tints, 6);
   const refs = tone.slice();
   // Na beira a cor já é mistura: vale a que vem de dentro.
@@ -243,7 +245,7 @@ function straighten(tints: Int32Array, blushes: Blushes, { solid, many, near, to
   for (let round = 0; round < 30; round++) {
     const next = new Set<number>();
     for (const face of active) {
-      if (blushes[face]) continue;
+      if (blushes[face] || stale[face]) continue;
       const sides = [0, 1, 2].map((k) => lengthOf(solid, face * 3 + k));
       const around = sides[0] + sides[1] + sides[2] || 1;
       const mine = tints[face];
@@ -316,7 +318,7 @@ function mixesOf(tints: Int32Array, { solid: { points, faces }, many, near }: Fa
 }
 
 /** Recorta a divisa dentro dos triângulos: a linha lisa dos cantos, puxada para onde a textura muda. */
-function outline(tints: Int32Array, blushes: Blushes, refs: Float32Array, skin: Skin, faces: Faces): Cell[] {
+function outline(tints: Int32Array, blushes: Blushes, refs: Float32Array, stale: Uint8Array, skin: Skin, faces: Faces): Cell[] {
   const { solid, many, side, near } = faces;
   const { points } = solid;
   const mixes = mixesOf(tints, faces);
@@ -338,7 +340,7 @@ function outline(tints: Int32Array, blushes: Blushes, refs: Float32Array, skin: 
     const models = inks.map((ink) => around.find((other) => tints[other] === ink) ?? -1);
     let clear = Infinity;
     for (const a of models) for (const b of models) if (a >= 0 && b >= 0 && a !== b) clear = Math.min(clear, gap(refs, a * 3, refs, b * 3, 0.5));
-    const trust = clear === Infinity ? 0 : TRUST * Math.min(1, Math.max(0, (clear - 0.05) / 0.08));
+    const trust = clear === Infinity || around.some((other) => stale[other]) ? 0 : TRUST * Math.min(1, Math.max(0, (clear - 0.05) / 0.08));
     const soft = inks.length === 2 ? blushes[face] : undefined;
     const row = solid.kept ? solid.kept[face] : face;
     const [a, b, c] = corners.map(cornerAt);
