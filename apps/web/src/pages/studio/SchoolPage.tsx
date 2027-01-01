@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import type { PreviewTemplate } from "@vortex/shared";
 import classPicture from "../../assets/turma.webp";
 import deskPicture from "../../assets/escola.webp";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../../hooks/usePersonalization";
+import { useTop } from "../../studio/motion";
 import { TEMPLATE_GROUPS } from "../../studio/catalog";
 import { Grid, Section } from "../../studio/gallery";
 import { KITS } from "../../studio/kit-list";
@@ -91,7 +92,7 @@ export default function SchoolPage() {
   const { data: products = [], isLoading, isError } = usePersonalizedProducts();
   const { data: fonts = [] } = usePersonalizationFonts();
   const [place, setPlace] = useState<string | null>(null);
-  useEffect(() => window.scrollTo(0, 0), []);
+  useTop();
 
   const models = useMemo(
     () => products.filter((product) => TEMPLATE_GROUPS[product.previewTemplate]?.includes("escola")).sort((one, other) => rank(one.previewTemplate) - rank(other.previewTemplate)),

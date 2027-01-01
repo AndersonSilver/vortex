@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PREVIEW_TEMPLATE_LABELS, type PersonalizationFontDTO, type PersonalizedProductDTO } from "@vortex/shared";
 import { Waiting } from "../components/PageGuard";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../hooks/usePersonalization";
+import { useTop } from "../studio/motion";
 import { catalogOf, coverOf, FAMILIES, GROUPS, isGroup, pieceOf, TEMPLATE_GROUPS, type Group } from "../studio/catalog";
 import { Grid, hits, Picture, Premiere, searchable, SideIndex, Tile, type IndexLine } from "../studio/gallery";
 import { KITS, type Kit } from "../studio/kit-list";
@@ -79,7 +80,7 @@ export default function PersonalizedShowcasePage() {
   const known = family || isGroup(asked) || ["todos", "kits", "baixados"].includes(asked ?? "");
   const view = known ? asked : asked !== null || search ? "todos" : null;
 
-  useEffect(() => window.scrollTo(0, 0), [view]);
+  useTop(view);
 
   const recent = useMemo(() => recentDownloads().flatMap((slug) => products.find((product) => product.slug === slug) ?? []), [products]);
   const sizes = useMemo(() => {
