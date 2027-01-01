@@ -16,6 +16,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   NeutralToneMapping,
+  type Object3D,
   PerspectiveCamera,
   Plane,
   PlaneGeometry,
@@ -443,7 +444,12 @@ export class PreviewEngine {
     const { left, top, width, height } = this.canvas.getBoundingClientRect();
     const ray = new Raycaster();
     ray.setFromCamera(new Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2), this.camera);
-    return ray.intersectObject(this.piece, true)[0] ?? null;
+    // Quem está escondido não conta.
+    const seen = ({ object }: Intersection) => {
+      for (let node: Object3D | null = object; node; node = node.parent) if (!node.visible) return false;
+      return true;
+    };
+    return ray.intersectObject(this.piece, true).find(seen) ?? null;
   }
 
   /** Solta ou prende o giro: pintando, arrastar é pincel. */
@@ -454,6 +460,10 @@ export class PreviewEngine {
   /** Sem o balanço de apresentação: quem vai mexer na peça precisa dela parada. */
   still(): void {
     this.swaying = false;
+    // O giro passa para a câmera: a peça para como a pessoa a estava vendo.
+    const up = new Vector3(0, 1, 0);
+    this.camera.position.applyAxisAngle(up, -this.pivot.rotation.y);
+    this.controls.target.applyAxisAngle(up, -this.pivot.rotation.y);
     this.pivot.rotation.set(0, 0, 0);
   }
 

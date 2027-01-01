@@ -5,7 +5,7 @@ import { castAt, type Finder } from "../../studio/workshop/paint-find";
 import { eachLeaf, type Cell, type Point } from "../../studio/workshop/paint-tree";
 import { standing } from "./stage";
 
-const paintWith = () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.52, flatShading: true });
+const paintWith = (flatShading: boolean) => new MeshStandardMaterial({ vertexColors: true, roughness: 0.52, flatShading });
 const ghost = (hex: string, opacity: number) => new MeshBasicMaterial({ color: hex, transparent: true, opacity, depthWrite: false, toneMapped: false });
 const silent = (mesh: Mesh) => {
   mesh.raycast = () => {};
@@ -30,16 +30,20 @@ export class PaintCanvas {
     readonly finder: Finder,
     private cells: Cell[],
     hexes: string[],
+    /** Uma normal por ponto deixa a superfície lisa; sem elas, as facetas aparecem. */
+    private normals: Float32Array | null = null,
+    stand: (...meshes: Mesh[]) => Group = standing,
   ) {
     const count = solid.faces.length / 3;
     this.lit = new Uint8Array(count);
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new BufferAttribute(new Float32Array(count * 9), 3));
     geometry.setAttribute("color", new BufferAttribute(new Uint16Array(count * 9), 3, true));
-    this.piece = new Mesh(geometry, paintWith());
+    if (normals) geometry.setAttribute("normal", new BufferAttribute(Int16Array.from({ length: count * 9 }, (_, i) => normals[solid.faces[(i - (i % 3)) / 3] * 3 + (i % 3)] * 32767), 3, true));
+    this.piece = new Mesh(geometry, paintWith(!normals));
     this.piece.frustumCulled = false;
     this.piece.raycast = (ray, hits) => this.cast(ray, hits);
-    this.fine = silent(new Mesh(new BufferGeometry(), paintWith()));
+    this.fine = silent(new Mesh(new BufferGeometry(), paintWith(!normals)));
     this.fine.frustumCulled = false;
     this.ball = silent(new Mesh(new SphereGeometry(1, 40, 24), ghost("#ffffff", 0.2)));
     const { max } = extent(solid.points);
@@ -48,7 +52,7 @@ export class PaintCanvas {
     this.ball.scale.setScalar(0.001);
     this.slab.scale.z = 0.001;
     this.recolor(hexes);
-    this.group = standing(this.piece, this.fine, this.slab, this.ball);
+    this.group = stand(this.piece, this.fine, this.slab, this.ball);
   }
 
   /** Raio na mesma medida da peça, com a busca rápida no lugar da conta triângulo a triângulo. */
@@ -65,17 +69,39 @@ export class PaintCanvas {
   spotOf(hit: Intersection): Point {
     return this.piece.worldToLocal(hit.point.clone()).toArray() as Point;
   }
-  corners(face: number): [Point, Point, Point] {
-    const { points, faces } = this.solid;
+  corners(face: number, points = this.solid.points): [Point, Point, Point] {
+    const { faces } = this.solid;
     return [0, 1, 2].map((k) => {
       const at = faces[face * 3 + k] * 3;
       return [points[at], points[at + 1], points[at + 2]];
     }) as [Point, Point, Point];
   }
 
+  private sizes: Float32Array | null = null;
+  /** Quanto cada cor cobre, em mm². */
+  areas(colors: number): number[] {
+    const sizeOf = (a: ArrayLike<number>, b: ArrayLike<number>, c: ArrayLike<number>) => {
+      const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+    };
+    const sizes = (this.sizes ??= Float32Array.from({ length: this.lit.length }, (_, face) => sizeOf(...this.corners(face))));
+    const out = new Array<number>(colors).fill(0);
+    for (let face = 0; face < sizes.length; face++) {
+      const cell = this.cells[face];
+      if (typeof cell === "number") out[cell] += sizes[face];
+      else eachLeaf(cell, ...this.corners(face), (tint, ...corners) => void (out[tint] += sizeOf(...corners)));
+    }
+    return out;
+  }
+
   recolor(hexes: string[]) {
     const color = new Color();
     this.tones = hexes.map((hex) => color.set(hex).toArray().map((value) => Math.round(value * 65535)) as [number, number, number]);
+    this.write(null);
+  }
+
+  /** As cores de todos os triângulos podem ter mudado. */
+  repaint() {
     this.write(null);
   }
 
@@ -136,7 +162,10 @@ export class PaintCanvas {
   private writeFine() {
     const spots: number[] = [];
     const tones: number[] = [];
+    const ways: number[] = [];
     for (const face of this.divided) {
+      // Os pedaços das normais saem na mesma ordem dos pedaços do triângulo.
+      if (this.normals) eachLeaf(this.cells[face], ...this.corners(face, this.normals), (_, ...corners) => corners.forEach((way) => ways.push(way[0], way[1], way[2])));
       eachLeaf(this.cells[face], ...this.corners(face), (tint, ...corners) => {
         const tone = this.toneOf(face, tint);
         for (const corner of corners) {
@@ -152,9 +181,14 @@ export class PaintCanvas {
       geometry = this.fine.geometry = new BufferGeometry();
       geometry.setAttribute("position", new BufferAttribute(new Float32Array(Math.ceil(this.room / 9) * 9), 3).setUsage(DynamicDrawUsage));
       geometry.setAttribute("color", new BufferAttribute(new Uint16Array(Math.ceil(this.room / 9) * 9), 3, true).setUsage(DynamicDrawUsage));
+      if (this.normals) geometry.setAttribute("normal", new BufferAttribute(new Float32Array(Math.ceil(this.room / 9) * 9), 3).setUsage(DynamicDrawUsage));
     }
     if (geometry.attributes.position) {
-      const { position, color } = geometry.attributes as Record<string, BufferAttribute>;
+      const { position, color, normal } = geometry.attributes as Record<string, BufferAttribute>;
+      if (ways.length) {
+        normal.array.set(ways);
+        normal.needsUpdate = true;
+      }
       position.array.set(spots);
       color.array.set(tones);
       position.needsUpdate = color.needsUpdate = true;

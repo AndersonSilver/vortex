@@ -8,7 +8,7 @@ import { MmSlider } from "../../studio/parts";
 import type { MeshTasks, Shown } from "../../studio/workshop/mesh-desk";
 import { extent } from "../../studio/workshop/mesh-file";
 import { areasOf, facesOut, inBox } from "../../studio/workshop/paint-find";
-import { ball, band, dab, eachLeaf, tintsIn, writeMarks, type Cell, type Shape } from "../../studio/workshop/paint-tree";
+import { ball, band, dab, tintsIn, writeMarks, type Cell, type Shape } from "../../studio/workshop/paint-tree";
 import { Choice, Figures, Part, plain } from "./bench";
 import { MeshDrop, MeshList, MeshSwap, mm, PoseFields, titleOf, useMeshFile, type MeshState } from "./mesh-bench";
 import { PaintCanvas } from "./paint-canvas";
@@ -43,18 +43,10 @@ interface Sheet {
 }
 
 /** Quanto da superfície cada cor cobre, de 0 a 1. */
-function sharesOf(canvas: PaintCanvas, cells: Cell[], colors: number): number[] {
-  const out = new Array<number>(colors).fill(0);
-  let all = 0;
-  cells.forEach((cell, face) =>
-    eachLeaf(cell, ...canvas.corners(face), (tint, a, b, c) => {
-      const [u, v] = [b.map((value, k) => value - a[k]), c.map((value, k) => value - a[k])];
-      const size = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
-      out[tint] += size;
-      all += size;
-    }),
-  );
-  return out.map((value) => value / (all || 1));
+function sharesOf(canvas: PaintCanvas, colors: number): number[] {
+  const areas = canvas.areas(colors);
+  const all = areas.reduce((sum, value) => sum + value, 0);
+  return areas.map((value) => value / (all || 1));
 }
 
 function Painting({ mesh }: { mesh: MeshState }) {
@@ -232,7 +224,7 @@ function Painting({ mesh }: { mesh: MeshState }) {
   }, []);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const shares = useMemo(() => (canvas && sheet ? sharesOf(canvas, sheet.cells, hexes.length) : null), [canvas, version, hexes.length]);
+  const shares = useMemo(() => (canvas && sheet ? sharesOf(canvas, hexes.length) : null), [canvas, version, hexes.length]);
   const used = shares?.filter((share) => share > 0).length ?? 0;
 
   const [saving, setSaving] = useState(false);

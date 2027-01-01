@@ -1,6 +1,6 @@
 /** O Estúdio IA visto da tela: preços, criações da conta, pedido e arquivo. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AI_SIDES, type AiChoice, type AiControlDTO, type AiCreationDTO, type AiCreationPage, type AiOfferDTO, type AiPatch, type AiReleaseDTO, type AiSettings, type AiSide, type StudioAccountDTO } from "@vortex/shared";
+import { AI_SIDES, type AiChoice, type AiControlDTO, type AiCreationDTO, type AiCreationPage, type AiOfferDTO, type AiPatch, type AiReleaseDTO, type AiSettings, type AiSeparationDTO, type AiSide, type StudioAccountDTO } from "@vortex/shared";
 import { api } from "../../lib/api-client";
 import { useAuthStore } from "../../state/auth-store";
 import type { Photo } from "./photo";
@@ -89,6 +89,23 @@ export function useDeleteCreation() {
 
 export const releasePiece = async (id: string) => (await api.post<AiReleaseDTO>(`${BASE}/creations/${id}/release`)).data;
 export const fetchPiece = async (id: string, signal?: AbortSignal) => (await api.get<ArrayBuffer>(`${BASE}/creations/${id}/model`, { responseType: "arraybuffer", signal })).data;
+
+const INK = { headers: { "Content-Type": "application/octet-stream" } };
+const inkBody = (bytes: Uint8Array) => new Blob([bytes as BlobPart]);
+/** `name` é o nome da pintura, que muda a cada vez que ela é salva. */
+export const fetchPainting = async (id: string, name: string, signal?: AbortSignal) => (await api.get<ArrayBuffer>(`${BASE}/creations/${id}/painting`, { params: { name }, responseType: "arraybuffer", signal })).data;
+export const keepPainting = async (id: string, bytes: Uint8Array) => (await api.put<AiCreationDTO>(`${BASE}/creations/${id}/painting`, inkBody(bytes), INK)).data;
+export const dropPainting = async (id: string) => (await api.delete<AiCreationDTO>(`${BASE}/creations/${id}/painting`)).data;
+export const separateColors = async (id: string, bytes: Uint8Array, credits: number) => (await api.post<AiSeparationDTO>(`${BASE}/creations/${id}/colors`, inkBody(bytes), { ...INK, params: { credits } })).data;
+/** Guarda na tela o que o servidor respondeu, sem esperar a próxima pergunta. */
+export function useHoldCreation() {
+  const client = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id);
+  return (creation: AiCreationDTO) => {
+    client.setQueryData([KEY, "creation", userId, creation.id], creation);
+    void client.invalidateQueries({ queryKey: [KEY, "creations"] });
+  };
+}
 
 /** A foto enviada, ou a imagem gerada. O endereço dela pede a entrada da pessoa, por isso vem pela API. */
 export const useSentImage = (id: string | null) =>

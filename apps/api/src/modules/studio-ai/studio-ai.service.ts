@@ -7,7 +7,7 @@
  */
 import { randomUUID } from "crypto";
 import { In, IsNull, Not, type EntityManager } from "typeorm";
-import { AI_DEFAULTS, AI_MIN_PHOTOS, AI_MODES, aiCost, aiSettingsSchema, CREDITS_PER_FILE, type AiControlDTO, type AiCreationDTO, type AiCreationPage, type AiOfferDTO, type AiPatch, type AiReleaseDTO, type AiRequest, type AiSettings, type AiStatus } from "@vortex/shared";
+import { AI_DEFAULTS, AI_MIN_PHOTOS, AI_MODES, aiCost, aiSettingsSchema, CREDITS_PER_FILE, type AiControlDTO, type AiCreationDTO, type AiCreationPage, type AiOfferDTO, type AiPatch, type AiReleaseDTO, type AiRequest, type AiSeparationDTO, type AiSettings, type AiStatus } from "@vortex/shared";
 import { AppDataSource } from "../../config/data-source";
 import { runInScope } from "../../config/data-scope";
 import { env } from "../../config/env";
@@ -110,7 +110,7 @@ export async function readControl(): Promise<AiControlDTO> {
 
 // ---- Pedir ----
 
-export const toCreationDTO = ({ id, mode, model, texture, parts, title, prompt, photos, status, progress, problem, credits, thumb, sizeBytes, releasedAt, createdAt }: AiCreation): AiCreationDTO => ({
+export const toCreationDTO = ({ id, mode, model, texture, parts, title, prompt, photos, status, progress, problem, credits, thumb, sizeBytes, releasedAt, paintingKey, separatedAt, createdAt }: AiCreation): AiCreationDTO => ({
   id,
   mode,
   model,
@@ -126,6 +126,8 @@ export const toCreationDTO = ({ id, mode, model, texture, parts, title, prompt, 
   thumb,
   sizeBytes,
   released: !!releasedAt,
+  painting: paintingKey && paintingKey.slice(paintingKey.lastIndexOf("/") + 1),
+  separated: !!separatedAt,
   createdAt: createdAt.toISOString(),
 });
 
@@ -338,10 +340,10 @@ export async function patchCreation(id: string, userId: string, patch: AiPatch):
 
 /** Some da tela e leva junto as fotos, o texto e a peça. Fica só a linha do gasto. */
 export async function deleteCreation(id: string, userId: string): Promise<void> {
-  const { status, photos, modelKey } = await findCreation(id, userId);
+  const { status, photos, modelKey, paintingKey } = await findCreation(id, userId);
   if (OPEN.includes(status)) throw new HttpError(409, "Espere a geração terminar para apagar.");
-  await deletePrivate([...photos.filter(Boolean), ...(modelKey ? [modelKey] : [])]);
-  await creations().update({ id }, { deletedAt: new Date(), photos: [], prompt: "", thumb: null, modelKey: null });
+  await deletePrivate([...photos.filter(Boolean), ...(modelKey ? [modelKey] : []), ...(paintingKey ? [paintingKey] : [])]);
+  await creations().update({ id }, { deletedAt: new Date(), photos: [], prompt: "", thumb: null, modelKey: null, paintingKey: null });
 }
 
 /** Libera o arquivo. O primeiro custa como qualquer download da loja; os outros, nada. */
@@ -359,6 +361,61 @@ export async function releaseCreation(id: string, userId: string, admin: boolean
     if (cost > 0) await manager.insert(CreditEntry, { userId, creationId: id, amount: -cost, planAmount: -Math.min(cost, Math.max(0, plan)), kind: "download", note: creation.title });
     return { charged: cost, balance: balance - cost };
   });
+}
+
+// ---- Pintura ----
+
+const dropFile = (key: string | null) => (key ? deletePrivate([key]).catch((error: Error) => console.error("[estúdio ia] Pintura que sobrou:", error.message)) : undefined);
+
+/** Troca o arquivo da pintura. Cada uma tem o seu nome: a antiga só some depois que a nova está valendo. */
+async function swapPainting<T>(id: string, userId: string, painting: Buffer | null, settle: (manager: EntityManager, creation: AiCreation) => Promise<T>): Promise<T> {
+  if (painting && (painting.length < 20 || painting[0] !== 0x1f || painting[1] !== 0x8b)) throw new HttpError(400, "A pintura chegou incompleta. Tente de novo.");
+  const { modelKey } = await findCreation(id, userId);
+  if (!modelKey) throw new HttpError(404, "Peça não encontrada.");
+  const key = painting && `ia/${id}/pintura-${randomUUID().slice(0, 8)}`;
+  if (key) await putPrivate(key, painting, "application/octet-stream");
+  try {
+    const { result, old } = await AppDataSource.transaction(async (manager) => {
+      await lockUser(manager, userId);
+      const creation = await manager.findOneBy(AiCreation, { id, userId, deletedAt: IsNull() });
+      if (!creation) throw new HttpError(404, "Peça não encontrada.");
+      const result = await settle(manager, creation);
+      await manager.update(AiCreation, { id }, { paintingKey: key });
+      return { result, old: creation.paintingKey };
+    });
+    await dropFile(old);
+    return result;
+  } catch (error) {
+    await dropFile(key);
+    throw error;
+  }
+}
+
+/** Guarda a pintura, ou tira com `null`. Não custa nada. */
+export async function keepPainting(id: string, userId: string, painting: Buffer | null): Promise<AiCreation> {
+  await swapPainting(id, userId, painting, async () => undefined);
+  return findCreation(id, userId);
+}
+
+/**
+ * A separação é calculada no navegador, a partir da textura que a pessoa já pagou, e ela vê o resultado antes.
+ * O crédito só sai aqui, junto com a pintura guardada: se uma das duas falha, nenhuma vale. Refazer não custa.
+ */
+export async function separateColors(id: string, userId: string, admin: boolean, credits: number, painting: Buffer): Promise<AiSeparationDTO> {
+  const { prices } = await readAiSettings();
+  const { charged, balance } = await swapPainting(id, userId, painting, async (manager, creation) => {
+    if (!creation.texture) throw new HttpError(400, "Esta peça não tem textura para separar.");
+    await bringPlanUpToDate(manager, userId);
+    const { balance, plan } = await walletOf(userId, manager);
+    const price = creation.separatedAt ? 0 : prices.colors;
+    if (credits !== price) throw new HttpError(409, `O preço mudou para ${price === 1 ? "1 crédito" : `${price} créditos`}. Confira e aplique de novo.`);
+    const cost = admin ? 0 : price;
+    if (cost > balance) throw new HttpError(402, `Separar as cores custa ${cost === 1 ? "1 crédito" : `${cost} créditos`} e você tem ${balance}.`);
+    if (!creation.separatedAt) await manager.update(AiCreation, { id }, { separatedAt: new Date() });
+    if (cost > 0) await manager.insert(CreditEntry, { userId, creationId: id, amount: -cost, planAmount: -Math.min(cost, Math.max(0, plan)), kind: "ai_colors", note: `Cores separadas: ${creation.title}`.slice(0, 200) });
+    return { charged: cost, balance: balance - cost };
+  });
+  return { creation: toCreationDTO(await findCreation(id, userId)), charged, balance };
 }
 
 /** Quanto do extrato está só reservado. */

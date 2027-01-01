@@ -1,14 +1,14 @@
-import { Router, type Response } from "express";
+import { raw, Router, type Response } from "express";
 import multer, { MulterError } from "multer";
 import { pipeline } from "stream/promises";
-import { AI_SIDES, aiPatchSchema, aiRequestSchema, aiSettingsSchema, type AiPatch, type AiRequest, type AiSettings } from "@vortex/shared";
+import { AI_PAINTING_MAX, AI_SIDES, aiPatchSchema, aiRequestSchema, aiSettingsSchema, type AiPatch, type AiRequest, type AiSettings } from "@vortex/shared";
 import { keepScope } from "../../config/data-scope";
 import { getPrivate } from "../../config/storage";
 import { requireAuth, requireRole } from "../../middleware/auth";
 import { rateLimit } from "../../middleware/rate-limit";
 import { validateBody } from "../../middleware/validate";
 import { asyncHandler, HttpError } from "../../utils/async-handler";
-import { deleteCreation, findCreation, listCreations, patchCreation, readControl, readOffer, releaseCreation, saveAiSettings, startCreation, toCreationDTO } from "./studio-ai.service";
+import { deleteCreation, findCreation, keepPainting, listCreations, patchCreation, readControl, readOffer, releaseCreation, saveAiSettings, separateColors, startCreation, toCreationDTO } from "./studio-ai.service";
 
 /** Estúdio IA: pedir uma peça, acompanhar, baixar e guardar. */
 export const studioAiRouter = Router();
@@ -71,6 +71,45 @@ studioAiRouter.get(
   "/creations/:id/photo",
   asyncHandler(async (req, res) => {
     await sendPrivate(res, (await findCreation(req.params.id, req.auth!.userId)).photos[0]);
+  }),
+);
+
+// O nome da pintura muda a cada vez que ela é salva e vai no endereço: o que o navegador guardou nunca é o antigo.
+studioAiRouter.get(
+  "/creations/:id/painting",
+  asyncHandler(async (req, res) => {
+    await sendPrivate(res, (await findCreation(req.params.id, req.auth!.userId)).paintingKey);
+  }),
+);
+
+const often = rateLimit({ windowMs: 10 * 60 * 1000, max: 240, message: "Muitas pinturas salvas em pouco tempo. Espere um minuto e tente de novo." });
+const body = raw({ type: "application/octet-stream", limit: AI_PAINTING_MAX });
+const painting = keepScope((req, res, next) => body(req, res, (error?: unknown) => next((error as { type?: string } | undefined)?.type === "entity.too.large" ? new HttpError(413, "A pintura ficou detalhada demais para guardar. Use um pincel maior ou o balde.") : error)));
+const sent = (given: unknown) => (Buffer.isBuffer(given) ? given : Buffer.alloc(0));
+
+studioAiRouter.put(
+  "/creations/:id/painting",
+  often,
+  painting,
+  asyncHandler(async (req, res) => {
+    res.json(toCreationDTO(await keepPainting(req.params.id, req.auth!.userId, sent(req.body))));
+  }),
+);
+
+studioAiRouter.delete(
+  "/creations/:id/painting",
+  asyncHandler(async (req, res) => {
+    res.json(toCreationDTO(await keepPainting(req.params.id, req.auth!.userId, null)));
+  }),
+);
+
+studioAiRouter.post(
+  "/creations/:id/colors",
+  often,
+  painting,
+  asyncHandler(async (req, res) => {
+    const { userId, role } = req.auth!;
+    res.json(await separateColors(req.params.id, userId, role === "admin", Number(req.query.credits), sent(req.body)));
   }),
 );
 

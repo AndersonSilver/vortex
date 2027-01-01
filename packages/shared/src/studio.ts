@@ -5,8 +5,9 @@ import type { PaymentStatus, PreviewTemplate } from "./enums";
  * `grant`: dado ou tirado pelo admin. `download`: gasto num arquivo. `purchase`: comprado. `refund`: compra devolvida.
  * `plan`: créditos do mês de um plano. `expired`: créditos de plano que venceram.
  * `ai_hold`: reservado para uma geração em andamento. `ai`: geração que terminou. `ai_back`: reserva devolvida.
+ * `ai_colors`: separação de cores de uma peça gerada.
  */
-export type CreditEntryKind = "grant" | "download" | "purchase" | "refund" | "plan" | "expired" | "ai_hold" | "ai" | "ai_back";
+export type CreditEntryKind = "grant" | "download" | "purchase" | "refund" | "plan" | "expired" | "ai_hold" | "ai" | "ai_back" | "ai_colors";
 
 /** Quanto custa um arquivo de uma peça, e um que leva várias (lista de nomes ou kit). */
 export const CREDITS_PER_FILE = 1;

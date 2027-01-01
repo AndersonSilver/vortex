@@ -1,5 +1,5 @@
 /** O palco em 3D das ferramentas da Oficina e a conta de peso do que está nele. */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, type Intersection } from "three";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
@@ -102,32 +102,11 @@ export interface Hand {
   /** Passou por cima, apertando ou não. */
   glide: (hit: Intersection | null, pressed: boolean) => void;
   lift: () => void;
+  /** Era zoom de dois dedos, e não a mão dela: desfaz o traço. */
+  drop?: () => void;
 }
-export function Stage3D({ make, view, label, elevation = 0.5, azimuth = 0.5, close = 0.92, busy, tune, onPick, hand, children }: StageProps) {
-  const host = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [engine, setEngine] = useState<PreviewEngine | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let made: PreviewEngine;
-    try {
-      made = new PreviewEngine(host.current!, canvas.current!);
-    } catch {
-      setFailed(true);
-      return;
-    }
-    setEngine(made);
-    return () => {
-      made.dispose();
-      setEngine(null);
-    };
-  }, []);
-  useEffect(() => {
-    engine?.show(make?.() ?? null, view, elevation, azimuth, close);
-  }, [engine, make, view, elevation, azimuth, close]);
-  useEffect(() => {
-    if (tune) engine?.adjust(tune);
-  }, [engine, make, tune]);
+/** Liga a mão da pessoa ao palco: sobre a peça o arrasto é dela; fora, gira. */
+export function useHand(engine: PreviewEngine | null, host: RefObject<HTMLElement>, canvas: RefObject<HTMLCanvasElement>, hand: Hand | undefined) {
   const acting = useRef(hand);
   acting.current = hand;
   const handy = !!hand;
@@ -138,6 +117,12 @@ export function Stage3D({ make, view, label, elevation = 0.5, azimuth = 0.5, clo
     let last: [number, number] | null = null;
     let turning = false;
     const press = (event: PointerEvent) => {
+      if (last && !event.isPrimary && acting.current?.drop) {
+        acting.current.drop();
+        last = null;
+        turning = true;
+        return;
+      }
       if (event.target !== screen || event.button || !event.isPrimary) return;
       const hit = engine.pick(event.clientX, event.clientY);
       last = hit && acting.current?.press(hit) ? [event.clientX, event.clientY] : null;
@@ -174,6 +159,33 @@ export function Stage3D({ make, view, label, elevation = 0.5, azimuth = 0.5, clo
       screen.removeEventListener("pointerleave", leave);
     };
   }, [engine, handy]);
+}
+export function Stage3D({ make, view, label, elevation = 0.5, azimuth = 0.5, close = 0.92, busy, tune, onPick, hand, children }: StageProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [engine, setEngine] = useState<PreviewEngine | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let made: PreviewEngine;
+    try {
+      made = new PreviewEngine(host.current!, canvas.current!);
+    } catch {
+      setFailed(true);
+      return;
+    }
+    setEngine(made);
+    return () => {
+      made.dispose();
+      setEngine(null);
+    };
+  }, []);
+  useEffect(() => {
+    engine?.show(make?.() ?? null, view, elevation, azimuth, close);
+  }, [engine, make, view, elevation, azimuth, close]);
+  useEffect(() => {
+    if (tune) engine?.adjust(tune);
+  }, [engine, make, tune]);
+  useHand(engine, host, canvas, hand);
   const down = useRef<[number, number] | null>(null);
   return (
     <div className="wb-stage" ref={host}>

@@ -9,8 +9,10 @@ import { plainCredits, useStudioAccount } from "../../studio/account";
 import { AiDock, AiImageDock } from "../../studio/ai/AiDock";
 import { AiForm } from "../../studio/ai/AiForm";
 import { AiGallery } from "../../studio/ai/AiGallery";
+import { PaintTools } from "../../studio/ai/AiPaint";
 import { AiStage } from "../../studio/ai/AiStage";
 import { isOpen, useAiOffer, useCreation, useCreations, usePatchCreation, useRefreshAi, useSentImage, useSentPhoto } from "../../studio/ai/data";
+import { usePainting } from "../../studio/ai/painting";
 import { thumbOf, type Photo } from "../../studio/ai/photo";
 import { keepLook, paintOf, readLook, usePiece, type Look } from "../../studio/ai/piece";
 import { calm } from "../../studio/motion";
@@ -28,7 +30,7 @@ export default function AiPage() {
   const { data: account } = useStudioAccount();
   const { data: offer } = useAiOffer();
   const { data: list } = useCreations();
-  const desk = useMeshDesk();
+  const desk = useMeshDesk(true);
   const patch = usePatchCreation();
   const refresh = useRefreshAi();
   const { hash } = useLocation();
@@ -57,6 +59,9 @@ export default function AiPage() {
     if (id) keepLook(id, next);
   };
 
+  const painting = usePainting({ desk, creation, piece, look, onLook: changeLook, textured: textured && !!creation?.texture, onTextured: setTextured });
+  const busy = painting.mode !== null;
+
   // A peça que estava sendo feita e acabou: o saldo e a lista mudam.
   const before = useRef<{ id: string; open: boolean } | null>(null);
   useEffect(() => {
@@ -74,8 +79,8 @@ export default function AiPage() {
   const portrait = useRef(creation);
   portrait.current = creation;
   const onPortrait = useCallback(
-    (of: string, thumb: string) => {
-      if (portrait.current?.id === of && !portrait.current.thumb) patch.mutate({ id: of, thumb });
+    (of: string, thumb: string, fresh = false) => {
+      if (portrait.current?.id === of && (fresh || !portrait.current.thumb)) patch.mutate({ id: of, thumb });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -117,6 +122,12 @@ export default function AiPage() {
 
   // No celular o palco fica acima do pedido: quem gera ou abre uma peça é levado até ele.
   const showStage = () => scrolls && stage.current?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
+  useEffect(() => {
+    if (!busy) return;
+    setPart(null);
+    showStage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy]);
   // Endereço com a parte da página, como o que vem da Estante.
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "nearest" });
@@ -130,7 +141,7 @@ export default function AiPage() {
   const done = creation?.status === "done";
   const paint = useMemo(() => paintOf(look, piece?.ready?.parts?.length ?? 1), [look, piece]);
   return (
-    <div className="ia">
+    <div className={`ia${busy ? " painting" : ""}`}>
       {(creation || photo) && <h1 className="ia-hidden">Estúdio IA</h1>}
       <AiForm
         offer={offer}
@@ -160,6 +171,8 @@ export default function AiPage() {
           photo={photo}
           scrolls={scrolls}
           onPortrait={onPortrait}
+          painting={painting}
+          tools={<PaintTools painting={painting} />}
           onEcho={setEcho}
         >
           <div className="ia-balance">
@@ -208,7 +221,7 @@ export default function AiPage() {
             }}
           />
         )}
-        {done && creation && !image && <AiDock creation={creation} piece={piece} desk={desk} account={account} look={look} onLook={changeLook} textured={textured} onTextured={setTextured} part={part} onPart={setPart} />}
+        {done && creation && !image && <AiDock creation={creation} piece={piece} desk={desk} account={account} look={look} onLook={changeLook} textured={textured} onTextured={setTextured} part={part} onPart={setPart} painting={painting} />}
       </div>
     </div>
   );

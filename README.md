@@ -177,6 +177,8 @@ O crédito é reservado no pedido, cobrado quando a peça fica pronta e devolvid
 
 "Gerar imagem" faz uma imagem de referência a partir do texto (Seedream v5, pelo Tripo). Ela fica guardada como foto da própria criação, é grátis para baixar e entra como a foto do próximo pedido, então virar peça é um clique. O Tripo só faz uma imagem por vez por conta; as outras esperam na fila. "Em partes" pede ao Tripo a peça já dividida, o que ele não faz junto com textura. O navegador separa as partes (`workshop/mesh-parts.ts`: cada malha do arquivo ou, se vier uma só, cada pedaço solto) e o `.3mf` sai com a peça montada, um filamento por cor, ou com as partes soltas, uma placa por cor.
 
+"Pintar a peça" (`studio/ai/painting.ts`) tem pincel, balde, borracha e desfazer, com até quatro filamentos. A pintura é guardada sozinha no bucket privado (`ia/<id>/pintura-…`), pela posição de cada triângulo no arquivo, e não custa crédito. No `.3mf` cada cor vira um sólido fechado (`workshop/mesh-coat.ts`: a tinta entra 1,2 mm na peça), todos num objeto só. Se a malha não virar sólido nem com os buracos fechados, as cores vão marcadas na superfície, e a tela avisa. "Separar as cores" (`workshop/mesh-tones.ts`) acha até quatro cores na textura, no próprio navegador: a prévia é grátis, o crédito só sai ao aplicar, junto com a pintura guardada, e refazer na mesma peça não custa.
+
 O palco é `apps/web/src/studio/ai/swarm.ts`: partículas presas por molas a uma forma, que o mouse empurra. As formas saem de `clouds.ts` (a marca, a foto da pessoa recortada do fundo no próprio navegador, a peça pronta). Sem WebGL aparece a impressão em traço, de `Layers.tsx`; com "menos movimento" ligado no sistema, a nuvem fica parada.
 
 ### Quem gera o `.3mf`

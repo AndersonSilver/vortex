@@ -60,6 +60,14 @@ export class AiCreation {
   @Column({ name: "model_key", type: "varchar", length: 200, nullable: true })
   modelKey!: string | null;
 
+  /** O que a pessoa pintou por cima da peça. A tela escreve e lê; aqui é só um arquivo. */
+  @Column({ name: "painting_key", type: "varchar", length: 200, nullable: true })
+  paintingKey!: string | null;
+
+  /** A primeira separação de cores. As seguintes não custam. */
+  @Column({ name: "separated_at", type: "timestamptz", nullable: true })
+  separatedAt!: Date | null;
+
   @Column({ name: "size_bytes", type: "int", default: 0 })
   sizeBytes!: number;
 

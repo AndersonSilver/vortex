@@ -28,6 +28,8 @@ export const aiSettingsSchema = z.object({
     parts: price,
     /** Uma imagem de referência. */
     image: price,
+    /** Separar as cores da textura numa pintura. Uma vez por peça: refazer não custa. */
+    colors: price,
   }),
   /** Quanto o site pode gastar com o gerador num dia. Zero pausa a geração. */
   dailyCapUsd: z.number().min(0).max(1000),
@@ -37,7 +39,7 @@ export const aiSettingsSchema = z.object({
 export type AiSettings = z.infer<typeof aiSettingsSchema>;
 
 export const AI_DEFAULTS: AiSettings = {
-  prices: { single: { h31: 3, h35: 4 }, photos: { h31: 4, h35: 5 }, texture: 2, parts: 2, image: 1 },
+  prices: { single: { h31: 3, h35: 4 }, photos: { h31: 4, h35: 5 }, texture: 2, parts: 2, image: 1, colors: 2 },
   dailyCapUsd: 10,
   lowBalanceUsd: 5,
 };
@@ -108,6 +110,10 @@ export interface AiCreationDTO extends AiChoice {
   sizeBytes: number;
   /** O arquivo já foi baixado uma vez: baixar de novo não custa. */
   released: boolean;
+  /** Qual é a pintura guardada, que muda a cada vez que é salva. `null`: peça sem pintura. */
+  painting: string | null;
+  /** A separação de cores desta peça já foi paga. */
+  separated: boolean;
   createdAt: string;
 }
 export interface AiCreationPage {
@@ -116,6 +122,15 @@ export interface AiCreationPage {
   pageSize: number;
 }
 export interface AiReleaseDTO {
+  charged: number;
+  balance: number;
+}
+
+/** Até quanto pesa uma pintura, em bytes, já comprimida. */
+export const AI_PAINTING_MAX = 4 * 1024 * 1024;
+/** A pintura que saiu da separação de cores, já guardada e paga. */
+export interface AiSeparationDTO {
+  creation: AiCreationDTO;
   charged: number;
   balance: number;
 }

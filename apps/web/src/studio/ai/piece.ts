@@ -1,5 +1,5 @@
 /** A peça pronta: a cena para o palco, as medidas e o arquivo de imprimir. A malha é trabalhada num worker. */
-import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Texture } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D, type Texture } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { useEffect, useState } from "react";
 import type { AiCreationDTO } from "@vortex/shared";
@@ -7,7 +7,7 @@ import { MATERIALS, type MaterialKey } from "../../lib/bambu-project";
 import { MeshDesk, type Opened, type Pose } from "../workshop/mesh-desk";
 import { densityOf, flowOf, type Filament } from "../workshop/recipe";
 import type { PartView } from "../workshop/mesh-parts";
-import { fetchPiece } from "./data";
+import { fetchPainting, fetchPiece } from "./data";
 
 /** Lado maior da peça no palco, na medida do motor. */
 const ON_STAGE = 3;
@@ -25,15 +25,23 @@ const partsOf = (views: PartView[]): Group => {
   });
   return scene;
 };
-/** Monta a cena, com a base na mesa e o meio no centro: do arquivo ou, na peça dividida, das partes dela. */
-export async function sceneOf(source: ArrayBuffer | PartView[]): Promise<Group> {
-  const scene = Array.isArray(source) ? partsOf(source) : (await new GLTFLoader().parseAsync(source.slice(0), "")).scene;
-  const box = new Box3().setFromObject(scene);
+/** Põe no tamanho do palco, com a base na mesa e o meio no centro. */
+export function seat(scene: Object3D, box: Box3) {
   const size = box.getSize(new Vector3());
   const scale = ON_STAGE / Math.max(size.x, size.y, size.z, 1e-6);
   const middle = box.getCenter(new Vector3());
   scene.scale.multiplyScalar(scale);
   scene.position.set(-middle.x * scale, -box.min.y * scale, -middle.z * scale);
+}
+/** De que parte é este pedaço da cena. */
+export function partAt(object: Object3D | null): number | null {
+  for (let node = object; node; node = node.parent) if (node.userData.part !== undefined) return node.userData.part as number;
+  return null;
+}
+/** Monta a cena, com a base na mesa e o meio no centro: do arquivo ou, na peça dividida, das partes dela. */
+export async function sceneOf(source: ArrayBuffer | PartView[]): Promise<Group> {
+  const scene = Array.isArray(source) ? partsOf(source) : (await new GLTFLoader().parseAsync(source.slice(0), "")).scene;
+  seat(scene, new Box3().setFromObject(scene));
   scene.traverse((object) => {
     if (!(object instanceof Mesh)) return;
     const own = [object.material].flat()[0] as MeshStandardMaterial;
@@ -49,9 +57,22 @@ export async function sceneOf(source: ArrayBuffer | PartView[]): Promise<Group> 
   group.add(scene);
   return group;
 }
+/** A peça do arquivo. A pintura, quando há, é a segunda da cena, por cima dela. */
+const bodyOf = (group: Group) => group.children[0];
+/** Mostra a peça pintada no lugar da outra. */
+export function unveil(group: Group, easel: Group, painted: boolean) {
+  const body = bodyOf(group);
+  if (easel.parent !== group) group.add(easel);
+  body.visible = !painted;
+  easel.visible = painted;
+  // Escondida, a malha inteira não precisa ser procurada a cada movimento do mouse.
+  body.traverse((object) => {
+    if (object instanceof Mesh) object.raycast = painted ? () => {} : Mesh.prototype.raycast;
+  });
+}
 /** Com a textura, ou na cor do filamento, que é como ela sai da impressora. Na peça dividida, `paint` tem a cor de cada parte. */
 export function dress(group: Group, paint: string[], textured: boolean) {
-  group.traverse((object) => {
+  bodyOf(group).traverse((object) => {
     if (!(object instanceof Mesh)) return;
     const material = object.material as MeshStandardMaterial;
     const map = textured ? (material.userData.skin as Texture | null) : null;
@@ -62,7 +83,7 @@ export function dress(group: Group, paint: string[], textured: boolean) {
 }
 /** Acende uma parte, para a pessoa ver qual escolheu. `strength` de 0 a 1. */
 export function light(group: Group, part: number | null, strength: number) {
-  group.traverse((object) => {
+  bodyOf(group).traverse((object) => {
     if (object instanceof Mesh) (object.material as MeshStandardMaterial).emissive.set("#a98bff").multiplyScalar(object.userData.part === part ? strength * 0.7 : 0);
   });
 }
@@ -70,9 +91,14 @@ export function light(group: Group, part: number | null, strength: number) {
 const AWAY = 0.5;
 /** Afasta as partes umas das outras. `share`: 0 é a peça montada, 1 é tudo separado. A de baixo não sai da mesa. */
 export function spread(group: Group, share: number) {
-  const meshes: Mesh[] = [];
-  group.traverse((object) => object instanceof Mesh && object.userData.part !== undefined && meshes.push(object));
-  const boxes = meshes.map(({ geometry }) => (geometry.boundingBox ?? (geometry.computeBoundingBox(), geometry.boundingBox))!);
+  for (const root of group.children) spreadIn(root, share);
+}
+function spreadIn(root: Object3D, share: number) {
+  const meshes: Object3D[] = [];
+  root.traverse((object) => object.userData.part !== undefined && meshes.push(object));
+  if (!meshes.length) return;
+  const boxOf = ({ geometry }: Mesh) => (geometry.boundingBox ?? (geometry.computeBoundingBox(), geometry.boundingBox))!;
+  const boxes = meshes.map((object) => (object.userData.box as Box3 | undefined) ?? boxOf(object as Mesh));
   const whole = boxes.reduce((sum, box) => sum.union(box), new Box3()).getCenter(new Vector3());
   const ways = boxes.map((box) => box.getCenter(new Vector3()).sub(whole).multiplyScalar(AWAY));
   const drop = Math.min(...boxes.map((box, i) => box.min.y + ways[i].y)) - Math.min(...boxes.map(({ min }) => min.y));
@@ -165,8 +191,9 @@ const spoolsOf = (look: Look, count: number) => {
   const colors = [...new Set(paint)];
   return { colors, tints: paint.map((hex) => colors.indexOf(hex)) };
 };
-/** `parts`: quando a peça já veio dividida. */
-export async function measure(desk: MeshDesk, { opened, parts }: Ready, look: Look, material: MaterialKey): Promise<Facts> {
+/** `inks`: os filamentos da pintura que está valendo no worker. Sem ela, a cor é a de `look`. */
+export async function measure(desk: MeshDesk, { opened, parts }: Ready, look: Look, material: MaterialKey, inks: string[] | null): Promise<Facts> {
+  if (inks) return desk.ask("inkMeasure", { pose: poseFor(opened, look), loose: look.loose, filaments: inks.map((color) => filamentOf(color, material)), recipe: {} });
   if (parts) {
     const { colors, tints } = spoolsOf(look, parts.length);
     const cost = await desk.ask("partsMeasure", { pose: poseFor(opened, look), tints, loose: look.loose, filaments: colors.map((color) => filamentOf(color, material)), recipe: {} });
@@ -189,23 +216,36 @@ async function openPiece(desk: MeshDesk, bytes: ArrayBuffer, divided: boolean): 
   return { opened, parts: divided ? await desk.ask("parts", { item: 0 }) : null };
 }
 
-/** O .3mf: em uma cor ou, na peça dividida, com um filamento para cada cor. Suporte em árvore, que sai fácil e gasta menos, só quando a forma pede. */
-export async function printFile(desk: MeshDesk, ready: Ready, title: string, look: Look, material: MaterialKey): Promise<Blob> {
+export interface Printed {
+  file: Blob;
+  /** Partes que não viraram sólidos separados: vão inteiras, com a cor marcada na superfície. */
+  fused: number;
+}
+/** O .3mf: em uma cor, com um filamento para cada parte ou com um corpo fechado para cada cor da pintura. Suporte em árvore, que sai fácil e gasta menos, só quando a forma pede. */
+export async function printFile(desk: MeshDesk, ready: Ready, title: string, look: Look, material: MaterialKey, inks: string[] | null): Promise<Printed> {
   const { opened, parts } = ready;
   const pose = poseFor(opened, look);
-  const facts = await measure(desk, ready, look, material);
+  const facts = await measure(desk, ready, look, material, inks);
   const order = { title, pose, bed: bedFor(opened.items[0].size, pose.scale), material, process: needsSupport(facts) ? { enable_support: "1", support_type: "tree(auto)" } : ({} as Record<string, string>) };
+  const blobOf = (bytes: Uint8Array) => new Blob([bytes as BlobPart], { type: "model/3mf" });
+  if (inks) {
+    const { bytes, fused } = await desk.ask("inkWrite", { ...order, loose: look.loose });
+    return { file: blobOf(bytes), fused };
+  }
   const { bytes } = parts
     ? await desk.ask("partsWrite", { ...order, ...spoolsOf(look, parts.length), loose: look.loose })
     : await desk.ask("paintWrite", { ...order, colors: [look.color], base: 0, tints: [], marks: new Map() });
-  return new Blob([bytes as BlobPart], { type: "model/3mf" });
+  return { file: blobOf(bytes), fused: 0 };
 }
 
 /** O arquivo de uma peça que não está no palco. */
-export async function fileOf(creation: AiCreationDTO, material: MaterialKey): Promise<Blob> {
+export async function fileOf(creation: AiCreationDTO, material: MaterialKey): Promise<Printed> {
   const desk = new MeshDesk();
   try {
-    return await printFile(desk, await openPiece(desk, await fetchPiece(creation.id), creation.parts), creation.title, readLook(creation.id), material);
+    const [bytes, painting] = await Promise.all([fetchPiece(creation.id), creation.painting && fetchPainting(creation.id, creation.painting)]);
+    const ready = await openPiece(desk, bytes, creation.parts);
+    const ink = painting ? await desk.ask("inkOpen", { bytes: new Uint8Array(painting), divided: creation.parts }) : null;
+    return await printFile(desk, ready, creation.title, readLook(creation.id), material, ink && ink.hexes);
   } finally {
     desk.close();
   }

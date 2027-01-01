@@ -5,10 +5,14 @@ import { forgetSplit, split, splitBill, wholeBill, writeSplit } from "./color-sp
 import { cutMesh, pinSheet, type CutResult } from "./mesh-cut";
 import { MeshProblem, readMesh, rest, extent, type Loaded, type Marks, type Paint, type Solid } from "./mesh-file";
 import { measureMesh, turnSolid } from "./mesh-measure";
-import { divide, paintParts, pull, viewOf, type Division } from "./mesh-parts";
-import { loadOf, plateCost, type Load, type Seat } from "./mesh-print";
+import { coat } from "./mesh-coat";
+import { readSkin } from "./mesh-glb";
+import { cellsOf, marksOf as inkMarks, openInk, packInk, type Ink } from "./mesh-ink";
+import { divide, mouthsOf, normalsOf, paintParts, pull, undivided, viewOf, type Division } from "./mesh-parts";
+import { loadOf, plateCost, type Load, type PlateCost, type Seat } from "./mesh-print";
 import { ONE_COLOR, writeSheets, type Sheet } from "./mesh-write";
 import type { MeshTask, MeshTasks, Pose, Shown, Wish } from "./mesh-desk";
+import { swatchOf, tonesOf, type Swatch } from "./mesh-tones";
 import { mainTint, paintCut, paintOf, tintsOf } from "./cut-colors";
 import { finderOf } from "./paint-find";
 import { writeMarks, type Cell } from "./paint-tree";
@@ -20,6 +24,10 @@ let posed: { key: string; solid: Solid; paint: Paint | null } | null = null;
 let cut: { result: CutResult; pins: Solid | null; cells: Cell[][] } | null = null;
 /** As partes da peça do arquivo, quando ela já veio dividida. */
 let division: Division | null = null;
+/** A pintura que vale para a peça gerada, parte por parte. */
+let ink: { hexes: string[]; cells: Cell[][]; division: Division } | null = null;
+let swatch: Swatch | null = null;
+let mouths: number | null = null;
 /** O que cada peça já pediu da impressora, com o ajuste em que foi medida. */
 let loads = new Map<string, Load>();
 
@@ -67,6 +75,26 @@ function marksOf(item: number): Marks | null {
 }
 
 const divisionOf = (item: number) => (division ??= divide(file.items[item].solid, file.items[item].seams ?? []));
+const divisionFor = (divided: boolean) => (divided ? divisionOf(0) : undivided(file.items[0].solid));
+const holdInk = ({ hexes, marks }: Ink, own: Division) => void (ink = { hexes, cells: marks.map(cellsOf), division: own });
+/** Cada parte pintada, no tamanho de imprimir. */
+const inkedParts = (pose: Pose) => ink!.cells.map((cells, part) => ({ cells, tints: tintsOf(cells), solid: pull(poseOf(pose).solid, ink!.division, part) }));
+/** As pinturas das partes numa só. */
+function joined(paints: Paint[]): Paint {
+  const points = new Float32Array(paints.reduce((sum, paint) => sum + paint.points.length, 0));
+  const runs: Paint["runs"] = [];
+  let at = 0;
+  paints.forEach((paint, shell) => {
+    points.set(paint.points, at);
+    for (const run of paint.runs) runs.push({ ...run, shell, from: run.from + at / 9 });
+    at += paint.points.length;
+  });
+  return { points, runs };
+}
+const totalOf = (costs: PlateCost[], seats: Seat[]) => {
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+  return { grams: sum(costs.map(({ grams }) => grams)), hours: sum(costs.map(({ hours }) => hours)), changes: sum(costs.map(({ changes }) => changes)), overhang: sum(seats.map(({ load }) => load.overhang)) / 100 };
+};
 /** Cada parte assentada na mesa, para imprimir solta. */
 const looseParts = (pose: Pose) => {
   const own = divisionOf(pose.item);
@@ -86,7 +114,7 @@ const kitOf = () =>
 const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTasks[Kind]["out"] | Promise<MeshTasks[Kind]["out"]> } = {
   open({ name, bytes }) {
     file = readMesh(name, new Uint8Array(bytes));
-    posed = cut = division = null;
+    posed = cut = division = ink = swatch = mouths = null;
     forgetSplit();
     loads = new Map();
     const items = file.items.map(({ name: title, count, solid, paint, tint, own }) => ({
@@ -150,9 +178,7 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
     const trays = loose
       ? [...new Set(tints)].map((tint) => looseParts(pose).filter((_, part) => tints[part] === tint).map((solid) => seat(solid, null, tint)))
       : [[seat(poseOf(pose).solid, paintParts(poseOf(pose).solid, divisionOf(pose.item), tints), tints[0])]];
-    const costs = trays.map((seats) => plateCost(seats, asked, filaments));
-    const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-    return { grams: sum(costs.map(({ grams }) => grams)), hours: sum(costs.map(({ hours }) => hours)), changes: sum(costs.map(({ changes }) => changes)), overhang: sum(trays.flat().map(({ load }) => load.overhang)) / 100 };
+    return totalOf(trays.map((seats) => plateCost(seats, asked, filaments)), trays.flat());
   },
   partsWrite({ title, pose, colors, tints, loose, bed, material, process }) {
     const own = divisionOf(pose.item);
@@ -160,6 +186,75 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
       ? looseParts(pose).map((solid, part) => ({ name: `${title}, parte ${part + 1}`, tray: String(tints[part]), bodies: [{ solid, tint: tints[part] }] }))
       : [{ name: title, bodies: Array.from({ length: own.count }, (_, part) => ({ name: `${title}, parte ${part + 1}`, solid: pull(poseOf(pose).solid, own, part), tint: tints[part] })) }];
     return writeSheets(title, sheets, colors, bed, material, process);
+  },
+  easel({ divided }) {
+    const own = divisionFor(divided);
+    return Array.from({ length: own.count }, (_, part) => {
+      const solid = pull(file.items[0].solid, own, part);
+      return { solid, normals: normalsOf(solid), finder: finderOf(solid) };
+    });
+  },
+  inkOpen({ bytes, divided }) {
+    const own = divisionFor(divided);
+    const opened = openInk(file.items[0].solid, own, bytes);
+    holdInk(opened, own);
+    return opened;
+  },
+  inkKeep({ ink: given, divided }) {
+    const own = divisionFor(divided);
+    holdInk(given, own);
+    return packInk(file.items[0].solid, own, given);
+  },
+  inkMeasure({ pose, loose, filaments, recipe }) {
+    const asked = recipeOf(filaments, file.recipe, file.items[0].own, recipe);
+    const seat = (solid: Solid, paint: Paint | null, tint: number): Seat => ({ load: loadOf(solid, paint, tint, asked, filaments.length), count: 1, recipe: asked });
+    const parts = inkedParts(pose);
+    const trays = new Map<string, Seat[]>();
+    if (!loose) trays.set("", [seat(poseOf(pose).solid, joined(parts.map(({ solid, cells }) => paintOf(solid, cells))), mainTint(parts.flatMap(({ cells }) => cells)))]);
+    else {
+      for (const { solid, cells, tints } of parts) {
+        const key = [...tints].sort().join();
+        const low = rest(solid);
+        trays.set(key, [...(trays.get(key) ?? []), seat(low, tints.length > 1 ? paintOf(low, cells) : null, mainTint(cells))]);
+      }
+    }
+    const seats = [...trays.values()];
+    mouths ??= ink!.cells.reduce((sum, _, part) => sum + mouthsOf(pull(file.items[0].solid, ink!.division, part)), 0);
+    return { ...totalOf(seats.map((tray) => plateCost(tray, asked, filaments)), seats.flat()), mouths };
+  },
+  async inkWrite({ title, pose, loose, bed, material, process }) {
+    const own = await kitOf();
+    const parts = inkedParts(pose);
+    const used = [...new Set(parts.flatMap(({ tints }) => tints))].sort((a, b) => a - b);
+    const slot = (tint: number) => used.indexOf(tint);
+    let fused = 0;
+    const made = parts.map(({ solid, cells, tints }, part): Sheet => {
+      const name = parts.length > 1 ? `${title}, parte ${part + 1}` : title;
+      const tray = [...tints].sort().join();
+      const place = loose ? rest(solid) : solid;
+      try {
+        return { name, tray, bodies: coat(own, place, cells).map(({ tint, solid: body }, i) => ({ name: tints.length > 1 ? `${name}, cor ${i + 1}` : name, solid: body, tint: slot(tint) })) };
+      } catch (error) {
+        if (!(error instanceof MeshProblem)) throw error;
+        // A malha não vira sólido nem com as bocas fechadas: vai inteira, com a cor marcada em cada triângulo.
+        fused++;
+        const base = mainTint(cells);
+        const text = (cell: Cell): string => writeMarks(typeof cell === "number" ? slot(cell) : { code: cell.code, kids: cell.kids.map(slotted) });
+        const slotted = (cell: Cell): Cell => (typeof cell === "number" ? slot(cell) : { code: cell.code, kids: cell.kids.map(slotted) });
+        return { name, tray, bodies: [{ name, solid: place, tint: slot(base), tints: tints.map(slot), marks: new Map(cells.flatMap((cell, face) => (cell === base ? [] : [[face, text(cell)] as [number, string]]))) }] };
+      }
+    });
+    const sheets = loose ? made : [{ name: title, bodies: made.flatMap(({ bodies }) => bodies) }];
+    return { ...writeSheets(title, sheets, used.map((tint) => ink!.hexes[tint]), bed, material, process), fused };
+  },
+  async tones({ bytes, most }) {
+    if (!swatch) {
+      const skin = bytes && (await readSkin(new Uint8Array(bytes)));
+      if (!skin) throw new MeshProblem("Não achei a textura desta peça.");
+      swatch = swatchOf(file.items[0].solid, skin);
+    }
+    const { hexes, cells } = tonesOf(swatch, most);
+    return { hexes, bases: [0], marks: [inkMarks(cells)] };
   },
   write({ title, bed, material }) {
     if (!cut) throw new MeshProblem("Corte a peça antes de baixar.");

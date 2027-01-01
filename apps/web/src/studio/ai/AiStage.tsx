@@ -2,12 +2,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { AiCreationDTO } from "@vortex/shared";
 import { PreviewEngine } from "../../components/personalizer/engine";
+import { useHand } from "../../pages/studio/stage";
 import { ZoomBar } from "../ZoomBar";
 import { calm } from "../motion";
 import { isOpen } from "./data";
 import { pieceCloud, type Cloud } from "./clouds";
 import { howMany, Particles, type Shape } from "./Particles";
-import { dress, light, sceneOf, spread, type Piece } from "./piece";
+import type { Painting } from "./painting";
+import { dress, light, partAt, sceneOf, spread, unveil, type Piece } from "./piece";
 
 const PRINT_MS = 3200;
 /** As partículas chegam ao lugar da peça antes de ela se imprimir ali. */
@@ -38,13 +40,16 @@ interface Props {
   /** A página empilhada rola: a rodinha só aproxima a peça com Ctrl. */
   scrolls: boolean;
   /** Retrato para a galeria, tirado assim que a peça aparece. */
-  onPortrait: (id: string, image: string) => void;
+  onPortrait: (id: string, image: string, fresh?: boolean) => void;
+  painting: Painting;
+  /** As ferramentas de pintar, por cima da peça. */
+  tools?: ReactNode;
   /** Lugar do botão de gerar, embaixo da imagem pronta. */
   onEcho: (place: HTMLElement | null) => void;
   children?: ReactNode;
 }
 
-export function AiStage({ creation, piece, problem, paint, textured, apart, part, onPart, photo, scrolls, onPortrait, onEcho, children }: Props) {
+export function AiStage({ creation, piece, problem, paint, textured, apart, part, onPart, photo, scrolls, onPortrait, painting, tools, onEcho, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [engine, setEngine] = useState<PreviewEngine | null>(null);
@@ -53,8 +58,10 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
   const [shown, setShown] = useState<string | null>(null);
   const [landing, setLanding] = useState<{ id: string; cloud: Cloud } | null>(null);
   const [full, setFull] = useState(false);
-  const latest = useRef({ paint, textured, onPortrait });
-  latest.current = { paint, textured, onPortrait };
+  const { easel, hand, tap, shot, waiting } = painting;
+  const painted = painting.painted && !textured;
+  const latest = useRef({ paint, textured, onPortrait, easel, painted });
+  latest.current = { paint, textured, onPortrait, easel, painted };
 
   useEffect(() => {
     let made: PreviewEngine;
@@ -76,7 +83,7 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
   }, [engine, scrolls, full]);
 
   // A cena só muda quando a peça é outra. A cor se troca por cima dela.
-  const source = piece && (piece.divided ? piece.ready?.parts : piece.bytes);
+  const source = !waiting && piece && (piece.divided ? piece.ready?.parts : piece.bytes);
   const id = piece?.id ?? null;
   useEffect(() => {
     if (!engine) return;
@@ -94,8 +101,9 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
           await new Promise((done) => setTimeout(done, LANDING_MS));
           if (!alive) return;
         }
-        const { paint, textured, onPortrait } = latest.current;
+        const { paint, textured, onPortrait, easel, painted } = latest.current;
         dress(group, paint, textured);
+        if (easel?.id === id) unveil(group, easel.group, painted);
         engine.show(group, id, 0.2, 0.35);
         setShown(id);
         const image = engine.snapshot(520, 420);
@@ -110,8 +118,29 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
   const colors = paint.join();
   useEffect(() => engine?.adjust((group) => dress(group, colors.split(","), textured)), [engine, colors, textured]);
 
-  // Afastar e juntar as partes. A peça que já abre separada espera a impressão terminar.
+  // A peça pintada entra por cima da outra, no mesmo lugar.
   const gap = useRef({ id: "", share: 0 });
+  useEffect(() => {
+    if (!engine || !shown || easel?.id !== shown) return;
+    easel.draw = () => engine.adjust(() => {});
+    engine.adjust((group) => {
+      unveil(group, easel.group, painted);
+      if (piece?.divided && gap.current.id === shown) spread(group, gap.current.share);
+    });
+  }, [engine, shown, easel, painted, piece?.divided]);
+  useHand(engine, box, canvas, shown && easel?.id === shown ? hand : undefined);
+  const busy = painting.mode !== null;
+  useEffect(() => {
+    if (!engine || !busy) return;
+    engine.still();
+  }, [engine, busy]);
+  useEffect(() => {
+    const image = shot && engine && shown ? engine.snapshot(520, 420) : null;
+    if (image) latest.current.onPortrait(shown!, image, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shot]);
+
+  // Afastar e juntar as partes. A peça que já abre separada espera a impressão terminar.
   useEffect(() => {
     if (!engine || !shown || !piece?.divided) return;
     const fresh = gap.current.id !== shown;
@@ -159,9 +188,10 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
   const choosePart = (event: ReactPointerEvent) => {
     const from = press.current;
     press.current = null;
-    if (!from || !engine || !piece?.divided || shown !== piece.id) return;
+    if (!from || !engine || !piece || shown !== piece.id) return;
     if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6 || event.timeStamp - from.at > 500) return;
-    onPart((engine.pick(event.clientX, event.clientY)?.object.userData.part as number | undefined) ?? null);
+    if (painting.mode) return tap(engine.pick(event.clientX, event.clientY));
+    if (piece.divided && !painting.painted) onPart(partAt(engine.pick(event.clientX, event.clientY)?.object ?? null));
   };
 
   useEffect(() => {
@@ -243,6 +273,12 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
           <StageNote creation={creation} photo={!!photo} problem={problem ?? (blind && !picture && creation?.status === "done" ? "Este navegador não abriu a prévia em 3D. O arquivo pode ser baixado do mesmo jeito." : null)} coming={coming} />
           {drawn && <div ref={onEcho} className="ia-echo" />}
         </div>
+      )}
+      {ready && tools}
+      {ready && painting.busy && (
+        <p className="ia-busy" role="status">
+          {painting.busy}
+        </p>
       )}
       {ready && <ZoomBar engine={engine} />}
     </div>

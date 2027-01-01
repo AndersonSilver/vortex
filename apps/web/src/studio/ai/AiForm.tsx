@@ -31,7 +31,7 @@ const MODELS: Record<AiModel, { name: string; code: string; about: string }> = {
 type Finish = "plain" | "texture" | "parts";
 const FINISHES: Record<Finish, { name: string; about: string }> = {
   plain: { name: "Só a forma", about: "Uma peça inteira, para imprimir em uma cor." },
-  texture: { name: "Com textura", about: "Mostra as cores na tela. O arquivo sai em uma cor." },
+  texture: { name: "Com textura", about: "Mostra as cores na tela. O arquivo sai em uma cor, até você pintar ou separar as cores." },
   parts: { name: "Em partes", about: "Já vem dividida, e cada parte pode ter a sua cor. Sem textura." },
 };
 const WRITES: AiMode[] = ["text", "image"];

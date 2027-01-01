@@ -101,6 +101,15 @@ export function tintsIn(cell: Cell, into: Set<number>): void {
   else for (const kid of cell.kids) tintsIn(kid, into);
 }
 
+/** Troca uma cor por outra, sem mexer no que é de outra cor. */
+export function dye(cell: Cell, from: number, to: number): Cell {
+  if (typeof cell === "number") return cell === from ? to : cell;
+  const kids = cell.kids.map((kid) => dye(kid, from, to));
+  if (typeof kids[0] === "number" && kids.every((kid) => kid === kids[0])) return kids[0];
+  return kids.every((kid, i) => kid === cell.kids[i]) ? cell : { code: cell.code, kids };
+}
+export const hasTint = (cell: Cell, tint: number): boolean => (typeof cell === "number" ? cell === tint : cell.kids.some((kid) => hasTint(kid, tint)));
+
 /** Onde a tinta pega. */
 export interface Shape {
   /** 1 quando o triângulo está todo dentro, -1 quando está todo fora, 0 quando a borda passa por ele. */

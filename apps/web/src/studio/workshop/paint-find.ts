@@ -12,7 +12,7 @@ export interface Finder {
 }
 
 /** Quem encosta em quem. Aresta com mais de dois triângulos só liga os dois primeiros. */
-function neighbours({ points, faces }: Solid): Int32Array {
+export function neighbours({ points, faces }: Solid): Int32Array {
   const near = new Int32Array(faces.length).fill(-1);
   let size = 4;
   while (size < faces.length * 1.5) size *= 2;

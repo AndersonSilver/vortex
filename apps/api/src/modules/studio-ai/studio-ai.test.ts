@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { execFileSync } from "child_process";
+import { gzipSync } from "zlib";
 import type { Server } from "http";
 import type { AddressInfo } from "net";
 import { DataSource } from "typeorm";
@@ -55,6 +56,7 @@ vi.mock("./tripo", () => ({
 // Todos os testes pedem do mesmo endereço: o limite de pedidos por minuto pararia os últimos.
 vi.mock("../../middleware/rate-limit", () => ({ rateLimit: () => (_req: unknown, _res: unknown, next: () => void) => next() }));
 
+const INK = gzipSync("uma pintura");
 const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
 describe.skipIf(!url)("Estúdio IA", () => {
@@ -72,6 +74,10 @@ describe.skipIf(!url)("Estúdio IA", () => {
     });
     const text = await res.text();
     return { status: res.status, body: text.startsWith("{") ? JSON.parse(text) : text };
+  }
+  async function paint(who: string, method: string, path: string, ink: Buffer) {
+    const res = await fetch(`${base}/studio${path}`, { method, headers: { "content-type": "application/octet-stream", authorization: `Bearer ${token[who]}` }, body: new Uint8Array(ink) });
+    return { status: res.status, body: (await res.json()) as AiCreationDTO & { charged: number; balance: number } };
   }
   function ask(who: string, fields: Record<string, string> = {}, photos: Record<string, Buffer> = {}) {
     const form = new FormData();
@@ -193,7 +199,7 @@ describe.skipIf(!url)("Estúdio IA", () => {
   });
 
   it("cobra o preço do admin, mesmo com a cobrança da loja desligada", async () => {
-    await control({ prices: { single: { h31: 3, h35: 9 }, photos: { h31: 4, h35: 5 }, texture: 1, parts: 2, image: 1 } });
+    await control({ prices: { single: { h31: 3, h35: 9 }, photos: { h31: 4, h35: 5 }, texture: 1, parts: 2, image: 1, colors: 2 } });
     expect((await ask("ana", { model: "h35", texture: "true", credits: "6" })).status).toBe(409);
     expect((await ask("ana", { model: "h35", texture: "true", credits: "10" })).body.balance).toBe(0);
     expect(await ask("ana")).toMatchObject({ status: 402 });
@@ -285,10 +291,68 @@ describe.skipIf(!url)("Estúdio IA", () => {
     expect((await call("loja", "GET", "/ia/control")).body.spentTodayUsd).toBe(0.3);
   });
 
+  it("a pintura é de graça, troca de nome a cada vez e só a dona alcança", async () => {
+    const { body } = await ask("ana");
+    const path = `/ia/creations/${body.creation.id}`;
+    expect((await paint("ana", "PUT", `${path}/painting`, INK)).status).toBe(404);
+    fake.look = { state: "done", url: "x" };
+    await settle();
+    expect((await paint("ana", "PUT", `${path}/painting`, Buffer.from("isto não é uma pintura guardada"))).status).toBe(400);
+    expect((await paint("ana", "PUT", `${path}/painting`, Buffer.concat([INK, Buffer.alloc(4 * 1024 * 1024)]))).status).toBe(413);
+    expect((await paint("bia", "PUT", `${path}/painting`, INK)).status).toBe(404);
+    const first = (await paint("ana", "PUT", `${path}/painting`, INK)).body.painting;
+    const second = (await paint("ana", "PUT", `${path}/painting`, INK)).body.painting;
+    expect(first).toMatch(/^pintura-/);
+    expect(second).not.toBe(first);
+    // A peça e uma pintura só: a antiga saiu.
+    expect(files.size).toBe(2);
+    expect((await call("ana", "GET", `${path}/painting`)).status).toBe(200);
+    for (const [method, end] of [["GET", "/painting"], ["DELETE", "/painting"]]) expect((await call("bia", method, path + end)).status).toBe(404);
+    expect((await call("ana", "DELETE", `${path}/painting`)).body.painting).toBeNull();
+    expect((await call("ana", "GET", `${path}/painting`)).status).toBe(404);
+    expect(await money("ana")).toEqual({ balance: 7, reserved: 0 });
+    await paint("ana", "PUT", `${path}/painting`, INK);
+    await call("ana", "DELETE", path);
+    expect(files.size).toBe(0);
+  });
+
+  it("separar as cores custa uma vez, só com a pintura guardada e só em peça com textura", async () => {
+    const plain = (await ask("ana")).body.creation.id;
+    const { body } = await ask("ana", { texture: "true", credits: "5" });
+    fake.look = { state: "done", url: "x" };
+    await settle();
+    const path = `/ia/creations/${body.creation.id}`;
+    expect((await paint("ana", "POST", `/ia/creations/${plain}/colors?credits=2`, INK)).status).toBe(400);
+    expect((await paint("ana", "POST", `${path}/colors?credits=1`, INK)).status).toBe(409);
+    expect((await paint("ana", "POST", `${path}/colors?credits=2`, Buffer.from("nada"))).status).toBe(400);
+    expect((await paint("bia", "POST", `${path}/colors?credits=2`, INK)).status).toBe(404);
+    expect(await money("ana")).toEqual({ balance: 2, reserved: 0 });
+    expect(files.size).toBe(2);
+
+    // Dois cliques: um paga, o outro vê que o preço agora é zero.
+    const both = await Promise.all([0, 1].map(() => paint("ana", "POST", `${path}/colors?credits=2`, INK)));
+    expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(await money("ana")).toEqual({ balance: 0, reserved: 0 });
+    expect(await read("ana", body.creation.id)).toMatchObject({ separated: true, painting: expect.stringMatching(/^pintura-/) });
+    expect((await paint("ana", "POST", `${path}/colors?credits=0`, INK)).body).toMatchObject({ charged: 0, balance: 0 });
+    expect(files.size).toBe(3);
+  });
+
+  it("sem crédito, a separação não muda nada", async () => {
+    await control({ prices: { ...AI_DEFAULTS.prices, colors: 9 } });
+    const { body } = await ask("ana", { texture: "true", credits: "5" });
+    fake.look = { state: "done", url: "x" };
+    await settle();
+    const answer = await paint("ana", "POST", `/ia/creations/${body.creation.id}/colors?credits=9`, INK);
+    expect(answer).toMatchObject({ status: 402, body: { message: expect.stringContaining("você tem 5") } });
+    expect(await read("ana", body.creation.id)).toMatchObject({ separated: false, painting: null });
+    expect(files.size).toBe(1);
+  });
+
   it("preço novo entra com o valor padrão sem perder os que o admin já tinha mudado", async () => {
     const old = { ...AI_DEFAULTS, prices: { single: { h31: 7, h35: 8 }, photos: { h31: 9, h35: 10 }, texture: 3 } };
     await runInScope(null, () => db.query(`UPDATE "store_settings" SET "ai_settings" = $1`, [JSON.stringify(old)]));
-    expect((await call(null, "GET", "/ia/offer")).body.prices).toEqual({ ...old.prices, parts: 2, image: 1 });
+    expect((await call(null, "GET", "/ia/offer")).body.prices).toEqual({ ...old.prices, parts: 2, image: 1, colors: 2 });
   });
 
   it("o pedido de orçamento, que também envia arquivo, chega ao banco", async () => {

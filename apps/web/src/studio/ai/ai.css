@@ -747,6 +747,252 @@ html.ia-locked {
   text-wrap: balance;
 }
 
+/* Pintando: o pedido e a lista saem, e o palco fica com o lugar deles. */
+.ia.painting {
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 19vw, 450px);
+}
+.ia.painting > .ia-form,
+.ia.painting .ia-mine,
+.ia.painting .ia-demo {
+  display: none;
+}
+.ia.painting .ia-canvas canvas {
+  touch-action: none !important;
+}
+.ia-tools {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  z-index: 2;
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border-radius: 14px;
+  background: rgba(10, 9, 15, 0.78);
+  transform: translateY(-50%);
+}
+.ia-tools button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: #cbc5d9;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.ia-tools button:hover:not(:disabled) {
+  background: #2a233c;
+  color: #fff;
+}
+.ia-tools button[aria-pressed="true"] {
+  background: var(--purple);
+  color: #fff;
+}
+.ia-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ia-tools svg {
+  width: 23px;
+  height: 23px;
+}
+.ia-tools hr {
+  width: 60%;
+  margin: 0.15rem auto;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.ia-slots {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.45rem 0.5rem 0.35rem;
+  border-radius: 16px;
+  background: rgba(10, 9, 15, 0.78);
+  transform: translateX(-50%);
+}
+.ia-slots button {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  width: 52px;
+  padding: 0.25rem 0 0.1rem;
+  border: none;
+  background: none;
+  color: #b9b2c8;
+  cursor: pointer;
+}
+.ia-slots i {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  transition: box-shadow 0.2s;
+}
+.ia-slots [aria-checked="true"] {
+  color: #fff;
+}
+.ia-slots [aria-checked="true"] i {
+  box-shadow: 0 0 0 3px #15121d, 0 0 0 5px var(--light);
+}
+.ia-slots small {
+  font: 500 0.74rem "Inter", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.ia-stage .ia-finish {
+  display: none;
+}
+.ia-stage.full .ia-finish {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  min-height: 44px;
+  padding-inline: 1.6rem;
+  transform: translateX(-50%);
+}
+.ia.painting .ia-stage:has(.ia-slots) .st-zoom-stage {
+  right: 1rem;
+  left: auto;
+  transform: none;
+}
+.ia-busy {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  padding: 0.8rem 1.3rem;
+  border-radius: 99px;
+  background: rgba(10, 9, 15, 0.86);
+  font-size: 0.95rem;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.ia-dock-name h2 {
+  font: 300 clamp(1.02rem, 0.95vw, 1.4rem) / 1.3 var(--face);
+  letter-spacing: -0.04em;
+}
+.ia-dock-name h2 + p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ia-how {
+  min-height: 2.9em;
+  color: #cbc5d9;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.ia-dock-body > .key-line,
+.ia-entry .key-line {
+  min-height: 44px;
+  padding: 0 1.1rem;
+  font-size: 0.9rem;
+}
+.ia-colors label {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: conic-gradient(#e05c5c, #e0c65c, #6fc46f, #5cb8e0, #7c6be0, #d86bc0, #e05c5c);
+  cursor: pointer;
+}
+.ia-colors label:is(.on, :focus-within) {
+  overflow: visible;
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--light);
+}
+.ia-colors input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.ia-entry {
+  display: grid;
+  gap: 0.6rem;
+}
+.ia-entry > span,
+.ia-amount > span {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.ia-entry p {
+  color: var(--s);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.ia-entry > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+.ia-quiet {
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #cbc5d9;
+  font: 500 0.86rem "Inter", sans-serif;
+  cursor: pointer;
+}
+.ia-quiet:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ia-found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  list-style: none;
+}
+.ia-found li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #cbc5d9;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.ia-found i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.ia-amount > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 0.6rem;
+  padding: 4px;
+  border-radius: 10px;
+  background: #0e0c14;
+}
+.ia-amount button {
+  min-height: 40px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--s);
+  font: 500 0.95rem "Inter", sans-serif;
+  cursor: pointer;
+}
+.ia-amount button[aria-pressed="true"] {
+  background: #2a233c;
+  color: #fff;
+}
+
 /* Minhas criações */
 .ia-mine {
   display: flex;
@@ -935,6 +1181,9 @@ html.ia-locked {
     grid-template-columns: 310px minmax(0, 1fr) 272px;
     height: calc(100dvh - 64px - 92px);
   }
+  .ia.painting {
+    grid-template-columns: minmax(0, 1fr) 310px;
+  }
 }
 /* Uma coluna: palco, ajustes da peça aberta, pedido e o que já foi feito. */
 @media (max-width: 1100px) {
@@ -990,7 +1239,30 @@ html.ia-locked {
     width: 40px;
   }
 }
+@media (max-width: 1100px) {
+  .ia.painting .ia-stage:not(.full) {
+    height: clamp(430px, 64dvh, 760px);
+  }
+}
 @media (max-width: 640px) {
+  .ia-tools {
+    left: 0.6rem;
+  }
+  .ia-tools button {
+    width: 44px;
+    height: 44px;
+  }
+  .ia-slots {
+    bottom: 0.7rem;
+  }
+  /* As cores ocupam embaixo; o zoom é com dois dedos. */
+  .ia.painting .ia-stage:has(.ia-slots) .st-zoom-stage {
+    display: none;
+  }
+  .ia-colors label {
+    width: 36px;
+    height: 36px;
+  }
   .ia-slot > button {
     width: 40px;
     height: 40px;

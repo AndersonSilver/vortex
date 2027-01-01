@@ -4,6 +4,7 @@ import type { MaterialKey } from "../../lib/bambu-project";
 import type { Bill, SplitRule, SplitView } from "./color-split";
 import type { CutResult, Cuts, PinRule } from "./mesh-cut";
 import type { Finder } from "./paint-find";
+import type { Ink } from "./mesh-ink";
 import type { Marks, Paint, PlateMap, Sliced, Solid } from "./mesh-file";
 import type { Axis, Report } from "./mesh-measure";
 import type { PartView } from "./mesh-parts";
@@ -61,6 +62,23 @@ export interface MeshTasks {
   partsMeasure: { in: Wish & { pose: Pose; tints: number[]; loose: boolean }; out: { grams: number; hours: number; changes: number; /** cm² */ overhang: number } };
   partsWrite: { in: { title: string; pose: Pose; colors: string[]; tints: number[]; loose: boolean; bed: number; material: MaterialKey; process?: Record<string, string> }; out: Written };
   write: { in: { title: string; bed: number; material: MaterialKey }; out: Written };
+  /** Cada parte da peça gerada pronta para receber tinta, no tamanho do arquivo. */
+  easel: { in: { divided: boolean }; out: Slab[] };
+  /** Abre a pintura guardada na conta, e ela passa a valer nas contas e no arquivo. */
+  inkOpen: { in: { bytes: Uint8Array; divided: boolean }; out: Ink };
+  /** A pintura da tela passa a valer, e volta do jeito que fica guardada. */
+  inkKeep: { in: { ink: Ink; divided: boolean }; out: Uint8Array };
+  inkMeasure: { in: Wish & { pose: Pose; loose: boolean }; out: MeshTasks["partsMeasure"]["out"] & { /** Bocas abertas. */ mouths: number } };
+  /** Um corpo fechado para cada cor. `fused`: quantas partes não deram para dividir em sólidos e foram pintadas por cima. */
+  inkWrite: { in: { title: string; pose: Pose; loose: boolean; bed: number; material: MaterialKey; process?: Record<string, string> }; out: Written & { fused: number } };
+  /** As cores da textura, em até `most`. `bytes` é o GLB, que só precisa vir na primeira vez. */
+  tones: { in: { bytes: ArrayBuffer | null; most: number }; out: Ink };
+}
+/** Uma parte no cavalete. */
+export interface Slab {
+  solid: Solid;
+  normals: Float32Array;
+  finder: Finder;
 }
 export interface MeshTask {
   id: number;
@@ -81,6 +99,7 @@ export class MeshDesk {
         this.waiting.delete(data.id);
         if (data.failed) wait?.reject(new Error(data.failed));
         else wait?.resolve(data.result as never);
+        if (this.leaving) this.leave();
       };
       this.worker.onerror = () => {
         for (const { reject } of this.waiting.values()) reject(new Error("Não consegui trabalhar com essa malha neste aparelho."));
@@ -94,6 +113,12 @@ export class MeshDesk {
     });
   }
 
+  leaving = false;
+  /** Fecha quando não houver mais pedido esperando resposta. */
+  leave() {
+    this.leaving = true;
+    window.setTimeout(() => this.leaving && !this.waiting.size && this.close());
+  }
   close() {
     this.worker?.terminate();
     this.worker = null;
@@ -101,8 +126,12 @@ export class MeshDesk {
   }
 }
 
-export function useMeshDesk(): MeshDesk {
+/** `patient`: ao sair da página, termina antes o que já foi pedido, como guardar a pintura. */
+export function useMeshDesk(patient = false): MeshDesk {
   const desk = useMemo(() => new MeshDesk(), []);
-  useEffect(() => () => desk.close(), [desk]);
+  useEffect(() => {
+    desk.leaving = false;
+    return () => (patient ? desk.leave() : desk.close());
+  }, [desk, patient]);
   return desk;
 }

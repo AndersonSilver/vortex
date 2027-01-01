@@ -7,8 +7,10 @@ import { plainCredits } from "../account";
 import { MaterialSelect, useMaterial } from "../MaterialSelect";
 import { MmSlider } from "../parts";
 import type { MeshDesk } from "../workshop/mesh-desk";
-import { usePatchCreation } from "./data";
+import { PaintDock, PaintEntry, SeparateDock } from "./AiPaint";
+import { useAiOffer, usePatchCreation } from "./data";
 import { saveImage, useSavePiece } from "./download";
+import type { Painting } from "./painting";
 import { COLORS, measure, MOST_COLORS, needsSupport, paintOf, printFile, tallOf, tallRange, type Facts, type Look, type Piece } from "./piece";
 
 interface Props {
@@ -23,6 +25,7 @@ interface Props {
   /** A parte escolhida na peça dividida; `null` é a peça toda. */
   part: number | null;
   onPart: (part: number | null) => void;
+  painting: Painting;
 }
 
 /** O nome, que também é o do arquivo. Salva ao sair do campo. */
@@ -39,7 +42,7 @@ function NameField({ creation }: { creation: AiCreationDTO }) {
   return <input className="ia-name" value={name} maxLength={80} aria-label="Nome da peça" spellCheck={false} onChange={(event) => setName(event.target.value)} onBlur={save} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} />;
 }
 
-export function AiDock({ creation, piece, desk, account, look, onLook, textured, onTextured, part, onPart }: Props) {
+export function AiDock({ creation, piece, desk, account, look, onLook, textured, onTextured, part, onPart, painting }: Props) {
   const { showToast } = useToast();
   const [material, setMaterial] = useMaterial();
   const { save, saving } = useSavePiece();
@@ -51,13 +54,17 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
   const many = ready?.parts?.length ?? 1;
   const paint = paintOf(look, many);
   const mixed = many > 1 ? paint.join() : "";
-  const spools = new Set(paint).size;
+  const { inks, kept, used, mode, trouble } = painting;
+  const spools = inks ? used : new Set(paint).size;
+  const { data: offer } = useAiOffer();
 
   useEffect(() => {
     if (!ready) return setFacts(null);
+    // Com o pincel na mão, a conta espera.
+    if (mode) return;
     let alive = true;
     const timer = window.setTimeout(() => {
-      measure(desk, ready, look, material)
+      measure(desk, ready, look, material, inks)
         .then((found) => alive && setFacts(found))
         .catch((error: Error) => alive && showToast(error.message, "error"));
     }, 160);
@@ -67,7 +74,7 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
     };
     // Numa cor só, trocar de cor não muda a conta. Em partes, muda: são as trocas de filamento.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desk, ready, look.tall, look.loose, mixed, material]);
+  }, [desk, ready, look.tall, look.loose, mixed, material, mode, inks?.join(), kept]);
 
   const pays = !!account && account.charging && !account.exempt && !creation.released;
   const nameOf = (hex: string) => COLORS.find(([one]) => one === hex)?.[1];
@@ -78,6 +85,24 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
     onLook(next);
     onTextured(false);
   };
+  const see = creation.texture && (
+    <div className="ia-see" role="group" aria-label="Como ver a peça">
+      <button type="button" aria-pressed={!textured} onClick={() => onTextured(false)}>
+        {mode ? "Em filamento" : "Como imprime"}
+      </button>
+      <button type="button" aria-pressed={textured} onClick={() => onTextured(true)}>
+        Com a textura
+      </button>
+    </div>
+  );
+  const price = creation.separated ? 0 : (offer?.prices.colors ?? 0);
+  if (mode === "edit")
+    return (
+      <PaintDock painting={painting} title={creation.title}>
+        {see}
+      </PaintDock>
+    );
+  if (mode === "preview") return <SeparateDock painting={painting} price={price} account={account} had={!!creation.painting} see={see} />;
   return (
     <section className="ia-dock" aria-label="Peça aberta">
       <div className="ia-dock-body">
@@ -90,7 +115,7 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
             </p>
           )}
         </div>
-        {many > 1 && (
+        {many > 1 && !inks && (
           <div className="ia-parts" role="group" aria-label="Partes da peça">
             <span>
               {many} partes <em>Toque em uma, aqui ou na peça, para trocar a cor dela.</em>
@@ -108,26 +133,20 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
             </div>
           </div>
         )}
-        <div className="ia-colors" role="group" aria-label="Cor do filamento">
-          <span>
-            {part === null ? "Cor do filamento" : `Cor da parte ${part + 1}`} <em>{now ? nameOf(now) : `${spools} cores`}</em>
-          </span>
-          <div>
-            {COLORS.map(([hex, name]) => (
-              <button key={hex} type="button" style={{ background: hex }} aria-label={name} title={name} aria-pressed={now === hex} onClick={() => pour(hex)} />
-            ))}
-          </div>
-        </div>
-        {creation.texture && (
-          <div className="ia-see" role="group" aria-label="Como ver a peça">
-            <button type="button" aria-pressed={!textured} onClick={() => onTextured(false)}>
-              Como imprime
-            </button>
-            <button type="button" aria-pressed={textured} onClick={() => onTextured(true)}>
-              Com a textura
-            </button>
+        {!inks && (
+          <div className="ia-colors" role="group" aria-label="Cor do filamento">
+            <span>
+              {part === null ? "Cor do filamento" : `Cor da parte ${part + 1}`} <em>{now ? nameOf(now) : `${spools} cores`}</em>
+            </span>
+            <div>
+              {COLORS.map(([hex, name]) => (
+                <button key={hex} type="button" style={{ background: hex }} aria-label={name} title={name} aria-pressed={now === hex} onClick={() => pour(hex)} />
+              ))}
+            </div>
           </div>
         )}
+        {ready && <PaintEntry painting={painting} texture={creation.texture} parts={many > 1} price={account?.exempt ? 0 : price} />}
+        {see}
         {many > 1 && (
           <div className="ia-see" role="group" aria-label="Como as partes vão para a mesa">
             <button type="button" aria-pressed={!look.loose} onClick={() => onLook({ ...look, loose: false })}>
@@ -143,13 +162,15 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
         <ul className="ia-check">
           {creation.parts && ready && many === 1 && <li className="bad">O gerador não achou onde dividir esta peça: ela veio inteira.</li>}
           {many > 1 && <li>{look.loose ? "Cada parte sai sozinha na mesa, para colar depois." : "As partes saem juntas, já no lugar."}</li>}
+          {trouble && <li className="bad">A pintura guardada não abriu agora, e o arquivo sairia sem ela. Recarregue a página antes de baixar.</li>}
+          {inks && spools > 1 && <li>No arquivo, cada cor é um objeto separado e fechado.</li>}
           {spools === 1 ? (
-            <li>Sai em uma cor só: {nameOf(paint[0])?.toLowerCase()}.</li>
-          ) : look.loose ? (
+            <li>Sai em uma cor só{!inks && `: ${nameOf(paint[0])?.toLowerCase()}`}.</li>
+          ) : look.loose && !inks ? (
             <li>{spools} cores, uma placa para cada: não troca de filamento no meio.</li>
           ) : (
             <li>
-              {spools} cores{facts && `, com ${facts.changes} ${facts.changes === 1 ? "troca" : "trocas"} de filamento`}. Precisa de AMS. Em partes soltas gasta menos.
+              {spools} cores{facts && `, com ${facts.changes} ${facts.changes === 1 ? "troca" : "trocas"} de filamento`}. Precisa de AMS.{many > 1 && !look.loose && " Em partes soltas gasta menos."}
             </li>
           )}
           {facts && (facts.mouths === 0 ? <li>{many > 1 ? "Todas as partes são fechadas, sem buraco." : "Malha fechada, sem buraco."}</li> : <li className="bad">A malha tem {facts.mouths === 1 ? "uma abertura" : `${facts.mouths} aberturas`}. O Bambu Studio costuma fechar ao fatiar, mas confira a prévia.</li>)}
@@ -157,7 +178,7 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
         </ul>
       </div>
       <div className="ia-dock-go">
-        <button type="button" className="key" disabled={!ready || saving !== null} onClick={() => void save(creation, () => printFile(desk, ready!, creation.title, look, material))}>
+        <button type="button" className="key" disabled={!ready || trouble || saving !== null} onClick={() => void save(creation, () => printFile(desk, ready!, creation.title, look, material, inks))}>
           {saving ? "Montando o arquivo…" : `Baixar .3mf${pays ? " · 1 crédito" : ""}`}
         </button>
         <p className="ia-small">

@@ -8,21 +8,22 @@ import { extractErrorMessage } from "../../lib/api-client";
 import { downloadBlob, fileNameFor } from "../../lib/three-mf";
 import { plainCredits } from "../account";
 import { releasePiece, useRefreshAi } from "./data";
+import type { Printed } from "./piece";
 
 export function useSavePiece() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const refresh = useRefreshAi();
   const [saving, setSaving] = useState<string | null>(null);
-  async function save(creation: AiCreationDTO, build: () => Promise<Blob>) {
+  async function save(creation: AiCreationDTO, build: () => Promise<Printed>) {
     if (saving) return;
     setSaving(creation.id);
     try {
-      const file = await build();
+      const { file, fused } = await build();
       // Depois de montar: arquivo que não sai não gasta crédito.
       const { charged, balance } = await releasePiece(creation.id);
       downloadBlob(file, fileNameFor(creation.title));
-      showToast(`Arquivo pronto.${charged ? ` Usou ${plainCredits(charged)}; ${balance === 1 ? "resta" : "restam"} ${balance}.` : ""}`, "success");
+      showToast(`Arquivo pronto.${charged ? ` Usou ${plainCredits(charged)}; ${balance === 1 ? "resta" : "restam"} ${balance}.` : ""}${fused ? " A malha desta peça não fechou por completo: as cores vão marcadas na superfície, e não em objetos separados. O Bambu Studio abre do mesmo jeito." : ""}`, "success");
     } catch (error) {
       if (isAxiosError(error) && error.response?.status === 402) {
         showToast(extractErrorMessage(error, "Faltam créditos para baixar."), "info");

@@ -90,6 +90,7 @@ export function AdminAiPage() {
           <Amount label="Textura, a mais" value={now.prices.texture} onChange={(value) => price({ texture: value })} />
           <Amount label="Em partes, a mais" value={now.prices.parts} onChange={(value) => price({ parts: value })} />
           <Amount label="Imagem de referência" value={now.prices.image} onChange={(value) => price({ image: value })} />
+          <Amount label="Separar as cores da textura" value={now.prices.colors} onChange={(value) => price({ colors: value })} />
           <button className="btn-primary" disabled={!form || save.isPending} onClick={submit}>
             Salvar
           </button>
