@@ -661,6 +661,8 @@ export class PreviewEngine {
         this.dirty = true;
       }
     } else if (this.swaying && !this.held && this.spin) {
+      // Enquanto surge, a peça fica de frente; o giro começa quando ela está inteira.
+      if (this.printing) this.swayStart = now;
       this.pivot.rotation.y = (((now - this.swayStart) / 1000) * this.spin) % (Math.PI * 2);
       this.dirty = true;
     } else if (this.swaying && !this.held) {

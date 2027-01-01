@@ -19,6 +19,7 @@ import { bringPlanUpToDate } from "../studio/plan-credits";
 import { lockUser, walletOf } from "../studio/studio.service";
 import { demo } from "./demo";
 import { costCents, GeneratorError, photoKind, type Generator } from "./generator";
+import { slim } from "./slim";
 import { tripo } from "./tripo";
 
 const OPEN: AiStatus[] = ["waiting", "working"];
@@ -264,8 +265,9 @@ async function look(generator: Generator, creation: AiCreation): Promise<void> {
   }
   if (bytes.subarray(0, 4).toString("latin1") !== "glTF") return fail(id, "A peça veio num formato que não abrimos.", true);
   const key = `ia/${id}/peca.glb`;
-  await putPrivate(key, bytes, "model/gltf-binary");
-  await complete(id, { modelKey: key, sizeBytes: bytes.length });
+  const piece = await slim(bytes);
+  await putPrivate(key, piece, "model/gltf-binary");
+  await complete(id, { modelKey: key, sizeBytes: piece.length });
 }
 
 /** Um passo de cada geração aberta. Devolve se ainda sobrou alguma. */

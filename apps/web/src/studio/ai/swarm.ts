@@ -7,10 +7,10 @@ import { calm } from "../motion";
 import type { Cloud } from "./clouds";
 
 const STEP = 1 / 60;
-/** A lente e o ângulo em que o palco 3D mostra a peça: a nuvem termina em cima dela. */
+/** A lente e o ângulo em que o palco 3D mostra a peça: a nuvem termina em cima dela. O gerador entrega a frente da peça virada para o x. */
 const LENS = 32;
-const PIECE_YAW = 0.35;
-const PIECE_TILT = 0.2;
+export const PIECE_YAW = 1.22;
+export const PIECE_TILT = 0.2;
 /** Até onde o mouse alcança, com a forma medindo 2 de altura. */
 const REACH = 0.36;
 

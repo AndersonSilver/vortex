@@ -10,6 +10,7 @@ import { isOpen } from "./data";
 import { pieceCloud, type Cloud } from "./clouds";
 import { howMany, Particles, type Shape } from "./Particles";
 import type { Painting } from "./painting";
+import { PIECE_TILT, PIECE_YAW } from "./swarm";
 import type { Walls } from "../workshop/mesh-stand";
 import { dotsOf, dress, light, partAt, plateOf, posture as put, sceneOf, spread, tiltOf, unveil, type Piece, type Posture } from "./piece";
 
@@ -143,7 +144,7 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
         if (posture) hold(group, posture);
         dress(group, paint, textured);
         if (easel?.id === id) unveil(group, easel.group, painted);
-        engine.show(group, id, 0.2, 0.35);
+        engine.show(group, id, PIECE_TILT, PIECE_YAW);
         engine.sink(!!posture?.sunk);
         setShown(id);
         const image = engine.snapshot(520, 420);
