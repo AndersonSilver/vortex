@@ -24,8 +24,8 @@ import { crestsIn, hasText, listOf, perFileOf, teamsOf, titleOf, type Project } 
 import { ShareButton } from "./ShareButton";
 import { projectOf } from "./recipe";
 import { useIncoming } from "./share";
-import { Sculpting, SculptingChip } from "./Sculpting";
-import { isSculpting, onSculpted, sculptVersion } from "./sculptor";
+import { Remaking, Sculpting } from "./Sculpting";
+import { isCarving, isSculpting, onSculpted, sculptVersion } from "./sculptor";
 import { follow } from "./model-kit";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
 import { ModelThumb, StudioDialog, useDesignFonts } from "./parts";
@@ -116,6 +116,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   const fontTick = useDesignFonts(design);
   const sculptTick = useSyncExternalStore(onSculpted, sculptVersion);
   const sculpting = useSyncExternalStore(onSculpted, isSculpting);
+  const carving = useSyncExternalStore(onSculpted, isCarving);
 
   // Arrastar uma régua dispara dezenas de mudanças; a conta da peça acompanha no ritmo que der.
   const deferred = useDeferredValue(project);
@@ -200,6 +201,8 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   const making = useMaking();
   const price = usePrice(product.slug, { names: batch, template: product.previewTemplate });
 
+  /** A peça da tela continua lá, apagada, enquanto a nova é esculpida. */
+  const remaking = carving && onStage === product.slug && !webglFailed;
   /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
   const generating = (waiting || sculpting) && !webglFailed;
 
@@ -234,11 +237,11 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
         ← Modelos
       </Link>
 
-      <div className="st-stage" ref={stageRef}>
+      <div className={remaking ? "st-stage remaking" : "st-stage"} ref={stageRef}>
         <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D de ${product.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
         <Sculpting key={product.slug} active={waiting && onStage !== product.slug && !webglFailed} piece={pieceOf(product.slug)} cover={product.imageUrl ?? coverOf(product.slug)} />
-        {sculpting && onStage === product.slug && <SculptingChip />}
+        <Remaking active={remaking} />
         {size && (
           <span className="st-chip st-chip-size">
             📏 {mm(size.width)} × {mm(size.height)} × {mm(size.depth)} mm

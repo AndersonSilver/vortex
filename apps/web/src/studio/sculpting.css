@@ -155,6 +155,39 @@
   color: var(--text-muted);
   animation: st-forge-line 0.5s ease-out;
 }
+/* A peça da tela sendo refeita: ela se apaga e o andamento aparece embaixo. Conta rápida termina antes disso. */
+.st-stage canvas {
+  transition: opacity 0.35s ease-out;
+}
+.st-stage.remaking canvas {
+  opacity: 0.38;
+  transition: opacity 0.6s 0.35s ease-in-out;
+}
+.st-remake {
+  position: absolute;
+  left: 50%;
+  bottom: 1.25rem;
+  width: min(28rem, calc(100% - 2.5rem));
+  padding: 1rem 1.15rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  background: rgba(13, 12, 20, 0.82);
+  backdrop-filter: blur(10px);
+  color: var(--text);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: st-forge-in 0.4s 0.4s ease-out backwards;
+  transition: opacity 0.35s 0.2s ease-in;
+}
+.st-remake.ready {
+  opacity: 0;
+}
+.st-remake .st-forge-head strong {
+  font-size: 1.05rem;
+}
+.st-remake .st-forge-note {
+  font-size: 0.82rem;
+}
 @keyframes st-forge-in {
   from {
     opacity: 0;
@@ -175,6 +208,13 @@
   }
 }
 @media (max-width: 900px) {
+  .st-remake {
+    bottom: 3.4rem;
+    padding: 0.7rem 0.9rem 0.1rem;
+  }
+  .st-remake .st-forge-note {
+    display: none;
+  }
   .st-forge {
     gap: 1rem;
     padding: 3.4rem 1.25rem 1rem;
@@ -198,7 +238,8 @@
   .st-forge,
   .st-forge-head strong,
   .st-forge-fact,
-  .st-forge-piece .beam b {
+  .st-forge-piece .beam b,
+  .st-remake {
     animation: none;
   }
   .st-forge-piece .beam b {

@@ -379,12 +379,14 @@ export function garment(spec: Spec): Form {
     seen.m = m;
     let body = r - base;
     const rest = body;
+    const patched = patches.length ? flatAt(s, z) : 0;
+    let woven = 0;
     if (body < 6 && body > -3) {
       if (z < hem) {
         const edge = smooth(0, 1, z) * smooth(hem, hem - 1, z);
         body -= puffed ? 0.5 * noise(s * 0.55, 1, z * 0.12) * edge : ribbed(theta, 112) * edge;
       } else {
-        // Na frente, onde vai o desenho, o pano fica quase liso.
+        // Na frente, onde vai o desenho, o pano quase não faz dobra.
         const calm = 1 - smooth(30, 22, abs(s)) * smooth(50, 55, z) * smooth(98, 90, z);
         const back = 1 - 0.8 * smooth(24, 14, PI * AROUND - abs(s)) * n(spec, "backed");
         if (puffed) body -= n(spec, "level") ? 2.6 : mix(mix(1.6, quilt((z - hem) / PUFF.torso, s, 3.3) + 1.2, smooth(4.6, 9, abs(s))), 2.6, flatAt(s, z));
@@ -396,8 +398,8 @@ export function garment(spec: Spec): Form {
         if (!plain) {
           const off = m - armhole(z);
           const edge = front === "snap" ? 6 : 5;
-          const seams = min(z > 50 ? max(smooth(-0.6, -1.4, off), smooth(4, 4.8, off)) : 1, front === "none" ? 1 : smooth(edge, edge + 0.8, abs(s)));
-          body -= weave((theta / TAU) * LAP, z) * smooth(hem + 5, hem + 6, z) * seams * (apart ? 1 - flatAt(s, z) : calm);
+          const seams = min(z > 50 ? max(smooth(-0.6, -1.4, off), smooth(4, 4.8, off)) : 1, front === "none" ? 1 : max(patched, smooth(edge, edge + 0.8, abs(s))));
+          woven = weave((theta / TAU) * LAP, z) * smooth(hem + 5, hem + 6, z) * seams;
         }
         // Barra virada, com a costura.
         if (!hem) body -= 0.35 * smooth(5.2, 4.8, z) + thread(s, z - 3.6);
@@ -413,8 +415,9 @@ export function garment(spec: Spec): Form {
       }
       body -= placket(s, z);
     }
-    // Embaixo da etiqueta não passa vinco, botão nem emenda.
-    if (!puffed && patches.length && body !== rest) body = mix(body, rest, flatAt(s, z));
+    // Embaixo da etiqueta não passa vinco, botão nem emenda. O tecido, sim: ele é inteiro e a etiqueta vai por cima.
+    if (!puffed && patched) body = mix(body, rest, patched);
+    body -= woven;
     body *= 0.86;
     seen.body = body;
     let d = body;

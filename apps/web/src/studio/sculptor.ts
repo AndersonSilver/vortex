@@ -66,10 +66,16 @@ export const onSculpted = (listener: () => void) => {
 /** Sobe a cada malha pronta: quem guardou a peça montada sabe que há uma melhor. */
 export const sculptVersion = () => version;
 export const isSculpting = () => working;
-let [asked, answered] = [0, 0];
-/** Cada andar da peça que está na mão de um trabalhador: por quantas etapas passou e quantos triângulos tem. */
-const underway = new Map<Worker, { steps: number; faces: number }>();
-let faces = 0;
+/** A peça em si está sendo refeita, e não só uma letra em relevo. */
+export const isCarving = () => carving;
+let carving = false;
+/** Cada andar da peça que está na mão de um trabalhador: de quem é, por quantas etapas passou e quantos triângulos tem. */
+const underway = new Map<Worker, { owner: Job; steps: number; faces: number }>();
+/** O que já terminou desde que a conta começou. */
+const NONE = { asked: 0, answered: 0, faces: 0 };
+let finished = { ...NONE };
+/** Sobe quando a encomenda é trocada por outra no meio do caminho: o andamento recomeça. */
+let round = 0;
 /** Quanto uma etapa vale do andar inteiro: a grade e o traço. O resto é tirar o excesso. */
 const STEPS = [0, 0.3, 0.72];
 
@@ -78,22 +84,29 @@ export interface SculptProgress {
   done: number;
   /** Quantos triângulos já foram calculados. */
   faces: number;
+  /** Muda quando a conta recomeça. */
+  round: number;
 }
-const IDLE: SculptProgress = { done: 0, faces: 0 };
+const IDLE: SculptProgress = { done: 0, faces: 0, round: 0 };
 let snapshot = IDLE;
 /** O andamento da conta. O mesmo objeto até a próxima novidade. */
 export const sculptProgress = () => snapshot;
 function measure() {
+  let { asked, answered: part, faces: drawn } = finished;
+  for (const job of jobs.values()) {
+    asked += job.asked;
+    part += job.answered;
+    drawn += job.faces;
+  }
   if (!asked) {
     snapshot = IDLE;
     return;
   }
-  let [part, drawn] = [answered, faces];
   for (const own of underway.values()) {
     part += STEPS[Math.min(own.steps, STEPS.length - 1)];
     drawn += own.faces;
   }
-  snapshot = { done: part / asked, faces: drawn };
+  snapshot = { done: part / asked, faces: drawn, round };
 }
 
 // ---- Trabalhadores ----
@@ -117,11 +130,12 @@ function dispatch() {
   while (queue.length) {
     const worker = idle.pop() ?? (hired < LIMIT ? (hired++, new Worker(new URL("./vase-worker.ts", import.meta.url), { type: "module" })) : null);
     if (!worker) return;
-    const { task, done, failed } = queue.shift()!;
-    underway.set(worker, { steps: 0, faces: 0 });
+    const { task, owner, done, failed } = queue.shift()!;
+    underway.set(worker, { owner, steps: 0, faces: 0 });
     const release = (alive: boolean) => {
       worker.onmessage = worker.onerror = null;
-      faces += underway.get(worker)?.faces ?? 0;
+      owner.faces += underway.get(worker)?.faces ?? 0;
+      owner.answered++;
       underway.delete(worker);
       if (alive) {
         idle.push(worker);
@@ -142,12 +156,11 @@ function dispatch() {
     worker.onmessage = ({ data }: MessageEvent<{ result?: TaskResult; failed?: string; tick?: number }>) => {
       if (data.tick !== undefined) {
         const own = underway.get(worker);
-        if (own) underway.set(worker, { steps: own.steps + 1, faces: data.tick });
+        if (own) underway.set(worker, { owner, steps: own.steps + 1, faces: data.tick });
         announce();
         return;
       }
       release(true);
-      answered++;
       announce();
       if (data.result) done(data.result);
       else failed(new Error(data.failed));
@@ -155,7 +168,6 @@ function dispatch() {
     worker.onerror = (event) => {
       event.preventDefault();
       release(false);
-      answered++;
       failed(new Error("O trabalhador que esculpe a peça parou."));
     };
     worker.postMessage(task);
@@ -164,7 +176,7 @@ function dispatch() {
 
 const ask = <T extends TaskResult["type"]>(owner: Job, task: Task) =>
   new Promise<Extract<TaskResult, { type: T }>>((done, failed) => {
-    asked++;
+    owner.asked++;
     queue.push({ task, owner, done: done as Queued["done"], failed });
     dispatch();
   });
@@ -176,7 +188,13 @@ interface Job {
   family: string;
   /** Vai para o arquivo: não pode ser largada no meio. */
   held: boolean;
+  /** Largada antes de começar a conta, enquanto ainda perguntava ao servidor. */
+  dropped?: boolean;
   promise: Promise<void>;
+  /** Pedaços da conta pedidos e prontos, e quantos triângulos eles deram. */
+  asked: number;
+  answered: number;
+  faces: number;
 }
 interface Made {
   shell: Shell;
@@ -201,9 +219,20 @@ const jobs = new Map<string, Job>();
 const made = new Map<string, Made>();
 /** Encomenda que falhou não é repetida a cada quadro da tela. */
 const broken = new Set<string>();
-/** A última malha fina de cada vaso, para a régua de parede não voltar ao esboço. */
+/** A última malha fina de cada vaso e de cada parte, para a régua de parede não voltar ao esboço. */
 const latest = new Map<string, Made>();
 const familyOf = (order: Order) => (order.kind === "form" ? `form|${order.key}|${order.spec.part ?? ""}` : order.kind === "body" ? `body|${order.key}` : `relief|${order.slot ?? ""}`);
+/**
+ * Em que gaveta a última malha fica. A parte que passa a cobrir outro pedaço da peça (a barra vira a roupa
+ * toda quando as cores ficam iguais, a manga sai do corpo) não serve de quebra-galho: faltaria um pedaço na tela.
+ * De outro tecido também não: o fio alto dele furaria o nome, que já está na altura do novo.
+ */
+const standInOf = (order: Order) => {
+  if (order.kind !== "form") return familyOf(order);
+  const { low = 0, high = 0, tall = 100, split = "", arms = 0, skin = "" } = order.spec;
+  const share = (value: unknown) => Math.round((100 * Number(value)) / Number(tall));
+  return [familyOf(order), share(low), share(high), split, arms, skin].join("|");
+};
 const drafts = new Map<string, Shell>();
 
 function remember<T>(store: Map<string, T>, id: string, value: T, limit: number): T {
@@ -226,7 +255,7 @@ function rememberMade(store: Map<string, Made>, id: string, value: Made) {
   }
 }
 
-/** Larga o que a tela pediu antes e já não interessa. O que já começou termina e fica guardado. */
+/** Larga o que a tela pediu antes e já não interessa. Se só falta o que já começou, termina e fica guardado. */
 function dropStale(order: Order, keep: string) {
   const family = familyOf(order);
   for (const [id, job] of jobs) {
@@ -234,9 +263,20 @@ function dropStale(order: Order, keep: string) {
     if (job.held || id === keep || (order.kind === "body" ? !job.family.startsWith("body") : job.family !== family)) continue;
     const waiting = queue.filter(({ owner }) => owner === job);
     queue = queue.filter(({ owner }) => owner !== job);
-    asked -= waiting.length;
+    job.dropped = !job.asked;
+    if (!waiting.length) continue;
+    // Sem os outros pedaços, o que está na mão dos trabalhadores não serve: eles ficam livres para a peça nova.
+    for (const [worker, { owner }] of underway) {
+      if (owner !== job) continue;
+      worker.onmessage = worker.onerror = null;
+      worker.terminate();
+      underway.delete(worker);
+      hired--;
+    }
+    round++;
     for (const { failed } of waiting) failed(new Dropped());
   }
+  dispatch();
 }
 
 async function make(order: Order, job: Job): Promise<Made> {
@@ -259,16 +299,19 @@ async function fetchOrMake(id: string, order: Order, job: Job): Promise<Made> {
   if (!shelf || order.kind === "relief") return make(order, job);
   const kept = await shelf.get(id);
   if (kept) return { shell: kept, shown: kept };
+  if (job.dropped) throw new Dropped();
   const result = await make(order, job);
   await shelf.put?.(id, result.shell);
   return result;
 }
 
+const carvingNow = () => [...jobs.values()].some(({ family }) => !family.startsWith("relief"));
+
 function start(id: string, order: Order, held: boolean): Job | null {
   if (!canWork || made.has(id) || (broken.has(id) && !held)) return null;
   let job = jobs.get(id);
   if (!job) {
-    job = { family: familyOf(order), held, promise: Promise.resolve() };
+    job = { family: familyOf(order), held, promise: Promise.resolve(), asked: 0, answered: 0, faces: 0 };
     const mine = job;
     jobs.set(id, mine);
     mine.promise = fetchOrMake(id, order, mine)
@@ -276,7 +319,8 @@ function start(id: string, order: Order, held: boolean): Job | null {
         const { shell, shown } = result;
         rememberMade(made, id, { shell, shown });
         broken.delete(id);
-        if (order.kind !== "relief") rememberMade(latest, familyOf(order), { shell, shown });
+        finished = { asked: finished.asked + mine.asked, answered: finished.answered + mine.answered, faces: finished.faces + mine.faces };
+        if (order.kind !== "relief") rememberMade(latest, standInOf(order), { shell, shown });
         version++;
       })
       .catch((error) => {
@@ -286,13 +330,16 @@ function start(id: string, order: Order, held: boolean): Job | null {
       .finally(() => {
         jobs.delete(id);
         working = jobs.size > 0;
-        if (!working) asked = answered = faces = 0;
+        carving = carvingNow();
+        if (!working) finished = { ...NONE };
         announce();
       });
     // A tela não espera a promessa: a falha dela aparece como esboço que não melhora.
     mine.promise.catch(() => undefined);
   }
   job.held ||= held;
+  job.dropped = false;
+  carving = carvingNow();
   if (!working) {
     working = true;
     // Fora do desenho da tela em curso.
@@ -316,7 +363,7 @@ export function sculpture(order: Order, mark = ""): Sculpture {
   const id = order.kind + JSON.stringify(plain) + mark;
   let kept: Made | undefined;
   const best = () => (kept ??= made.get(id));
-  const good = () => best()?.shown ?? (order.kind === "relief" ? undefined : latest.get(familyOf(order))?.shown);
+  const good = () => best()?.shown ?? (order.kind === "relief" ? undefined : latest.get(standInOf(order))?.shown);
   // O esboço só aparece onde não há trabalhador, ou se ele falhar.
   const draft = (): Shell => good() ?? drafts.get(id) ?? remember(drafts, id, lit(quick(order, false)), KEEP);
   return {

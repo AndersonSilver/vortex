@@ -135,4 +135,21 @@ export const FABRICS: Record<string, { label: string; relief: Relief }> = {
 /** Desenho salvo com uma textura que saiu da lista continua abrindo, na mais parecida. */
 const KIN: Record<string, string> = { holes: "mesh", ribs: "rib", twist: "twill", zigzag: "herringbone", net: "honeycomb", basket: "waffle", stones: "leather", hammered: "leather" };
 export const fabricOf = (key: string): Relief => (FABRICS[key] ?? FABRICS[KIN[key]])?.relief ?? small(key);
+const beds = new Map<string, { top: number; floor: number }>();
+/**
+ * Como a etiqueta assenta no tecido, em mm a partir do pano liso. `top` é o ponto mais alto do fio e `floor`, o fundo
+ * do encaixe: ele só apara a ponta dos fios, até sobrar apoio em mais da metade da etiqueta.
+ */
+export function bedOf(key: string) {
+  const known = beds.get(key);
+  if (known) return known;
+  const relief = fabricOf(key);
+  const heights: number[] = [];
+  for (let x = 0; x < AROUND / 4; x += 0.35) for (let z = 0; z < 42; z += 0.35) heights.push(relief(x, z));
+  heights.sort((a, b) => a - b);
+  const top = max(0, heights[heights.length - 1]);
+  const bed = { top, floor: key === "smooth" ? -0.4 : min(top - 0.4, heights[floor(heights.length * 0.42)]) };
+  beds.set(key, bed);
+  return bed;
+}
 export const FABRIC_OPTIONS = Object.entries(FABRICS).map(([key, fabric]) => ({ key, ...fabric }));
