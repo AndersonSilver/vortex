@@ -25,9 +25,10 @@ import { ShareButton } from "./ShareButton";
 import { useIncoming } from "./share";
 import type { Built } from "./model-kit";
 import { usePageTitle } from "../lib/page-title";
-import { Remaking, Sculpting, useCurtain } from "./Sculpting";
+import { PriceNote } from "./PriceNote";
+import { Remaking, Sculpting, useCurtain, useOpening } from "./Sculpting";
 import { isCarving, onSculpted, sculptVersion } from "./sculptor";
-import { pieceOf } from "./catalog";
+import { cutoutOf } from "./catalog";
 import { TeamPicker } from "./TeamPicker";
 import "./studio.css";
 
@@ -117,8 +118,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
   const [webglFailed, setWebglFailed] = useState(false);
   const [shown, setShown] = useState(false);
   const carving = useSyncExternalStore(onSculpted, isCarving);
-  /** Os recortes da abertura são os das primeiras peças do kit como ele abriu. */
-  const [cutouts] = useState(() => chosen.slice(0, 3).map(({ piece }) => pieceOf(piece.slug)));
+  const { open, pose, curtain } = useOpening();
   useEffect(() => {
     if (!stageRef.current || !canvasRef.current) return;
     let made: PreviewEngine;
@@ -140,6 +140,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
     // A vitrine só troca quando todas as peças estão prontas. Até lá fica a anterior ou, na abertura, o carregamento.
     if (waiting) return;
     engine.show(built.length ? shelf(built.map((item) => buildPreviewGroup(item.built, item.params))) : null, `${kit.key}:${built.map((item) => item.slug).join()}`, 0.12, -0.1, 0.8);
+    if (built.length) pose(engine);
     setShown(built.length > 0);
   }, [engine, built, waiting, kit.key, chosenKey]);
 
@@ -148,7 +149,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
 
   const [downloading, setDownloading] = useState(false);
   /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
-  const generating = (!raised || waiting) && !webglFailed;
+  const generating = (!open || waiting) && !webglFailed;
   const remaking = carving && shown && !webglFailed;
   async function handleDownload() {
     if (!items.length || downloading) return;
@@ -160,6 +161,8 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
         recipe: { ...(kit.list ? { name: "", names: settled.names } : { name: settled.name.trim() }), theme, colors, lines, counts: settled.counts, ...(own ? { crest: own } : {}) },
         material,
         thumb: () => engine?.snapshot(...THUMB) ?? null,
+        title: kit.name,
+        portrait: () => engine?.portrait()?.image,
       });
     } finally {
       setDownloading(false);
@@ -179,7 +182,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
       <div className={remaking ? "st-stage remaking" : "st-stage"} ref={stageRef}>
         <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D do ${kit.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
-        {!webglFailed && <Sculpting ready={(raised && !waiting) || shown} share={Math.min(1, upTo / Math.max(1, chosen.length))} pieces={cutouts} />}
+        {!webglFailed && <Sculpting ready={(raised && !waiting) || shown} share={Math.min(1, upTo / Math.max(1, chosen.length))} {...curtain} piece={cutoutOf(`kit-${kit.key}`)} />}
         <Remaking active={remaking} />
         <span className="st-chip st-chip-hint">Arraste para girar</span>
       </div>
@@ -288,6 +291,7 @@ function KitBench({ kit, products, fonts, incoming }: { kit: Kit; incoming: unkn
             <ShareButton slug={slug} title={kit.name} value={() => ({ ...choice, names: undefined, lines: { ...choice.lines, phone: "" } })} />
           </div>
           {excess && <p className="st-warning">{`São ${total} peças, e cabem ${MAX_PIECES} por vez. Tire um modelo ou divida a lista.`}</p>}
+          <PriceNote slug={slug} />
           <button type="button" className="st-download" disabled={!total || excess || downloading || generating} onClick={() => void handleDownload()}>
             {downloading ? making : people && !people.total ? "Cole a lista para baixar" : generating ? "Gerando…" : `⬇ Baixar kit (${total} ${total === 1 ? "peça" : "peças"})${price}`}
           </button>

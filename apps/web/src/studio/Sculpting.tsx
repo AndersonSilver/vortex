@@ -2,7 +2,8 @@
  * O que se vê enquanto a primeira malha não chega: a peça nasce da mesa para cima, como na impressora,
  * por dentro do próprio contorno em arame. As etapas são as da conta de verdade (sculpt.ts).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Portrait, PreviewEngine } from "../components/personalizer/engine";
 import { Rising } from "./Rising";
 import { onSculpted, sculptProgress } from "./sculptor";
 import "./sculpting.css";
@@ -31,31 +32,70 @@ const FACTS = [
 const FACT_MS = 5200;
 /** A peça sobe em degraus, como as camadas. */
 const LAYERS = 64;
+/** A peça pronta vai do meio da tela para o lugar dela no palco. */
+const GLIDE_MS = 520;
 /** Quanto a tela demora para dar lugar à peça pronta. */
 const LEAVE_MS = 650;
 /** A subida inteira, da mesa ao topo, quando não há conta a esperar. */
-const SWEEP_MS = 1500;
+const SWEEP_MS = 1300;
 
 const stageAt = (done: number) => STAGES.reduce((last, { from }, i) => (done >= from ? i : last), 0);
 
 /**
- * A abertura de toda bancada. `ready`: a peça está montada no palco. Peça esculpida fica aqui o tempo da conta;
- * a de forma simples já está pronta e só passa pela subida, de um segundo e meio. Enquanto isto está na tela,
- * o palco fica escondido (sculpting.css).
+ * A abertura de uma bancada: o retrato da peça que está no palco escondido e a hora em que ela aparece. A bancada
+ * chama `pose` a cada peça que põe em cena. Até `open`, baixar espera.
  */
-export function Sculpting({ ready, share = 0, pieces = [], cover, landing }: { ready: boolean; /** Quanto das peças já foi montado, num kit. */ share?: number; /** Recortes sem fundo, lado a lado. */ pieces?: (string | undefined)[]; /** Foto, para quem não tem recorte. */ cover?: string; /** A peça clicada na lista pousa aqui. */ landing?: boolean }) {
-  const [phase, setPhase] = useState<"run" | "leave" | "gone">("run");
+export function useOpening() {
+  const [real, setReal] = useState<Portrait | null>(null);
+  const [open, setOpen] = useState(false);
+  const engine = useRef<PreviewEngine | null>(null);
+  const pose = (made: PreviewEngine) => {
+    engine.current = made;
+    if (open) return;
+    made.hold(true);
+    setReal(made.portrait());
+  };
+  const [onOpen] = useState(() => () => setOpen(true));
+  // Só depois que o retrato some: andando por baixo dele, a peça apareceria em dobro.
+  const [onGone] = useState(() => () => engine.current?.hold(false));
+  return { open, pose, curtain: { real, onOpen, onGone } };
+}
+
+interface SculptingProps {
+  ready: boolean;
+  /** O retrato da peça montada: entra no lugar do recorte e pousa em cima dela. */
+  real: Portrait | null;
+  onOpen: () => void;
+  onGone: () => void;
+  /** Quanto das peças já foi montado, num kit. */
+  share?: number;
+  /** Recorte sem fundo. */
+  piece?: string;
+  /** Foto, para quem não tem recorte. */
+  cover?: string;
+  /** A peça clicada na lista pousa aqui. */
+  landing?: boolean;
+}
+
+/**
+ * A abertura de toda bancada. `ready`: a peça está montada no palco. Peça esculpida fica aqui o tempo da conta;
+ * a de forma simples já está pronta e só passa pela subida. Assim que dá, quem sobe é a própria peça, com o nome
+ * e as cores da pessoa. Enquanto isto está na tela, o palco fica escondido (sculpting.css).
+ */
+export function Sculpting({ ready, real, onOpen, onGone, share = 0, piece, cover, landing }: SculptingProps) {
+  const [phase, setPhase] = useState<"run" | "glide" | "leave" | "gone">("run");
   // A peça saiu do palco e está sendo esculpida de novo: volta na mesma hora.
   if (!ready && phase !== "run") setPhase("run");
   useEffect(() => {
+    if (phase === "leave") onOpen();
+    if (phase === "gone") onGone();
     if (!ready || phase === "gone") return;
     // Com a aba escondida o navegador para a animação; o relógio garante a saída.
-    const timer = phase === "run" ? setTimeout(() => setPhase("leave"), SWEEP_MS * 2) : setTimeout(() => setPhase("gone"), LEAVE_MS);
+    const timer = phase === "run" ? setTimeout(() => setPhase("glide"), SWEEP_MS * 2) : phase === "glide" ? setTimeout(() => setPhase("leave"), real ? GLIDE_MS : 0) : setTimeout(() => setPhase("gone"), LEAVE_MS);
     return () => clearTimeout(timer);
-  }, [ready, phase]);
-  const [end] = useState(() => () => setPhase("leave"));
-  const cutouts = pieces.filter((image): image is string => Boolean(image));
-  return phase === "gone" ? null : <Forge ready={ready} share={share} leaving={phase === "leave"} onEnd={end} images={cutouts.length ? cutouts : cover ? [cover] : []} cut={cutouts.length > 0} landing={landing} />;
+  }, [ready, real, phase, onOpen, onGone]);
+  const [end] = useState(() => () => setPhase((now) => (now === "run" ? "glide" : now)));
+  return phase === "gone" ? null : <Forge ready={ready} share={share} phase={phase} onEnd={end} real={real} image={piece ?? cover} cut={piece !== undefined} landing={landing} />;
 }
 
 /** Letra que demora mais do que isto não segura a peça. */
@@ -164,22 +204,34 @@ function Steps({ run: { percent, count, stage }, quick }: { run: ReturnType<type
   );
 }
 
-function Forge({ ready, share, leaving, onEnd, images, cut, landing }: { ready: boolean; share: number; leaving: boolean; onEnd: () => void; images: string[]; cut: boolean; landing?: boolean }) {
+function Forge({ ready, share, phase, onEnd, real, image, cut, landing }: { ready: boolean; share: number; phase: "run" | "glide" | "leave"; onEnd: () => void; real: Portrait | null; image?: string; cut: boolean; landing?: boolean }) {
   const run = useRun(ready, onEnd, share);
   /** Ficou pronta logo de cara: as explicações de cada etapa passariam rápido demais para ler. */
   const [quick, setQuick] = useState<boolean | null>(null);
   if (quick === null && (ready || run.stage > 1)) setQuick(ready);
   const { root } = run;
   const [fact, setFact] = useState(() => Math.floor(Math.random() * FACTS.length));
-
   useEffect(() => {
     const timer = setInterval(() => setFact((now) => (now + 1) % FACTS.length), FACT_MS);
     return () => clearInterval(timer);
   }, []);
 
+  // O retrato anda e cresce até ficar exatamente em cima da peça do palco: a troca não se vê.
+  const own = useRef<HTMLDivElement>(null);
+  const landed = phase !== "run";
+  useLayoutEffect(() => {
+    if (!landed || !real || !own.current || !root.current) return;
+    const from = own.current.getBoundingClientRect();
+    const stage = root.current.getBoundingClientRect();
+    own.current.style.transform = `translate(${real.left - (from.left - stage.left)}px, ${real.top - (from.top - stage.top)}px) scale(${real.width / from.width})`;
+  }, [landed, real, root]);
+
   return (
-    <div ref={root} className={`st-forge${leaving ? " ready" : ""}${landing ? " landing" : ""}`}>
-      {images.length > 0 && <Rising images={images} cut={cut} landing={landing} />}
+    <div ref={root} className={`st-forge${landed ? " landed" : ""}${phase === "leave" ? " ready" : ""}${landing ? " landing" : ""}`}>
+      <div className="st-forge-slot">
+        {image && <Rising images={[image]} cut={cut} landing={landing} className={real ? "old" : ""} />}
+        {real && <Rising key={real.image} images={[real.image]} ratio={real.width / real.height} className="real" box={own} />}
+      </div>
       <div className="st-forge-text">
         <Steps run={run} quick={quick === true} />
         <p className="st-forge-fact" key={fact} aria-hidden="true">

@@ -9,7 +9,9 @@ import { usePageTitle } from "../lib/page-title";
 import { useAuthStore, useIsAdmin } from "../state/auth-store";
 import { THUMB, useDelivery, useMaking, usePreparing, usePrice } from "./account";
 import { DEFAULT_BED } from "./design";
-import { coverOf, pieceOf, rememberDownload } from "./catalog";
+import { coverOf, pieceOf } from "./catalog";
+import { rememberDownload } from "./recent";
+import { PriceNote } from "./PriceNote";
 import { initialProject } from "./looks";
 import { isDesignField, ParamField } from "./ParamField";
 import { placeCrest, refreshCrests, type Crest } from "./crests";
@@ -24,7 +26,7 @@ import { crestsIn, hasText, listOf, perFileOf, teamsOf, titleOf, type Project } 
 import { ShareButton } from "./ShareButton";
 import { projectOf } from "./recipe";
 import { useIncoming } from "./share";
-import { Remaking, Sculpting, useCurtain } from "./Sculpting";
+import { Remaking, Sculpting, useCurtain, useOpening } from "./Sculpting";
 import { isCarving, isSculpting, onSculpted, sculptVersion } from "./sculptor";
 import { follow } from "./model-kit";
 import { buildPiece, MODELS, pieceSize, type Params, type StudioModel } from "./models";
@@ -146,6 +148,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   const [engineReady, setEngineReady] = useState(false);
   /** O produto cuja peça está na tela. */
   const [onStage, setOnStage] = useState<string | null>(null);
+  const { open, pose, curtain } = useOpening();
 
   useEffect(() => {
     if (!stageRef.current || !canvasRef.current) return;
@@ -171,6 +174,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
     if (waiting && onStage === product.slug) return;
     const hasPiece = built && deferred && built.objects.length > 0;
     engineRef.current.show(hasPiece && !waiting ? buildPreviewGroup(built, deferred.params) : null, product.slug + (built?.view?.key ?? ""), built?.view?.elevation ?? model.elevation ?? 0.16, built?.view?.azimuth ?? model.azimuth);
+    if (hasPiece && !waiting) pose(engineRef.current);
     setOnStage(hasPiece && !waiting ? product.slug : null);
     // `sculpted` e `waiting` saem de `built`, que muda a cada malha pronta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,7 +209,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
   /** A peça da tela continua lá, apagada, enquanto a nova é esculpida. */
   const remaking = carving && onStage === product.slug && !webglFailed;
   /** Sem WebGL a prévia não é esculpida aqui; quem faz o arquivo é o servidor. */
-  const generating = (!raised || waiting || sculpting) && !webglFailed;
+  const generating = (!open || waiting || sculpting) && !webglFailed;
 
   async function handleDownload() {
     if (!recipe || !built || built.objects.length === 0 || downloading) return;
@@ -217,6 +221,8 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
         recipe,
         material,
         thumb: () => engineRef.current?.snapshot(...THUMB) ?? null,
+        title: product.name,
+        portrait: () => engineRef.current?.portrait()?.image,
       });
       if (delivered) rememberDownload(product.slug);
     } finally {
@@ -241,7 +247,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
       <div className={remaking ? "st-stage remaking" : "st-stage"} ref={stageRef}>
         <canvas ref={canvasRef} role="img" aria-label={`Prévia 3D de ${product.name}`} />
         {webglFailed && <p className="st-stage-note">Este navegador não abriu a prévia 3D. O arquivo ainda pode ser gerado.</p>}
-        {!webglFailed && <Sculpting key={product.slug} ready={(raised && !waiting) || onStage === product.slug} pieces={[pieceOf(product.slug)]} cover={product.imageUrl ?? coverOf(product.slug)} />}
+        {!webglFailed && <Sculpting key={product.slug} ready={(raised && !waiting) || onStage === product.slug} {...curtain} piece={pieceOf(product.slug)} cover={product.imageUrl ?? coverOf(product.slug)} />}
         <Remaking active={remaking} />
         {size && (
           <span className="st-chip st-chip-size">
@@ -351,6 +357,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
             </button>
             <ShareButton slug={product.slug} title={product.name} photo={Boolean(params.photo)} value={() => ({ design: project?.design, params: project?.params })} />
           </div>
+          <PriceNote slug={product.slug} names={batch} template={product.previewTemplate} />
           <button type="button" className="st-download" disabled={!built || built.objects.length === 0 || downloading || generating} onClick={() => void handleDownload()}>
             {downloading ? making : generating ? "Gerando…" : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
           </button>

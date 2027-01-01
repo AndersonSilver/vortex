@@ -3,6 +3,7 @@ import { useAuthStore, useHasPanel, useIsAdmin, useIsConsignado } from "../state
 import { useMe } from "../hooks/useAuth";
 import { PANEL_BASE } from "../lib/panel";
 import { useCartCount } from "../hooks/useCart";
+import { forgetDownloads } from "../studio/recent";
 import { Logo } from "./Logo";
 
 /** Os painéis têm menu próprio, na lateral. No resto do site, `StudioShell` põe o menu no meio da barra. */
@@ -39,6 +40,7 @@ export function Navbar() {
               className="btn-ghost"
               onClick={() => {
                 logout();
+                forgetDownloads();
                 navigate("/");
               }}
             >

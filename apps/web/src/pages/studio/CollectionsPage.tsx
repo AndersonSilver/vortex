@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { usePrice } from "../../studio/account";
-import { Premiere, searchable, Section, SideIndex, type IndexLine } from "../../studio/gallery";
+import { Premiere, hits, searchable, Section, SideIndex, type IndexLine } from "../../studio/gallery";
 import { Cutout, pieceCount, pieces, useOpen } from "../../studio/pack-piece";
 import { READY, READY_GROUPS, type ReadyGroup, type ReadyPack } from "../../studio/ready";
 import type { Turntable } from "../../studio/turntable";
@@ -65,8 +65,7 @@ export default function CollectionsPage() {
   useEffect(() => window.scrollTo(0, 0), [view]);
 
   const pool = useMemo(() => (group ? READY.filter((pack) => pack.groups.includes(group)) : READY), [group]);
-  const term = searchable(search.trim());
-  const found = pool.filter((pack) => TEXTS.get(pack)!.includes(term));
+  const found = pool.filter((pack) => hits(TEXTS.get(pack)!, search));
   const title = view === null ? "Coleções" : group ? READY_GROUPS[group] : "Todas";
   const lines: IndexLine[] = [
     { to: "/colecoes", label: "Vitrine", current: view === null },
@@ -87,7 +86,7 @@ export default function CollectionsPage() {
             Nenhuma coleção com esse nome. <Link to="/colecoes">Ver a vitrine</Link>
           </p>
         ) : (
-          <Packs key={view} packs={term ? found : longFirst(found)} />
+          <Packs key={view} packs={search ? found : longFirst(found)} />
         )}
       </div>
     </div>

@@ -120,7 +120,19 @@
   padding: 1rem 1.4rem 1.1rem;
   border-top: 1px solid var(--border);
 }
-.st-panel-foot .st-muted {
+.st-panel-foot .st-price-note {
+  margin-bottom: 0.7rem;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+.st-price-note a {
+  color: #c9bbff;
+  white-space: nowrap;
+}
+.st-muted {
   text-align: center;
   margin-top: 0.5rem;
 }

@@ -6,7 +6,7 @@ import { useEffect, useId, useState, type InputHTMLAttributes, type ReactNode } 
 import { Link, useSearchParams } from "react-router-dom";
 import { usePersonalizedProducts } from "../../hooks/usePersonalization";
 import { API_URL } from "../../lib/api-client";
-import { keepReturn, returnPath } from "../../lib/return-to";
+import { keepReturn, leftPiece, returnPath, type LeftPiece } from "../../lib/return-to";
 import { pieceOf } from "../../studio/catalog";
 import { Rising } from "../../studio/Rising";
 import "./auth.css";
@@ -15,28 +15,29 @@ import "./auth.css";
 const SHOW = ["caneca-moletom", "vaso-basalto", "caneca-barril", "caneca-com-alca"];
 const TURN_MS = 7000;
 
-function Stage({ slug }: { slug: string | null }) {
+function Stage({ slug, own }: { slug: string | null; own: LeftPiece | null }) {
   const { data: products } = usePersonalizedProducts();
   const [turn, setTurn] = useState(0);
+  const fixed = own !== null || slug !== null;
   const show = slug ? [slug] : SHOW;
   useEffect(() => {
-    if (slug || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (fixed || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setInterval(() => setTurn((now) => now + 1), TURN_MS);
     return () => clearInterval(timer);
-  }, [slug]);
+  }, [fixed]);
   const at = turn % show.length;
   // A que sai, a da vez e a próxima, que já vem carregando a imagem.
-  const turns = slug ? [0] : [turn - 1, turn, turn + 1].filter((one) => one >= 0);
+  const turns = fixed ? [0] : [turn - 1, turn, turn + 1].filter((one) => one >= 0);
   return (
     <aside className="au-stage" aria-hidden="true">
       {turns.map((one) => (
         <div key={one} className={one === turn ? "au-piece on" : "au-piece"}>
-          <Rising images={[pieceOf(show[one % show.length])!]} />
+          <Rising images={[own?.image ?? pieceOf(show[one % show.length])!]} />
         </div>
       ))}
       <div className="au-plaque">
-        <strong key={turn}>{products?.find((product) => product.slug === show[at])?.name ?? "\u00a0"}</strong>
-        {slug ? (
+        <strong key={turn}>{own?.title ?? products?.find((product) => product.slug === show[at])?.name ?? "\u00a0"}</strong>
+        {fixed ? (
           <span>O seu desenho continua guardado neste navegador.</span>
         ) : (
           <ol>
@@ -61,8 +62,8 @@ const GOOGLE = (
 
 export interface AuthScreenProps {
   title: string;
-  /** Com a pessoa vindo de um modelo, `piece` é o nome dele. */
-  lead: (piece: string | null) => string;
+  /** Com a pessoa vindo de um modelo, `piece` é o nome dele. `download`: ela clicou em baixar. */
+  lead: (piece: string | null, download: boolean) => string;
   google: string;
   action: string;
   busy: boolean;
@@ -80,17 +81,18 @@ export function AuthScreen({ title, lead, google, action, busy, error, onSubmit,
     keepReturn(query);
     return returnPath();
   });
+  const [own] = useState(() => leftPiece(back));
   const { data: products } = usePersonalizedProducts();
   const slug = back?.match(/^\/personalizados\/([\w-]+)(?:\?|$)/)?.[1] ?? null;
   const known = slug && pieceOf(slug) ? slug : null;
-  const piece = products?.find((product) => product.slug === known)?.name ?? null;
+  const piece = own?.title ?? products?.find((product) => product.slug === known)?.name ?? null;
   return (
     <div className="au">
-      <Stage key={known} slug={known} />
+      <Stage slug={known} own={own} />
       <section className="au-side">
         <div className="au-form">
           <h1>{title}</h1>
-          <p className="au-lead">{lead(piece)}</p>
+          <p className="au-lead">{lead(piece, own !== null)}</p>
           <button type="button" className="au-google" onClick={() => window.location.assign(`${API_URL}/auth/google`)}>
             {GOOGLE}
             {google}

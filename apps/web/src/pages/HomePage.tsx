@@ -165,7 +165,7 @@ function Season() {
       <div>
         <h2>Volta às aulas</h2>
         <p>O material de um aluno, ou da turma inteira, com o nome de cada um.</p>
-        <span className="key">Abrir o catálogo</span>
+        <span className="key">Ver os modelos da escola</span>
       </div>
     </Link>
   );

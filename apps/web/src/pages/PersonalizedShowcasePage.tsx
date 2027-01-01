@@ -3,9 +3,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { PREVIEW_TEMPLATE_LABELS, type PersonalizationFontDTO, type PersonalizedProductDTO } from "@vortex/shared";
 import { Waiting } from "../components/PageGuard";
 import { usePersonalizationFonts, usePersonalizedProducts } from "../hooks/usePersonalization";
-import { catalogOf, coverOf, FAMILIES, GROUPS, isGroup, pieceOf, recentDownloads, TEMPLATE_GROUPS, type Group } from "../studio/catalog";
-import { Grid, Picture, Premiere, searchable, SideIndex, Tile, type IndexLine } from "../studio/gallery";
+import { catalogOf, coverOf, FAMILIES, GROUPS, isGroup, pieceOf, TEMPLATE_GROUPS, type Group } from "../studio/catalog";
+import { Grid, hits, Picture, Premiere, searchable, SideIndex, Tile, type IndexLine } from "../studio/gallery";
 import { KITS, type Kit } from "../studio/kit-list";
+import { recentDownloads } from "../studio/recent";
 import { ModelArt, ModelCard } from "../studio/ModelCard";
 import type { Turntable } from "../studio/turntable";
 import { SearchBox } from "../studio/SearchBox";
@@ -50,6 +51,8 @@ function Launch({ product, fonts }: { product: Product; fonts: PersonalizationFo
 }
 
 function GroupLinks({ family, view, sizes }: { family: Family; view: string | null; sizes: Map<Group, number> }) {
+  // Seção de um grupo só: o grupo é a própria seção.
+  if (family.groups.length < 2) return null;
   return (
     <nav className="ct-groups" aria-label={family.name}>
       {family.groups.map((group) => (
@@ -72,7 +75,6 @@ export default function PersonalizedShowcasePage() {
   const [query] = useSearchParams();
   const asked = query.get("ver");
   const search = query.get("busca") ?? "";
-  const term = searchable(search.trim());
   const family = FAMILIES.find((item) => item.key === asked);
   const known = family || isGroup(asked) || ["todos", "kits", "baixados"].includes(asked ?? "");
   const view = known ? asked : asked !== null || search ? "todos" : null;
@@ -87,7 +89,7 @@ export default function PersonalizedShowcasePage() {
   }, [products]);
 
   const pool = view === "baixados" ? recent : family ? products.filter(inFamily(family)) : isGroup(view) ? products.filter((product) => groupsOf(product).includes(view)) : products;
-  const found = pool.filter((product) => searchable([product.name, product.description, PREVIEW_TEMPLATE_LABELS[product.previewTemplate], ...groupsOf(product).map((key) => GROUPS[key])].join(" ")).includes(term));
+  const found = pool.filter((product) => hits(searchable([product.name, product.description, PREVIEW_TEMPLATE_LABELS[product.previewTemplate], ...groupsOf(product).map((key) => GROUPS[key])].join(" ")), search));
   const around = family ?? FAMILIES.find((item) => item.groups.some((group) => group === view));
   const title = view === null ? "Modelos" : view === "todos" ? "Todos" : view === "kits" ? "Kits prontos" : view === "baixados" ? "Baixados" : (family?.name ?? GROUPS[view as Group]);
   const lead =
@@ -101,7 +103,7 @@ export default function PersonalizedShowcasePage() {
   const lines = [
     line(null, "Vitrine"),
     line("todos", "Todos", products.length),
-    ...FAMILIES.map((item) => ({ ...line(item.key, item.name, products.filter(inFamily(item)).length), inner: item.groups.map((group) => line(group, GROUPS[group], sizes.get(group) ?? 0)) })),
+    ...FAMILIES.map((item) => ({ ...line(item.key, item.name, products.filter(inFamily(item)).length), inner: item.groups.length > 1 ? item.groups.map((group) => line(group, GROUPS[group], sizes.get(group) ?? 0)) : undefined })),
     line("kits", "Kits prontos", KITS.length),
     ...(recent.length > 0 ? [line("baixados", "Baixados", recent.length)] : []),
   ];
@@ -147,7 +149,7 @@ export default function PersonalizedShowcasePage() {
                   <header>
                     <h2>{item.name}</h2>
                     <Link to={item.page ?? `?ver=${item.key}`} className="key-line">
-                      {item.page ? "Abrir o catálogo" : `Ver os ${count(inside.length)}`}
+                      {item.page ? "Abrir Volta às aulas" : `Ver os ${count(inside.length)}`}
                     </Link>
                     <GroupLinks family={item} view={view} sizes={sizes} />
                   </header>
