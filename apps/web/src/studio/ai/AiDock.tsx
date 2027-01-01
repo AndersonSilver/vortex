@@ -64,17 +64,17 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
   const pays = !!account && account.charging && !account.exempt && !creation.released;
   const color = COLORS.find(([hex]) => hex === look.color)?.[1];
   return (
-    <div className="ia-dock">
-      <div className="ia-dock-name">
-        <NameField key={creation.id} creation={creation} />
-        {size && tall && (
-          <p>
-            {size.map((side) => plain((side * tall) / size[2], 0)).join(" × ")} mm
-            {facts && ` · ${grams(facts.grams)} · ${duration(facts.hours)}`}
-          </p>
-        )}
-      </div>
-      <div className="ia-dock-set">
+    <section className="ia-dock" aria-label="Peça aberta">
+      <div className="ia-dock-body">
+        <div className="ia-dock-name">
+          <NameField key={creation.id} creation={creation} />
+          {size && tall && (
+            <p>
+              {size.map((side) => plain((side * tall) / size[2], 0)).join(" × ")} mm
+              {facts && ` · ${grams(facts.grams)} · ${duration(facts.hours)}`}
+            </p>
+          )}
+        </div>
         <div className="ia-colors" role="group" aria-label="Cor do filamento">
           <span>
             Cor do filamento <em>{color}</em>
@@ -97,13 +97,13 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
         )}
         {size && tall ? <MmSlider label="Altura" value={tall} range={[...tallRange(size), 1]} onChange={(next) => onLook({ ...look, tall: next })} /> : <p className="ia-small">Medindo a peça…</p>}
         <MaterialSelect value={material} onChange={setMaterial} />
-      </div>
-      <div className="ia-dock-go">
         <ul className="ia-check">
           <li>Sai em uma cor só: {color?.toLowerCase()}.</li>
           {facts && (facts.mouths === 0 ? <li>Malha fechada, sem buraco.</li> : <li className="bad">A malha tem {facts.mouths === 1 ? "uma abertura" : `${facts.mouths} aberturas`}. O Bambu Studio costuma fechar ao fatiar, mas confira a prévia.</li>)}
           {facts && <li>{needsSupport(facts) ? "Tem parte no ar: o arquivo já vai com suporte em árvore ligado." : "Imprime sem suporte."}</li>}
         </ul>
+      </div>
+      <div className="ia-dock-go">
         <button type="button" className="key" disabled={!opened || saving !== null} onClick={() => void save(creation, () => printFile(desk, opened!, creation.title, look, material))}>
           {saving ? "Montando o arquivo…" : `Baixar .3mf${pays ? " · 1 crédito" : ""}`}
         </button>
@@ -111,6 +111,6 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
           {pays ? `Você tem ${plainCredits(account.balance)}. Depois: ${account.balance - 1}. Baixar esta peça de novo é grátis.` : creation.released ? "Baixar esta peça de novo é grátis." : "Abre direto no Bambu Studio."}
         </p>
       </div>
-    </div>
+    </section>
   );
 }

@@ -4,15 +4,15 @@ import type { AiCreationDTO } from "@vortex/shared";
 import { useToast } from "../../components/Toast";
 import { extractErrorMessage } from "../../lib/api-client";
 import { useStudioAccount } from "../account";
-import { Grid } from "../gallery";
 import { useMaterial } from "../MaterialSelect";
 import { StudioDialog } from "../parts";
 import { isOpen, useCreations, useDeleteCreation, useSentPhoto } from "./data";
 import { useSavePiece } from "./download";
+import "../gallery.css";
 import { Layers } from "./Layers";
 import { fileOf } from "./piece";
 
-const when = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+const when = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 const stateOf = ({ status, progress }: AiCreationDTO) => (status === "done" ? "Pronta" : status === "failed" ? "Não saiu" : status === "waiting" ? "Na fila" : `Gerando, ${progress}%`);
 
 /** O retrato da peça; sem ele, a foto enviada; sem foto, o que a pessoa escreveu. */
@@ -44,34 +44,34 @@ export function AiGallery({ current, onOpen, onGone }: { current: string | null;
   if (data.total === 0) return <p className="ia-none">A primeira peça que você gerar fica guardada aqui, para abrir e baixar quando quiser.</p>;
   return (
     <>
-      <Grid className="ia-grid">
+      <div className="ia-grid">
         {data.items.map((creation) => (
           <article key={creation.id} className={`ia-card${creation.id === current ? " on" : ""}`}>
             <button type="button" className="ct-art" onClick={() => onOpen(creation.id)} aria-label={`Abrir ${creation.title}`}>
               <AiPicture creation={creation} />
+              <span aria-hidden="true">Abrir</span>
             </button>
             <strong title={creation.title}>{creation.title}</strong>
             <p>
               {when(creation.createdAt)} · <span className={creation.status}>{stateOf(creation)}</span>
             </p>
             <div>
-              <button type="button" onClick={() => onOpen(creation.id)}>
-                Abrir
-              </button>
               {creation.status === "done" && (
                 <button type="button" disabled={saving !== null} onClick={() => void save(creation, () => fileOf(creation, material))}>
                   {saving === creation.id ? "Montando…" : pays && !creation.released ? "Baixar · 1 crédito" : "Baixar"}
                 </button>
               )}
               {!isOpen(creation) && (
-                <button type="button" onClick={() => setRemoving(creation)} aria-label={`Apagar ${creation.title}`}>
-                  Apagar
+                <button type="button" onClick={() => setRemoving(creation)} aria-label={`Apagar ${creation.title}`} title="Apagar">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13M10 11v5M14 11v5" />
+                  </svg>
                 </button>
               )}
             </div>
           </article>
         ))}
-      </Grid>
+      </div>
       {last > 0 && (
         <nav className="shelf-pages" aria-label="Páginas">
           <button type="button" className="key-line" disabled={page === 0} onClick={() => setPage(page - 1)}>

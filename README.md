@@ -175,6 +175,8 @@ não recebe o arquivo: ele é gerado no servidor, depois de conferido o saldo. A
 
 O crédito é reservado no pedido, cobrado quando a peça fica pronta e devolvido se ela falha, mesmo com a cobrança da loja desligada, porque cada geração custa dinheiro de verdade. Preços, teto de gasto por dia e saldo do Tripo ficam em `/admin/estudio-ia`. Fotos e malhas ficam num bucket privado (`<bucket>-privado`) e só saem para quem é dono.
 
+O palco é `apps/web/src/studio/ai/swarm.ts`: partículas presas por molas a uma forma, que o mouse empurra. As formas saem de `clouds.ts` (a marca, a foto da pessoa recortada do fundo no próprio navegador, a peça pronta). Sem WebGL aparece a impressão em traço, de `Layers.tsx`; com "menos movimento" ligado no sistema, a nuvem fica parada.
+
 ### Quem gera o `.3mf`
 
 `apps/web/maker`, um módulo que a API abre numa thread (`apps/api/src/modules/studio/maker.ts`: fila, limite por

@@ -106,9 +106,11 @@ interface Props {
   offer: AiOfferDTO | undefined;
   account: StudioAccountDTO | undefined;
   onAsked: (creation: AiCreationDTO) => void;
+  /** A foto principal do pedido, para o palco já mostrá-la. */
+  onPhoto: (url: string | null) => void;
 }
 
-export function AiForm({ offer, account, onAsked }: Props) {
+export function AiForm({ offer, account, onAsked, onPhoto }: Props) {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const user = useAuthStore((state) => state.user);
@@ -138,6 +140,8 @@ export function AiForm({ offer, account, onAsked }: Props) {
       showToast(error instanceof PhotoProblem ? error.message : "Não consegui abrir esta foto. Tente outra.", "error");
     }
   }
+  const main = mode === "text" ? null : ((photos.front ?? (mode === "photos" ? AI_SIDES.map((side) => photos[side]).find(Boolean) : undefined))?.url ?? null);
+  useEffect(() => onPhoto(main), [onPhoto, main]);
   const clear = (side: AiSide) => setPhotos(({ [side]: _, ...rest }) => rest);
 
   const sent = mode === "photos" ? AI_SIDES.filter((side) => photos[side]).length : photos.front ? 1 : 0;
@@ -174,83 +178,84 @@ export function AiForm({ offer, account, onAsked }: Props) {
         submit();
       }}
     >
-      <div className="ia-modes" role="tablist" aria-label="De onde a peça nasce">
-        {AI_MODES.map((key) => (
-          <button key={key} type="button" role="tab" id={`${field}-${key}`} aria-controls={`${field}-panel`} aria-selected={mode === key} onClick={() => change({ mode: key })}>
-            {MODES[key].art}
-            <strong>{MODES[key].name}</strong>
-            <span>{MODES[key].about}</span>
-          </button>
-        ))}
-      </div>
+      <div className="ia-form-body">
+        <div className="ia-modes" role="tablist" aria-label="De onde a peça nasce">
+          {AI_MODES.map((key) => (
+            <button key={key} type="button" role="tab" id={`${field}-${key}`} aria-controls={`${field}-panel`} aria-selected={mode === key} title={MODES[key].about} onClick={() => change({ mode: key })}>
+              {MODES[key].art}
+              <strong>{MODES[key].name}</strong>
+            </button>
+          ))}
+        </div>
 
-      <div className="ia-source" role="tabpanel" id={`${field}-panel`} aria-labelledby={`${field}-${mode}`}>
-        {mode === "text" && (
-          <>
-            <label className="ia-prompt">
-              <span>O que você quer imprimir?</span>
-              <textarea value={prompt} maxLength={AI_PROMPT_MAX} rows={5} placeholder="Diga a forma, o estilo e a pose. Ex.: luminária de mesa em forma de cogumelo, com base larga." onChange={(event) => change({ prompt: event.target.value })} />
-              <small>
-                {prompt.length} de {AI_PROMPT_MAX}
-              </small>
-            </label>
-            <div className="ia-ideas" role="group" aria-label="Ideias para começar">
-              {IDEAS.map(([name, idea]) => (
-                <button key={name} type="button" onClick={() => change({ prompt: idea })}>
-                  {name}
-                </button>
+        <div className="ia-source" role="tabpanel" id={`${field}-panel`} aria-labelledby={`${field}-${mode}`}>
+          {mode === "text" && (
+            <>
+              <label className="ia-prompt">
+                <span>O que você quer imprimir?</span>
+                <textarea value={prompt} maxLength={AI_PROMPT_MAX} rows={5} placeholder="Diga a forma, o estilo e a pose. Ex.: luminária de mesa em forma de cogumelo, com base larga." onChange={(event) => change({ prompt: event.target.value })} />
+                <small>
+                  {prompt.length} de {AI_PROMPT_MAX}
+                </small>
+              </label>
+              <div className="ia-ideas" role="group" aria-label="Ideias para começar">
+                {IDEAS.map(([name, idea]) => (
+                  <button key={name} type="button" onClick={() => change({ prompt: idea })}>
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {mode === "photo" && <PhotoSlot big photo={photos.front} label="Escolha uma foto ou solte aqui" art={MODES.photo.art} onPick={(file) => void pick("front", file)} onClear={() => clear("front")} />}
+          {mode === "photos" && (
+            <div className="ia-sides">
+              {AI_SIDES.map((side) => (
+                <PhotoSlot key={side} photo={photos[side]} label={SIDES[side].name} art={SIDES[side].art} onPick={(file) => void pick(side, file)} onClear={() => clear(side)} />
               ))}
             </div>
-          </>
-        )}
-        {mode === "photo" && <PhotoSlot big photo={photos.front} label="Escolha uma foto ou solte aqui" art={MODES.photo.art} onPick={(file) => void pick("front", file)} onClear={() => clear("front")} />}
-        {mode === "photos" && (
-          <div className="ia-sides">
-            {AI_SIDES.map((side) => (
-              <PhotoSlot key={side} photo={photos[side]} label={SIDES[side].name} art={SIDES[side].art} onPick={(file) => void pick(side, file)} onClear={() => clear(side)} />
-            ))}
-          </div>
-        )}
-        {mode !== "text" && (
-          <>
-            <ul className="ia-tips">
-              {TIPS[mode].map((tip) => (
-                <li key={tip}>{tip}</li>
-              ))}
-            </ul>
-            <p className="ia-small">Use só foto que é sua ou que você pode usar. Não mande foto de criança nem de documento.</p>
-          </>
-        )}
-      </div>
+          )}
+          {mode !== "text" && (
+            <>
+              <ul className="ia-tips">
+                {TIPS[mode].map((tip) => (
+                  <li key={tip}>{tip}</li>
+                ))}
+              </ul>
+              <p className="ia-small">Use só foto que é sua ou que você pode usar. Não mande foto de criança nem de documento.</p>
+            </>
+          )}
+        </div>
 
-      <fieldset className="ia-pick">
-        <legend>Qualidade</legend>
-        {AI_MODELS.map((key) => (
-          <label key={key}>
-            <input type="radio" name={`${field}-model`} checked={model === key} onChange={() => change({ model: key })} />
-            <strong>
-              {MODELS[key].name} <i>{MODELS[key].code}</i>
-            </strong>
-            <span>{MODELS[key].about}</span>
-            {offer && <b>{plainCredits(aiCost(offer.prices, { mode, model: key, texture: false }))}</b>}
+        <fieldset className="ia-pick">
+          <legend>Qualidade</legend>
+          {AI_MODELS.map((key) => (
+            <label key={key}>
+              <input type="radio" name={`${field}-model`} checked={model === key} onChange={() => change({ model: key })} />
+              <strong>
+                {MODELS[key].name} <i>{MODELS[key].code}</i>
+              </strong>
+              <span>{MODELS[key].about}</span>
+              {offer && <b>{plainCredits(aiCost(offer.prices, { mode, model: key, texture: false }))}</b>}
+            </label>
+          ))}
+        </fieldset>
+        <fieldset className="ia-pick">
+          <legend>Textura</legend>
+          <label>
+            <input type="radio" name={`${field}-texture`} checked={!texture} onChange={() => change({ texture: false })} />
+            <strong>Só a forma</strong>
+            <span>O que a impressora precisa.</span>
+            <b>Incluída</b>
           </label>
-        ))}
-      </fieldset>
-      <fieldset className="ia-pick">
-        <legend>Textura</legend>
-        <label>
-          <input type="radio" name={`${field}-texture`} checked={!texture} onChange={() => change({ texture: false })} />
-          <strong>Só a forma</strong>
-          <span>O que a impressora precisa.</span>
-          <b>Incluída</b>
-        </label>
-        <label>
-          <input type="radio" name={`${field}-texture`} checked={texture} onChange={() => change({ texture: true })} />
-          <strong>Com textura</strong>
-          <span>Mostra as cores na tela. O arquivo sai em uma cor.</span>
-          {offer && <b>+ {plainCredits(offer.prices.texture)}</b>}
-        </label>
-      </fieldset>
+          <label>
+            <input type="radio" name={`${field}-texture`} checked={texture} onChange={() => change({ texture: true })} />
+            <strong>Com textura</strong>
+            <span>Mostra as cores na tela. O arquivo sai em uma cor.</span>
+            {offer && <b>+ {plainCredits(offer.prices.texture)}</b>}
+          </label>
+        </fieldset>
+      </div>
 
       <div className="ia-go">
         {closed && (
@@ -286,7 +291,7 @@ export function AiForm({ offer, account, onAsked }: Props) {
                 ? "Conta da loja: não gasta créditos."
                 : account && cost !== undefined && !short && `Você tem ${plainCredits(account.balance)}. Depois desta peça: ${account.balance - cost}.`}
         </p>
-        <p className="ia-small">O crédito fica reservado e só é cobrado quando a peça termina. Se a geração falhar, ele volta. Peça pronta não tem devolução, mesmo que o resultado não agrade.</p>
+        <p className="ia-small">O crédito fica reservado e só é cobrado quando a peça termina. Se falhar, ele volta. Peça pronta não tem devolução, mesmo que não agrade.</p>
       </div>
     </form>
   );
