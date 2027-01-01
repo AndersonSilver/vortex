@@ -61,6 +61,7 @@ import { controllerWall } from "./models-wallgame";
 import { schoolSet } from "./models-schoolset";
 import { easterSet } from "./models-easter";
 import { motherSet } from "./models-mother";
+import { coupleSet } from "./models-couple";
 import { bottleTag, nameRuler, pencilCase, pencilTopper, subjectClip, teacherStamp } from "./models-school";
 import { bagHook, eraserSleeve, geometrySet, lunchTag, nameCup, notebookLabel, pencilTube, shapeStencil, zipperPull } from "./models-class";
 import { bookStand, classSign, fractionSet, learningClock, openBookmark, pageHolder, placeAbacus, timesWheel } from "./models-learn";
@@ -912,6 +913,7 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   school_set: schoolSet,
   easter_set: easterSet,
   mother_set: motherSet,
+  couple_set: coupleSet,
   place_abacus: placeAbacus,
   class_sign: classSign,
   articulated_doll: articulatedDoll,

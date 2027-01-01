@@ -16,6 +16,7 @@ export interface ClubEdition {
 export const CLUB_EDITIONS: ClubEdition[] = [
   { slug: "kit-caca-aos-ovos", name: "Kit caça aos ovos", month: "2027-01", occasion: "a Páscoa", day: "2027-03-28" },
   { slug: "kit-dia-das-maes", name: "Kit Dia das Mães", month: "2027-02", occasion: "o Dia das Mães", day: "2027-05-09" },
+  { slug: "kit-dia-dos-namorados", name: "Kit Dia dos Namorados", month: "2027-03", occasion: "o Dia dos Namorados", day: "2027-06-12" },
 ];
 
 export const clubEdition = (slug: string): ClubEdition | undefined => CLUB_EDITIONS.find((edition) => edition.slug === slug);

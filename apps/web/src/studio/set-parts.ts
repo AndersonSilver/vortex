@@ -83,18 +83,20 @@ const shift = (slab: Slab, x: number, y: number): Slab => {
   const shell = slab.shell;
   return { ...slab, shell: (fine) => { const made = shell(fine); return { ...made, points: Array.from(made.points, (value, i) => value + [x, y, 0][i % 3]) }; } };
 };
-export function single(item: Item, reach = 0): Block {
-  const box = boundsOf(item.object.slabs.flatMap((slab) => slab.region))!;
+/** Peças que se encaixam ficam no lugar uma da outra: andam juntas, sem perder a folga entre elas. */
+export function group(items: Item[], reach = 0): Block {
+  const box = boundsOf(items.flatMap((item) => item.object.slabs.flatMap((slab) => slab.region)))!;
   const [w, h] = [box.maxX - box.minX + reach, box.maxY - box.minY];
   return {
     w,
     h,
     place: (x, y) => {
       const [dx, dy] = [x - w / 2 - box.minX, y - (box.minY + box.maxY) / 2];
-      for (const object of [item.object, item.ghost]) if (object) object.slabs = object.slabs.map((slab) => shift(slab, dx, dy));
+      for (const { object, ghost } of items) for (const one of [object, ghost]) if (one) one.slabs = one.slabs.map((slab) => shift(slab, dx, dy));
     },
   };
 }
+export const single = (item: Item, reach = 0): Block => group([item], reach);
 export const some = (blocks: (Block | null)[]) => blocks.filter((block): block is Block => block !== null);
 /** Lado a lado, centrados na altura ou, com `low`, apoiados na mesma linha. */
 export function line(given: (Block | null)[], gap: number, low = false): Block | null {

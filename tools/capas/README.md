@@ -92,11 +92,12 @@ for n in Ana Bento Helena Theo Lívia Davi; do
 done
 ```
 
-`pascoa` e `maes` (coleção do mês) saem em 2560 × 1040, com o lado esquerdo escuro para o texto, e usam o kit inteiro:
+`pascoa`, `maes` e `namorados` (coleção do mês) saem em 2560 × 1040, com o lado esquerdo escuro para o texto, e usam o kit inteiro:
 
 ```bash
-node exportar.cjs 0 1 kit-caca-aos-ovos,kit-dia-das-maes
-blender -b -P cenas.py -- pascoa,maes
+node exportar.cjs 0 1 kit-caca-aos-ovos,kit-dia-das-maes,kit-dia-dos-namorados
+blender -b -P cenas.py -- pascoa,maes,namorados
 magick cenas/pascoa.png -quality 84 ../../apps/web/src/assets/clube/kit-caca-aos-ovos.webp
 magick cenas/maes.png -quality 84 ../../apps/web/src/assets/clube/kit-dia-das-maes.webp
+magick cenas/namorados.png -quality 84 ../../apps/web/src/assets/clube/kit-dia-dos-namorados.webp
 ```

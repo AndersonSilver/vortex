@@ -505,5 +505,12 @@
   "zoom": 0.72,
   "papel": "#f4ead9",
   "tema": "casa"
+ },
+ "kit-dia-dos-namorados": {
+  "deita": true,
+  "alto": 62,
+  "zoom": 0.72,
+  "papel": "#f4ead9",
+  "tema": "casa"
  }
 }

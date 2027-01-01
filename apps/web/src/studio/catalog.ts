@@ -269,6 +269,7 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   school_set: ["escola", "chaveiros", "marcadores"],
   easter_set: ["lembrancinhas", "confeitaria", "aniversario"],
   mother_set: ["lembrancinhas", "confeitaria", "marcadores"],
+  couple_set: ["lembrancinhas", "confeitaria", "chaveiros"],
   bottle_tag: ["escola", "lembrancinhas"],
   subject_clip: ["escola", "marcadores"],
   teacher_stamp: ["escola"],

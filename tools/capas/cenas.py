@@ -1,6 +1,6 @@
 # blender -b -P cenas.py -- [cenas, por vírgula] [res%] [amostras]
 # Imagens das telas Oficina, Estante e Créditos, em cenas/. Cenas: estante, vetor, caderno, caderno-(grid|dots|lines|blank),
-# escola, turma, pascoa, maes, qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica),
+# escola, turma, pascoa, maes, namorados, qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica),
 # logo-3d, foto-que-acende, gaveta, raio-x, cortar, pintar, separar-cores, quanto-cobrar, quanto-resta, etiqueta. A da estante e a escola usam as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
 import sys,os,math,random,subprocess
 D=os.path.dirname(os.path.abspath(__file__));arg=sys.argv[sys.argv.index("--")+1:]
@@ -153,6 +153,18 @@ def maes():
     lay("Tag de presente",3.85,1.12,-4,1.75);lay("Coração",1.62,-1.12,-11,1.8);lay("Plaquinha Davi",2.55,-1.02,24,1.8);lay("Plaquinha Lia",2.5,-1.5,8,1.8)
     lay("Vale Um abraço",5.35,-1.5,7,1.6);lay("Vale Café na cama",5.5,-.92,-4,1.6,.04)
     save("maes")
+def namorados():
+    K="kit-dia-dos-namorados";spread(wood("white_oak_veneer",.34,(.7,.27)),None)
+    def lay(name,x,y,turn,k=1.95,z=0):piece(K,name,Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(turn),4,"Z")@Matrix.Scale(k/100,4))
+    # As duas partes do coração andam juntas: cada uma entra no lugar que tem dentro dele.
+    def heart(x,y,turn,k):
+        t=math.radians(turn)
+        for n,dx in(("Metade Ana",-.153),("Metade Leo",.196)):lay(n,x+dx*k*math.cos(t),y+dx*k*math.sin(t),turn,k)
+    lay("Topo de bolo",2.1,.62,4,1.5);heart(.62,-.72,10,1.85);lay("Calendário",3.98,.44,-6,1.95)
+    lay("Porta-copo Ana",2.15,-1.02,-5,1.5);lay("Porta-copo Leo",3.335,-1.124,-5,1.5)
+    lay("Flor de coração",5.5,.42,-11,1.8);lay("Carta de presente",4.95,-1.22,8,1.7)
+    lay("Vale Um beijo",.42,.62,-12,1.5)
+    save("namorados")
 # ---- Vetor ----
 BG,SUN,FAR,NEAR,SNOW="#5a37d8","#ffb547","#a88bff","#2a1f52","#ffffff"
 top=lambda x,p:max(y0+(y1-y0)*(x-x0)/(x1-x0) if x0<=x<=x1 else -9 for(x0,y0),(x1,y1) in zip(p,p[1:]))
@@ -413,6 +425,7 @@ for s in SCENES:
     elif s=="turma":turma()
     elif s=="pascoa":pascoa()
     elif s=="maes":maes()
+    elif s=="namorados":namorados()
     elif s=="caderno":cadernos()
     elif s.startswith("caderno-"):caderno(s[8:])
     elif s.startswith("qr-"):qr(s[3:])

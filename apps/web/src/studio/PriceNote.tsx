@@ -20,7 +20,7 @@ export function PriceNote({ slug, names, template }: { slug: string; names?: str
   if (gate)
     return (
       <p className="st-price-note">
-        {gate.kind === "soon" ? "Coleção do mês que vem. Já dá para montar a sua e ver como fica." : <>Coleção do mês, só para quem assina. Os planos começam em {brl(PLANS_FROM)} por mês.</>}
+        {gate.kind === "soon" ? "Esta coleção ainda não abriu. Já dá para montar a sua e ver como fica." : <>Coleção do mês, só para quem assina. Os planos começam em {brl(PLANS_FROM)} por mês.</>}
       </p>
     );
   const cost = downloadCost(slug, names);
