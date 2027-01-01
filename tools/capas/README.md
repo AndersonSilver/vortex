@@ -30,6 +30,18 @@ magick soltas/endereco-do-modelo.png -trim +repage -resize '600x600>' -quality 8
 
 Modelo novo sem a peça solta mostra a capa; sem as duas, o desenho dele.
 
+## Poses de abertura
+
+`apps/web/src/assets/poses/<endereço>.webp` é o retrato da peça tirado do próprio palco, na pose em que a bancada abre. É
+o que sobe no carregamento enquanto a peça da pessoa não fica pronta. As coleções têm o prefixo `colecao-`.
+
+```bash
+PLAYWRIGHT=/caminho/do/playwright-core node poses.cjs 0 1 endereco-do-modelo,colecao-lar-doce-lar    # sem o último: todas
+command cp -f poses/*.webp ../../apps/web/src/assets/poses/
+```
+
+Modelo novo sem a pose usa a peça solta, que tem outro ângulo: a peça parece virar no fim do carregamento.
+
 ## Recortes das coleções e dos testes
 
 `apps/web/src/assets/recortes/<endereço>.webp` é a peça sem fundo, usada nas telas Coleções, Oficina e

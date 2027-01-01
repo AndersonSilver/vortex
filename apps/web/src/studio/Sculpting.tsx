@@ -49,11 +49,19 @@ export function useOpening() {
   const [real, setReal] = useState<Portrait | null>(null);
   const [open, setOpen] = useState(false);
   const engine = useRef<PreviewEngine | null>(null);
+  const last = useRef(0);
   const pose = (made: PreviewEngine) => {
     engine.current = made;
     if (open) return;
     made.hold(true);
-    setReal(made.portrait());
+    const shot = made.portrait();
+    const turn = ++last.current;
+    if (!shot) return setReal(null);
+    // Só troca com a imagem já aberta: senão a peça pisca entre uma e outra.
+    const image = new Image();
+    image.src = shot.image;
+    const swap = () => turn === last.current && setReal(shot);
+    void image.decode().then(swap, swap);
   };
   const [onOpen] = useState(() => () => setOpen(true));
   // Só depois que o retrato some: andando por baixo dele, a peça apareceria em dobro.
@@ -91,7 +99,7 @@ export function Sculpting({ ready, real, onOpen, onGone, share = 0, piece, cover
     if (phase === "gone") onGone();
     if (!ready || phase === "gone") return;
     // Com a aba escondida o navegador para a animação; o relógio garante a saída.
-    const timer = phase === "run" ? setTimeout(() => setPhase("glide"), SWEEP_MS * 2) : phase === "glide" ? setTimeout(() => setPhase("leave"), real ? GLIDE_MS : 0) : setTimeout(() => setPhase("gone"), LEAVE_MS);
+    const timer = phase === "run" ? setTimeout(() => setPhase("glide"), SWEEP_MS * 3) : phase === "glide" ? setTimeout(() => setPhase("leave"), real ? GLIDE_MS : 0) : setTimeout(() => setPhase("gone"), LEAVE_MS);
     return () => clearTimeout(timer);
   }, [ready, real, phase, onOpen, onGone]);
   const [end] = useState(() => () => setPhase((now) => (now === "run" ? "glide" : now)));
@@ -124,8 +132,8 @@ export function useCurtain(fontsIn: boolean): boolean {
   return open || due;
 }
 
-/** O andamento na tela: a etapa, a porcentagem e os triângulos. */
-function useRun(ready: boolean, onEnd?: () => void, share = 0) {
+/** O andamento na tela: a etapa, a porcentagem e os triângulos. Com tudo pronto, chega a 100% na velocidade de `sweep`. */
+function useRun(ready: boolean, onEnd?: () => void, share = 0, sweep = SWEEP_MS) {
   const root = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLElement>(null);
   const count = useRef<HTMLElement>(null);
@@ -152,13 +160,15 @@ function useRun(ready: boolean, onEnd?: () => void, share = 0) {
     let ended = false;
     let last = performance.now();
     const step = (time: number) => {
-      const passed = Math.min(0.1, Math.max(0, time - last) / 1000);
+      const elapsed = Math.min(500, Math.max(0, time - last));
+      const passed = Math.min(0.1, elapsed / 1000);
       last = time;
       // Entre uma notícia e outra anda devagar, sempre um pouco à frente da conta e nunca perto do fim.
       real = Math.max(real, least.current);
-      const goal = ready ? 1 : Math.min(0.97, real + (1 - real) * 0.22);
-      if (ready && onEnd) now = Math.min(1, now + (passed * 1000) / SWEEP_MS);
-      else now += Math.max(0, goal - now) * (1 - Math.exp(-passed * (ready ? 9 : now < real ? 2.6 : 0.35)));
+      const goal = Math.min(0.97, real + (1 - real) * 0.22);
+      // Pelo relógio: computador lento desenha menos quadros, mas a peça chega inteira na mesma hora.
+      if (ready) now = Math.min(1, now + elapsed / sweep);
+      else now += Math.max(0, goal - now) * (1 - Math.exp(-passed * (now < real ? 2.6 : 0.35)));
       at.current = now;
       drawn += (faces - drawn) * (1 - Math.exp(-passed * 3));
       root.current?.style.setProperty("--done", String(Math.ceil(now * LAYERS) / LAYERS));
@@ -177,7 +187,7 @@ function useRun(ready: boolean, onEnd?: () => void, share = 0) {
       stop();
       cancelAnimationFrame(frame);
     };
-  }, [ready, onEnd]);
+  }, [ready, onEnd, sweep]);
   return { root, percent, count, stage };
 }
 
@@ -229,7 +239,7 @@ function Forge({ ready, share, phase, onEnd, real, image, cut, landing }: { read
   return (
     <div ref={root} className={`st-forge${landed ? " landed" : ""}${phase === "leave" ? " ready" : ""}${landing ? " landing" : ""}`}>
       <div className="st-forge-slot">
-        {image && <Rising images={[image]} cut={cut} landing={landing} className={real ? "old" : ""} />}
+        {image && !real && <Rising images={[image]} cut={cut} landing={landing} />}
         {real && <Rising key={real.image} images={[real.image]} ratio={real.width / real.height} className="real" box={own} />}
       </div>
       <div className="st-forge-text">
@@ -242,25 +252,37 @@ function Forge({ ready, share, phase, onEnd, real, image, cut, landing }: { read
   );
 }
 
+/** Conta que termina antes disto não mostra o cartão. */
+const CARD_AFTER_MS = 400;
+/** O cartão corre até 100% em tão pouco tempo, e só então sai. */
+const CARD_END_MS = 320;
+
 /**
  * A peça que está na tela está sendo refeita: outro tecido, outra gola. A anterior fica, inteira e
- * apagada, até a nova chegar.
+ * apagada, até a nova chegar. `busy`: o cartão está na tela e ainda não chegou a 100%; baixar espera por ele.
  */
-export function Remaking({ active }: { active: boolean }) {
-  const [shown, setShown] = useState(active);
-  if (active && !shown) setShown(true);
+export function useRemaking(active: boolean): { busy: boolean; card: "run" | "end" | "leave" | null } {
+  const [card, setCard] = useState<"run" | "end" | "leave" | null>(null);
+  // Na mesma pintura em que a conta acaba: o botão nunca se adianta ao cartão.
+  if (!active && card === "run") setCard("end");
+  if (active && (card === "end" || card === "leave")) setCard("run");
   useEffect(() => {
-    if (active || !shown) return;
-    const timer = setTimeout(() => setShown(false), LEAVE_MS);
+    if (active ? card !== null : card === null) return;
+    const [wait, next] = active ? ([CARD_AFTER_MS, "run"] as const) : card === "end" ? ([CARD_END_MS, "leave"] as const) : ([LEAVE_MS, null] as const);
+    const timer = setTimeout(() => setCard(next), wait);
     return () => clearTimeout(timer);
-  }, [active, shown]);
-  return shown ? <RemakingCard ready={!active} /> : null;
+  }, [active, card]);
+  return { busy: active || card === "run" || card === "end", card };
 }
 
-function RemakingCard({ ready }: { ready: boolean }) {
-  const run = useRun(ready);
+export function RemakingCard({ card }: { card: ReturnType<typeof useRemaking>["card"] }) {
+  return card && <RemakingSteps card={card} />;
+}
+
+function RemakingSteps({ card }: { card: "run" | "end" | "leave" }) {
+  const run = useRun(card !== "run", undefined, 0, CARD_END_MS * 0.8);
   return (
-    <div ref={run.root} className={ready ? "st-remake st-forge-text ready" : "st-remake st-forge-text"}>
+    <div ref={run.root} className={card === "leave" ? "st-remake st-forge-text ready" : "st-remake st-forge-text"}>
       <Steps run={run} />
     </div>
   );

@@ -312,6 +312,13 @@ export const coverOf = (slug: string): string | undefined => COVERS[`../assets/c
 const PIECES = import.meta.glob<string>("../assets/soltas/*.webp", { eager: true, query: "?url", import: "default" });
 export const pieceOf = (slug: string): string | undefined => PIECES[`../assets/soltas/${slug}.webp`];
 
+/**
+ * O modelo na pose em que a bancada abre, tirado do próprio palco (`tools/capas/poses.cjs`): no carregamento a peça
+ * sobe como vai ficar. As coleções têm o prefixo `colecao-`.
+ */
+const POSES = import.meta.glob<string>("../assets/poses/*.webp", { eager: true, query: "?url", import: "default" });
+export const poseOf = (slug: string): string | undefined => POSES[`../assets/poses/${slug}.webp`];
+
 /** Peças recortadas, sem fundo, para as coleções e a oficina (`tools/capas/recortes.py`). */
 const CUTOUTS = import.meta.glob<string>("../assets/recortes/*.webp", { eager: true, query: "?url", import: "default" });
 export const cutoutOf = (slug: string): string | undefined => CUTOUTS[`../assets/recortes/${slug}.webp`];

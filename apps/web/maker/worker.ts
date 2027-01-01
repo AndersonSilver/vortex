@@ -13,6 +13,7 @@ import { Refusal } from "../src/studio/refusal";
 import { keepShellsOn } from "../src/studio/sculptor";
 import type { Task } from "../src/studio/sculptor";
 import { enter, Heavy, noteMiss, type Mode } from "./lane";
+import { keepLightOn } from "./lighter";
 import { make, prepareModel, type MakeOrder } from "./make";
 import { diskShelf } from "./shell-shelf";
 
@@ -47,7 +48,9 @@ function startMaker({ storage }: { storage: { shown: string; real: string } }) {
   const FONTS = resolve(PUBLIC, "fonts") + sep;
   // A loja vem primeiro. No Linux isto vale só para esta thread e para as ajudantes que ela abrir.
   setPriority(NICE);
-  keepShellsOn(diskShelf(fileURLToPath(new URL("./shells/", import.meta.url)), readFileSync(new URL("./sculpt-version.txt", import.meta.url), "utf8"), noteMiss));
+  const [shells, version] = [fileURLToPath(new URL("./shells/", import.meta.url)), readFileSync(new URL("./sculpt-version.txt", import.meta.url), "utf8")];
+  keepShellsOn(diskShelf(shells, version, noteMiss));
+  keepLightOn(shells, version);
 
   readFontsWith(async (url) => {
     if (url.startsWith("/")) {
