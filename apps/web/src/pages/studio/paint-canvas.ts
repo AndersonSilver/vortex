@@ -63,7 +63,9 @@ export class PaintCanvas {
     const found = castAt(this.solid, this.finder, from.toArray(), way.toArray());
     if (!found) return;
     const point = from.addScaledVector(way, found.far).applyMatrix4(this.piece.matrixWorld);
-    hits.push({ distance: point.distanceTo(ray.ray.origin), point, object: this.piece, faceIndex: found.face });
+    const [a, b, c] = this.corners(found.face).map((corner) => new Vector3(...corner));
+    const normal = b.sub(a).cross(c.sub(a)).normalize();
+    hits.push({ distance: point.distanceTo(ray.ray.origin), point, object: this.piece, faceIndex: found.face, normal });
   }
   /** O ponto tocado, em mm. */
   spotOf(hit: Intersection): Point {

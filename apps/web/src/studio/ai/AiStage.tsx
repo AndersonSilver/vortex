@@ -1,6 +1,7 @@
 /** O palco do Estúdio IA: a espera, a imagem ou a peça pronta, zoom e tela cheia. */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { AiCreationDTO } from "@vortex/shared";
+import { Quaternion, Vector3, type Points } from "three";
 import { PreviewEngine } from "../../components/personalizer/engine";
 import { useHand } from "../../pages/studio/stage";
 import { ZoomBar } from "../ZoomBar";
@@ -9,7 +10,8 @@ import { isOpen } from "./data";
 import { pieceCloud, type Cloud } from "./clouds";
 import { howMany, Particles, type Shape } from "./Particles";
 import type { Painting } from "./painting";
-import { dress, light, partAt, sceneOf, spread, unveil, type Piece } from "./piece";
+import type { Walls } from "../workshop/mesh-stand";
+import { dotsOf, dress, light, partAt, plateOf, posture as put, sceneOf, spread, tiltOf, unveil, type Piece, type Posture } from "./piece";
 
 const PRINT_MS = 3200;
 /** As partículas chegam ao lugar da peça antes de ela se imprimir ali. */
@@ -20,8 +22,31 @@ const FADING_MS = 2200;
 const DRAWN_MS = 1700;
 const SPREAD_MS = 800;
 const GLOW_MS = 900;
+const TURN_MS = 480;
 /** A mesma criação espera sempre com a mesma forma. */
 const formOf = (id: string) => parseInt(id.slice(0, 6), 16);
+
+const hold: typeof put = (group, next) => {
+  put(group, next);
+  group.userData.posture = next;
+};
+/** Para onde olha a superfície neste ponto da tela. Lê em volta também: numa malha orgânica, um triângulo só engana. */
+const AROUND = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [Math.cos((i * Math.PI) / 4) * 7, Math.sin((i * Math.PI) / 4) * 7]);
+function facing(engine: PreviewEngine, x: number, y: number): Vector3 | null {
+  const at = (dx: number, dy: number) => {
+    const hit = engine.pick(x + dx, y + dy);
+    const normal = hit?.face?.normal ?? hit?.normal;
+    return hit && normal ? normal.clone().transformDirection(hit.object.matrixWorld) : null;
+  };
+  const middle = at(0, 0);
+  if (!middle) return null;
+  const sum = middle.clone();
+  for (const [dx, dy] of AROUND) {
+    const near = at(dx, dy);
+    if (near && near.dot(middle) > 0.5) sum.add(near);
+  }
+  return sum.normalize();
+}
 
 interface Props {
   creation: AiCreationDTO | null;
@@ -42,6 +67,17 @@ interface Props {
   /** Retrato para a galeria, tirado assim que a peça aparece. */
   onPortrait: (id: string, image: string, fresh?: boolean) => void;
   painting: Painting;
+  /** A posição na mesa. `null`: ainda não foi medida. */
+  posture: Posture | null;
+  /** A peça foi virada, girada ou cortada: só aparece depois de medida. */
+  moved: boolean;
+  /** Com a mesa embaixo, para ver o tamanho e o giro. */
+  adjusting: boolean;
+  bed: 180 | 256;
+  /** Espera um toque no lado que vai para a mesa. */
+  onLay: ((out: Vector3) => void) | null;
+  /** Onde a parede é fina: os primeiros `count` pontos. */
+  thin: { walls: Walls; count: number } | null;
   /** As ferramentas de pintar, por cima da peça. */
   tools?: ReactNode;
   /** Lugar do botão de gerar, embaixo da imagem pronta. */
@@ -49,7 +85,7 @@ interface Props {
   children?: ReactNode;
 }
 
-export function AiStage({ creation, piece, problem, paint, textured, apart, part, onPart, photo, scrolls, onPortrait, painting, tools, onEcho, children }: Props) {
+export function AiStage({ creation, piece, problem, paint, textured, apart, part, onPart, photo, scrolls, onPortrait, painting, posture, moved, adjusting, bed, onLay, thin, tools, onEcho, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [engine, setEngine] = useState<PreviewEngine | null>(null);
@@ -60,8 +96,8 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
   const [full, setFull] = useState(false);
   const { easel, hand, tap, shot, waiting } = painting;
   const painted = painting.painted && !textured;
-  const latest = useRef({ paint, textured, onPortrait, easel, painted });
-  latest.current = { paint, textured, onPortrait, easel, painted };
+  const latest = useRef({ paint, textured, onPortrait, easel, painted, posture });
+  latest.current = { paint, textured, onPortrait, easel, painted, posture };
 
   useEffect(() => {
     let made: PreviewEngine;
@@ -83,7 +119,8 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
   }, [engine, scrolls, full]);
 
   // A cena só muda quando a peça é outra. A cor se troca por cima dela.
-  const source = !waiting && piece && (piece.divided ? piece.ready?.parts : piece.bytes);
+  const settled = !moved || !!posture || (!!piece && shown === piece.id);
+  const source = !waiting && settled && piece && (piece.divided ? piece.ready?.parts : piece.bytes);
   const id = piece?.id ?? null;
   useEffect(() => {
     if (!engine) return;
@@ -96,15 +133,18 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
     sceneOf(source)
       .then(async (group) => {
         if (!alive) return;
+        if (latest.current.posture) hold(group, latest.current.posture);
         if (!calm()) {
           setLanding({ id, cloud: pieceCloud(group, howMany()) });
           await new Promise((done) => setTimeout(done, LANDING_MS));
           if (!alive) return;
         }
-        const { paint, textured, onPortrait, easel, painted } = latest.current;
+        const { paint, textured, onPortrait, easel, painted, posture } = latest.current;
+        if (posture) hold(group, posture);
         dress(group, paint, textured);
         if (easel?.id === id) unveil(group, easel.group, painted);
         engine.show(group, id, 0.2, 0.35);
+        engine.sink(!!posture?.sunk);
         setShown(id);
         const image = engine.snapshot(520, 420);
         if (image) onPortrait(id, image);
@@ -127,9 +167,82 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
       unveil(group, easel.group, painted);
       if (piece?.divided && gap.current.id === shown) spread(group, gap.current.share);
     });
+    // A pintada também é cortada no chão.
+    engine.sink(!!latest.current.posture?.sunk);
   }, [engine, shown, easel, painted, piece?.divided]);
+
+  // Virar, girar e cortar a base. A volta é animada; o que vem do controle deslizante acompanha a mão.
+  useEffect(() => {
+    if (!engine || !shown || !posture) return;
+    let from: Posture | undefined;
+    engine.adjust((group) => (from = group.userData.posture as Posture | undefined));
+    if (from === posture) return;
+    const to = posture;
+    const start = from ?? to;
+    const turned = start.tilt.angleTo(to.tilt) > 1e-3;
+    const steady = !turned && start.size.distanceTo(to.size) < 1e-6;
+    let frame = 0;
+    const step = (share: number) => {
+      const t = share < 1 ? 1 - (1 - share) ** 3 : 1;
+      engine.adjust((group) => {
+        hold(group, t < 1 ? { ...to, tilt: new Quaternion().slerpQuaternions(start.tilt, to.tilt, t), place: new Vector3().lerpVectors(start.place, to.place, t), size: new Vector3().lerpVectors(start.size, to.size, t), spin: start.spin + (to.spin - start.spin) * t } : to);
+        if (piece?.divided && gap.current.id === shown) spread(group, gap.current.share);
+      });
+      if (!steady) engine.reframe();
+    };
+    engine.sink(to.sunk);
+    if (!turned || calm()) return step(1);
+    const began = performance.now();
+    const run = (now: number) => {
+      const share = Math.min(1, Math.max(0, (now - began) / TURN_MS));
+      step(share);
+      if (share < 1) frame = requestAnimationFrame(run);
+    };
+    frame = requestAnimationFrame(run);
+    return () => cancelAnimationFrame(frame);
+  }, [engine, shown, posture, piece?.divided]);
+
+  const unit = posture?.unit ?? 0;
+  const table = useRef<ReturnType<typeof plateOf> | null>(null);
+  useEffect(() => {
+    if (!engine || !shown || !adjusting) return;
+    table.current = plateOf(bed);
+    engine.lay(table.current);
+    return () => {
+      table.current = null;
+      engine.lay(null);
+    };
+  }, [engine, shown, adjusting, bed]);
+  useEffect(() => {
+    table.current?.scale.setScalar(unit || 1e-6);
+    engine?.adjust(() => {});
+  }, [engine, shown, adjusting, bed, unit]);
+
+  const opened = piece?.ready?.opened;
+  const [walls, thinCount] = [thin?.walls, thin?.count ?? 0];
+  useEffect(() => {
+    if (!engine || !shown || !opened || !walls || !thinCount) return;
+    let dots: Points | null = null;
+    engine.adjust((group) => tiltOf(group).add((dots = dotsOf(opened, walls, thinCount))));
+    return () => engine.adjust(() => dots?.removeFromParent());
+  }, [engine, shown, opened, walls, thinCount]);
+
+  // Quem ajustou ganha um retrato novo, com a peça do jeito que ficou.
+  const before = useRef<Posture | null>(null);
+  useEffect(() => {
+    if (!engine || !shown) return;
+    if (adjusting) return void (before.current = latest.current.posture);
+    if (!before.current || before.current === latest.current.posture) return;
+    before.current = null;
+    const timer = window.setTimeout(() => {
+      const image = engine.snapshot(520, 420);
+      if (image) latest.current.onPortrait(shown, image, true);
+    }, TURN_MS + 60);
+    return () => window.clearTimeout(timer);
+  }, [engine, shown, adjusting]);
+
   useHand(engine, box, canvas, shown && easel?.id === shown ? hand : undefined);
-  const busy = painting.mode !== null;
+  const busy = painting.mode !== null || adjusting;
   useEffect(() => {
     if (!engine || !busy) return;
     engine.still();
@@ -190,6 +303,11 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
     press.current = null;
     if (!from || !engine || !piece || shown !== piece.id) return;
     if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6 || event.timeStamp - from.at > 500) return;
+    if (onLay) {
+      const out = facing(engine, event.clientX, event.clientY);
+      return out ? onLay(out) : undefined;
+    }
+    if (adjusting) return;
     if (painting.mode) return tap(engine.pick(event.clientX, event.clientY));
     if (piece.divided && !painting.painted) onPart(partAt(engine.pick(event.clientX, event.clientY)?.object ?? null));
   };
@@ -206,6 +324,7 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
   }, [full]);
 
   const ready = !!creation && shown === creation.id;
+  const laying = ready && !!onLay;
   const working = !!creation && isOpen(creation);
   // Pronta no servidor e ainda a caminho daqui.
   const picture = creation?.status === "done" && creation.mode === "image";
@@ -252,7 +371,7 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
   }, [ready, drawn]);
 
   return (
-    <div className={`ia-stage${full ? " full" : ""}${ready ? " ready" : ""}`}>
+    <div className={`ia-stage${full ? " full" : ""}${ready ? " ready" : ""}${laying ? " laying" : ""}`}>
       <div ref={box} className="ia-canvas" onPointerDown={({ clientX: x, clientY: y, timeStamp: at }) => (press.current = { x, y, at })} onPointerUp={choosePart}>
         <canvas ref={canvas} role="img" aria-label={ready ? `${creation.title}, em 3D` : "Prévia 3D"} />
       </div>
@@ -275,6 +394,11 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
         </div>
       )}
       {ready && tools}
+      {laying && (
+        <p className="ia-ask" role="status">
+          Toque no lado que vai encostar na mesa. Arraste para girar.
+        </p>
+      )}
       {ready && painting.busy && (
         <p className="ia-busy" role="status">
           {painting.busy}

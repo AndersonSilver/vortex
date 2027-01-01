@@ -92,8 +92,11 @@ describe.skipIf(!url)("Estúdio IA", () => {
   const turn = () => runInScope(null, round);
   const read = async (who: string, creation: string) => (await call(who, "GET", `/ia/creations/${creation}`)).body as AiCreationDTO;
   const settle = async () => {
-    // A própria API acorda a fila a cada pedido; aqui só se espera ela sossegar.
-    for (let i = 0; i < 3; i++) await turn();
+    // A própria API acorda a fila a cada pedido; aqui só se espera ela sossegar. A pausa deixa terminar o envio que ela começou: com o computador ocupado, três rodadas seguidas passavam por cima dele.
+    for (let i = 0; i < 4; i++) {
+      await turn();
+      await new Promise((done) => setTimeout(done, 30));
+    }
   };
   const control = (change: Partial<AiSettings>) => call("loja", "PUT", "/ia/control", { ...AI_DEFAULTS, ...change });
 

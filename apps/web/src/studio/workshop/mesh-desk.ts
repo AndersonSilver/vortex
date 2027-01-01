@@ -8,6 +8,7 @@ import type { Ink } from "./mesh-ink";
 import type { Marks, Paint, PlateMap, Sliced, Solid } from "./mesh-file";
 import type { Axis, Report } from "./mesh-measure";
 import type { PartView } from "./mesh-parts";
+import type { Walls, Way } from "./mesh-stand";
 import type { PlateCost } from "./mesh-print";
 import type { Written } from "./mesh-write";
 import type { Filament, Recipe } from "./recipe";
@@ -17,6 +18,29 @@ export interface Pose {
   item: number;
   turns: Axis[];
   scale: number;
+  /** Giro livre, depois dos quartos de volta. */
+  way?: Way;
+  /** Quanto cortar embaixo para a base ficar plana, em mm. */
+  flat?: number;
+}
+export interface Span {
+  min: number[];
+  max: number[];
+}
+/** O que a impressora vai encontrar. */
+export interface Bench {
+  grams: number;
+  hours: number;
+  /** Trocas de filamento. */
+  changes: number;
+  /** cm² que ficam no ar. */
+  overhang: number;
+  /** Bocas abertas na malha do gerador. */
+  mouths: number;
+  /** Quantas vezes a altura é maior que o lado do apoio na mesa, na peça menos firme. */
+  lean: number;
+  /** Partes que a base plana cortou por inteiro. */
+  lost: number;
 }
 export interface Opened {
   items: { name: string; count: number; triangles: number; size: [number, number, number]; /** Os filamentos que ele usa. */ tints: number[]; own: Partial<Recipe> }[];
@@ -59,8 +83,8 @@ export interface MeshTasks {
   /** As partes de uma peça que já veio dividida, da maior para a menor, no tamanho do arquivo. */
   parts: { in: { item: number }; out: PartView[] };
   /** `tints` é a cor de cada parte. `loose`: cada parte sozinha na mesa, e uma placa para cada cor. */
-  partsMeasure: { in: Wish & { pose: Pose; tints: number[]; loose: boolean }; out: { grams: number; hours: number; changes: number; /** cm² */ overhang: number } };
-  partsWrite: { in: { title: string; pose: Pose; colors: string[]; tints: number[]; loose: boolean; bed: number; material: MaterialKey; process?: Record<string, string> }; out: Written };
+  partsMeasure: { in: Wish & { pose: Pose; divided: boolean; tints: number[]; loose: boolean }; out: Bench };
+  partsWrite: { in: { title: string; pose: Pose; divided: boolean; colors: string[]; tints: number[]; loose: boolean; bed: number; material: MaterialKey; process?: Record<string, string> }; out: Written };
   write: { in: { title: string; bed: number; material: MaterialKey }; out: Written };
   /** Cada parte da peça gerada pronta para receber tinta, no tamanho do arquivo. */
   easel: { in: { divided: boolean }; out: Slab[] };
@@ -68,7 +92,11 @@ export interface MeshTasks {
   inkOpen: { in: { bytes: Uint8Array; divided: boolean }; out: Ink };
   /** A pintura da tela passa a valer, e volta do jeito que fica guardada. */
   inkKeep: { in: { ink: Ink; divided: boolean }; out: Uint8Array };
-  inkMeasure: { in: Wish & { pose: Pose; loose: boolean }; out: MeshTasks["partsMeasure"]["out"] & { /** Bocas abertas. */ mouths: number } };
+  inkMeasure: { in: Wish & { pose: Pose; loose: boolean }; out: Bench };
+  /** Até onde a peça do arquivo vai em cada eixo, virada de cada um destes jeitos. */
+  stance: { in: { ways: Way[] }; out: Span[] };
+  /** A espessura das paredes, no tamanho do arquivo. */
+  walls: { in: { divided: boolean }; out: Walls };
   /** Um corpo fechado para cada cor. `fused`: quantas partes não deram para dividir em sólidos e foram pintadas por cima. */
   inkWrite: { in: { title: string; pose: Pose; loose: boolean; bed: number; material: MaterialKey; process?: Record<string, string> }; out: Written & { fused: number } };
   /** As cores da textura, em até `most`. `bytes` é o GLB, que só precisa vir na primeira vez. */

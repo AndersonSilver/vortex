@@ -5,13 +5,14 @@ import { useToast } from "../../components/Toast";
 import { duration, grams, plain } from "../../pages/studio/bench";
 import { plainCredits } from "../account";
 import { MaterialSelect, useMaterial } from "../MaterialSelect";
-import { MmSlider } from "../parts";
-import type { MeshDesk } from "../workshop/mesh-desk";
+import type { Bench, MeshDesk } from "../workshop/mesh-desk";
+import type { Walls } from "../workshop/mesh-stand";
+import { AdjustDock, mostFlat, PrintCheck } from "./AiAdjust";
 import { PaintDock, PaintEntry, SeparateDock } from "./AiPaint";
 import { useAiOffer, usePatchCreation } from "./data";
 import { saveImage, useSavePiece } from "./download";
 import type { Painting } from "./painting";
-import { COLORS, measure, MOST_COLORS, needsSupport, paintOf, printFile, tallOf, tallRange, type Facts, type Look, type Piece } from "./piece";
+import { COLORS, judge, measure, MOST_COLORS, paintOf, printFile, sizeOf, type Look, type Piece, type Stance } from "./piece";
 
 interface Props {
   creation: AiCreationDTO;
@@ -26,6 +27,14 @@ interface Props {
   part: number | null;
   onPart: (part: number | null) => void;
   painting: Painting;
+  stance: Stance | null;
+  walls: Walls | null;
+  adjusting: boolean;
+  onAdjusting: (on: boolean) => void;
+  laying: boolean;
+  onLaying: (on: boolean) => void;
+  /** Quantos pontos de parede fina acender na peça; zero apaga. */
+  onThin: (count: number) => void;
 }
 
 /** O nome, que também é o do arquivo. Salva ao sair do campo. */
@@ -42,14 +51,25 @@ function NameField({ creation }: { creation: AiCreationDTO }) {
   return <input className="ia-name" value={name} maxLength={80} aria-label="Nome da peça" spellCheck={false} onChange={(event) => setName(event.target.value)} onBlur={save} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} />;
 }
 
-export function AiDock({ creation, piece, desk, account, look, onLook, textured, onTextured, part, onPart, painting }: Props) {
+export function AiDock({ creation, piece, desk, account, look, onLook, textured, onTextured, part, onPart, painting, stance, walls, adjusting, onAdjusting, laying, onLaying, onThin }: Props) {
   const { showToast } = useToast();
   const [material, setMaterial] = useMaterial();
   const { save, saving } = useSavePiece();
-  const [facts, setFacts] = useState<Facts | null>(null);
+  const [facts, setFacts] = useState<Bench | null>(null);
   const ready = piece?.ready ?? null;
-  const size = ready?.opened.items[0].size;
-  const tall = size && tallOf(size, look);
+  // Sem o giro: ele não muda o que a peça mede.
+  const sides = ready && stance && sizeOf(ready.opened, stance, look);
+  const verdict = ready && stance && facts && walls ? judge(ready, stance, look, facts, walls) : null;
+  const [pointing, setPointing] = useState(false);
+  const thin = adjusting && pointing && verdict?.walls ? verdict.thin : 0;
+  useEffect(() => onThin(thin), [onThin, thin]);
+  useEffect(() => setPointing(false), [creation.id, adjusting]);
+  // Deitada ou menor, a peça pode ter ficado mais baixa que o corte pedido.
+  const limit = sides ? mostFlat(sides[2] + look.flat) : null;
+  useEffect(() => {
+    if (limit !== null && look.flat > limit) onLook({ ...look, flat: limit });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [limit, look.flat]);
 
   const many = ready?.parts?.length ?? 1;
   const paint = paintOf(look, many);
@@ -74,7 +94,7 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
     };
     // Numa cor só, trocar de cor não muda a conta. Em partes, muda: são as trocas de filamento.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desk, ready, look.tall, look.loose, mixed, material, mode, inks?.join(), kept]);
+  }, [desk, ready, look.tall, look.loose, look.way?.join(), look.flat, mixed, material, mode, inks?.join(), kept]);
 
   const pays = !!account && account.charging && !account.exempt && !creation.released;
   const nameOf = (hex: string) => COLORS.find(([one]) => one === hex)?.[1];
@@ -103,18 +123,36 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
       </PaintDock>
     );
   if (mode === "preview") return <SeparateDock painting={painting} price={price} account={account} had={!!creation.painting} see={see} />;
+  const cost = facts ? `${grams(facts.grams)} · ${duration(facts.hours)}` : "";
+  if (adjusting && ready)
+    return (
+      <AdjustDock
+        title={creation.title}
+        ready={ready}
+        stance={stance}
+        look={look}
+        onLook={onLook}
+        laying={laying}
+        onLaying={onLaying}
+        onDone={() => onAdjusting(false)}
+        cost={cost}
+        facts={facts}
+        verdict={verdict}
+        parts={many}
+        pointing={pointing}
+        onPoint={setPointing}
+      />
+    );
   return (
     <section className="ia-dock" aria-label="Peça aberta">
       <div className="ia-dock-body">
         <div className="ia-dock-name">
           <NameField key={creation.id} creation={creation} />
-          {size && tall && (
-            <p>
-              {size.map((side) => plain((side * tall) / size[2], 0)).join(" × ")} mm
-              {facts && ` · ${grams(facts.grams)} · ${duration(facts.hours)}`}
-            </p>
-          )}
+          <p>{sides ? [`${sides.map((side) => plain(side, 0)).join(" × ")} mm`, cost].filter(Boolean).join(" · ") : "Medindo a peça…"}</p>
         </div>
+        <button type="button" className="key-line" disabled={!ready} onClick={() => onAdjusting(true)}>
+          Ajustar tamanho e posição
+        </button>
         {many > 1 && !inks && (
           <div className="ia-parts" role="group" aria-label="Partes da peça">
             <span>
@@ -157,7 +195,6 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
             </button>
           </div>
         )}
-        {size && tall ? <MmSlider label="Altura" value={tall} range={[...tallRange(size), 1]} onChange={(next) => onLook({ ...look, tall: next })} /> : <p className="ia-small">Medindo a peça…</p>}
         <MaterialSelect value={material} onChange={setMaterial} />
         <ul className="ia-check">
           {creation.parts && ready && many === 1 && <li className="bad">O gerador não achou onde dividir esta peça: ela veio inteira.</li>}
@@ -173,9 +210,8 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
               {spools} cores{facts && `, com ${facts.changes} ${facts.changes === 1 ? "troca" : "trocas"} de filamento`}. Precisa de AMS.{many > 1 && !look.loose && " Em partes soltas gasta menos."}
             </li>
           )}
-          {facts && (facts.mouths === 0 ? <li>{many > 1 ? "Todas as partes são fechadas, sem buraco." : "Malha fechada, sem buraco."}</li> : <li className="bad">A malha tem {facts.mouths === 1 ? "uma abertura" : `${facts.mouths} aberturas`}. O Bambu Studio costuma fechar ao fatiar, mas confira a prévia.</li>)}
-          {facts && <li>{needsSupport(facts) ? "Tem parte no ar: o arquivo já vai com suporte em árvore ligado." : "Imprime sem suporte."}</li>}
         </ul>
+        {ready && <PrintCheck facts={facts} verdict={verdict} look={look} parts={many} brief />}
       </div>
       <div className="ia-dock-go">
         <button type="button" className="key" disabled={!ready || trouble || saving !== null} onClick={() => void save(creation, () => printFile(desk, ready!, creation.title, look, material, inks))}>

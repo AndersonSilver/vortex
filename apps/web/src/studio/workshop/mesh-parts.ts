@@ -126,18 +126,3 @@ export function viewOf(solid: Solid): PartView {
   for (let i = 0; i < points.length; i += 3) points.set([solid.points[i], solid.points[i + 2], -solid.points[i + 1]], i);
   return { points, normals: normalsOf({ points, faces: solid.faces }), faces: solid.faces.slice(), mouths: mouthsOf(solid) };
 }
-
-/** A peça montada com uma cor em cada parte, no formato em que se calcula a troca de filamento. */
-export function paintParts({ points, faces }: Solid, { of, count }: Division, tints: number[]): Paint {
-  const sizes = new Array<number>(count).fill(0);
-  for (const part of of) sizes[part]++;
-  let from = 0;
-  const runs = sizes.map((size, part) => ({ shell: part, tint: tints[part], from: (from += size) - size, count: size }));
-  const next = runs.map((run) => run.from);
-  const soup = new Float32Array(faces.length * 3);
-  for (let row = 0; row < of.length; row++) {
-    const to = next[of[row]]++ * 9;
-    for (let k = 0; k < 9; k++) soup[to + k] = points[faces[row * 3 + Math.floor(k / 3)] * 3 + (k % 3)];
-  }
-  return { points: soup, runs: runs.filter((run) => run.count > 0) };
-}

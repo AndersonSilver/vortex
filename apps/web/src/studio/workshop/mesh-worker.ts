@@ -5,13 +5,14 @@ import { forgetSplit, split, splitBill, wholeBill, writeSplit } from "./color-sp
 import { cutMesh, pinSheet, type CutResult } from "./mesh-cut";
 import { MeshProblem, readMesh, rest, extent, type Loaded, type Marks, type Paint, type Solid } from "./mesh-file";
 import { measureMesh, turnSolid } from "./mesh-measure";
-import { coat } from "./mesh-coat";
+import { closed, coat } from "./mesh-coat";
+import { level, turned, wallsOf, type Figure } from "./mesh-stand";
 import { readSkin } from "./mesh-glb";
 import { cellsOf, marksOf as inkMarks, openInk, packInk, type Ink } from "./mesh-ink";
-import { divide, mouthsOf, normalsOf, paintParts, pull, undivided, viewOf, type Division } from "./mesh-parts";
+import { divide, mouthsOf, normalsOf, pull, undivided, viewOf, type Division } from "./mesh-parts";
 import { loadOf, plateCost, type Load, type PlateCost, type Seat } from "./mesh-print";
 import { ONE_COLOR, writeSheets, type Sheet } from "./mesh-write";
-import type { MeshTask, MeshTasks, Pose, Shown, Wish } from "./mesh-desk";
+import type { Bench, MeshTask, MeshTasks, Pose, Shown, Wish } from "./mesh-desk";
 import { swatchOf, tonesOf, type Swatch } from "./mesh-tones";
 import { mainTint, paintCut, paintOf, tintsOf } from "./cut-colors";
 import { finderOf } from "./paint-find";
@@ -31,17 +32,19 @@ let mouths: number | null = null;
 /** O que cada peça já pediu da impressora, com o ajuste em que foi medida. */
 let loads = new Map<string, Load>();
 
-const keyOf = ({ item, turns, scale }: Pose) => `${item}|${turns.join("")}|${scale}`;
+const keyOf = ({ item, turns, scale, way }: Pose) => `${item}|${turns.join("")}|${scale}|${way?.join() ?? ""}`;
 function poseOf(pose: Pose): { solid: Solid; paint: Paint | null } {
-  const { item, turns, scale } = pose;
+  const { item, turns, scale, way } = pose;
   const key = keyOf(pose);
   if (posed?.key !== key) {
     const place = (from: Solid): Solid => {
-      const turned = turns.reduce(turnSolid, from);
-      return rest(scale === 1 ? turned : { points: turned.points.map((value) => value * scale), faces: turned.faces });
+      const square = turns.reduce(turnSolid, from);
+      const free = way ? turned(square, way) : square;
+      return rest(scale === 1 ? free : { points: free.points.map((value) => value * scale), faces: free.faces });
     };
     const { solid, paint } = file.items[item];
-    posed = { key, solid: turns.length || scale !== 1 ? place(solid) : solid, paint: paint && (turns.length || scale !== 1 ? { points: place({ points: paint.points, faces: new Uint32Array() }).points, runs: paint.runs } : paint) };
+    const moved = turns.length > 0 || scale !== 1 || !!way;
+    posed = { key, solid: moved ? place(solid) : solid, paint: paint && (moved ? { points: place({ points: paint.points, faces: new Uint32Array() }).points, runs: paint.runs } : paint) };
   }
   return posed;
 }
@@ -77,8 +80,62 @@ function marksOf(item: number): Marks | null {
 const divisionOf = (item: number) => (division ??= divide(file.items[item].solid, file.items[item].seams ?? []));
 const divisionFor = (divided: boolean) => (divided ? divisionOf(0) : undivided(file.items[0].solid));
 const holdInk = ({ hexes, marks }: Ink, own: Division) => void (ink = { hexes, cells: marks.map(cellsOf), division: own });
-/** Cada parte pintada, no tamanho de imprimir. */
-const inkedParts = (pose: Pose) => ink!.cells.map((cells, part) => ({ cells, tints: tintsOf(cells), solid: pull(poseOf(pose).solid, ink!.division, part) }));
+const NOTHING_LEFT = "A base plana tirou a peça inteira. Corte menos.";
+/** As partes na posição de imprimir, já sem o que a base plana tirou. */
+function figuresOf(pose: Pose, own: Division, cells: Cell[][] | null): Figure[] {
+  const { solid } = poseOf(pose);
+  return Array.from({ length: own.count }, (_, part): Figure => ({ part, solid: pull(solid, own, part), cells: cells && cells[part] })).flatMap((figure) => {
+    const left = pose.flat ? level(figure, pose.flat, figure.cells ? mainTint(figure.cells) : 0) : figure;
+    return left ?? [];
+  });
+}
+/** A peça montada, com todas as partes numa malha só. */
+function whole(solids: Solid[]): Solid {
+  if (solids.length === 1) return solids[0];
+  const points = new Float32Array(solids.reduce((sum, solid) => sum + solid.points.length, 0));
+  const faces = new Uint32Array(solids.reduce((sum, solid) => sum + solid.faces.length, 0));
+  let [spot, row] = [0, 0];
+  for (const solid of solids) {
+    points.set(solid.points, spot * 3);
+    faces.set(solid.faces.map((at) => at + spot), row);
+    spot += solid.points.length / 3;
+    row += solid.faces.length;
+  }
+  return { points, faces };
+}
+const lower = ({ points, faces }: Solid, by: number): Solid => ({ points: points.map((value, i) => (i % 3 === 2 ? value - by : value)), faces });
+const plain = ({ solid }: Figure, tint: number) => new Array<Cell>(solid.faces.length / 3).fill(tint);
+/** O que a impressora encontra: gasto, apoio e sobra no ar. `cellsIn` diz a cor de cada triângulo de uma parte. */
+function benchOf(pose: Pose, own: Division, loose: boolean, { filaments, recipe }: Wish, cells: Cell[][] | null, cellsIn: (figure: Figure) => Cell[]): Bench {
+  const asked = recipeOf(filaments, file.recipe, file.items[0].own, recipe);
+  const figures = figuresOf(pose, own, cells);
+  if (!figures.length) throw new MeshProblem(NOTHING_LEFT);
+  const floor = Math.min(...figures.map(({ solid }) => extent(solid.points).min[2]));
+  const inked = figures.map((figure) => ({ solid: loose ? rest(figure.solid) : lower(figure.solid, floor), cells: cellsIn(figure) }));
+  const trays = new Map<string, Seat[]>();
+  for (const ones of loose ? inked.map((one) => [one]) : [inked]) {
+    const all = ones.length > 1 ? ones.flatMap(({ cells: some }) => some) : ones[0].cells;
+    const tints = tintsOf(all);
+    const paint = tints.length > 1 ? joined(ones.map(({ solid, cells: some }) => paintOf(solid, some))) : null;
+    const seat = { load: loadOf(whole(ones.map(({ solid }) => solid)), paint, mainTint(all), asked, filaments.length), count: 1, recipe: asked };
+    // Solta, cada conjunto de cores tem a sua placa: ninguém troca de filamento no meio.
+    const key = tints.sort().join();
+    trays.set(key, [...(trays.get(key) ?? []), seat]);
+  }
+  const costs = [...trays.values()].map((seats) => plateCost(seats, asked, filaments));
+  const marks = [...trays.values()].flat().map(({ load }) => load);
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+  mouths ??= sum(Array.from({ length: own.count }, (_, part) => mouthsOf(pull(file.items[0].solid, own, part))));
+  return {
+    grams: sum(costs.map(({ grams }) => grams)),
+    hours: sum(costs.map(({ hours }) => hours)),
+    changes: sum(costs.map(({ changes }) => changes)),
+    overhang: sum(marks.map(({ overhang }) => overhang)) / 100,
+    mouths,
+    lean: Math.max(...marks.map(({ height, contact }) => height / Math.sqrt(Math.max(contact, 1e-3)))),
+    lost: own.count - figures.length,
+  };
+}
 /** As pinturas das partes numa só. */
 function joined(paints: Paint[]): Paint {
   const points = new Float32Array(paints.reduce((sum, paint) => sum + paint.points.length, 0));
@@ -91,16 +148,6 @@ function joined(paints: Paint[]): Paint {
   });
   return { points, runs };
 }
-const totalOf = (costs: PlateCost[], seats: Seat[]) => {
-  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-  return { grams: sum(costs.map(({ grams }) => grams)), hours: sum(costs.map(({ hours }) => hours)), changes: sum(costs.map(({ changes }) => changes)), overhang: sum(seats.map(({ load }) => load.overhang)) / 100 };
-};
-/** Cada parte assentada na mesa, para imprimir solta. */
-const looseParts = (pose: Pose) => {
-  const own = divisionOf(pose.item);
-  const { solid } = poseOf(pose);
-  return Array.from({ length: own.count }, (_, part) => rest(pull(solid, own, part)));
-};
 
 let kit: Promise<ManifoldToplevel> | null = null;
 /** O cortador de sólidos pesa: só baixa quando alguém separa cores. */
@@ -171,20 +218,13 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
     const own = divisionOf(item);
     return Array.from({ length: own.count }, (_, part) => viewOf(pull(file.items[item].solid, own, part)));
   },
-  partsMeasure({ pose, tints, loose, filaments, recipe }) {
-    const asked = recipeOf(filaments, file.recipe, file.items[pose.item].own, recipe);
-    const seat = (solid: Solid, paint: Paint | null, tint: number): Seat => ({ load: loadOf(solid, paint, tint, asked, filaments.length), count: 1, recipe: asked });
-    // Solta, cada cor tem a sua placa: ninguém troca de filamento no meio.
-    const trays = loose
-      ? [...new Set(tints)].map((tint) => looseParts(pose).filter((_, part) => tints[part] === tint).map((solid) => seat(solid, null, tint)))
-      : [[seat(poseOf(pose).solid, paintParts(poseOf(pose).solid, divisionOf(pose.item), tints), tints[0])]];
-    return totalOf(trays.map((seats) => plateCost(seats, asked, filaments)), trays.flat());
-  },
-  partsWrite({ title, pose, colors, tints, loose, bed, material, process }) {
-    const own = divisionOf(pose.item);
-    const sheets: Sheet[] = loose
-      ? looseParts(pose).map((solid, part) => ({ name: `${title}, parte ${part + 1}`, tray: String(tints[part]), bodies: [{ solid, tint: tints[part] }] }))
-      : [{ name: title, bodies: Array.from({ length: own.count }, (_, part) => ({ name: `${title}, parte ${part + 1}`, solid: pull(poseOf(pose).solid, own, part), tint: tints[part] })) }];
+  partsMeasure: ({ pose, divided, tints, loose, ...wish }) => benchOf(pose, divisionFor(divided), loose, wish, null, (figure) => plain(figure, tints[figure.part])),
+  partsWrite({ title, pose, divided, colors, tints, loose, bed, material, process }) {
+    const own = divisionFor(divided);
+    const nameOf = (part: number) => (own.count > 1 ? `${title}, parte ${part + 1}` : title);
+    const bodies = figuresOf(pose, own, null).map(({ part, solid }) => ({ name: nameOf(part), solid: closed(solid), tint: tints[part] }));
+    if (!bodies.length) throw new MeshProblem(NOTHING_LEFT);
+    const sheets: Sheet[] = loose ? bodies.map((body) => ({ name: body.name, tray: String(body.tint), bodies: [body] })) : [{ name: title, bodies }];
     return writeSheets(title, sheets, colors, bed, material, process);
   },
   easel({ divided }) {
@@ -205,31 +245,16 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
     holdInk(given, own);
     return packInk(file.items[0].solid, own, given);
   },
-  inkMeasure({ pose, loose, filaments, recipe }) {
-    const asked = recipeOf(filaments, file.recipe, file.items[0].own, recipe);
-    const seat = (solid: Solid, paint: Paint | null, tint: number): Seat => ({ load: loadOf(solid, paint, tint, asked, filaments.length), count: 1, recipe: asked });
-    const parts = inkedParts(pose);
-    const trays = new Map<string, Seat[]>();
-    if (!loose) trays.set("", [seat(poseOf(pose).solid, joined(parts.map(({ solid, cells }) => paintOf(solid, cells))), mainTint(parts.flatMap(({ cells }) => cells)))]);
-    else {
-      for (const { solid, cells, tints } of parts) {
-        const key = [...tints].sort().join();
-        const low = rest(solid);
-        trays.set(key, [...(trays.get(key) ?? []), seat(low, tints.length > 1 ? paintOf(low, cells) : null, mainTint(cells))]);
-      }
-    }
-    const seats = [...trays.values()];
-    mouths ??= ink!.cells.reduce((sum, _, part) => sum + mouthsOf(pull(file.items[0].solid, ink!.division, part)), 0);
-    return { ...totalOf(seats.map((tray) => plateCost(tray, asked, filaments)), seats.flat()), mouths };
-  },
+  inkMeasure: ({ pose, loose, ...wish }) => benchOf(pose, ink!.division, loose, wish, ink!.cells, ({ cells }) => cells!),
   async inkWrite({ title, pose, loose, bed, material, process }) {
     const own = await kitOf();
-    const parts = inkedParts(pose);
+    const parts = figuresOf(pose, ink!.division, ink!.cells).map(({ part, solid, cells }) => ({ part, solid, cells: cells!, tints: tintsOf(cells!) }));
+    if (!parts.length) throw new MeshProblem(NOTHING_LEFT);
     const used = [...new Set(parts.flatMap(({ tints }) => tints))].sort((a, b) => a - b);
     const slot = (tint: number) => used.indexOf(tint);
     let fused = 0;
-    const made = parts.map(({ solid, cells, tints }, part): Sheet => {
-      const name = parts.length > 1 ? `${title}, parte ${part + 1}` : title;
+    const made = parts.map(({ part, solid, cells, tints }): Sheet => {
+      const name = ink!.division.count > 1 ? `${title}, parte ${part + 1}` : title;
       const tray = [...tints].sort().join();
       const place = loose ? rest(solid) : solid;
       try {
@@ -246,6 +271,16 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
     });
     const sheets = loose ? made : [{ name: title, bodies: made.flatMap(({ bodies }) => bodies) }];
     return { ...writeSheets(title, sheets, used.map((tint) => ink!.hexes[tint]), bed, material, process), fused };
+  },
+  stance: ({ ways }) => ways.map((way) => extent(turned(file.items[0].solid, way).points)),
+  walls({ divided }) {
+    const own = divisionFor(divided);
+    return wallsOf(
+      Array.from({ length: own.count }, (_, part) => {
+        const solid = pull(file.items[0].solid, own, part);
+        return { solid, finder: finderOf(solid) };
+      }),
+    );
   },
   async tones({ bytes, most }) {
     if (!swatch) {

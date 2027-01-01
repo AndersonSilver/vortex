@@ -179,6 +179,8 @@ O crédito é reservado no pedido, cobrado quando a peça fica pronta e devolvid
 
 "Pintar a peça" (`studio/ai/painting.ts`) tem pincel, balde, borracha e desfazer, com até quatro filamentos. A pintura é guardada sozinha no bucket privado (`ia/<id>/pintura-…`), pela posição de cada triângulo no arquivo, e não custa crédito. No `.3mf` cada cor vira um sólido fechado (`workshop/mesh-coat.ts`: a tinta entra 1,2 mm na peça), todos num objeto só. Se a malha não virar sólido nem com os buracos fechados, as cores vão marcadas na superfície, e a tela avisa. "Separar as cores" (`workshop/mesh-tones.ts`) acha até quatro cores na textura, no próprio navegador: a prévia é grátis, o crédito só sai ao aplicar, junto com a pintura guardada, e refazer na mesma peça não custa.
 
+"Ajustar tamanho e posição" (`studio/ai/AiAdjust.tsx`) muda a medida em mm, vira, gira e corta a base reta, sem custo. A escolha fica neste navegador (`Look`, em `piece.ts`) e vale na conta, no `.3mf` e no download pela galeria. Quem vira e corta é `workshop/mesh-stand.ts`; a pintura acompanha o corte. Os avisos saem de `judge`, em `piece.ts`: parede com menos de um fio do bico (0,4 mm) ou de dois, apoio pequeno para a altura, tamanho da mesa, buracos na malha (fechados no arquivo) e suporte. A espessura é medida em 24 mil pontos espalhados pela superfície, uma vez por peça.
+
 O palco é `apps/web/src/studio/ai/swarm.ts`: partículas presas por molas a uma forma, que o mouse empurra. As formas saem de `clouds.ts` (a marca, a foto da pessoa recortada do fundo no próprio navegador, a peça pronta). Sem WebGL aparece a impressão em traço, de `Layers.tsx`; com "menos movimento" ligado no sistema, a nuvem fica parada.
 
 ### Quem gera o `.3mf`

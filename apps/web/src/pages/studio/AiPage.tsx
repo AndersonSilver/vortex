@@ -14,7 +14,7 @@ import { AiStage } from "../../studio/ai/AiStage";
 import { isOpen, useAiOffer, useCreation, useCreations, usePatchCreation, useRefreshAi, useSentImage, useSentPhoto } from "../../studio/ai/data";
 import { usePainting } from "../../studio/ai/painting";
 import { thumbOf, type Photo } from "../../studio/ai/photo";
-import { keepLook, paintOf, readLook, usePiece, type Look } from "../../studio/ai/piece";
+import { bedOf, keepLook, layOn, moved, paintOf, postureOf, readLook, usePiece, useStance, useWalls, type Look } from "../../studio/ai/piece";
 import { calm } from "../../studio/motion";
 import { useMeshDesk } from "../../studio/workshop/mesh-desk";
 import "../../studio/studio.css";
@@ -60,7 +60,18 @@ export default function AiPage() {
   };
 
   const painting = usePainting({ desk, creation, piece, look, onLook: changeLook, textured: textured && !!creation?.texture, onTextured: setTextured });
-  const busy = painting.mode !== null;
+
+  // Tamanho, posição e base plana.
+  const ready = piece?.ready ?? null;
+  const stance = useStance(desk, ready, look);
+  const walls = useWalls(desk, ready);
+  const posture = useMemo(() => (ready && stance ? postureOf(ready.opened, stance, look) : null), [ready, stance, look]);
+  const [adjusting, setAdjusting] = useState(false);
+  const [laying, setLaying] = useState(false);
+  const [thin, setThin] = useState(0);
+  useEffect(() => setAdjusting(false), [id]);
+  useEffect(() => setLaying(false), [id, adjusting]);
+  const busy = painting.mode !== null || adjusting;
 
   // A peça que estava sendo feita e acabou: o saldo e a lista mudam.
   const before = useRef<{ id: string; open: boolean } | null>(null);
@@ -125,7 +136,9 @@ export default function AiPage() {
   useEffect(() => {
     if (!busy) return;
     setPart(null);
-    showStage();
+    // Ajustando, o palco gruda no alto: quem tem de subir é a página.
+    if (adjusting && scrolls) window.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
+    else showStage();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy]);
   // Endereço com a parte da página, como o que vem da Estante.
@@ -141,7 +154,7 @@ export default function AiPage() {
   const done = creation?.status === "done";
   const paint = useMemo(() => paintOf(look, piece?.ready?.parts?.length ?? 1), [look, piece]);
   return (
-    <div className={`ia${busy ? " painting" : ""}`}>
+    <div className={`ia${busy ? " solo" : ""}${adjusting ? " adjusting" : painting.mode ? " painting" : ""}`}>
       {(creation || photo) && <h1 className="ia-hidden">Estúdio IA</h1>}
       <AiForm
         offer={offer}
@@ -165,13 +178,26 @@ export default function AiPage() {
           problem={lost ? "Não encontrei esta peça na sua conta." : undrawn ? "Não consegui trazer a imagem. Veja a sua conexão e abra de novo." : problem}
           paint={paint}
           textured={textured && !!creation?.texture}
-          apart={look.loose}
+          apart={look.loose && !adjusting}
           part={part}
           onPart={setPart}
           photo={photo}
           scrolls={scrolls}
           onPortrait={onPortrait}
           painting={painting}
+          posture={posture}
+          moved={moved(look)}
+          adjusting={adjusting}
+          bed={(ready && stance && bedOf(ready.opened, stance, look)) || 256}
+          onLay={
+            laying
+              ? (out) => {
+                  setLaying(false);
+                  changeLook({ ...look, way: layOn(look, out), spin: 0 });
+                }
+              : null
+          }
+          thin={walls && thin ? { walls, count: thin } : null}
           tools={<PaintTools painting={painting} />}
           onEcho={setEcho}
         >
@@ -221,7 +247,7 @@ export default function AiPage() {
             }}
           />
         )}
-        {done && creation && !image && <AiDock creation={creation} piece={piece} desk={desk} account={account} look={look} onLook={changeLook} textured={textured} onTextured={setTextured} part={part} onPart={setPart} painting={painting} />}
+        {done && creation && !image && <AiDock creation={creation} piece={piece} desk={desk} account={account} look={look} onLook={changeLook} textured={textured} onTextured={setTextured} part={part} onPart={setPart} painting={painting} stance={stance} walls={walls} adjusting={adjusting} onAdjusting={setAdjusting} laying={laying} onLaying={setLaying} onThin={setThin} />}
       </div>
     </div>
   );
