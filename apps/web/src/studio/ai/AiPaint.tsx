@@ -1,5 +1,5 @@
 /** As telas da pintura: as ferramentas por cima da peça, o painel de quem está pintando e a prévia das cores da textura. */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { StudioAccountDTO } from "@vortex/shared";
 import { plainCredits } from "../account";
 import { MmSlider, StudioDialog } from "../parts";
@@ -160,7 +160,8 @@ export function PaintDock({ painting, title, children }: { painting: Painting; t
 
 /** A prévia das cores da textura: nada foi cobrado, e nada mudou ainda. */
 export function SeparateDock({ painting, price, account, had, see }: { painting: Painting; price: number; account: StudioAccountDTO | undefined; /** Já havia uma pintura. */ had: boolean; /** O botão que mostra a textura, para comparar. */ see: ReactNode }) {
-  const { kinds, keep, toggle, most, busy, apply, discard } = painting;
+  const { kinds, keep, toggle, most, busy, finding, apply, discard } = painting;
+  const early = finding?.hexes ?? [];
   const cost = account?.exempt ? 0 : price;
   const short = !!account && cost > account.balance;
   const counts = [...(kinds.length > AMS_INKS ? [AMS_INKS, AMS_INKS * 2] : [2, 3]).filter((count) => count < kinds.length), kinds.length];
@@ -171,6 +172,19 @@ export function SeparateDock({ painting, price, account, had, see }: { painting:
           <h2>Cores da textura</h2>
           <p>Prévia. Nada foi cobrado ainda.</p>
         </div>
+        {kinds.length === 0 && (
+          <div className="ia-kinds soon" aria-hidden="true">
+            <span>{early.length ? `${early.length} cores achadas` : "Procurando as cores"}</span>
+            <ul>
+              {Array.from({ length: early.length || 9 }, (_, i) => (
+                <li key={i} style={{ "--i": i } as CSSProperties}>
+                  <i style={early[i] ? { background: early[i] } : undefined} />
+                  <b />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {kinds.length > 2 && (
           <div className="ia-amount" role="group" aria-label="Quantas cores">
             <span>Quantas cores</span>
@@ -202,7 +216,7 @@ export function SeparateDock({ painting, price, account, had, see }: { painting:
             {kinds.length > 2 && <p>Toque numa cor para tirar ou pôr: a que sai vira a mais parecida.</p>}
           </div>
         )}
-        {see}
+        {kinds.length > 0 && see}
         <ul className="ia-check">
           {kinds.length === 1 && <li>Achei uma cor só nesta textura.</li>}
           {keep.length > AMS_INKS && <li>{`${keep.length} cores na impressora: ${Math.ceil(keep.length / AMS_INKS)} AMS, com ${AMS_INKS} filamentos em cada. Para usar um só, fique com ${AMS_INKS}.`}</li>}
@@ -215,7 +229,7 @@ export function SeparateDock({ painting, price, account, had, see }: { painting:
           {cost ? `Aplicar · ${plainCredits(cost)}` : "Aplicar"}
         </button>
         <button type="button" className="key-line" disabled={busy === "Guardando as cores…"} onClick={discard}>
-          Descartar
+          {kinds.length ? "Descartar" : "Cancelar"}
         </button>
         <p className="ia-small">
           {!account || account.exempt

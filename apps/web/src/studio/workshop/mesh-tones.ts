@@ -85,19 +85,29 @@ const coarser = (cells: Cell[]): Cell[] =>
   Array.from({ length: cells.length / 4 }, (_, face) => fold(3, cells.slice(face * 4, face * 4 + 4)));
 const fold = (code: number, kids: Cell[]): Cell => (typeof kids[0] === "number" && kids.every((kid) => kid === kids[0]) ? kids[0] : { code, kids });
 
-export function swatchOf(solid: Solid, skin: Skin): Swatch {
+/** O que está sendo feito: lendo a textura, separando a sombra da tinta, ou desenhando as divisas, já com as cores achadas. */
+export interface Step {
+  name: "read" | "shade" | "lines";
+  hexes: string[];
+}
+
+export function swatchOf(solid: Solid, skin: Skin, tell: (step: Step) => void = () => {}): Swatch {
+  tell({ name: "read", hexes: [] });
   let [own, read, steps] = [solid, skin, 0];
   for (; own.faces.length * 4 <= FINE_FACES * 3; steps++) [own, read] = finer(own, read);
   const faces = facesIn(own, read);
+  tell({ name: "shade", hexes: [] });
   const regions = regionsOf(faces);
   const inks = inksOf(regions, faces);
   const tints = Int32Array.from(regions.of, (region) => inks.of[region]);
   const blushes = blush(tints, regions, inks.of, faces);
   const stale = level(tints, faces);
   const refs = straighten(tints, blushes, stale, faces);
+  const kinds = kindsOf(tints, inks.tones.length, faces);
+  tell({ name: "lines", hexes: kinds.map(({ hex }) => hex) });
   let cells = outline(tints, blushes, refs, stale, read, faces);
   for (let step = 0; step < steps; step++) cells = coarser(cells);
-  return { kinds: kindsOf(tints, inks.tones.length, faces), tones: inks.tones, seen: inks.shares, cells };
+  return { kinds, tones: inks.tones, seen: inks.shares, cells };
 }
 
 /** As tintas: começa com uma por região e junta as mais parecidas, olhando também o pulo na divisa entre elas. */

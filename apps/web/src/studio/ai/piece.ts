@@ -60,7 +60,7 @@ export async function sceneOf(source: ArrayBuffer | PartView[]): Promise<Group> 
 const spinOf = (group: Group) => group.children[0];
 export const tiltOf = (group: Group) => spinOf(group).children[0];
 /** A peça do arquivo. A pintura, quando há, é a segunda da cena, por cima dela. */
-const bodyOf = (group: Group) => tiltOf(group).children[0];
+export const bodyOf = (group: Group) => tiltOf(group).children[0];
 /** Mostra a peça pintada no lugar da outra. */
 export function unveil(group: Group, easel: Group, painted: boolean) {
   const body = bodyOf(group);

@@ -13,7 +13,8 @@ import { tintAt } from "../workshop/cut-colors";
 import type { MeshDesk, Slab } from "../workshop/mesh-desk";
 import { extent } from "../workshop/mesh-file";
 import { AMS_INKS, cellsOf, marksOf, MOST_INKS, type Ink } from "../workshop/mesh-ink";
-import type { Kind } from "../workshop/mesh-tones";
+import { calm } from "../motion";
+import type { Kind, Step } from "../workshop/mesh-tones";
 import { facesOut, inBox } from "../workshop/paint-find";
 import { ball, dab, dye, hasTint, type Cell } from "../workshop/paint-tree";
 import { dropPainting, fetchPainting, keepPainting, separateColors, useHoldCreation, useRefreshAi } from "./data";
@@ -72,6 +73,12 @@ function raise(id: string, divided: boolean, slabs: Slab[], cells: Cell[][], bas
 const FILL = [2, 1, 5, 0, 6, 8, 7, 3, 4].map((i) => COLORS[i][0]);
 const padded = (hexes: string[]) => [...hexes, ...FILL.filter((hex) => !hexes.includes(hex))].slice(0, Math.max(AMS_INKS, hexes.length));
 
+/** A primeira leitura da textura, que demora. `show`: as cores chegaram, e entram no lugar da textura. */
+export interface Finding {
+  name: "open" | Step["name"] | "show";
+  hexes: string[];
+}
+
 interface Props {
   desk: MeshDesk;
   creation: AiCreationDTO | null;
@@ -99,6 +106,7 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   const [settled, setSettled] = useState<string | null>(null);
   const [trouble, setTrouble] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [finding, setFinding] = useState<Finding | null>(null);
   const [hexes, setHexes] = useState<string[]>([]);
   const [tint, setTint] = useState(0);
   const [tool, setTool] = useState<Tool>("brush");
@@ -125,6 +133,8 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   const sea = useRef<{ part: number; from: number; wet: Uint8Array; faces: number[] } | null>(null);
   const dirty = useRef(false);
   const stored = useRef(false);
+  /** A textura estava à vista quando a pessoa pediu para separar as cores. */
+  const sawSkin = useRef(false);
   const timer = useRef(0);
   const warned = useRef(false);
   const queue = useRef(Promise.resolve());
@@ -157,6 +167,7 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
       current.canvases[part].recolor(next);
     });
     forget();
+    latest.current.hexes = next;
     setHexes(next);
     setVersion((old) => old + 1);
     redraw();
@@ -225,6 +236,8 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   const seat4 = (own: Easel, ink: string[], first: number) => {
     board.current = own;
     forget();
+    // Quem chamou usa as cores antes de a tela se desenhar de novo.
+    latest.current.hexes = ink;
     setHexes(ink);
     setTint(first);
     setEasel(own);
@@ -270,6 +283,7 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
       own?.group.traverse((object) => "geometry" in object && (object as Mesh).geometry.dispose());
       setEasel(null);
       setBusy(null);
+      setFinding(null);
     };
     // A pintura é trazida uma vez por peça: depois, quem manda é a tela.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -568,17 +582,18 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
 
   // ---- As cores da textura ----
 
-  const tones = async (pick: number | number[]) => {
+  const tones = async (pick: number | number[], first = false) => {
     if (!piece) return;
     const turn = ++asked.current;
-    setBusy("Achando as cores…");
+    setBusy(first ? "Achando as cores…" : "Trocando as cores…");
     try {
-      const ink = await desk.ask("tones", { bytes: piece.bytes, pick });
+      const ink = await desk.ask("tones", { bytes: piece.bytes, pick }, (step) => first && turn === asked.current && setFinding(step));
       if (turn !== asked.current || !board.current) return;
       pour(ink.marks.map(cellsOf), ink.bases, ink.hexes);
       setKinds(ink.kinds);
       setKeep4(ink.keep);
       setTint(0);
+      if (first) setFinding(calm() ? null : { name: "show", hexes: ink.hexes });
     } catch (error) {
       if (turn !== asked.current) return;
       failed(error, "Não consegui separar as cores desta textura.");
@@ -592,14 +607,16 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
     setMode("preview");
     setKinds([]);
     setKeep4([]);
+    setFinding({ name: "open", hexes: [] });
+    sawSkin.current = textured;
     onTextured(false);
-    if (!(await setUp()) || !board.current) return;
+    if (!(await setUp()) || !board.current) return setFinding(null);
     await queue.current;
     // Enquanto isso, a pessoa pode ter desistido ou trocado de peça.
-    if (latest.current.mode !== "preview" || !board.current) return;
+    if (latest.current.mode !== "preview" || !board.current) return setFinding(null);
     const { bases, cells } = board.current;
     backup.current = { hexes: latest.current.hexes, bases: [...bases], cells: cells.map((own) => own.slice()), has: latest.current.has };
-    await tones(MOST_INKS);
+    await tones(MOST_INKS, true);
   };
   /** Tira ou devolve uma das cores achadas. */
   const toggle = (kind: number) => {
@@ -613,6 +630,7 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   const discard = () => {
     asked.current++;
     setBusy(null);
+    setFinding(null);
     const old = backup.current;
     backup.current = null;
     if (old && board.current) {
@@ -621,6 +639,8 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
       // Uma tentativa de aplicar pode ter deixado as cores da prévia valendo nas contas.
       if (old.has) void pack(board.current);
     }
+    // Volta ao que estava na tela. Sem pintura, é a textura que mostra como a peça é.
+    onTextured(sawSkin.current || !latest.current.has);
     setMode(null);
   };
   const apply = async (price: number) => {
@@ -666,6 +686,9 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
     waiting: !!creation?.painting && settled !== creation.id,
     trouble,
     busy,
+    finding,
+    /** As cores já tomaram o lugar da textura. */
+    found: () => setFinding(null),
     hexes,
     shares,
     used: shares.filter((share) => share > 0).length,

@@ -13,7 +13,7 @@ import { divide, mouthsOf, normalsOf, pull, undivided, viewOf, type Division } f
 import { loadOf, plateCost, type Load, type PlateCost, type Seat } from "./mesh-print";
 import { ONE_COLOR, writeSheets, type Sheet } from "./mesh-write";
 import type { Bench, MeshTask, MeshTasks, Pose, Shown, Wish } from "./mesh-desk";
-import { swatchOf, tonesOf, type Swatch } from "./mesh-tones";
+import { swatchOf, tonesOf, type Step, type Swatch } from "./mesh-tones";
 import { mainTint, paintCut, paintOf, tintsOf } from "./cut-colors";
 import { finderOf } from "./paint-find";
 import { writeMarks, type Cell } from "./paint-tree";
@@ -158,7 +158,7 @@ const kitOf = () =>
     return made;
   }));
 
-const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTasks[Kind]["out"] | Promise<MeshTasks[Kind]["out"]> } = {
+const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"], tell: (step: Step) => void) => MeshTasks[Kind]["out"] | Promise<MeshTasks[Kind]["out"]> } = {
   open({ name, bytes }) {
     file = readMesh(name, new Uint8Array(bytes));
     posed = cut = division = ink = swatch = mouths = null;
@@ -282,11 +282,11 @@ const DO: { [Kind in keyof MeshTasks]: (input: MeshTasks[Kind]["in"]) => MeshTas
       }),
     );
   },
-  async tones({ bytes, pick }) {
+  async tones({ bytes, pick }, tell) {
     if (!swatch) {
       const skin = bytes && (await readSkin(new Uint8Array(bytes)));
       if (!skin) throw new MeshProblem("Não achei a textura desta peça.");
-      swatch = swatchOf(file.items[0].solid, skin);
+      swatch = swatchOf(file.items[0].solid, skin, tell);
     }
     const { hexes, cells, kinds, keep } = tonesOf(swatch, pick);
     return { hexes, kinds, keep, bases: [0], marks: [inkMarks(cells)] };
@@ -312,7 +312,7 @@ const buffersIn = (value: unknown): ArrayBuffer[] => {
 
 self.onmessage = async ({ data: { id, kind, input } }: MessageEvent<MeshTask>) => {
   try {
-    const result = await (DO[kind] as (given: unknown) => unknown)(input);
+    const result = await (DO[kind] as (given: unknown, tell: (step: Step) => void) => unknown)(input, (step) => self.postMessage({ id, step }));
     self.postMessage({ id, result }, { transfer: buffersIn(result) });
   } catch (error) {
     self.postMessage({ id, failed: error instanceof MeshProblem ? error.message : "Não consegui trabalhar com essa malha. Ela pode ser grande demais para este aparelho." });
