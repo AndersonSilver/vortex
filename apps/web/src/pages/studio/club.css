@@ -1,0 +1,37 @@
+/* Coleção do mês. A abertura vem de `school.css` e a faixa da próxima, de `studio/scene.css`. */
+.cb-terms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  gap: 1.6rem clamp(2rem, 6vw, 8rem);
+  align-items: center;
+  margin-bottom: clamp(3.4rem, 5vw, 7rem);
+}
+.cb-terms h2 {
+  max-width: 24ch;
+  font: 300 clamp(1.6rem, 2.7vw, 3.8rem) / 1.15 var(--face);
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+.cb-access {
+  display: grid;
+  justify-items: start;
+  gap: 1.3rem;
+  max-width: 46ch;
+  color: var(--s);
+  font-size: clamp(1rem, 0.4vw + 0.7rem, 1.3rem);
+  line-height: 1.6;
+}
+.cb-access b {
+  color: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cb-next:hover .key-line {
+  background-size: 100% 100%;
+  color: #0b0a10;
+}
+@media (max-width: 900px) {
+  .cb-terms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

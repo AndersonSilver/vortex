@@ -91,3 +91,12 @@ for n in Ana Bento Helena Theo Lívia Davi; do
   AS="turma-$n-" KIT="turma;rocket;$n;2º ano B" node exportar.cjs 0 1 tag-de-mochila-com-nome,ponteira-de-lapis-com-nome
 done
 ```
+
+`pascoa` e `maes` (coleção do mês) saem em 2560 × 1040, com o lado esquerdo escuro para o texto, e usam o kit inteiro:
+
+```bash
+node exportar.cjs 0 1 kit-caca-aos-ovos,kit-dia-das-maes
+blender -b -P cenas.py -- pascoa,maes
+magick cenas/pascoa.png -quality 84 ../../apps/web/src/assets/clube/kit-caca-aos-ovos.webp
+magick cenas/maes.png -quality 84 ../../apps/web/src/assets/clube/kit-dia-das-maes.webp
+```

@@ -94,6 +94,17 @@ grupos. Apontar o mouse para um card troca a imagem pela peça em 3D (`studio/tu
 `/volta-as-aulas` é o catálogo da época: os dois kits de escola, os modelos do grupo `escola` e as coleções do mesmo
 assunto. O kit da turma recebe uma lista de até 40 nomes e entrega um `.zip` com um arquivo por modelo.
 
+`/clube` é a coleção do mês: um kit novo por mês, feito para a próxima data, que só quem assina baixa. As edições ficam
+em `packages/shared/src/club.ts`. Edição nova: uma linha lá, o modelo no cadastro (por migração) e a cena larga em
+`assets/clube/<slug>.webp`. Antes do dia 1º do mês dela o modelo não aparece na lista, mas a página dele já abre para
+montar. As anteriores continuam abertas enquanto a pessoa assina. Com a cobrança desligada, a coleção é de todos.
+
+O primeiro arquivo da conta é grátis, uma vez só e só no que custa 1 crédito: kit da turma, lista de nomes, Estúdio IA e
+coleção do mês fechada ficam de fora. Quem já gastou crédito não recebe. A regra está em `settle`, no `studio.service.ts`.
+
+A página inicial mostra quanto sobra vendendo a peça da demonstração (`pages/home/Profit.tsx`). A conta é a mesma de
+"Quanto cobrar", com o peso, o tempo e o preço de exemplo de cada peça em `pages/home/kinds.ts`.
+
 - `geometry.ts`: polígonos em mm e as operações entre eles (clipper-lib).
 - `design.ts`: o desenho que o editor produz. `trace.ts`: separa PNG/JPG em cores chapadas e
   contorna cada uma; `ImportImageDialog.tsx` é a tela onde isso é ajustado.
@@ -117,6 +128,7 @@ assunto. O kit da turma recebe uma lista de até 40 nomes e entrega um `.zip` co
 - `models-schoolset.ts`: o kit escolar com nome, várias peças num arquivo só. O desenho guarda os dois nomes, a inicial e
   as duas figuras; os campos `picks` (várias opções ligadas, com item próprio) e `text` escolhem peças, matérias e telefone.
   `redraw` no modelo passa para o desenho o que mudou na bancada, e `keepsFonts` diz quais textos não trocam de fonte com o estilo.
+- `models-easter.ts` e `models-mother.ts`: os kits da coleção do mês. `set-parts.ts`: o que os kits de várias peças têm em comum.
 - `models-coloring.ts`: jogos de figuras soltas, tabuleiro, quebra-cabeça, mandala, nome e cenas para pintar.
 - `models-overlap.ts`: o chaveiro com sobreposição e o carimbo circular de imagem.
 - `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { loginSchema, registerSchema } from "@vortex/shared";
 import { asyncHandler, HttpError } from "../../utils/async-handler";
 import { validateBody } from "../../middleware/validate";
+import { rateLimit } from "../../middleware/rate-limit";
 import { requireAuth } from "../../middleware/auth";
 import { env } from "../../config/env";
 import * as authService from "./auth.service";
@@ -11,6 +12,8 @@ export const authRouter = Router();
 
 authRouter.post(
   "/register",
+  // Cada conta ganha um arquivo: criar muitas em seguida não pode ser de graça.
+  rateLimit({ windowMs: 60 * 60 * 1000, max: 20, message: "Muitas contas criadas em pouco tempo. Espere um pouco e tente de novo." }),
   validateBody(registerSchema),
   asyncHandler(async (req, res) => {
     const result = await authService.register(req.body);

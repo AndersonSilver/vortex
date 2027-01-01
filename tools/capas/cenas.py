@@ -1,6 +1,6 @@
 # blender -b -P cenas.py -- [cenas, por vírgula] [res%] [amostras]
 # Imagens das telas Oficina, Estante e Créditos, em cenas/. Cenas: estante, vetor, caderno, caderno-(grid|dots|lines|blank),
-# escola, turma, qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica),
+# escola, turma, pascoa, maes, qr-(link|wifi|pix|whatsapp), creditos-(10|30|80), plano-(camada|bobina|atelie|fabrica),
 # logo-3d, foto-que-acende, gaveta, raio-x, cortar, pintar, separar-cores, quanto-cobrar, quanto-resta, etiqueta. A da estante e a escola usam as peças que `exportar.cjs` deixou em mesh/. Precisa do `qrencode`.
 import sys,os,math,random,subprocess
 D=os.path.dirname(os.path.abspath(__file__));arg=sys.argv[sys.argv.index("--")+1:]
@@ -118,6 +118,41 @@ def turma():
         lay(f"turma-{n}-tag-de-mochila-com-nome",x,y,t,1.18);lay(f"turma-{n}-ponteira-de-lapis-com-nome",x+.02,y-.62,-t*.8,.64,.02)
     tg=Vector((0,-.35,0));look(tg,math.radians(-7),math.radians(64),9);frame(.97)
     lamps(tg,math.radians(-7),2.1,.45);area(tg+Vector((-1,-3.5,4.5)),tg,2.5,150,(1,.97,.93));save("turma")
+def piece(slug,name,M):
+    """Uma peça só de um kit, em mm, deitada com a frente para cima e centrada nela mesma."""
+    J=json.load(open(f"{D}/mesh/{slug}.json"));V=np.fromfile(f"{D}/mesh/{slug}.bin","<f4").reshape(-1,3);at=0;own=[]
+    for m in J["meta"]:
+        n=m["n"]//3
+        if m["object"]==name:own.append((m,V[at:at+n]))
+        at+=n
+    v=np.concatenate([q for _,q in own]);lo,hi=v.min(0),v.max(0)
+    for m,q in own:
+        u,ix=np.unique(q.round(4),axis=0,return_inverse=True);f=ix.reshape(-1,3);f=f[(f[:,0]!=f[:,1])&(f[:,1]!=f[:,2])&(f[:,0]!=f[:,2])]
+        me=bpy.data.meshes.new("x");me.from_pydata(u.tolist(),[],f.tolist());me.materials.append(plastic(m["color"],"z",90,kind(m)));me.set_sharp_from_angle(angle=math.radians(32));o=bpy.data.objects.new("x",me);S.collection.objects.link(o);o.matrix_world=M@Matrix.Translation((-(lo[0]+hi[0])/2,-(lo[1]+hi[1])/2,-lo[2]))
+def spread(tone,wall):
+    """Mesa vista quase de cima. O lado esquerdo fica na sombra: é onde entra o texto da tela."""
+    reset(2560,1040,False);wt.nodes["Background"].inputs[0].default_value=(.3,.24,.5,1);wt.nodes["Background"].inputs[1].default_value=.2
+    box((40,40,.2),Matrix.Translation((0,0,-.1)),tone,.03)
+    area((8,1.5,5.5),(2.6,0,0),2,820,(1,.93,.84));area((-1,-5,4),(2.6,0,0),3,90,(.9,.88,1));area((3,5,3),(3,0,0),1.8,110,(.62,.46,1))
+    tg=Vector((1.72,0,0));look(tg,0,math.radians(62),15);cam.data.lens=36/(9.2/15);S.view_settings.exposure=.02
+def easteregg(x,y,size,turn,hue,lean=0):
+    m=paint(hue,.38);prof=[(size*.5*math.sin(a)*(1-.14*math.cos(a)),-size*.66*math.cos(a)) for a in(i*math.pi/48 for i in range(49))]
+    lathe(prof,m,Matrix.Translation((x,y,size*.48))@Matrix.Rotation(math.radians(turn),4,"Z")@Matrix.Rotation(math.radians(86+lean),4,"X"))
+def pascoa():
+    K="kit-caca-aos-ovos";spread(wood("white_oak_veneer",.4,(.55,.32)),None)
+    def lay(name,x,y,turn,k=1.95,z=0):piece(K,name,Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(turn),4,"Z")@Matrix.Scale(k/100,4))
+    lay("Coelho da cesta",2.0,-.02,7,2.3);lay("Nome com orelhas",3.62,1.05,-5,2.1);lay("Molde de pegadas",3.72,-.62,6,1.9)
+    lay("Placa Por aqui",5.25,.72,-9,1.75);lay("Palito 1",.72,.3,13,1.9);lay("Ovo com o nome",5.05,-1.0,-12,1.9);lay("Ovo zigue-zague",.55,-1.15,-9,1.7)
+    for i,(x,y,t) in enumerate(((2.62,1.38,8),(5.95,-.3,-14),(2.75,-1.45,12),(1.3,1.42,-8)),1):lay(f"Ficha {i}",x,y,t,1.75)
+    for x,y,s,t,h in((4.55,1.72,.42,30,"#f7d98a"),(5.95,-1.45,.46,-35,"#f6b3c8"),(-.25,1.1,.4,64,"#c9b6f2"),(1.28,-1.55,.38,-60,"#f6b3c8")):easteregg(x,y,s,t,h)
+    save("pascoa")
+def maes():
+    K="kit-dia-das-maes";spread(wood("white_oak_veneer",.4,(.7,.27)),None)
+    def lay(name,x,y,turn,k=1.95,z=0):piece(K,name,Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(turn),4,"Z")@Matrix.Scale(k/100,4))
+    lay("Topo de bolo",2.1,.46,5,1.75);lay("Porta-copo",3.9,-.72,-7,1.95);lay("Palito de vaso",5.4,.55,-9,1.8);lay("Marcador de livro",.55,-.1,9,1.75)
+    lay("Tag de presente",3.85,1.12,-4,1.75);lay("Coração",1.62,-1.12,-11,1.8);lay("Plaquinha Davi",2.55,-1.02,24,1.8);lay("Plaquinha Lia",2.5,-1.5,8,1.8)
+    lay("Vale Um abraço",5.35,-1.5,7,1.6);lay("Vale Café na cama",5.5,-.92,-4,1.6,.04)
+    save("maes")
 # ---- Vetor ----
 BG,SUN,FAR,NEAR,SNOW="#5a37d8","#ffb547","#a88bff","#2a1f52","#ffffff"
 top=lambda x,p:max(y0+(y1-y0)*(x-x0)/(x1-x0) if x0<=x<=x1 else -9 for(x0,y0),(x1,y1) in zip(p,p[1:]))
@@ -376,6 +411,8 @@ for s in SCENES:
     elif s in("estante","vetor"):globals()[s]()
     elif s=="escola":escola()
     elif s=="turma":turma()
+    elif s=="pascoa":pascoa()
+    elif s=="maes":maes()
     elif s=="caderno":cadernos()
     elif s.startswith("caderno-"):caderno(s[8:])
     elif s.startswith("qr-"):qr(s[3:])

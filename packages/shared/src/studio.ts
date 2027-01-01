@@ -5,9 +5,9 @@ import type { PaymentStatus, PreviewTemplate } from "./enums";
  * `grant`: dado ou tirado pelo admin. `download`: gasto num arquivo. `purchase`: comprado. `refund`: compra devolvida.
  * `plan`: créditos do mês de um plano. `expired`: créditos de plano que venceram.
  * `ai_hold`: reservado para uma geração em andamento. `ai`: geração que terminou. `ai_back`: reserva devolvida.
- * `ai_colors`: separação de cores de uma peça gerada.
+ * `ai_colors`: separação de cores de uma peça gerada. `first`: o primeiro arquivo da conta, grátis; não muda o saldo.
  */
-export type CreditEntryKind = "grant" | "download" | "purchase" | "refund" | "plan" | "expired" | "ai_hold" | "ai" | "ai_back" | "ai_colors";
+export type CreditEntryKind = "grant" | "first" | "download" | "purchase" | "refund" | "plan" | "expired" | "ai_hold" | "ai" | "ai_back" | "ai_colors";
 
 /** Quanto custa um arquivo de uma peça, e um que leva várias (lista de nomes ou kit). */
 export const CREDITS_PER_FILE = 1;
@@ -162,6 +162,8 @@ export interface StudioFileInfo {
   /** O que a pessoa precisa saber antes de imprimir. Vazio quando está tudo certo. */
   caution: string;
   charged: number;
+  /** Foi o arquivo grátis da conta. */
+  first: boolean;
   /** Quanto sobrou. `null` para quem baixa sem conta. */
   balance: number | null;
 }
@@ -194,6 +196,10 @@ export interface StudioAccountDTO {
   balance: number;
   /** Já fora do saldo, mas ainda não gastos: gerações em andamento. Se falharem, voltam. */
   reserved: number;
+  /** Ainda tem o primeiro arquivo grátis. Vale para um arquivo de uma peça. */
+  firstFree: boolean;
+  /** Tem plano pago em dia: baixa a coleção do mês. */
+  member: boolean;
   entries: CreditEntryDTO[];
   subscription: SubscriptionDTO | null;
 }

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CREDIT_PACKS, CREDITS_PER_BATCH, STUDIO_PLANS, type PlanCycle } from "@vortex/shared";
 import { useStoreSettings } from "../../hooks/useSettings";
 import { brl } from "../../lib/format";
+import { useAuthStore } from "../../state/auth-store";
 import { useStudioAccount } from "../../studio/account";
 import { cutoutOf } from "../../studio/catalog";
 import { useSeen } from "../../studio/motion";
@@ -45,14 +46,25 @@ function useInvites(): boolean {
 /** A chamada curta da abertura. Guarda o lugar enquanto não sabe se a cobrança está ligada: o título não pula. */
 export function PlansCall() {
   const { data: settings } = useStoreSettings();
+  const user = useAuthStore((state) => state.user);
+  const { data: account } = useStudioAccount();
+  const first = !user || account?.firstFree;
   if (!useInvites()) return null;
   return (
     <div className="hm-call" style={settings ? undefined : { visibility: "hidden" }}>
       <p>
         {settings?.creditsEnabled ? (
           <>
-            <span className="wide">Assine e baixe todo mês arquivos prontos para a sua impressora, a partir de</span>
-            <span className="narrow">Assine a partir de</span> <b>{brl(CHEAPEST)} por mês</b>.
+            {first ? (
+              <>
+                <b>Primeiro arquivo grátis</b>, sem cartão. <span className="wide">Depois, planos a partir de {brl(CHEAPEST)} por mês.</span>
+              </>
+            ) : (
+              <>
+                <span className="wide">Assine e baixe todo mês arquivos prontos para a sua impressora, a partir de</span>
+                <span className="narrow">Assine a partir de</span> <b>{brl(CHEAPEST)} por mês</b>.
+              </>
+            )}
           </>
         ) : (
           <>
@@ -60,9 +72,15 @@ export function PlansCall() {
           </>
         )}
       </p>
-      <Link to="/planos" className="key-line">
-        Ver os planos
-      </Link>
+      {settings?.creditsEnabled && !user ? (
+        <Link to="/cadastrar" className="key-line">
+          Criar conta grátis
+        </Link>
+      ) : (
+        <Link to="/planos" className="key-line">
+          Ver os planos
+        </Link>
+      )}
     </div>
   );
 }

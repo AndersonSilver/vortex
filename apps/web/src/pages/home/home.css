@@ -37,7 +37,7 @@
   height: 100%;
 }
 .hm-open h1 {
-  font: 300 clamp(2.1rem, 4.1vw, 7rem) / 1.14 var(--face);
+  font: 300 clamp(2.1rem, 3.9vw, 7rem) / 1.14 var(--face);
   letter-spacing: -0.055em;
 }
 .hm-open h1 span,
@@ -251,79 +251,9 @@
   line-height: 1.6;
 }
 
-/* Chamada da época */
-.hm-season {
-  position: relative;
-  display: grid;
-  align-items: end;
-  min-height: clamp(420px, 36vw, 920px);
-  margin: 0 var(--edge) 7rem;
-  overflow: hidden;
-  border-radius: 10px;
-  color: #fff;
-  text-decoration: none;
-}
-.hm-season img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 100% 60%;
-  transition: transform 1.2s var(--ease);
-}
-.hm-season:hover img {
-  transform: scale(1.025);
-}
-.hm-season::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(11, 10, 16, 0.9), rgba(11, 10, 16, 0.5) 26%, transparent 44%);
-}
-.hm-season > div {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  justify-items: start;
-  gap: 1.1rem;
-  max-width: 35%;
-  padding: clamp(1.4rem, 3.4vw, 5rem);
-  padding-right: 0;
-}
-.hm-season h2 {
-  font: 300 clamp(1.8rem, 3.3vw, 4.8rem) / 1.12 var(--face);
-  letter-spacing: -0.05em;
-}
-.hm-season p {
-  max-width: 32ch;
-  margin-bottom: 0.5rem;
-  color: #cfc9dd;
-  font-size: clamp(0.98rem, 0.35vw + 0.7rem, 1.25rem);
-  line-height: 1.6;
-}
-.hm-season:hover .key {
-  background-size: 100% 100%;
-  color: #0b0a10;
-}
-@media (max-width: 900px) {
-  .hm-season {
-    min-height: 0;
-    margin-bottom: 4rem;
-    background: #14111d;
-  }
-  .hm-season img {
-    position: static;
-    height: 58vw;
-    object-position: 74% 50%;
-  }
-  .hm-season::after {
-    display: none;
-  }
-  .hm-season > div {
-    max-width: none;
-    padding: 1.5rem 1.3rem 1.8rem;
-  }
+/* Chamada da época e da coleção do mês */
+.hm-scene {
+  padding: 0 var(--edge);
 }
 .hm-packs {
   padding-top: 7rem;
@@ -589,10 +519,17 @@
     font-size: clamp(1.7rem, 8.4vw, 2.6rem);
   }
   .hm-stage {
-    inset: 10.4rem 0 19rem;
+    position: relative;
+    inset: auto;
+    grid-row: 2;
+    min-height: 13rem;
+  }
+  .hm-stage canvas {
+    position: absolute;
+    inset: 0;
   }
   .hm-open::before {
-    inset: 14% -20% 40%;
+    inset: 30% -20% 30%;
   }
   .hm-models {
     padding: 5rem 0;

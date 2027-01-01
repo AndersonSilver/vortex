@@ -172,7 +172,7 @@ function Balance({ account }: { account: StudioAccountDTO }) {
             {account.entries.length === 0 && <p>Nada por aqui ainda.</p>}
             <dl className="facts">
               {account.entries.map((entry) => (
-                <FactRow key={entry.id} fact={{ label: `${when(entry.createdAt)} · ${entry.note}`, value: `${entry.amount > 0 ? "+" : ""}${entry.amount}` }} />
+                <FactRow key={entry.id} fact={{ label: `${when(entry.createdAt)} · ${entry.note}`, value: entry.kind === "first" ? "grátis" : `${entry.amount > 0 ? "+" : ""}${entry.amount}` }} />
               ))}
             </dl>
             <div className="st-dialog-actions">

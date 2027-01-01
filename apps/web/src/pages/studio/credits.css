@@ -145,6 +145,9 @@
 }
 .cr-state > h2,
 .cr-till h2,
+.cr-club {
+  margin-top: clamp(3rem, 5vw, 7rem);
+}
 .cr-costs h2 {
   font: 300 clamp(1.25rem, 1.35vw, 1.9rem) / 1.3 var(--face);
   letter-spacing: -0.04em;

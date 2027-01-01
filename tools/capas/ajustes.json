@@ -491,5 +491,19 @@
   "zoom": 0.9,
   "papel": "#f4ead9",
   "tema": "trabalho"
+ },
+ "kit-caca-aos-ovos": {
+  "deita": true,
+  "alto": 62,
+  "zoom": 0.72,
+  "papel": "#f4ead9",
+  "tema": "casa"
+ },
+ "kit-dia-das-maes": {
+  "deita": true,
+  "alto": 62,
+  "zoom": 0.72,
+  "papel": "#f4ead9",
+  "tema": "casa"
  }
 }

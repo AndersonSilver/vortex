@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError, type AxiosRequestConfig } from "axios";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { downloadCost, FREE_TEMPLATES, STUDIO_FILE_HEADER, STUDIO_TICKET_HEADER, type PreviewTemplate, type StudioFileInfo, type StudioQueueDTO, type CreditPurchaseDTO, type CreditPurchaseInput, type StudioAccountDTO, type StudioDownloadDTO, type StudioDownloadInput, type SubscriptionDTO, type SubscriptionInput } from "@vortex/shared";
+import { clubEdition, clubOpening, CREDITS_PER_FILE, downloadCost, isClubOpen, FREE_TEMPLATES, STUDIO_FILE_HEADER, STUDIO_TICKET_HEADER, type PreviewTemplate, type StudioFileInfo, type StudioQueueDTO, type CreditPurchaseDTO, type CreditPurchaseInput, type StudioAccountDTO, type StudioDownloadDTO, type StudioDownloadInput, type SubscriptionDTO, type SubscriptionInput } from "@vortex/shared";
 import { useToast } from "../components/Toast";
 import { useStoreSettings } from "../hooks/useSettings";
 import { api, extractErrorMessage } from "../lib/api-client";
@@ -114,6 +114,29 @@ export function usePrice(slug: string, { names, template }: { names?: string; te
   const admin = useAuthStore((state) => state.user?.role === "admin");
   if (!settings?.creditsEnabled || admin || (template && FREE_TEMPLATES.includes(template))) return "";
   return ` · ${plainCredits(downloadCost(slug, names))}`;
+}
+
+export type Gate = { kind: "soon"; opening: string } | { kind: "members" };
+/** O que impede esta pessoa de baixar uma coleção do mês. Nulo: pode, ou não é uma. */
+export function useGate(slug: string): Gate | null {
+  const { data: settings } = useStoreSettings();
+  const user = useAuthStore((state) => state.user);
+  const { data: account } = useStudioAccount();
+  const edition = clubEdition(slug);
+  if (!edition || user?.role === "admin") return null;
+  if (!isClubOpen(edition)) return { kind: "soon", opening: clubOpening(edition) };
+  // Enquanto a conta não chega, não diz a quem assina que falta assinar.
+  if (!settings?.creditsEnabled || (user && !account) || account?.member) return null;
+  return { kind: "members" };
+}
+
+/** O primeiro arquivo da conta é grátis, e quem ainda não tem conta ganha o dela. Kit e lista de nomes não entram. */
+export function useFirst(slug: string, options: { names?: string; template?: PreviewTemplate } = {}): boolean {
+  const priced = usePrice(slug, options) !== "";
+  const user = useAuthStore((state) => state.user);
+  const { data: account } = useStudioAccount();
+  const gate = useGate(slug);
+  return priced && !gate && downloadCost(slug, options.names) === CREDITS_PER_FILE && (user ? account?.firstFree === true : true);
 }
 
 // ---- A fila do servidor ----
@@ -248,6 +271,8 @@ export interface Order {
   /** O nome e o retrato da peça, para a tela de entrar. */
   title?: string;
   portrait?: () => string | undefined;
+  /** Este seria o arquivo grátis da pessoa. */
+  first?: boolean;
 }
 
 /**
@@ -262,11 +287,11 @@ export function useDelivery() {
   const navigate = useNavigate();
   const here = useLocation();
 
-  return async function deliver({ slug, template, recipe, material, thumb, title = "", portrait }: Order): Promise<boolean> {
+  return async function deliver({ slug, template, recipe, material, thumb, title = "", portrait, first = false }: Order): Promise<boolean> {
     const askLogin = () => {
       const image = portrait?.();
       // A tela de entrar mostra a peça e diz por que a pessoa foi parar lá.
-      if (image) leavePiece({ path: here.pathname, title, image });
+      if (image) leavePiece({ path: here.pathname, title, image, free: first });
       else showToast("Entre na sua conta para baixar. O desenho fica guardado neste navegador.", "info");
       navigate(loginPath(here.pathname));
       return false;
@@ -275,9 +300,9 @@ export function useDelivery() {
     if (settings?.creditsEnabled && !user && !free) return askLogin();
     try {
       const input: StudioDownloadInput = { slug, data: await squeeze(canonical(recipe)), material, thumb: (user && thumb?.()) || null };
-      const { blob, fileName, summary, caution, charged, balance } = await fetchFile("/studio/downloads", input);
+      const { blob, fileName, summary, caution, charged, balance, first: gift } = await fetchFile("/studio/downloads", input);
       downloadBlob(blob, fileName);
-      const note = charged > 0 && balance !== null ? ` Usou ${plainCredits(charged)}; ${balance === 1 ? "resta" : "restam"} ${balance}.` : "";
+      const note = gift ? " Este foi o seu arquivo grátis." : charged > 0 && balance !== null ? ` Usou ${plainCredits(charged)}; ${balance === 1 ? "resta" : "restam"} ${balance}.` : "";
       showToast(`Arquivo gerado: ${summary}.${caution && ` ${caution}`}${note}`, caution ? "info" : "success");
       return true;
     } catch (error) {

@@ -25,6 +25,8 @@ export interface LeftPiece {
   path: string;
   title: string;
   image: string;
+  /** O arquivo sairia de graça: é o primeiro da conta. */
+  free?: boolean;
 }
 export function leavePiece(piece: LeftPiece) {
   try {

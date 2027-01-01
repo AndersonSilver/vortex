@@ -55,6 +55,7 @@ const RegisterPage = lazy(() => import("./pages/RegisterPage").then((module) => 
 const CollectionsPage = lazy(() => import("./pages/studio/CollectionsPage"));
 const CollectionPage = lazy(() => import("./pages/studio/CollectionPage"));
 const SchoolPage = lazy(() => import("./pages/studio/SchoolPage"));
+const ClubPage = lazy(() => import("./pages/studio/ClubPage"));
 const ShelfPage = lazy(() => import("./pages/studio/ShelfPage"));
 const CreditsPage = lazy(() => import("./pages/studio/CreditsPage"));
 const AiPage = lazy(() => import("./pages/studio/AiPage"));
@@ -113,6 +114,7 @@ export function App() {
               <Route path="/colecoes" element={later(<CollectionsPage />)} />
               <Route path="/colecoes/:slug" element={later(<CollectionPage />, "Abrindo a coleção...")} />
               <Route path="/volta-as-aulas" element={later(<SchoolPage />)} />
+              <Route path="/clube" element={later(<ClubPage />)} />
               <Route path="/estudio-ia" element={later(<AiPage />, "Abrindo o Estúdio IA...")} />
               <Route path="/estante" element={later(<ShelfPage />)} />
               <Route path="/planos" element={later(<CreditsPage />)} />

@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { PersonalizedProductDetailDTO } from "@vortex/shared";
 import { usePersonalizedProduct } from "../hooks/usePersonalization";
 import { PreviewEngine } from "../components/personalizer/engine";
@@ -8,7 +8,7 @@ import { useToast } from "../components/Toast";
 import { usePageTitle } from "../lib/page-title";
 import { useAuthStore, useIsAdmin } from "../state/auth-store";
 import { MakingBar } from "./MakingBar";
-import { THUMB, useDelivery, useMaking, usePreparing, usePrice } from "./account";
+import { THUMB, useDelivery, useMaking, useFirst, useGate, usePreparing, usePrice } from "./account";
 import { DEFAULT_BED } from "./design";
 import { coverOf, pieceOf, poseOf } from "./catalog";
 import { rememberDownload } from "./recent";
@@ -206,7 +206,11 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
 
   const deliver = useDelivery();
   const making = useMaking();
-  const price = usePrice(product.slug, { names: batch, template: product.previewTemplate });
+  const gate = useGate(product.slug);
+  const navigate = useNavigate();
+  const first = useFirst(product.slug, { names: batch, template: product.previewTemplate });
+  const cost = usePrice(product.slug, { names: batch, template: product.previewTemplate });
+  const price = first ? " · grátis" : cost;
 
   /** A peça da tela continua lá, apagada, enquanto a nova é esculpida. */
   const remaking = carving && onStage === product.slug && !webglFailed;
@@ -226,6 +230,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
         thumb: () => engineRef.current?.snapshot(...THUMB) ?? null,
         title: product.name,
         portrait: () => engineRef.current?.portrait()?.image,
+        first,
       });
       if (delivered) rememberDownload(product.slug);
     } finally {
@@ -362,10 +367,16 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
             <ShareButton slug={product.slug} title={product.name} photo={Boolean(params.photo)} value={() => ({ design: project?.design, params: project?.params })} />
           </div>
           <PriceNote slug={product.slug} names={batch} template={product.previewTemplate} />
-          <button type="button" className={downloading ? "st-download making" : "st-download"} disabled={!built || built.objects.length === 0 || downloading || generating} onClick={() => void handleDownload()}>
-            {downloading && <MakingBar />}
-            {downloading ? making : generating ? "Gerando…" : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
-          </button>
+          {gate ? (
+            <button type="button" className="st-download" disabled={gate.kind === "soon"} onClick={() => navigate("/planos", { state: { from: `/personalizados/${product.slug}` } })}>
+              {gate.kind === "soon" ? `Abre em ${gate.opening}` : "Assinar para baixar"}
+            </button>
+          ) : (
+            <button type="button" className={downloading ? "st-download making" : "st-download"} disabled={!built || built.objects.length === 0 || downloading || generating} onClick={() => void handleDownload()}>
+              {downloading && <MakingBar />}
+              {downloading ? making : generating ? "Gerando…" : batch && names.total > 1 ? `⬇ Baixar ${names.total} peças com nome${price}` : `⬇ Baixar .3mf${price}`}
+            </button>
+          )}
         </footer>
       </aside>
 
