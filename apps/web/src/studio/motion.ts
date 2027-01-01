@@ -18,6 +18,16 @@ export function morph(change: () => void, until?: string) {
   });
 }
 
+/**
+ * Volta ao topo ao abrir a tela e a cada troca de `view`. As chaves importam: em navegador novo `scrollTo` devolve uma
+ * promessa, e um efeito que devolve algo que não é função derruba a página quando a pessoa sai dela.
+ */
+export function useTop(view?: unknown) {
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
+}
+
 const waiting = new WeakMap<Element, () => void>();
 let watcher: IntersectionObserver | undefined;
 

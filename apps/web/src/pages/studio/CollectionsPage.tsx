@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useTop } from "../../studio/motion";
 import { usePrice } from "../../studio/account";
 import { Premiere, hits, searchable, Section, SideIndex, type IndexLine } from "../../studio/gallery";
 import { Cutout, pieceCount, pieces, useOpen } from "../../studio/pack-piece";
@@ -62,7 +63,7 @@ export default function CollectionsPage() {
   const search = query.get("busca") ?? "";
   const group = GROUP_KEYS.find((key) => key === asked);
   const view = group ?? (asked !== null || search ? "todas" : null);
-  useEffect(() => window.scrollTo(0, 0), [view]);
+  useTop(view);
 
   const pool = useMemo(() => (group ? READY.filter((pack) => pack.groups.includes(group)) : READY), [group]);
   const found = pool.filter((pack) => hits(TEXTS.get(pack)!, search));
