@@ -374,14 +374,13 @@ export const cupAdapter: StudioModel = {
 
 // ---- Suporte de capacete ----
 
-const ARM = { wide: 26, half: 11, flange: 17, thick: 3 };
-/** O braço visto de lado: atravessa a placa, sobe na ponta e se apoia nela por baixo. */
+const ARM = { wide: 26, half: 16, flange: 22, thick: 3 };
+/** O braço visto de lado: entra por trás da placa, então nada nele é mais alto que o rasgo. Engrossa na raiz e sobe na ponta. */
 function armSide(depth: number, reach: number): Poly[] {
   const root = depth + 0.2;
-  const bar = strokeLines([[[root, 0], [root + reach * 0.5, 3], [root + reach - 14, 9], [root + reach - 3, 17], [root + reach, 29]]], 15);
-  const brace = [normalize([[root, 4], [root, -46], [root + 10, -44], [root + reach * 0.62, 0], [root + reach * 0.62, 8]])];
-  const window = offset([normalize([[root + 9, -7.5], [root + 9, -31], [root + reach * 0.4, -5.4]])], -1.5);
-  const outside = intersect(soft(subtract(unite(bar, brace), window), 2, 3), [rect(root, -80, 300, 80)]);
+  const beam = strokeLines([[[root, 4], [root + reach * 0.5, 4], [root + reach - 14, 9], [root + reach - 3, 17], [root + reach, 29]]], 15);
+  const thick = [normalize([[root, -ARM.half], [root, ARM.half], [root + reach * 0.62, 10], [root + reach * 0.62, -2]])];
+  const outside = intersect(soft(unite(beam, thick), 2, 3), [rect(root, -80, 300, 80)]);
   return unite(outside, [rect(ARM.thick - 0.1, -ARM.half, root + 2, ARM.half), rect(0, -ARM.flange, ARM.thick, ARM.flange)]);
 }
 /** Capacete liso, só para a tela. */
@@ -431,7 +430,7 @@ export const helmetHook: StudioModel = {
     const [W, H, T, reach] = [num(params, "width"), num(params, "height"), num(params, "depth"), num(params, "reach")];
     const loose = num(params, "clearance");
     const outline = plateOutline(String(params.plate), W, H);
-    const row = -H / 2 + 46;
+    const row = -H / 2 + 31;
     const hole = (half: number, wide: number, high: number, y: number, x = 0) => rect(x - wide / 2 - half, y - high - half, x + wide / 2 + half, y + high + half);
     const rack = String(params.extra) === "0" ? [] : [-1, 1].map((side) => side * (W / 2 - 46));
     const line = UPPER(text(params, "line"));
@@ -469,7 +468,7 @@ export const helmetHook: StudioModel = {
       objects: [{ name: "Placa", slabs: plate, tray: "placa" }, sideways("Braço", lifted(armSide(T, reach)), ARM.wide, 0, "d", "braço"), ...rack.map((x, i) => sideways(`Gancho ${i + 1}`, lifted(hookSide("curve", T)), HOOK_WIDE, x, "d", "braço"))],
       ghosts: show ? [helmetGhost(row - 100, 142 + T + 4, hexGhost(params))] : [],
       warnings: [...(drawn.length ? cutWarning(drawn, kept) : [EMPTY]), ...(W > 177 ? ["Passa da mesa de 180 mm. Use a de 256 mm."] : [])],
-      ground: show ? row - 205 : Math.min(box.minY, row - 48),
+      ground: show ? row - 205 : box.minY,
       size: { width: W, height: H, depth: T + reach + 7 },
       largest: { width: W, height: H },
       flat: plate,

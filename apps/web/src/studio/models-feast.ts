@@ -209,7 +209,7 @@ export const placeCard: StudioModel = {
 // ---- Coração infinito ----
 
 /** O maior lugar para uma caixa de proporção `wide` : 1 na altura de y = 0 de `room`. */
-function slotIn(room: Poly[], wide: number, most: number): { x: number; h: number } {
+export function slotIn(room: Poly[], wide: number, most: number): { x: number; h: number } {
   const box = boundsOf(room)!;
   for (let h = most; h > 2; h -= 0.5) {
     const holes = subtract([rect(box.minX - 1, -h / 2, box.maxX + 1, h / 2)], room).map((poly) => boundsOf([poly])!).sort((a, b) => a.minX - b.minX);
@@ -238,7 +238,7 @@ function loop(kind: string, w: number, h: number): Poly[] {
 }
 /** "Marina & Pedro" vira dois nomes; um nome só fica na primeira alça. */
 export const couple = (value: string): [string, string] => { const [one, other] = value.split(/\s*(?:&|\+|\/|,|\se\s)\s*/i); return [one ?? "", other ?? ""]; };
-const coupleText = (value: string) => { const [one, other] = couple(value); return [[one, -42], [other || "Pedro", 42]].map(([name, x]) => textAt(FREDOKA, String(name), Number(x), 0, fitText(String(name), 46, 15))); };
+export const coupleText = (value: string) => { const [one, other] = couple(value); return [[one, -42], [other || "Pedro", 42]].map(([name, x]) => textAt(FREDOKA, String(name), Number(x), 0, fitText(String(name), 46, 15))); };
 
 export const infinityHeart: StudioModel = {
   ...BASE,
