@@ -32,8 +32,9 @@ def math_(t,op,a,b=None):
         else:n.inputs[i].default_value=v
     return n.outputs[0]
 MATS={}
+MARM=[False]
 def plastic(color,axis,size,kind):
-    key=(color,axis,round(size,1),kind)
+    key=(color,axis,round(size,1),kind,MARM[0])
     if key in MATS:return MATS[key]
     m,t,b=mat("p");l=t.links;b.inputs["Base Color"].default_value=lin(color)
     if kind=="mirror":b.inputs["Metallic"].default_value=1;b.inputs["Base Color"].default_value=(.9,.92,.95,1);b.inputs["Roughness"].default_value=.04
@@ -52,6 +53,15 @@ def plastic(color,axis,size,kind):
         v=N(t,"ShaderNodeTexVoronoi");c=N(t,"ShaderNodeTexCoord");l.new(c.outputs["Object"],v.inputs["Vector"]);v.inputs["Scale"].default_value=130/size;b.inputs["Metallic"].default_value=.85;b.inputs["Roughness"].default_value=.25
         nm=N(t,"ShaderNodeNormalMap",space="OBJECT");nm.inputs["Strength"].default_value=.35;l.new(v.outputs["Color"],nm.inputs["Color"]);l.new(nm.outputs[0],b.inputs["Normal"])
     else:
+        if MARM[0] and sum(x*y for x,y in zip(lin(color),(.21,.72,.07)))>.55:
+            # Filamento marmorizado: pontinhos escuros de dois tamanhos no branco.
+            co=N(t,"ShaderNodeTexCoord");tone=None
+            for sc,cut,hue in((size/.95,.16,"#3c3d42"),(size/2.1,.13,"#6e6f76")):
+                v=N(t,"ShaderNodeTexVoronoi");l.new(co.outputs["Object"],v.inputs["Vector"]);v.inputs["Scale"].default_value=sc/size*1.0;mx=N(t,"ShaderNodeMix",data_type="RGBA");l.new(math_(t,"LESS_THAN",v.outputs["Distance"],cut),mx.inputs[0])
+                if tone:l.new(tone,mx.inputs[6])
+                else:mx.inputs[6].default_value=lin(color)
+                mx.inputs[7].default_value=lin(hue);tone=mx.outputs[2]
+            l.new(tone,b.inputs["Base Color"])
         b.inputs["Roughness"].default_value=.42;b.inputs["Specular IOR Level"].default_value=.45;b.inputs["Subsurface Weight"].default_value=.06;b.inputs["Subsurface Radius"].default_value=(.01,.01,.01)
         c=N(t,"ShaderNodeTexCoord");x=N(t,"ShaderNodeSeparateXYZ");l.new(c.outputs["Object"],x.inputs[0]);nx=N(t,"ShaderNodeSeparateXYZ");l.new(c.outputs["Normal"],nx.inputs[0])
         o=x.outputs;ax,p,q=(o[1],o[0],o[2]) if axis=="y" else (o[2],o[0],o[1]);na=nx.outputs[1 if axis=="y" else 2]
@@ -199,7 +209,7 @@ def studio(slug,ov,J,P,lo,hi,w,h,d,dark=0):
     S.view_settings.exposure=ov.get("luz",-.2 if ov.get("acende") else .1+.1*k);S.render.filepath=f"{D}/soltas/{slug}.png";bpy.ops.render.render(write_still=True)
     MATS.clear();[bpy.data.meshes.remove(m) for m in list(bpy.data.meshes) if m.users==0];print("PRONTO",slug,flush=True)
 def run(slug,tpl):
-    ov=OV.get(slug,{})
+    ov=OV.get(slug,{});MARM[0]=bool(ov.get("marmore"))
     for o in list(S.collection.objects):
         if o is not cam:bpy.data.objects.remove(o,do_unlink=True)
     J=json.load(open(f"{D}/mesh/{slug}.json"));V=np.fromfile(f"{D}/mesh/{slug}.bin","<f4").reshape(-1,3)
@@ -220,7 +230,7 @@ def run(slug,tpl):
         if kd=="lit":
             tone=np.ones((len(u),4),"f4");tone[ix.reshape(-1),:3]=np.concatenate(tones[c]);me.color_attributes.new("cor","FLOAT_COLOR","POINT").data.foreach_set("color",tone.ravel())
         me.materials.append(plastic(c,ax,size,kd))
-        me.polygons.foreach_set("use_smooth",np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=math.radians(50 if sm else 32))
+        me.polygons.foreach_set("use_smooth",np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=math.radians(ov.get("quina",50 if sm else 32)))
         o=bpy.data.objects.new("x",me);S.collection.objects.link(o);o.matrix_world=P
     if SOLTA:return studio(slug,ov,J,P,lo,hi,w*k,h*k,d*k,sombria(J,V))
     tips=[]

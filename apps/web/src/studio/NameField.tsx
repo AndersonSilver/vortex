@@ -9,12 +9,13 @@ export function NameField({ model, design, label, onChange }: { model: StudioMod
   const rename = model.rename ?? renameFirstText;
   /** O texto que o modelo troca. Na letra grande mudam a inicial e o nome: vale o nome, que é o mais comprido. */
   const current = useMemo(() => {
+    if (model.phrase) return model.phrase(design);
     const texts = rename(design, PROBE).objects.flatMap((object, index) => {
       const before = design.objects[index];
       return object.kind === "text" && object.text === PROBE && before?.kind === "text" ? [before.text] : [];
     });
     return texts.sort((a, b) => b.length - a.length)[0] ?? null;
-  }, [design, rename]);
+  }, [design, model, rename]);
   /** Enquanto digita, o campo mostra o que foi digitado: há modelo que põe tudo em maiúsculas. */
   const [typed, setTyped] = useState<string | null>(null);
   if (current === null) return null;

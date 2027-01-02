@@ -277,7 +277,7 @@ function Workbench({ product, incoming }: { product: PersonalizedProductDetailDT
             <p className="st-muted">Este produto não tem fonte ativa. Marque ao menos uma em Personalizados &gt; Produtos.</p>
           ) : (
             <>
-              <NameField model={model} design={design} label={product.textFields[0]?.label || "Nome"} onChange={(next) => setProject((prev) => prev && { ...prev, design: next })} />
+              <NameField model={model} design={design} label={model.phrase ? "Frase ou nome" : product.textFields[0]?.label || "Nome"} onChange={(next) => setProject((prev) => prev && { ...prev, design: next })} />
               <section className="st-design-card">
                 <div className="st-design-thumb">
                   {raised ? <ModelThumb model={model} design={design} params={params} /> : <svg className="st-thumb" aria-hidden="true" />}

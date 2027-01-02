@@ -88,6 +88,8 @@ import { backpackBox, classSpinner, deskTidy, firstDay, hallPass, markerRail, mi
 import { brailleTag, brazilMap, dominoSet, memoryGame, readingGuide, slideTable, syllableWheel } from "./models-lesson";
 import { passHolder, pencilKeeper, pencilSun } from "./models-satchel";
 import { traceLetters } from "./models-trace";
+import { decorGratitude, decorGod, decorFaith, decorHome, decorLove, decorPray, decorFamily, decorDesk, discreetDrawer } from "./models-decor";
+import { gemPlanter, wickPlanter, wallPlanter, towerPlanter, framePlanter } from "./models-planter";
 import { overlapKeychain, roundStamp } from "./models-overlap";
 import { piggyBank } from "./models-bank";
 import { petFeeder } from "./models-pets";
@@ -1052,6 +1054,20 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   tool_rack: toolRack,
   bit_rack: bitRack,
   battery_rack: batteryRack,
+  decor_gratitude: decorGratitude,
+  decor_god: decorGod,
+  decor_faith: decorFaith,
+  decor_home: decorHome,
+  decor_love: decorLove,
+  decor_pray: decorPray,
+  decor_family: decorFamily,
+  decor_desk: decorDesk,
+  discreet_drawer: discreetDrawer,
+  gem_planter: gemPlanter,
+  wick_planter: wickPlanter,
+  wall_planter: wallPlanter,
+  tower_planter: towerPlanter,
+  frame_planter: framePlanter,
   times_wheel: timesWheel,
   fraction_set: fractionSet,
   learning_clock: learningClock,

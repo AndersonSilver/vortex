@@ -894,5 +894,57 @@
  },
  "porta-pilhas-aa-e-aaa": {
   "tema": "trabalho"
+ },
+ "conjunto-decorativo-gratidao": {
+  "tema": "escuro",
+  "marmore": true
+ },
+ "conjunto-decorativo-deus-e-bom": {
+  "tema": "escuro",
+  "marmore": true
+ },
+ "conjunto-decorativo-fe": {
+  "tema": "escuro",
+  "marmore": true
+ },
+ "conjunto-decorativo-lar-doce-lar": {
+  "tema": "claro",
+  "marmore": true
+ },
+ "conjunto-decorativo-amor": {
+  "tema": "casa",
+  "marmore": true
+ },
+ "conjunto-decorativo-ore-e-confie": {
+  "tema": "casa",
+  "marmore": true
+ },
+ "conjunto-decorativo-da-familia": {
+  "tema": "claro",
+  "marmore": true
+ },
+ "conjunto-de-mesa-com-nome-e-profissao": {
+  "tema": "trabalho",
+  "marmore": true
+ },
+ "gaveta-discreta-com-nome": {
+  "tema": "claro"
+ },
+ "vaso-lapidado-com-inicial": {
+  "tema": "claro",
+  "quina": 6
+ },
+ "vaso-autoirrigavel-com-nome": {
+  "tema": "casa"
+ },
+ "vaso-de-parede-com-nome": {
+  "tema": "claro",
+  "parede": true
+ },
+ "torre-de-vasos-de-montar": {
+  "tema": "claro"
+ },
+ "vaso-moldura-com-trelica": {
+  "tema": "casa"
  }
 }

@@ -207,6 +207,8 @@ export interface StudioModel {
   printNotes: string[];
   /** Troca o nome da peça, para gerar várias de uma vez. Sem isto, troca o primeiro texto. */
   rename?: (design: Design, name: string) => Design;
+  /** O que o campo de nome da bancada mostra, quando o texto está repartido em mais de um objeto. */
+  phrase?: (design: Design) => string | null;
   /** Cores com que a peça abre, por cima das do estilo: a madeira da moldura, o verde da guirlanda. */
   opening?: Params;
   /** Quais objetos do desenho têm letra própria, que os estilos não trocam. Vale no lugar de `keepsFirstFont`. */
