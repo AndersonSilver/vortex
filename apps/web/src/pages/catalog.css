@@ -3,6 +3,7 @@
   padding-bottom: 8rem;
 }
 .shop .field-groups {
+  margin: 0;
   padding: 0 var(--edge) 2rem;
 }
 .shop .product-grid {
@@ -53,12 +54,4 @@
   color: #fff;
   letter-spacing: 0;
   text-transform: none;
-}
-.shop .btn-cart {
-  border-color: rgba(255, 255, 255, 0.24);
-  background: none;
-}
-.shop .btn-cart:hover {
-  background: #fff;
-  color: #0b0a10;
 }

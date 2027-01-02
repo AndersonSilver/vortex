@@ -17,8 +17,6 @@ export function usePageTitle(name: string | undefined) {
 const ROUTES: [RegExp, string][] = [
   [/^\/entrar/, "Entrar"],
   [/^\/cadastrar/, "Criar conta"],
-  [/^\/carrinho/, "Carrinho"],
-  [/^\/checkout/, "Finalizar compra"],
   [/^\/pedido\/[^/]+\/pagamento/, "Pagamento"],
   [/^\/pedido\//, "Pedido confirmado"],
   [/^\/conta/, "Minha conta"],

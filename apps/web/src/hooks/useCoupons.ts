@@ -2,21 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CouponDTO, CouponInput } from "@vortex/shared";
 import { api } from "../lib/api-client";
 
-export interface ApplyCouponResult {
-  coupon: CouponDTO;
-  subtotal: number;
-  discount: number;
-}
-
-export function useApplyCoupon() {
-  return useMutation({
-    mutationFn: async (code: string) => {
-      const { data } = await api.post<ApplyCouponResult>("/coupons/apply", { code });
-      return data;
-    },
-  });
-}
-
 export function useAdminCoupons() {
   return useQuery({
     queryKey: ["admin", "coupons"],

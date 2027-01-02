@@ -4,10 +4,8 @@ import type { ShippingMethod } from "@vortex/shared";
 import { onDisplay, useProduct, useProducts } from "../hooks/useProducts";
 import { ProductCard } from "../components/ProductCard";
 import { useCategoryLabel } from "../hooks/useProductCategories";
-import { useAddToCart } from "../hooks/useCart";
 import { useShippingQuote } from "../hooks/useShipping";
 import { useToast } from "../components/Toast";
-import { useAuthStore } from "../state/auth-store";
 import { extractErrorMessage } from "../lib/api-client";
 import { usePageTitle } from "../lib/page-title";
 import { fetchAddressByCep, type CepLookupResult } from "../lib/cep";
@@ -32,14 +30,11 @@ export function ProductDetailPage() {
   const { data: product, isLoading } = useProduct(slug);
   const { data: allProducts = [] } = useProducts();
   usePageTitle(product?.name);
-  const addToCart = useAddToCart();
   const shippingQuote = useShippingQuote();
   const { showToast } = useToast();
-  const accessToken = useAuthStore((s) => s.accessToken);
   const categoryLabel = useCategoryLabel();
 
   const [color, setColor] = useState<string | null>(null);
-  const [qty, setQty] = useState(1);
   const [cep, setCep] = useState("");
   const [cepAddress, setCepAddress] = useState<CepLookupResult | null>(null);
   const [cepStatus, setCepStatus] = useState<"idle" | "loading" | "error">("idle");
@@ -129,21 +124,6 @@ export function ProductDetailPage() {
     });
   }
 
-  function handleAddToCart() {
-    if (!accessToken) {
-      showToast("Entre na sua conta para adicionar ao carrinho.", "info");
-      navigate("/entrar");
-      return;
-    }
-    addToCart.mutate(
-      { productId: product!.id, qty, color: selectedColor, material: product!.material },
-      {
-        onSuccess: () => showToast(`${product!.name} adicionado ao carrinho!`, "success"),
-        onError: () => showToast("Não foi possível adicionar ao carrinho.", "error"),
-      },
-    );
-  }
-
   return (
     <div className="product-detail">
       <div className="container">
@@ -221,18 +201,12 @@ export function ProductDetailPage() {
                 ))}
               </div>
             </div>
-            <div className="qty-row">
-              <div className="qty-ctrl">
-                <button onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
-                <span>{qty}</span>
-                <button onClick={() => setQty((q) => q + 1)}>+</button>
-              </div>
-              <span style={{ fontSize: ".85rem", color: "var(--success)" }}>✓ Em estoque</span>
-            </div>
+            <p className="detail-stock">✓ Em estoque</p>
             <div className="form-group">
               <label>📍 Calcular frete</label>
               <div style={{ display: "flex", gap: ".6rem" }}>
                 <input
+                  style={{ flex: "1 1 0", minWidth: 0 }}
                   value={cep}
                   onChange={(e) => setCep(e.target.value)}
                   placeholder="00000-000"
@@ -289,11 +263,6 @@ export function ProductDetailPage() {
                 </div>
               )}
             </div>
-            <div className="detail-actions">
-              <button className="btn-add-cart" onClick={handleAddToCart} disabled={addToCart.isPending}>
-                🛒 Adicionar ao Carrinho
-              </button>
-            </div>
             <div className="detail-specs" style={{ marginTop: "1.5rem" }}>
               <div style={{ fontSize: ".85rem", fontWeight: 700, marginBottom: ".8rem" }}>Especificações</div>
               {Object.entries(product.specs).map(([k, v]) => (
@@ -319,8 +288,8 @@ export function ProductDetailPage() {
           </div>
         </div>
         {related.length > 0 && (
-          <div className="cart-recommendations">
-            <div className="cart-recommendations-title">
+          <div className="related-products">
+            <div className="related-products-title">
               <span className="section-tag">Continue explorando</span>
               <h2>Você também pode gostar</h2>
             </div>

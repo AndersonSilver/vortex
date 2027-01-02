@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CreateManualOrderInput,
-  CreateOrderInput,
   OrderDTO,
   OrderStatus,
   UpdateManualOrderDiscountInput,
@@ -45,20 +44,6 @@ export function useOrder(id: string | undefined) {
       return data;
     },
     enabled: !!id,
-  });
-}
-
-export function useCreateOrder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: CreateOrderInput) => {
-      const { data } = await api.post<OrderDTO>("/orders", input);
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["cart"] });
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
-    },
   });
 }
 
