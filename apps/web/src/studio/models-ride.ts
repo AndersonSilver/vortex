@@ -7,6 +7,7 @@ import { bar, box, can, curl, flat, ghostField, HEAVY, hoop, LIGHT, prop, rooted
 import { scallop } from "./models-partyware";
 import { standing, turnedPart } from "./models-school";
 import { plateOutline } from "./plates";
+import { shades } from "./props";
 import { write } from "./school-bits";
 
 const WHEELS: [string, string][] = [["Só o nome", ""], ["Carro", "car"], ["Estrela", "star"], ["Coração", "heart"], ["Raio", "bolt"], ["Coroa", "crown"]];
@@ -79,8 +80,8 @@ export const visorClip = flat({
       normalize([[mouth + 1, up], [mouth + 1, up + t], [mouth - grip, up + t - 1.6], [mouth - grip - 3, up + 2.2], [mouth - grip, up - 1.6]]),
       normalize([[mouth + 1, low], [mouth - grip, low + 1.6], [mouth - grip - 3, low - 2.2], [mouth - grip, low - t + 1.6], [mouth + 1, low - t]]),
     ]), 0.6, 1);
-    const flap: BuiltObject = { name: "Quebra-sol", slabs: clean([{ part: "Quebra-sol", color: "#B9B2A6", region: rr(190, visor - 0.3, Math.min(6, visor / 2 - 0.3), 0, (up + low) / 2), z0: mouth - 130, z1: mouth - 0.4 }] as Slab[]) };
-    return { objects: [sideways("Clipe", side, wide, 0, "d", "clipe")], ghosts: on(params, "ghost") ? [flap] : [], ground: Math.min(-14, low - 4), size: { width: num(params, "size"), height: visor + 12, depth: grip + gap + 12 + T }, largest: { width: Math.max(num(params, "size"), grip + gap + 14), height: visor + 14 } };
+    const flap: BuiltObject = { name: "Quebra-sol", slabs: clean([{ part: "Quebra-sol", color: "#B9B2A6", region: rr(178, visor - 0.3, Math.min(6, visor / 2 - 0.3), 0, (up + low) / 2), z0: mouth - 96, z1: mouth - 0.4 }] as Slab[]) };
+    return { objects: [sideways("Clipe", side, wide, 0, "d", "clipe")], ghosts: on(params, "ghost") ? [flap, shades(-4, back + gap / 2)] : [], ground: Math.min(-14, low - 4), size: { width: num(params, "size"), height: visor + 12, depth: grip + gap + 12 + T }, largest: { width: Math.max(num(params, "size"), grip + gap + 14), height: visor + 14 } };
   },
   notes: [HEAT, "A plaquinha cola na frente do clipe.", "Não cubra o airbag nem a visão: fica na borda do quebra-sol recolhido.", "Frouxo? Diminua a espessura em 0,5 mm.", NO_SUPPORT],
 });

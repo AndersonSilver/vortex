@@ -290,6 +290,8 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
   };
   const lights = new Map<string, MeshBasicMaterial>();
   const lightOf = (hex: string) => lights.get(hex) ?? lights.set(hex, new MeshBasicMaterial({ color: hex, toneMapped: false })).get(hex)!;
+  const panes = new Map<string, MeshStandardMaterial>();
+  const glassOf = (hex: string) => panes.get(hex) ?? panes.set(hex, new MeshStandardMaterial({ color: hex, roughness: 0.12, transparent: true, opacity: 0.34, depthWrite: false })).get(hex)!;
   const group = new Group();
   for (const object of [...built.objects, ...(built.ghosts ?? [])]) {
     if (object.hidden) continue;
@@ -313,7 +315,7 @@ export function buildPreviewGroup(built: Built, params: Params): Group {
         if (object.shiftX) geometry.translate(object.shiftX, 0, 0);
         if (object.shiftZ) geometry.translate(0, 0, object.shiftZ);
         const lit = geometry.hasAttribute("color");
-        group.add(new Mesh(geometry, lit ? (lamp ??= new MeshBasicMaterial({ vertexColors: true, toneMapped: false })) : object.glow ? lightOf(hexOf(slab.color, params)) : materialOf(hexOf(slab.color, params))));
+        group.add(new Mesh(geometry, lit ? (lamp ??= new MeshBasicMaterial({ vertexColors: true, toneMapped: false })) : slab.glass ? glassOf(hexOf(slab.color, params)) : object.glow ? lightOf(hexOf(slab.color, params)) : materialOf(hexOf(slab.color, params))));
       }
     }
   }

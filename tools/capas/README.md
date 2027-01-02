@@ -32,6 +32,10 @@ magick soltas/endereco-do-modelo.png -trim +repage -resize '600x600>' -quality 8
 
 Modelo novo sem a peça solta mostra a capa; sem as duas, o desenho dele.
 
+Objeto que só existe na tela (`ghost`: o celular no suporte, o conteúdo da caixa) sai liso, sem as linhas de camada. Vidro
+(`glass`) sai transparente e precisa de mais amostras: troque o `64` por `256`. Peça escura ganha luz de contorno a mais, medida
+pela cor dela, para não sumir no card.
+
 ## Poses de abertura
 
 `apps/web/src/assets/poses/<endereço>.webp` é o retrato da peça tirado do próprio palco, na pose em que a bancada abre. É

@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { ensureFont, fontReady, type Design } from "./design";
 import { boundsOf, toSvgPath } from "./geometry";
-import { NUMBER_FONT } from "./model-kit";
+import { NUMBER_FONT, type BuiltObject } from "./model-kit";
 import { buildPiece, flatSlabs, hexOf, type Params, type StudioModel } from "./models";
 
 /** As letras já chegaram, ou já se tentou buscar. `tick` é o de `useDesignFonts`. */
@@ -89,9 +89,15 @@ export function ModelThumb({ model, design, params, tile = false }: { model: Stu
     // plano já traz essa parte (tule, purpurina), ela fica na altura em que ele a pôs.
     const flat = flatSlabs(built);
     const placed = new Set(flat.map((slab) => slab.part));
-    const extras = (built?.ghosts ?? []).flatMap((object) => object.slabs).filter((slab) => !placed.has(slab.part));
-    const slabs = built?.thumb ?? [...flat, ...extras];
-    const bounds = boundsOf(slabs.flatMap((slab) => slab.region));
+    // Coisa em pé, girada ou posta de lado (o copo, o remédio no vão) não tem lugar na vista de cima: taparia o nome.
+    const level = (built?.ghosts ?? []).filter((object) => !object.lay && !object.swing && !object.shiftX && (!object.turn || built?.objects.some(({ turn }) => turn === object.turn)));
+    const floor = Math.min(...flat.map((slab) => slab.z0));
+    const behind = (object: BuiltObject) => object.slabs.some((slab) => slab.z0 < floor - 0.01);
+    const extras = (objects: BuiltObject[]) => objects.flatMap((object) => object.slabs).filter((slab) => !placed.has(slab.part));
+    const front = built?.thumb ?? [...flat, ...extras(level.filter((object) => !behind(object)))];
+    // O que fica atrás (a porta, o pacote) é fundo: não conta no enquadramento, para a peça não encolher.
+    const slabs = built?.thumb ? front : [...extras(level.filter(behind)), ...front];
+    const bounds = boundsOf(front.flatMap((slab) => slab.region));
     if (!bounds) return null;
     return {
       bounds,

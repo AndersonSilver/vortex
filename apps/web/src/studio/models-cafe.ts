@@ -322,7 +322,7 @@ export const glassCharms: StudioModel = {
     // Deitado sobre o pé da taça, com a haste passando pelo anel.
     const show = on(params, "ghost");
     const s = stem / 2;
-    const glass: BuiltObject = { name: "Taça", lay: { y: 0, z: -cy }, slabs: [turnedPart("Taça", "#DCE6EE", standing(crisp([[0, 1], [0.01, 33], [1.4, 33], [3, 20], [5.4, s + 2], [9, s], [62, s], [68, s + 3], [76, 20], [92, 34], [112, 38], [134, 35], [150, 31], [150.1, 29.6], [134, 33.4], [112, 36.4], [92, 32], [78, 18], [72, 1]]), 64))] };
+    const glass: BuiltObject = { name: "Taça", lay: { y: 0, z: -cy }, slabs: [{ ...turnedPart("Taça", "#DCE6EE", standing(crisp([[0, 1], [0.01, 33], [1.4, 33], [3, 20], [5.4, s + 2], [9, s], [62, s], [68, s + 3], [76, 20], [92, 34], [112, 38], [134, 35], [150, 31], [150.1, 29.6], [134, 33.4], [112, 36.4], [92, 32], [78, 18], [72, 1]]), 64)), glass: true }] };
     return {
       objects: [{ name: "Marcador", slabs, lay: { ...LAY, y: 5.6 } }],
       ghosts: show ? [glass] : [],

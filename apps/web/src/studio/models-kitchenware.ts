@@ -8,6 +8,7 @@ import { box, flat, ghostField, prop, type Face, type Ink } from "./makers";
 import { loop } from "./models-tags";
 import { standing, turnedPart } from "./models-school";
 import { plateOutline } from "./plates";
+import { paperBag } from "./props";
 import { UPPER, write } from "./school-bits";
 
 const COOK: [string, string][] = [["Só o nome", ""], ["Xícara", "coffee"], ["Chapéu de chef", "chefhat"], ["Coração", "heart"], ["Folha", "leaf"], ["Estrela", "star"], ["Morango", "strawberry"], ["Cenoura", "carrot"]];
@@ -297,10 +298,10 @@ export const bagSeal = flat({
   paints: ["Clipe", "Nome", "Frase e filete", "Vareta"],
   tone: "#17544A",
   canvas: 180, maxNames: 12, elevation: 0.46,
-  defaults: { size: 120, apart: true, tight: 0 },
+  defaults: { size: 120, apart: false, tight: 0, ghost: true },
   line: "",
   lineLabel: "Validade ou frase",
-  fields: [{ kind: "toggle", key: "apart", label: "Mostrar aberto", hint: "Só na tela." }],
+  fields: [{ kind: "toggle", key: "apart", label: "Mostrar aberto", hint: "Só na tela." }, ghostField],
   measures: [field("size", "Largura do pacote", [70, 172, 1], "Café de 500 g: 110 mm. Arroz de 5 kg: 170 mm ou mais."), field("tight", "Aperto", [-0.4, 0.6, 0.1], "Escapa? Aumente. Não entra? Diminua.")],
   thick: [2.2, 1.8, 3],
   shapes: { rounded: ["Reta", (params) => sealFace(params, "rounded")], cloud: ["Nuvem", (params) => sealFace(params, "cloud")], ticket: ["Ingresso", (params) => sealFace(params, "ticket")] },
@@ -314,7 +315,9 @@ export const bagSeal = flat({
     const grip = rr(16, 15, 4, L / 2 + 3, 0);
     const open = on(params, "apart");
     const rod: BuiltObject = { name: "Vareta", tray: "vareta", slabs: clean([{ part: "Vareta", color: "d", region: offset(grip, -0.3), z0: 0, z1: 0.4 }, { part: "Vareta", color: "d", region: grip, z0: 0.4, z1: 2.85 }, ...shape0] as Slab[]), shiftZ: open ? T + 20 : T + 1 };
-    return { slabs: channel, objects: [rod], size: { width: L + 12, height: 44, depth: T + 8 }, largest: { width: L + 12, height: 44 } };
+    const show = on(params, "ghost");
+    const bag = paperBag(num(params, "size") - 3, 9, 168);
+    return { slabs: channel, objects: [rod], ghosts: show ? [bag] : [], ...(show ? { ground: 9 - 168 } : {}), size: { width: L + 12, height: 44, depth: T + 8 }, largest: { width: L + 12, height: 44 } };
   },
   notes: ["Dobre a boca do pacote duas vezes, encaixe na canaleta e aperte a vareta por cima, de uma ponta à outra.", "PETG abre e fecha mais vezes sem trincar que PLA.", "Cole a lista da despensa e baixe todos: café, açúcar, farinha, ração.", NO_SUPPORT],
 });

@@ -3,12 +3,13 @@ import { blob, fitted, moved, rr, soft, turned } from "./bits";
 import { filled, text } from "./daily-bits";
 import { designRegion, iconOutline } from "./design";
 import { boundsOf, intersect, normalize, offset, rect, shape, strokeLines, subtract, union, unite, type Point, type Poly } from "./geometry";
-import { choice, circle, clean, EMPTY, field, fitText, moods, NO_SUPPORT, num, on, patternGroup, PATTERN_DEFAULTS, textAt, type Built, type BuiltObject, type Params, type Slab, type StudioModel } from "./model-kit";
+import { choice, circle, clean, EMPTY, field, fitText, moods, NO_SUPPORT, num, on, patternGroup, PATTERN_DEFAULTS, textAt, type Built, type BuiltObject, type Field, type Params, type Slab, type StudioModel } from "./model-kit";
 import { BIG, flat, ghostField, INKS, MARKS, type Face } from "./makers";
 import { loop } from "./models-tags";
 import { crisp } from "./daily-bits";
 import { color, LILITA, standing, turnedPart } from "./models-school";
 import { plateOutline } from "./plates";
+import { CUPCAKE, cupcake, drinkGlass } from "./props";
 import { BASE, noBorder } from "./school-bits";
 
 /** Borda ondulada, como forminha de papel. */
@@ -33,9 +34,9 @@ export const cupcakePick = flat({
   tint: "Coral",
   paints: ["Topper", "Nome e figura", "Frase e filete"],
   maxNames: 30, canvas: 110,
-  defaults: { size: 42, mount: "pick", long: 48, finger: 16.5 },
+  defaults: { size: 42, mount: "pick", long: 48, finger: 16.5, ghost: true },
   line: "",
-  fields: [choice("mount", "Como usa", { pick: "Palito", ring: "Anel" }, { hint: "No anel, a plaquinha é colada depois. Ele imprime em pé, à parte." })],
+  fields: [choice("mount", "Como usa", { pick: "Palito", ring: "Anel" }, { hint: "No anel, a plaquinha é colada depois. Ele imprime em pé, à parte." }), { ...ghostField, when: (params) => params.mount === "pick" } as Field],
   measures: [field("size", "Tamanho da plaquinha", [30, 70, 1]), field("long", "Palito", [30, 80, 1], "", { when: (params) => params.mount === "pick" }), field("finger", "Diâmetro do anel por dentro", [13, 21, 0.5], "Criança usa de 14 a 16 mm.", { when: (params) => params.mount === "ring" })],
   thick: [2, 1.6, 3],
   shapes: Object.fromEntries(Object.entries(PICKS).map(([kind, name]) => [kind, [name, (params): Face => {
@@ -47,7 +48,11 @@ export const cupcakePick = flat({
     return { plate: soft(unite(plate, [normalize([[-2, low + 4], [2, low + 4], [2, end + 8], [0.6, end], [-0.6, end], [-2, end + 8]])]), 0, 2), room };
   }]])),
   also: ({ params, T, face }) => {
-    if (params.mount !== "ring") return {};
+    if (params.mount !== "ring") {
+      if (!on(params, "ghost")) return {};
+      const low = boundsOf(face.plate)!.minY + 24 - CUPCAKE;
+      return { ghosts: cupcake(low, T / 2), ground: low };
+    }
     const r = num(params, "finger") / 2;
     const band = unite(subtract(circle(r * 2 + 3.2), circle(r * 2)), subtract([rect(-5, r + 0.4, 5, r + 3.4)], circle(r * 2)));
     const gap = -r * 2 + Math.min(0, boundsOf(face.plate)!.minY) - 8;
@@ -248,7 +253,8 @@ export const drinkStirrer = flat({
   tint: "Menta",
   paints: ["Mexedor", "Nome", "Filete"],
   maxNames: 30, canvas: 180, elevation: 0.16,
-  defaults: { size: 46, long: 168 },
+  defaults: { size: 46, long: 168, ghost: true },
+  fields: [ghostField],
   measures: [field("size", "Largura da placa", [34, 70, 1]), field("long", "Comprimento total", [110, 176, 1], "Copo alto pede 170 mm.")],
   thick: [2.4, 2, 4],
   shapes: Object.fromEntries(Object.entries(STIRS).map(([kind, name]) => [kind, [name, (params): Face => {
@@ -260,6 +266,11 @@ export const drinkStirrer = flat({
     const paddle = subtract(moved(plateOutline("oval", 13, 22), 0, end + 11), moved(plateOutline("oval", 6, 13), 0, end + 11));
     return { plate: soft(union([...head, rect(-2.4, end + 20, 2.4, top), ...paddle]), 0.4, 3), room: [W * (kind === "bar" ? 0.86 : 0.72), H * (kind === "heart" ? 0.4 : 0.62), 0, top + (kind === "heart" ? H * 0.1 : 0)] };
   }]])),
+  also: ({ params, T, face }) => {
+    if (!on(params, "ghost")) return {};
+    const low = boundsOf(face.plate)!.minY - 5.4;
+    return { ghosts: drinkGlass(low, T / 2), ground: low };
+  },
   notes: ["Vai na bebida: use filamento próprio para contato com alimento e só em drink gelado.", "Lave à mão, na hora. Plástico impresso tem ranhura e não vai à lava-louças.", NO_SUPPORT],
 });
 

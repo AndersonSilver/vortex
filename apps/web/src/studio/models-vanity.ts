@@ -6,6 +6,7 @@ import { circle, clean, field, NO_SUPPORT, num, on, type BuiltObject, type Slab 
 import { bar, box, curl, flat, ghostField, HEAVY, holes, prop, rooted, stairs, wall, WALL_NOTE, type Arm, type Face } from "./makers";
 import { standing, turnedPart } from "./models-school";
 import { scallop } from "./models-partyware";
+import { towel } from "./props";
 
 const WET = "Fica na água ou no vapor: imprima em PETG. Lave com sabão de vez em quando: a ranhura das camadas junta limo.";
 const PRETTY: [string, string][] = [["Só o nome", ""], ["Coração", "heart"], ["Flor", "flower"], ["Laço", "bow"], ["Estrela", "star"], ["Borboleta", "butterfly"], ["Gota", "drop"], ["Lua", "moon"]];
@@ -150,7 +151,7 @@ export const doorHook = flat({
     const foot = subtract(transform(curl(reach, 6.4), 1, 0, -1.6, low + 2), [rect(-20, -400, -t, 400)]);
     const side = subtract(subtract(soft(unite(strap, foot), 0.8, 2.4), [rect(-door - t, low - 40, -t, top - t)]), [rect(-0.02, low + 12, 60, top + 1)]);
     const panel: BuiltObject = { name: "Porta", slabs: clean([{ part: "Porta", color: "#D9CDBB", region: [rect(-size * 1.5, low - 46, size * 1.5, top - t - 0.2)], z0: -door - t, z1: -t - 0.1 }] as Slab[]) };
-    return { objects: [sideways("Gancho", side, num(params, "wide"), 0, "d", "gancho")], ghosts: on(params, "ghost") ? [panel] : [], ground: low - 24, size: { width: size, height: drop, depth: door + reach }, largest: { width: door + reach + 16, height: drop + 16 } };
+    return { objects: [sideways("Gancho", side, num(params, "wide"), 0, "d", "gancho")], ghosts: on(params, "ghost") ? [panel, towel(low - reach * 0.42 - 4, 3.4 + reach / 2, 104)] : [], ground: on(params, "ghost") ? low - reach * 0.42 - 110 : low - 24, size: { width: size, height: drop, depth: door + reach }, largest: { width: door + reach + 16, height: drop + 16 } };
   },
   notes: ["Cole o medalhão na haste com cola instantânea. A peça da haste imprime deitada: assim ela aguenta a toalha molhada.", "Confira a folga entre a porta e o batente: a haste tem 3,2 mm.", "PETG, cinco paredes. Até 2 kg.", NO_SUPPORT],
 });

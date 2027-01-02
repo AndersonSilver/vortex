@@ -83,6 +83,8 @@ export interface Slab {
   flip?: number;
   /** Fatia em pé, colada numa parede: o y da região vira altura e o z sai da parede, que fica a `distance` do centro e olha para a frente girada de `turn` graus. */
   upright?: { distance: number; turn: number };
+  /** Só na tela: vidro, deixa ver o que está dentro. */
+  glass?: boolean;
   /** Não é material: é o que sai do objeto. Vai para o arquivo como parte negativa e o fatiador abre o furo. */
   hole?: boolean;
   /** A fatia é um cilindro com rosca. A região é o anel que ele ocupa, vista de cima. */

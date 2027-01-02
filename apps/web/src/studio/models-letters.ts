@@ -714,7 +714,7 @@ export const lineArtPlaque: StudioModel = {
     objects: [{ id: newId(), kind: "svg", name: "Rosa", polys: roseLines(), x: 0, y: 14, rotation: 0, size: 66 }, textAt(font, text, 0, -78, fitText(text, 96, 15))],
     border: { enabled: false, width: 1.6 },
   }),
-  opening: { colorC: "#1D1D21" },
+  opening: { colorC: "#E8B54A" },
   printNotes: ["Pedaço solto do desenho ganha uma ponte até a parte mais próxima. Se não gostar de onde ela caiu, mova o pedaço no editor.", "Os textos vão para cima da base; todo o resto é o desenho em pé.", NO_SUPPORT],
   build(design, params) {
     const texts = design.objects.filter(isText);
