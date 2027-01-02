@@ -1,4 +1,4 @@
-/** Junta o gerador de arquivos num módulo só, que a API abre numa thread. `--watch` refaz a cada mudança. */
+/** Junta o gerador de arquivos num módulo só, que a API abre numa thread, e num outro o que alivia as peças do Estúdio IA. `--watch` refaz a cada mudança. */
 import { context } from "esbuild";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -8,8 +8,9 @@ const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const VERSION = here("./dist/sculpt-version.txt");
 
 const bundle = await context({
-  entryPoints: [here("./worker.ts")],
-  outfile: here("./dist/maker.mjs"),
+  entryPoints: { maker: here("./worker.ts"), slimmer: here("./slimmer.ts") },
+  outdir: here("./dist"),
+  outExtension: { ".js": ".mjs" },
   bundle: true,
   platform: "node",
   format: "esm",

@@ -5,6 +5,7 @@ import type { Bill, SplitRule, SplitView } from "./color-split";
 import type { CutResult, Cuts, PinRule } from "./mesh-cut";
 import type { Finder } from "./paint-find";
 import type { Ink } from "./mesh-ink";
+import type { Step, Tones } from "./mesh-tones";
 import type { Marks, Paint, PlateMap, Sliced, Solid } from "./mesh-file";
 import type { Axis, Report } from "./mesh-measure";
 import type { PartView } from "./mesh-parts";
@@ -100,7 +101,8 @@ export interface MeshTasks {
   /** Um corpo fechado para cada cor. `fused`: quantas partes não deram para dividir em sólidos e foram pintadas por cima. */
   inkWrite: { in: { title: string; pose: Pose; loose: boolean; bed: number; material: MaterialKey; process?: Record<string, string> }; out: Written & { fused: number } };
   /** As cores da textura, em até `most`. `bytes` é o GLB, que só precisa vir na primeira vez. */
-  tones: { in: { bytes: ArrayBuffer | null; most: number }; out: Ink };
+  /** `pick`: até quantas cores, ou quais das achadas. */
+  tones: { in: { bytes: ArrayBuffer | null; pick: number | number[] }; out: Ink & Pick<Tones, "kinds" | "keep"> };
 }
 /** Uma parte no cavalete. */
 export interface Slab {
@@ -116,14 +118,16 @@ export interface MeshTask {
 
 export class MeshDesk {
   private worker: Worker | null = null;
-  private waiting = new Map<number, { resolve: (value: never) => void; reject: (reason: Error) => void }>();
+  private waiting = new Map<number, { resolve: (value: never) => void; reject: (reason: Error) => void; onStep?: (step: Step) => void }>();
   private last = 0;
 
-  ask<Kind extends keyof MeshTasks>(kind: Kind, input: MeshTasks[Kind]["in"]): Promise<MeshTasks[Kind]["out"]> {
+  /** `onStep`: o que o pedido demorado está fazendo agora. */
+  ask<Kind extends keyof MeshTasks>(kind: Kind, input: MeshTasks[Kind]["in"], onStep?: (step: Step) => void): Promise<MeshTasks[Kind]["out"]> {
     if (!this.worker) {
       this.worker = new Worker(new URL("./mesh-worker.ts", import.meta.url), { type: "module" });
-      this.worker.onmessage = ({ data }: MessageEvent<{ id: number; result?: unknown; failed?: string }>) => {
+      this.worker.onmessage = ({ data }: MessageEvent<{ id: number; result?: unknown; failed?: string; step?: Step }>) => {
         const wait = this.waiting.get(data.id);
+        if (data.step) return wait?.onStep?.(data.step);
         this.waiting.delete(data.id);
         if (data.failed) wait?.reject(new Error(data.failed));
         else wait?.resolve(data.result as never);
@@ -136,7 +140,7 @@ export class MeshDesk {
     }
     return new Promise((resolve, reject) => {
       const id = ++this.last;
-      this.waiting.set(id, { resolve, reject });
+      this.waiting.set(id, { resolve, reject, onStep });
       this.worker!.postMessage({ id, kind, input }, kind === "open" ? [(input as MeshTasks["open"]["in"]).bytes] : []);
     });
   }

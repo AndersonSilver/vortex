@@ -60,7 +60,7 @@ export async function sceneOf(source: ArrayBuffer | PartView[]): Promise<Group> 
 const spinOf = (group: Group) => group.children[0];
 export const tiltOf = (group: Group) => spinOf(group).children[0];
 /** A peça do arquivo. A pintura, quando há, é a segunda da cena, por cima dela. */
-const bodyOf = (group: Group) => tiltOf(group).children[0];
+export const bodyOf = (group: Group) => tiltOf(group).children[0];
 /** Mostra a peça pintada no lugar da outra. */
 export function unveil(group: Group, easel: Group, painted: boolean) {
   const body = bodyOf(group);
@@ -223,8 +223,6 @@ export const COLORS: [string, string][] = [
   ["#3E9B5F", "Verde"],
   ["#F2B632", "Amarelo"],
 ];
-/** Quantos filamentos cabem num arquivo: os que um AMS carrega. */
-export const MOST_COLORS = 4;
 /** A cor de cada parte. A peça inteira é uma parte só. */
 export const paintOf = ({ color, parts }: Look, count: number): string[] => Array.from({ length: count }, (_, part) => parts[part] ?? color);
 

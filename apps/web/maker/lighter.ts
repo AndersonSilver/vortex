@@ -37,7 +37,7 @@ export const keepLightOn = (folder: string, version: string) => {
 export const lighterReady = () => Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 
 /** Os pontos das arestas que não têm exatamente uma face de cada lado. Vazio: a malha é fechada. */
-function torn(faces: Uint32Array): Set<number> {
+export function torn(faces: Uint32Array): Set<number> {
   // Cada aresta vira um número, o mesmo nos dois sentidos, com o sentido na última casa: em ordem, elas têm de vir aos pares.
   const edges = new Float64Array(faces.length);
   for (let i = 0; i < faces.length; i++) {
@@ -57,7 +57,7 @@ function torn(faces: Uint32Array): Set<number> {
 }
 
 /** O que está a até quatro faces destes pontos. */
-function around(faces: Uint32Array, points: Set<number>): Set<number> {
+export function around(faces: Uint32Array, points: Set<number>): Set<number> {
   let reached = points;
   for (let ring = 0; ring < 4; ring++) {
     const wider = new Set(reached);
@@ -71,7 +71,7 @@ function around(faces: Uint32Array, points: Set<number>): Set<number> {
 }
 
 /** Seis vezes o volume, somado a partir do primeiro ponto, para não perder casas. */
-function volume(points: Float32Array, faces: Uint32Array): number {
+export function volume(points: Float32Array, faces: Uint32Array): number {
   let sum = 0;
   const at = (i: number, axis: number) => points[faces[i] * 3 + axis] - points[axis];
   for (let i = 0; i < faces.length; i += 3) {

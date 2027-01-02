@@ -12,7 +12,9 @@ import { plainCredits } from "../account";
 import { tintAt } from "../workshop/cut-colors";
 import type { MeshDesk, Slab } from "../workshop/mesh-desk";
 import { extent } from "../workshop/mesh-file";
-import { cellsOf, marksOf, MOST_INKS, type Ink } from "../workshop/mesh-ink";
+import { AMS_INKS, cellsOf, marksOf, MOST_INKS, type Ink } from "../workshop/mesh-ink";
+import { calm } from "../motion";
+import type { Kind, Step } from "../workshop/mesh-tones";
 import { facesOut, inBox } from "../workshop/paint-find";
 import { ball, dab, dye, hasTint, type Cell } from "../workshop/paint-tree";
 import { dropPainting, fetchPainting, keepPainting, separateColors, useHoldCreation, useRefreshAi } from "./data";
@@ -67,9 +69,15 @@ function raise(id: string, divided: boolean, slabs: Slab[], cells: Cell[][], bas
   return { id, divided, group: new Group().add(root), canvases, cells, bases, outs: slabs.map(({ solid }) => facesOut(solid)), draw: () => {} };
 }
 
-/** Completa as quatro cores com as da lista que ainda não estão na peça. */
+/** Completa as quatro cores de um AMS com as da lista que ainda não estão na peça. Quem já tem mais fica como está. */
 const FILL = [2, 1, 5, 0, 6, 8, 7, 3, 4].map((i) => COLORS[i][0]);
-const padded = (hexes: string[]) => [...hexes, ...FILL.filter((hex) => !hexes.includes(hex))].slice(0, MOST_INKS);
+const padded = (hexes: string[]) => [...hexes, ...FILL.filter((hex) => !hexes.includes(hex))].slice(0, Math.max(AMS_INKS, hexes.length));
+
+/** A primeira leitura da textura, que demora. `show`: as cores chegaram, e entram no lugar da textura. */
+export interface Finding {
+  name: "open" | Step["name"] | "show";
+  hexes: string[];
+}
 
 interface Props {
   desk: MeshDesk;
@@ -98,14 +106,16 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   const [settled, setSettled] = useState<string | null>(null);
   const [trouble, setTrouble] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [finding, setFinding] = useState<Finding | null>(null);
   const [hexes, setHexes] = useState<string[]>([]);
   const [tint, setTint] = useState(0);
   const [tool, setTool] = useState<Tool>("brush");
   /** Largura do pincel, em mm da peça impressa. */
   const [size, setSize] = useState(8);
   const [angle, setAngle] = useState(35);
-  const [most, setMost] = useState(4);
-  const [found, setFound] = useState(0);
+  /** As cores achadas na textura, e quais delas ficam. */
+  const [kinds, setKinds] = useState<Kind[]>([]);
+  const [keep4, setKeep4] = useState<number[]>([]);
   /** Muda a cada pincelada, e a cada pintura que o worker passa a usar nas contas. */
   const [version, setVersion] = useState(0);
   const [kept, setKept] = useState(0);
@@ -123,6 +133,8 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   const sea = useRef<{ part: number; from: number; wet: Uint8Array; faces: number[] } | null>(null);
   const dirty = useRef(false);
   const stored = useRef(false);
+  /** A textura estava à vista quando a pessoa pediu para separar as cores. */
+  const sawSkin = useRef(false);
   const timer = useRef(0);
   const warned = useRef(false);
   const queue = useRef(Promise.resolve());
@@ -155,6 +167,7 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
       current.canvases[part].recolor(next);
     });
     forget();
+    latest.current.hexes = next;
     setHexes(next);
     setVersion((old) => old + 1);
     redraw();
@@ -223,6 +236,8 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   const seat4 = (own: Easel, ink: string[], first: number) => {
     board.current = own;
     forget();
+    // Quem chamou usa as cores antes de a tela se desenhar de novo.
+    latest.current.hexes = ink;
     setHexes(ink);
     setTint(first);
     setEasel(own);
@@ -268,6 +283,7 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
       own?.group.traverse((object) => "geometry" in object && (object as Mesh).geometry.dispose());
       setEasel(null);
       setBusy(null);
+      setFinding(null);
     };
     // A pintura é trazida uma vez por peça: depois, quem manda é a tela.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -277,7 +293,8 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   const fresh = (count: number) => {
     const paint = paintOf(latest.current.look, count);
     const own = [...new Set(paint)];
-    return { hexes: padded(own), bases: paint.map((hex) => own.indexOf(hex)), first: own.length % MOST_INKS };
+    const inks = padded(own);
+    return { hexes: inks, bases: paint.map((hex) => own.indexOf(hex)), first: own.length % inks.length };
   };
   const setUp = async (): Promise<boolean> => {
     if (!id || !piece) return false;
@@ -499,6 +516,15 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
     redraw();
     touch();
   };
+  /** Mais um filamento, já na mão de quem pinta. */
+  const addInk = () => {
+    if (hexes.length >= MOST_INKS) return;
+    const next = [...hexes, [...FILL, "#8C8C8C", "#5A3A22", "#F7C9B6", "#7FC8A9", "#1F3A5F", "#C9A227", "#A0522D"].find((hex) => !hexes.includes(hex)) ?? "#777777"];
+    setHexes(next);
+    latest.current.hexes = next;
+    board.current?.canvases.forEach((canvas) => canvas.recolor(next));
+    setTint(next.length - 1);
+  };
 
   /** Quanto da peça cada cor cobre, de 0 a 1. */
   const shares = useMemo(() => {
@@ -556,16 +582,18 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
 
   // ---- As cores da textura ----
 
-  const tones = async (count: number) => {
+  const tones = async (pick: number | number[], first = false) => {
     if (!piece) return;
     const turn = ++asked.current;
-    setBusy("Achando as cores…");
+    setBusy(first ? "Achando as cores…" : "Trocando as cores…");
     try {
-      const ink = await desk.ask("tones", { bytes: piece.bytes, most: count });
+      const ink = await desk.ask("tones", { bytes: piece.bytes, pick }, (step) => first && turn === asked.current && setFinding(step));
       if (turn !== asked.current || !board.current) return;
       pour(ink.marks.map(cellsOf), ink.bases, ink.hexes);
-      setFound(ink.hexes.length);
+      setKinds(ink.kinds);
+      setKeep4(ink.keep);
       setTint(0);
+      if (first) setFinding(calm() ? null : { name: "show", hexes: ink.hexes });
     } catch (error) {
       if (turn !== asked.current) return;
       failed(error, "Não consegui separar as cores desta textura.");
@@ -577,23 +605,32 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
   const separate = async () => {
     if (busy || !id) return;
     setMode("preview");
-    setFound(0);
+    setKinds([]);
+    setKeep4([]);
+    setFinding({ name: "open", hexes: [] });
+    sawSkin.current = textured;
     onTextured(false);
-    if (!(await setUp()) || !board.current) return;
+    if (!(await setUp()) || !board.current) return setFinding(null);
     await queue.current;
     // Enquanto isso, a pessoa pode ter desistido ou trocado de peça.
-    if (latest.current.mode !== "preview" || !board.current) return;
+    if (latest.current.mode !== "preview" || !board.current) return setFinding(null);
     const { bases, cells } = board.current;
     backup.current = { hexes: latest.current.hexes, bases: [...bases], cells: cells.map((own) => own.slice()), has: latest.current.has };
-    await tones(most);
+    await tones(MOST_INKS, true);
   };
-  const look4 = (count: number) => {
-    setMost(count);
-    void tones(count);
+  /** Tira ou devolve uma das cores achadas. */
+  const toggle = (kind: number) => {
+    const on = keep4.includes(kind);
+    if (on && keep4.length <= 2) return showToast("A separação precisa de pelo menos 2 cores. Ponha outra antes de tirar esta.", "error");
+    if (!on && keep4.length >= MOST_INKS) return showToast(`O arquivo leva até ${MOST_INKS} cores. Tire uma antes de pôr esta.`, "error");
+    const next = on ? keep4.filter((one) => one !== kind) : [...keep4, kind].sort((a, b) => a - b);
+    setKeep4(next);
+    void tones(next);
   };
   const discard = () => {
     asked.current++;
     setBusy(null);
+    setFinding(null);
     const old = backup.current;
     backup.current = null;
     if (old && board.current) {
@@ -602,6 +639,8 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
       // Uma tentativa de aplicar pode ter deixado as cores da prévia valendo nas contas.
       if (old.has) void pack(board.current);
     }
+    // Volta ao que estava na tela. Sem pintura, é a textura que mostra como a peça é.
+    onTextured(sawSkin.current || !latest.current.has);
     setMode(null);
   };
   const apply = async (price: number) => {
@@ -641,12 +680,15 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
     mode,
     easel,
     /** A pintura aparece no lugar da peça lisa. */
-    painted: !!easel && (mode === "edit" || has || (mode === "preview" && found > 0)),
+    painted: !!easel && (mode === "edit" || has || (mode === "preview" && kinds.length > 0)),
     has,
     /** A pintura guardada ainda não chegou: o palco espera por ela. */
     waiting: !!creation?.painting && settled !== creation.id,
     trouble,
     busy,
+    finding,
+    /** As cores já tomaram o lugar da textura. */
+    found: () => setFinding(null),
     hexes,
     shares,
     used: shares.filter((share) => share > 0).length,
@@ -659,6 +701,7 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
     angle,
     setAngle,
     recolor,
+    addInk: hexes.length < MOST_INKS ? addInk : null,
     paintAll,
     undo: () => step("undo"),
     redo: () => step("redo"),
@@ -668,10 +711,11 @@ export function usePainting({ desk, creation, piece, look, onLook, textured, onT
     start,
     finish,
     remove,
-    most,
-    found,
+    kinds,
+    keep: keep4,
+    toggle,
     separate: () => void separate(),
-    setMost: look4,
+    most: (count: number) => void tones(count),
     apply: (price: number) => void apply(price),
     discard,
     hand,

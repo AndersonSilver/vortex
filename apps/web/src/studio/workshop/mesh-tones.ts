@@ -1,243 +1,439 @@
 /**
- * Separa as cores da textura em até quatro: cada triângulo recebe a cor mais parecida, as manchas soltas somem e a
- * divisa entre duas cores é recortada onde a textura muda, e não na aresta do triângulo.
+ * Separa as cores da textura em filamentos. Acha as tintas que a peça tem de verdade, sem contar a sombra e o brilho que o
+ * gerador pinta junto, e recorta a divisa entre duas delas onde a textura muda, e não na aresta do triângulo. Ficam todas,
+ * ou só as que a pessoa escolher: cada uma das outras vai inteira para a mais parecida.
  */
-import { extent, type Solid } from "./mesh-file";
+import type { Solid } from "./mesh-file";
 import type { Skin } from "./mesh-glb";
-import { neighbours } from "./paint-find";
+import { level } from "./mesh-flats";
+import { MOST_INKS } from "./mesh-ink";
+import { depthOf, facesIn, lengthOf, merge, regionsOf, rimOf, skyIn, type Faces, type Regions } from "./mesh-regions";
 import { repaint } from "./cut-colors";
 import type { Cell, Point } from "./paint-tree";
+import { apart, gap, toned, wakeOf, type Tone } from "./tone-space";
 
-/** A claridade pesa menos que o tom: sombra que o gerador pintou não vira outra cor. */
-const LIGHTNESS = 0.6;
-/** Duas cores mais próximas que isto são a mesma. */
-const SAME = 0.075;
-/** Cor que cobre menos que esta parte da peça não ganha um filamento. */
-const LEAST_SHARE = 0.0015;
-/** Quanto vale concordar com os vizinhos, perto da distância entre a cor do triângulo e a do filamento. */
-const AGREE = 0.16;
-const ROUNDS = 8;
-/** Mancha com menos que esta parte da superfície fica com a cor em volta. */
-const SPECK = 0.00025;
-
-const curve = Float32Array.from({ length: 256 }, (_, i) => (i <= 10 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4));
-/** Da tela para OKLab, com a claridade já no peso dela. */
-function toned([red, green, blue]: ArrayLike<number> & Iterable<number>, into: Float32Array, at: number) {
-  const [r, g, b] = [curve[Math.min(255, Math.round(red))], curve[Math.min(255, Math.round(green))], curve[Math.min(255, Math.round(blue))]];
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  into[at] = (0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s) * LIGHTNESS;
-  into[at + 1] = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
-  into[at + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+/** Uma cor da peça: a que aparece onde a luz bate, e quanto da superfície ela cobre. */
+export interface Kind {
+  hex: string;
+  share: number;
 }
-const gap = (a: ArrayLike<number>, at: number, b: ArrayLike<number>, to: number) => Math.hypot(a[at] - b[to], a[at + 1] - b[to + 1], a[at + 2] - b[to + 2]);
-
 export interface Tones {
-  /** As cores achadas, da que cobre mais para a que cobre menos. */
+  /** As cores que ficaram, da que cobre mais para a que cobre menos. */
   hexes: string[];
   cells: Cell[];
+  /** Todas as cores da peça, e quais delas ficaram. */
+  kinds: Kind[];
+  keep: number[];
 }
-/** O que não muda com o número de cores pedido. */
+/** A peça com todas as cores dela: o que não muda com as cores pedidas. */
 export interface Swatch {
-  solid: Solid;
-  skin: Skin;
-  near: Int32Array;
-  area: Float32Array;
-  /** A cor média de cada triângulo, na tela e em OKLab. */
-  seen: Float32Array;
-  lab: Float32Array;
-  /** Aresta mais longa de cada um, em mm. */
-  long: Float32Array;
+  kinds: Kind[];
+  tones: Tone[];
+  /** Quanto cada uma aparece: o fundo da boca cobre muito e quase ninguém vê. */
+  seen: number[];
+  cells: Cell[];
 }
 
-const SPOTS = [
-  [1 / 3, 1 / 3, 1 / 3],
-  [0.7, 0.15, 0.15],
-  [0.15, 0.7, 0.15],
-  [0.15, 0.15, 0.7],
-];
-const rowOf = ({ kept }: Solid, face: number) => (kept ? kept[face] : face);
+/** Malha com menos triângulos que isto é lida em pedaços menores: um triângulo grande pode ter um desenho inteiro dentro dele. */
+const FINE_FACES = 300_000;
+/** Duas regiões mais próximas que isto são a mesma tinta. */
+const SAME_INK = 0.028;
+/** Quanto pesa a distância entre duas regiões sem cor: o branco do olho combina com o do outro olho antes de combinar com o da base. */
+const AWAY = 0.02;
+/** Quanto a área conta para uma cor ficar: detalhe pequeno de cor bem diferente ainda ganha de área grande quase igual. */
+const WEIGHT = 0.4;
+/** Quanto vale a linha da divisa ser curta, e o pulo de cor abaixo do qual ela vale mais. */
+const LINE = 1.3;
+const SOFT_LINE = 0.1;
+/** O pedaço mais fino do contorno, em relação ao lado maior, e quanto a textura decide dentro do triângulo. */
+const FINEST = 1 / 800;
+const TRUST = 0.6;
 
-export function swatchOf(solid: Solid, skin: Skin): Swatch {
-  const { points, faces } = solid;
-  const many = faces.length / 3;
-  const [area, long, seen, lab] = [new Float32Array(many), new Float32Array(many), new Float32Array(many * 3), new Float32Array(many * 3)];
-  const color = new Float32Array(3);
-  for (let face = 0; face < many; face++) {
-    const [a, b, c] = [faces[face * 3] * 3, faces[face * 3 + 1] * 3, faces[face * 3 + 2] * 3];
-    const [ux, uy, uz, vx, vy, vz] = [points[b] - points[a], points[b + 1] - points[a + 1], points[b + 2] - points[a + 2], points[c] - points[a], points[c + 1] - points[a + 1], points[c + 2] - points[a + 2]];
-    area[face] = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
-    long[face] = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz));
-    for (const [u, v, w] of SPOTS) {
-      skin(rowOf(solid, face), u, v, w, color);
-      for (let k = 0; k < 3; k++) seen[face * 3 + k] += color[k] / SPOTS.length;
+/** Parte cada triângulo em quatro, sem abrir a malha. A textura acompanha. */
+function finer({ points, faces, kept }: Solid, skin: Skin): [Solid, Skin] {
+  const corners = Array.from(points);
+  const middles = new Map<number, number>();
+  const many = points.length / 3;
+  const middle = (a: number, b: number) => {
+    const key = a < b ? a * many + b : b * many + a;
+    let at = middles.get(key);
+    if (at === undefined) {
+      middles.set(key, (at = corners.length / 3));
+      for (let k = 0; k < 3; k++) corners.push((points[a * 3 + k] + points[b * 3 + k]) / 2);
     }
-    toned(seen.subarray(face * 3, face * 3 + 3), lab, face * 3);
+    return at;
+  };
+  const small = new Uint32Array(faces.length * 4);
+  for (let face = 0; face < faces.length / 3; face++) {
+    const [a, b, c] = [faces[face * 3], faces[face * 3 + 1], faces[face * 3 + 2]];
+    const [m, n, o] = [middle(a, b), middle(b, c), middle(c, a)];
+    // Na ordem em que `parts` guarda os quatro.
+    small.set([m, n, o, n, c, o, m, b, n, a, m, o], face * 12);
   }
-  return { solid, skin, near: neighbours(solid), area, long, seen, lab };
+  const inner: Skin = (row, u, v, w, into) => {
+    const face = row >> 2;
+    const whole = kept ? kept[face] : face;
+    if ((row & 3) === 0) skin(whole, (u + w) / 2, (u + v) / 2, (v + w) / 2, into);
+    else if ((row & 3) === 1) skin(whole, w / 2, u / 2, v + (u + w) / 2, into);
+    else if ((row & 3) === 2) skin(whole, u / 2, v + (u + w) / 2, w / 2, into);
+    else skin(whole, u + (v + w) / 2, v / 2, w / 2, into);
+  };
+  return [{ points: Float32Array.from(corners), faces: small }, inner];
+}
+/** O contrário: os quatro pedaços voltam a ser um triângulo cortado. */
+const coarser = (cells: Cell[]): Cell[] =>
+  Array.from({ length: cells.length / 4 }, (_, face) => fold(3, cells.slice(face * 4, face * 4 + 4)));
+const fold = (code: number, kids: Cell[]): Cell => (typeof kids[0] === "number" && kids.every((kid) => kid === kids[0]) ? kids[0] : { code, kids });
+
+/** O que está sendo feito: lendo a textura, separando a sombra da tinta, ou desenhando as divisas, já com as cores achadas. */
+export interface Step {
+  name: "read" | "shade" | "lines";
+  hexes: string[];
 }
 
-/** Os tons que melhor resumem a peça. Trabalha com as cores contadas em caixinhas: não depende de sorte nem do tamanho da malha. */
-function palette({ lab, area }: Swatch, most: number): Float32Array {
-  const bins = new Map<number, number[]>();
-  const slot = (value: number) => Math.round(value * 48) + 64;
-  for (let face = 0; face < area.length; face++) {
-    const key = slot(lab[face * 3]) + 256 * (slot(lab[face * 3 + 1]) + 256 * slot(lab[face * 3 + 2]));
-    let bin = bins.get(key);
-    if (!bin) bins.set(key, (bin = [0, 0, 0, 0]));
-    for (let k = 0; k < 3; k++) bin[k] += lab[face * 3 + k] * area[face];
-    bin[3] += area[face];
-  }
-  const all = [...bins.values()].filter(([, , , size]) => size > 0).map(([l, a, b, size]) => [l / size, a / size, b / size, size]);
-  const total = all.reduce((sum, [, , , size]) => sum + size, 0);
-  const centers = [all.reduce((a, b) => (b[3] > a[3] ? b : a)).slice(0, 3)];
-  const nearest = (bin: number[]) => centers.map((center) => gap(bin, 0, center, 0)).reduce((best, far, i) => (far < best[1] ? [i, far] : best), [0, Infinity]);
-  while (centers.length < most) {
-    // A próxima é a que está mais longe das que já há, contando também quanto ela aparece.
-    const [next, pull] = all.reduce<[number[] | null, number]>((best, bin) => {
-      const own = nearest(bin)[1] ** 2 * Math.sqrt(bin[3] / total);
-      return own > best[1] ? [bin, own] : best;
-    }, [null, 0]);
-    if (!next || pull < 1e-6) break;
-    centers.push(next.slice(0, 3));
-    for (let round = 0; round < 16; round++) {
-      const sums = centers.map(() => [0, 0, 0, 0]);
-      for (const bin of all) {
-        const sum = sums[nearest(bin)[0]];
-        for (let k = 0; k < 3; k++) sum[k] += bin[k] * bin[3];
-        sum[3] += bin[3];
+export function swatchOf(solid: Solid, skin: Skin, tell: (step: Step) => void = () => {}): Swatch {
+  tell({ name: "read", hexes: [] });
+  let [own, read, steps] = [solid, skin, 0];
+  for (; own.faces.length * 4 <= FINE_FACES * 3; steps++) [own, read] = finer(own, read);
+  const faces = facesIn(own, read);
+  tell({ name: "shade", hexes: [] });
+  const regions = regionsOf(faces);
+  const inks = inksOf(regions, faces);
+  const tints = Int32Array.from(regions.of, (region) => inks.of[region]);
+  const blushes = blush(tints, regions, inks.of, faces);
+  const stale = level(tints, faces);
+  const refs = straighten(tints, blushes, stale, faces);
+  const kinds = kindsOf(tints, inks.tones.length, faces);
+  tell({ name: "lines", hexes: kinds.map(({ hex }) => hex) });
+  let cells = outline(tints, blushes, refs, stale, read, faces);
+  for (let step = 0; step < steps; step++) cells = coarser(cells);
+  return { kinds, tones: inks.tones, seen: inks.shares, cells };
+}
+
+/** As tintas: começa com uma por região e junta as mais parecidas, olhando também o pulo na divisa entre elas. */
+function inksOf({ own, sizes, tones, rims }: Regions, faces: Faces): { of: number[]; tones: Tone[]; shares: number[] } {
+  const { side, middle } = faces;
+  const all = sizes.reduce((sum, size) => sum + size, 0) || 1;
+  const shares = sizes.map((size) => size / all);
+  const open = own.map((region) => Math.min(1, Math.max(0, (skyIn(region, faces) - 0.1) / 0.4)));
+  const centers = own.map((region) => [0, 1, 2].map((k) => region.reduce((sum, face) => sum + middle[face * 3 + k], 0) / region.length));
+  const members = own.map((_, i) => [i]);
+  const [ink, share] = [tones.map((tone) => tone.slice() as Tone), shares.slice()];
+  const beside = new Map(rims.map((map, i) => [i, new Map(map)]));
+  const alive = new Set(own.keys());
+
+  /** Quanto custa `a` virar `b`. */
+  const price = (a: number, b: number): number => {
+    const around = beside.get(a)!;
+    const rim = around.get(b);
+    // Um cisco só combina com quem está em volta dele.
+    if (share[a] < 1e-4 && around.size && !rim) return 1;
+    let [border, sky] = [0, open[a]];
+    if (rim) {
+      const whole = rimOf(around);
+      const jump = rim[0] / rim[1];
+      border = Math.min(1, (rim[1] / whole) * 2) * jump * 0.5 * wakeOf(ink[a], ink[b]);
+      // Divisa borrada é de sombra, mesmo em lugar aberto.
+      if (rim[1] > whole * 0.4) sky = Math.min(sky, Math.max(0, (jump - 0.045) / 0.05));
+    }
+    let cost = Math.max(border, apart(ink[a], ink[b], sky));
+    // Mancha de verdade e muito mais clara, como a língua na boca, não é reflexo da tinta escura.
+    if (share[a] > 4e-4) cost += Math.max(0, ink[a][0] - ink[b][0] - 0.2) * 0.4 * wakeOf(ink[a], ink[b]);
+    if (cost < SAME_INK * 1.2) for (const one of members[a]) if (shares[one] > 5e-4) cost = Math.max(cost, apart(tones[one], ink[b], Math.min(open[one], sky)) * 0.7);
+    const plain = 1 - Math.max(Math.hypot(ink[a][1], ink[a][2]), Math.hypot(ink[b][1], ink[b][2])) / 0.06;
+    if (plain > 0) {
+      let least = Infinity;
+      for (const p of members[a]) for (const q of members[b]) least = Math.min(least, Math.hypot(centers[p][0] - centers[q][0], centers[p][1] - centers[q][1], centers[p][2] - centers[q][2]));
+      cost += (least / side) * AWAY * plain;
+    }
+    const sure = Math.min(1.3, Math.max(0.5, (share[a] / 0.0025) ** 0.12));
+    return cost * sure * (share[a] < 1e-4 ? 0.3 : share[a] < 4e-4 ? 0.6 : 1);
+  };
+  while (alive.size > 1) {
+    let [from, to, least] = [-1, -1, alive.size > MOST_INKS ? Infinity : SAME_INK];
+    for (const a of alive) {
+      for (const b of alive) {
+        if (a === b || share[b] < share[a] || (share[b] === share[a] && b > a)) continue;
+        // Entre duas do mesmo tamanho, tanto faz qual vira qual.
+        const cost = share[a] > share[b] * 0.5 ? Math.min(price(a, b), price(b, a)) : price(a, b);
+        if (cost < least) [from, to, least] = [a, b, cost];
       }
-      sums.forEach((sum, i) => sum[3] > 0 && (centers[i] = [sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]]));
     }
+    if (from < 0 || (least > SAME_INK && alive.size <= MOST_INKS)) break;
+    alive.delete(from);
+    members[to].push(...members[from]);
+    // A que entra bem mais escura é sombra: não escurece a tinta.
+    if (ink[from][0] > ink[to][0] - 0.06) for (let k = 0; k < 3; k++) ink[to][k] = (ink[to][k] * share[to] + ink[from][k] * share[from]) / (share[to] + share[from] || 1);
+    share[to] += share[from];
+    merge(beside, to, from);
   }
-  const share = centers.map(() => 0);
-  for (const bin of all) share[nearest(bin)[0]] += bin[3] / total;
-  const order = share.map((_, i) => i).sort((a, b) => share[b] - share[a]);
-  const good: number[][] = [];
-  for (const i of order) if (!good.length || (share[i] >= LEAST_SHARE && good.every((other) => gap(other, 0, centers[i], 0) >= SAME))) good.push(centers[i]);
-  return Float32Array.from(good.flat());
+  const order = [...alive].sort((a, b) => share[b] - share[a]);
+  const of = new Array<number>(own.length);
+  order.forEach((lead, kind) => members[lead].forEach((region) => (of[region] = kind)));
+  return { of, tones: order.map((lead) => ink[lead]), shares: order.map((lead) => share[lead]) };
 }
 
-/** Passa cada mancha pequena para a cor que mais encosta nela. */
-function settle(tints: Uint8Array, { near, area, long }: Swatch, least: number) {
-  const seen = new Uint8Array(tints.length);
-  for (let seed = 0; seed < tints.length; seed++) {
-    if (seen[seed]) continue;
-    const own = [seed];
-    seen[seed] = 1;
-    let size = 0;
-    const around = new Map<number, number>();
-    for (let at = 0; at < own.length; at++) {
-      const face = own[at];
-      size += area[face];
+/** Cor que chega aos poucos, como a bochecha corada: a tinta dela, a de fora, e as duas cores entre as quais a divisa é a metade do caminho. */
+interface Blush {
+  ink: number;
+  around: number;
+  full: Tone;
+  none: Tone;
+}
+type Blushes = (Blush | undefined)[];
+/** De 0, na cor de fora, a 1, na cor cheia. */
+const wayIn = ({ full, none }: Blush, tone: ArrayLike<number>, at: number) => {
+  const [dx, dy] = [full[1] - none[1], full[2] - none[2]];
+  return ((tone[at + 1] - none[1]) * dx + (tone[at + 2] - none[2]) * dy) / (dx * dx + dy * dy);
+};
+/** Acerta a forma das manchas coradas. Devolve, para os triângulos dentro e em volta delas, a mancha de cada um. */
+function blush(tints: Int32Array, { of, own, sizes, tones, rims, depth }: Regions, inks: number[], { near, tone, many }: Faces): Blushes {
+  const out: Blushes = new Array(many);
+  const all = sizes.reduce((sum, size) => sum + size, 0);
+  own.forEach((region, at) => {
+    if (sizes[at] > all * 0.02 || sizes[at] < all * 2e-4 || !rims[at].size) return;
+    const [main, [jump, long]] = [...rims[at]].reduce((a, b) => (b[1][1] > a[1][1] ? b : a));
+    if (long < rimOf(rims[at]) * 0.6 || jump / long > 0.065 || inks[main] === inks[at]) return;
+    const none = [0, 0, 0, 0];
+    for (const face of region) {
+      if (depth[face]) continue;
       for (let k = 0; k < 3; k++) {
-        const next = near[face * 3 + k];
-        if (next < 0) continue;
-        if (tints[next] !== tints[seed]) around.set(tints[next], (around.get(tints[next]) ?? 0) + Math.min(long[face], long[next]));
-        else if (!seen[next]) {
-          seen[next] = 1;
-          own.push(next);
+        let other = near[face * 3 + k];
+        if (other < 0 || of[other] !== main) continue;
+        for (let step = 0; step < 6; step++) {
+          const next = [0, 1, 2].map((j) => near[other * 3 + j]).find((to) => to >= 0 && of[to] === main && depth[to] > depth[other]);
+          if (next === undefined) break;
+          other = next;
         }
+        for (let j = 0; j < 3; j++) none[j] += tone[other * 3 + j];
+        none[3]++;
       }
     }
-    if (size >= least || !around.size) continue;
-    const [to] = [...around].reduce((a, b) => (b[1] > a[1] ? b : a));
-    for (const face of own) tints[face] = to;
-  }
+    if (!none[3]) return;
+    const own: Blush = { ink: inks[at], around: inks[main], full: tones[at], none: [none[0] / none[3], none[1] / none[3], none[2] / none[3]] };
+    if (Math.hypot(own.full[1] - own.none[1], own.full[2] - own.none[2]) < 0.02) return;
+    const inside = new Set(region.filter((face) => wayIn(own, tone, face * 3) > 0.8));
+    for (const face of inside) {
+      if (inside.size > region.length * 2.5) return;
+      for (let k = 0; k < 3; k++) {
+        const other = near[face * 3 + k];
+        if (other >= 0 && (of[other] === at || of[other] === main) && wayIn(own, tone, other * 3) > 0.5) inside.add(other);
+      }
+    }
+    if (inside.size < region.length * 0.3) return;
+    for (const face of region) [tints[face], out[face]] = [own.around, own];
+    for (const face of inside) {
+      [tints[face], out[face]] = [own.ink, own];
+      for (let k = 0; k < 3; k++) {
+        const other = near[face * 3 + k];
+        if (other >= 0 && !inside.has(other) && of[other] === main) out[other] = own;
+      }
+    }
+  });
+  return out;
 }
 
-export function tonesOf(swatch: Swatch, most: number): Tones {
-  const { solid, skin, near, area, long, seen, lab } = swatch;
-  const { points, faces } = solid;
-  const many = area.length;
-  const centers = palette(swatch, most);
-  const count = centers.length / 3;
-  const costs = new Float32Array(many * count);
-  const tints = new Uint8Array(many);
-  for (let face = 0; face < many; face++) {
-    for (let tint = 0; tint < count; tint++) {
-      costs[face * count + tint] = gap(lab, face * 3, centers, tint * 3);
-      if (costs[face * count + tint] < costs[face * count + tints[face]]) tints[face] = tint;
-    }
-  }
-  for (let round = 0; round < ROUNDS; round++) {
-    let moved = 0;
+/** Passa cada triângulo da divisa para o lado com que ele mais combina, e deixa a linha lisa. Devolve a cor de cada lado ali perto. */
+function straighten(tints: Int32Array, blushes: Blushes, stale: Uint8Array, { solid, many, near, tone }: Faces): Float32Array {
+  const depth = depthOf(near, tints, 6);
+  const refs = tone.slice();
+  // Na beira a cor já é mistura: vale a que vem de dentro.
+  for (let step = 4; step >= 0; step--) {
     for (let face = 0; face < many; face++) {
-      let [best, least] = [tints[face], Infinity];
-      for (let tint = 0; tint < count; tint++) {
-        let cost = costs[face * count + tint];
-        for (let k = 0; k < 3; k++) {
-          const next = near[face * 3 + k];
-          if (next >= 0 && tints[next] !== tint) cost += AGREE / 3;
-        }
-        if (cost < least) [best, least] = [tint, cost];
+      if (depth[face] !== step) continue;
+      const sum = [0, 0, 0, 0];
+      for (let k = 0; k < 3; k++) {
+        const other = near[face * 3 + k];
+        if (other < 0 || tints[other] !== tints[face] || (depth[other] >= 0 && depth[other] <= step)) continue;
+        for (let j = 0; j < 3; j++) sum[j] += refs[other * 3 + j];
+        sum[3]++;
       }
-      if (best !== tints[face]) {
-        tints[face] = best;
-        moved++;
+      if (sum[3]) for (let j = 0; j < 3; j++) refs[face * 3 + j] = sum[j] / sum[3];
+    }
+  }
+  let active: Iterable<number> = Array.from(depth.keys()).filter((face) => depth[face] === 0);
+  for (let round = 0; round < 30; round++) {
+    const next = new Set<number>();
+    for (const face of active) {
+      if (blushes[face] || stale[face]) continue;
+      const sides = [0, 1, 2].map((k) => lengthOf(solid, face * 3 + k));
+      const around = sides[0] + sides[1] + sides[2] || 1;
+      const mine = tints[face];
+      let [from, least] = [-1, -1e-6];
+      const tried = new Set([mine]);
+      for (let k = 0; k < 3; k++) {
+        const other = near[face * 3 + k];
+        if (other < 0 || tried.has(tints[other])) continue;
+        tried.add(tints[other]);
+        const clear = gap(refs, face * 3, refs, other * 3, 0.5) || 1e-6;
+        const line = LINE * Math.min(4, Math.max(1, SOFT_LINE / clear));
+        let cost = (gap(tone, face * 3, refs, other * 3, 0.5) - gap(tone, face * 3, refs, face * 3, 0.5)) / clear;
+        for (let j = 0; j < 3; j++) {
+          const beside = near[face * 3 + j];
+          if (beside < 0) continue;
+          if (tints[beside] === mine) cost += (line * sides[j]) / around;
+          else if (tints[beside] === tints[other]) cost -= (line * sides[j]) / around;
+        }
+        if (cost < least) [from, least] = [other, cost];
+      }
+      if (from < 0) continue;
+      tints[face] = tints[from];
+      for (let j = 0; j < 3; j++) refs[face * 3 + j] = refs[from * 3 + j];
+      for (const other of [face, near[face * 3], near[face * 3 + 1], near[face * 3 + 2]]) if (other >= 0) next.add(other);
+    }
+    if (!next.size) break;
+    active = next;
+  }
+  return refs;
+}
+
+/** Quanto de cada tinta há em volta de cada canto da divisa. */
+function mixesOf(tints: Int32Array, { solid: { points, faces }, many, near }: Faces): Map<number, Map<number, number>> {
+  const mixes = new Map<number, Map<number, number>>();
+  for (let face = 0; face < many; face++) {
+    for (let k = 0; k < 3; k++) {
+      const other = near[face * 3 + k];
+      if (other < 0 || tints[other] === tints[face]) continue;
+      for (let j = 0; j < 3; j++) if (!mixes.has(faces[face * 3 + j])) mixes.set(faces[face * 3 + j], new Map());
+      break;
+    }
+  }
+  const links = new Map<number, Set<number>>();
+  for (let face = 0; face < many; face++) {
+    for (let k = 0; k < 3; k++) {
+      const [a, b, c] = [faces[face * 3 + k], faces[face * 3 + ((k + 1) % 3)], faces[face * 3 + ((k + 2) % 3)]];
+      const mix = mixes.get(a);
+      if (!mix) continue;
+      const [u, v] = [[0, 1, 2].map((j) => points[b * 3 + j] - points[a * 3 + j]), [0, 1, 2].map((j) => points[c * 3 + j] - points[a * 3 + j])];
+      const angle = Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1))));
+      mix.set(tints[face], (mix.get(tints[face]) ?? 0) + angle / (2 * Math.PI));
+      if (!mixes.has(b)) continue;
+      for (const [from, to] of [[a, b], [b, a]]) {
+        let own = links.get(from);
+        if (!own) links.set(from, (own = new Set()));
+        own.add(to);
       }
     }
-    if (!moved) break;
   }
-  const surface = area.reduce((sum, value) => sum + value, 0);
-  settle(tints, swatch, surface * SPECK);
-
-  // A cor de cada filamento é a média do que ele cobre.
-  const sums = Array.from({ length: count }, () => [0, 0, 0, 0]);
-  for (let face = 0; face < many; face++) {
-    const sum = sums[tints[face]];
-    for (let k = 0; k < 3; k++) sum[k] += seen[face * 3 + k] * area[face];
-    sum[3] += area[face];
-  }
-  const order = sums.map((_, i) => i).filter((i) => sums[i][3] > 0).sort((a, b) => sums[b][3] - sums[a][3]);
-  const seat = sums.map((_, i) => order.indexOf(i));
-  const hexes = order.map((i) => `#${sums[i].slice(0, 3).map((value) => Math.min(255, Math.round(value / sums[i][3])).toString(16).padStart(2, "0")).join("").toUpperCase()}`);
-
-  const { min, max } = extent(points);
-  const fine = Math.max(...max.map((value, k) => value - min[k])) / 250;
-  const color = new Float32Array(3);
-  const spot = new Float32Array(3);
-  const cells: Cell[] = new Array(many);
-  const corner = (side: number) => Array.from(points.subarray(faces[side] * 3, faces[side] * 3 + 3)) as Point;
-  for (let face = 0; face < many; face++) {
-    cells[face] = seat[tints[face]];
-    if (long[face] <= fine * 1.5) continue;
-    const beside = new Set([tints[face]]);
-    for (let k = 0; k < 3; k++) if (near[face * 3 + k] >= 0) beside.add(tints[near[face * 3 + k]]);
-    const row = rowOf(solid, face);
-    // Triângulo grande pode ter um desenho inteiro dentro dele.
-    if (long[face] > fine * 4) {
-      for (let tint = 0; tint < count; tint++) {
-        if (beside.has(tint)) continue;
-        for (const [u, v, w] of SPOTS) {
-          skin(row, u, v, w, color);
-          toned(color, spot, 0);
-          if (gap(spot, 0, centers, tint * 3) < SAME / 2) beside.add(tint);
-        }
-      }
+  // Cada canto ouve os vizinhos: a divisa deixa de seguir o zigue-zague da malha.
+  for (let pass = 0; pass < 2; pass++) {
+    const was = new Map([...mixes].map(([corner, mix]) => [corner, new Map(mix)]));
+    for (const [corner, others] of links) {
+      const mix = mixes.get(corner)!;
+      for (const [tint, part] of mix) mix.set(tint, part / 2);
+      for (const other of others) for (const [tint, part] of was.get(other)!) mix.set(tint, (mix.get(tint) ?? 0) + part / 2 / others.size);
     }
-    if (beside.size < 2) continue;
-    const [a, b, c] = [corner(face * 3), corner(face * 3 + 1), corner(face * 3 + 2)];
-    const less = (p: Point, q: Point): Point => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
-    const dot = (p: Point, q: Point) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  }
+  return mixes;
+}
+
+/** Recorta a divisa dentro dos triângulos: a linha lisa dos cantos, puxada para onde a textura muda. */
+function outline(tints: Int32Array, blushes: Blushes, refs: Float32Array, stale: Uint8Array, skin: Skin, faces: Faces): Cell[] {
+  const { solid, many, side, near } = faces;
+  const { points } = solid;
+  const mixes = mixesOf(tints, faces);
+  const cells: Cell[] = Array.from(tints);
+  const [color, sum, spot] = [new Float32Array(3), new Float32Array(3), new Float32Array(3)];
+  const cornerAt = (at: number) => [points[at * 3], points[at * 3 + 1], points[at * 3 + 2]] as Point;
+  const less = (p: Point, q: Point): Point => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+  const dot = (p: Point, q: Point) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  for (let face = 0; face < many; face++) {
+    const corners = [0, 1, 2].map((k) => solid.faces[face * 3 + k]);
+    if (!corners.some((corner) => mixes.has(corner))) continue;
+    const mine = tints[face];
+    const shares = corners.map((corner) => mixes.get(corner) ?? new Map([[mine, 1]]));
+    const inks = [...new Set(shares.flatMap((mix) => [...mix.keys()]))];
+    if (inks.length < 2) continue;
+    const beside = [0, 1, 2].map((k) => near[face * 3 + k]).filter((other) => other >= 0);
+    const around = [face, ...beside, ...beside.flatMap((other) => [0, 1, 2].map((k) => near[other * 3 + k]).filter((next) => next >= 0))];
+    /** De quem vem a cor de cada tinta aqui perto. */
+    const models = inks.map((ink) => around.find((other) => tints[other] === ink) ?? -1);
+    let clear = Infinity;
+    for (const a of models) for (const b of models) if (a >= 0 && b >= 0 && a !== b) clear = Math.min(clear, gap(refs, a * 3, refs, b * 3, 0.5));
+    const trust = clear === Infinity || around.some((other) => stale[other]) ? 0 : TRUST * Math.min(1, Math.max(0, (clear - 0.05) / 0.08));
+    const soft = inks.length === 2 ? blushes[face] : undefined;
+    const row = solid.kept ? solid.kept[face] : face;
+    const [a, b, c] = corners.map(cornerAt);
     const [e, f] = [less(b, a), less(c, a)];
     const [ee, ef, ff] = [dot(e, e), dot(e, f), dot(f, f)];
     const whole = ee * ff - ef * ef;
     if (whole <= 0) continue;
-    cells[face] = repaint(a, b, c, (p) => {
-      const g = less(p, a);
+    const [du, dv] = [Math.min(0.3, side / 900 / Math.sqrt(ee)), Math.min(0.3, side / 900 / Math.sqrt(ff))];
+    /** A cor da textura em volta do ponto: um pixel só tem ruído. */
+    const look = (v: number, w: number) => {
+      sum.fill(0);
+      for (const [x, y] of [[0, 0], [du, 0], [-du, 0], [0, dv], [0, -dv]]) {
+        const [p, q] = [Math.max(0, v + x), Math.max(0, w + y)];
+        const over = Math.max(1, p + q);
+        skin(row, 1 - (p + q) / over, p / over, q / over, color);
+        for (let k = 0; k < 3; k++) sum[k] += color[k] / 5;
+      }
+      toned(sum, spot, 0);
+    };
+    cells[face] = repaint(a, b, c, (point) => {
+      const g = less(point, a);
       const [ge, gf] = [dot(g, e), dot(g, f)];
       const [v, w] = [(ge * ff - gf * ef) / whole, (gf * ee - ge * ef) / whole];
-      skin(row, 1 - v - w, v, w, color);
-      toned(color, spot, 0);
-      let [best, least] = [tints[face], Infinity];
-      for (const tint of beside) {
-        const far = gap(spot, 0, centers, tint * 3);
-        if (far < least) [best, least] = [tint, far];
-      }
-      return seat[best];
-    }, fine);
+      if (trust > 0 || soft) look(v, w);
+      if (soft) return wayIn(soft, spot, 0) > 0.5 ? soft.ink : soft.around;
+      let [best, most] = [mine, -Infinity];
+      inks.forEach((ink, i) => {
+        const off = trust > 0 ? trust * (models[i] < 0 ? 2 : Math.min(2, gap(spot, 0, refs, models[i] * 3, 0.5) / clear)) : 0;
+        const score = (shares[0].get(ink) ?? 0) * (1 - v - w) + (shares[1].get(ink) ?? 0) * v + (shares[2].get(ink) ?? 0) * w - off + (ink === mine ? 0.08 : 0);
+        if (score > most) [best, most] = [ink, score];
+      });
+      return best;
+    }, side * FINEST);
   }
-  return { hexes, cells };
+  return cells;
+}
+
+/** A cor de cada filamento: a da parte clara do que ele cobre, que a outra está na sombra. Em detalhe pequeno, a do meio. */
+function kindsOf(tints: Int32Array, count: number, { seen, tone, size, area, many }: Faces): Kind[] {
+  const own: number[][] = Array.from({ length: count }, () => []);
+  for (let face = 0; face < many; face++) own[tints[face]].push(face);
+  const shares = own.map((faces) => faces.reduce((sum, face) => sum + area[face], 0));
+  const total = shares.reduce((sum, value) => sum + value, 0) || 1;
+  return own.map((faces, kind) => {
+    const [from, to] = shares[kind] > total * 0.02 ? [0.55, 0.95] : [0.35, 0.85];
+    faces.sort((a, b) => tone[a * 3] - tone[b * 3]);
+    const all = faces.reduce((sum, face) => sum + size[face], 0);
+    const mean = [0, 0, 0, 0];
+    let gone = 0;
+    for (const face of faces) {
+      gone += size[face];
+      if (gone < all * from || (gone > all * to && mean[3] > 0)) continue;
+      for (let k = 0; k < 3; k++) mean[k] += seen[face * 3 + k] * size[face];
+      mean[3] += size[face];
+    }
+    const hex = mean.slice(0, 3).map((value) => Math.max(0, Math.min(255, Math.round(value / (mean[3] || 1)))).toString(16).padStart(2, "0"));
+    return { hex: `#${hex.join("")}`.toUpperCase(), share: shares[kind] / total };
+  });
+}
+
+/** A cor que recebe cada uma das que não ficaram. */
+const heirsOf = ({ tones }: Swatch, keep: number[]) => tones.map((tone, kind) => (keep.includes(kind) ? kind : keep.reduce((best, other) => (gap(tone, 0, tones[other], 0, 0.5) < gap(tone, 0, tones[best], 0, 0.5) ? other : best))));
+/** As `most` cores que mais fazem falta: sai primeiro a que menos muda a peça ao virar outra. */
+function choose(swatch: Swatch, most: number): number[] {
+  const { kinds, tones, seen } = swatch;
+  let keep = kinds.map((_, kind) => kind);
+  while (keep.length > most) {
+    const loss = (kind: number) => {
+      const heirs = heirsOf(swatch, keep.filter((other) => other !== kind));
+      return seen.reduce((sum, share, own) => sum + share ** WEIGHT * gap(tones[own], 0, tones[heirs[own]], 0, 0.5), 0);
+    };
+    const [out] = keep.map((kind): [number, number] => [kind, loss(kind)]).reduce((a, b) => (b[1] < a[1] ? b : a));
+    keep = keep.filter((kind) => kind !== out);
+  }
+  return keep;
+}
+
+/** `pick`: até quantas cores, ou quais delas. */
+export function tonesOf(swatch: Swatch, pick: number | number[]): Tones {
+  const { kinds } = swatch;
+  const known = typeof pick === "number" ? [] : kinds.flatMap((_, kind) => (pick.includes(kind) ? [kind] : []));
+  const keep = known.length ? known : choose(swatch, typeof pick === "number" ? Math.max(1, pick) : kinds.length);
+  const seat = heirsOf(swatch, keep).map((kind) => keep.indexOf(kind));
+  const dress = (cell: Cell): Cell => (typeof cell === "number" ? seat[cell] : fold(cell.code, cell.kids.map(dress)));
+  return { hexes: keep.map((kind) => kinds[kind].hex), cells: swatch.cells.map(dress), kinds, keep };
 }

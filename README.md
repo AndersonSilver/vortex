@@ -128,7 +128,7 @@ A página inicial mostra quanto sobra vendendo a peça da demonstração (`pages
 - `models-schoolset.ts`: o kit escolar com nome, várias peças num arquivo só. O desenho guarda os dois nomes, a inicial e
   as duas figuras; os campos `picks` (várias opções ligadas, com item próprio) e `text` escolhem peças, matérias e telefone.
   `redraw` no modelo passa para o desenho o que mudou na bancada, e `keepsFonts` diz quais textos não trocam de fonte com o estilo.
-- `models-easter.ts` e `models-mother.ts`: os kits da coleção do mês. `set-parts.ts`: o que os kits de várias peças têm em comum.
+- `models-easter.ts`, `models-mother.ts` e `models-couple.ts`: os kits da coleção do mês. `set-parts.ts`: o que os kits de várias peças têm em comum.
 - `models-coloring.ts`: jogos de figuras soltas, tabuleiro, quebra-cabeça, mandala, nome e cenas para pintar.
 - `models-overlap.ts`: o chaveiro com sobreposição e o carimbo circular de imagem.
 - `mug.ts`: a superfície da caneca. `models-giftbox.ts`: a caixa onde ela vai, com tampa de dobradiça.

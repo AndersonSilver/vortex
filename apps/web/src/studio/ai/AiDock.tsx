@@ -11,8 +11,9 @@ import { AdjustDock, mostFlat, PrintCheck } from "./AiAdjust";
 import { PaintDock, PaintEntry, SeparateDock } from "./AiPaint";
 import { useAiOffer, usePatchCreation } from "./data";
 import { saveImage, useSavePiece } from "./download";
+import { amsFor, MOST_INKS } from "../workshop/mesh-ink";
 import type { Painting } from "./painting";
-import { COLORS, judge, measure, MOST_COLORS, paintOf, printFile, sizeOf, type Look, type Piece, type Stance } from "./piece";
+import { COLORS, judge, measure, paintOf, printFile, sizeOf, type Look, type Piece, type Stance } from "./piece";
 
 interface Props {
   creation: AiCreationDTO;
@@ -101,7 +102,7 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
   const now = part === null ? (spools === 1 ? paint[0] : null) : paint[part];
   const pour = (hex: string) => {
     const next: Look = part === null ? { ...look, color: hex, parts: {} } : { ...look, parts: { ...look.parts, [part]: hex } };
-    if (new Set(paintOf(next, many)).size > MOST_COLORS) return showToast(`O arquivo leva até ${MOST_COLORS} cores. Repita uma das que já estão na peça.`, "info");
+    if (new Set(paintOf(next, many)).size > MOST_INKS) return showToast(`O arquivo leva até ${MOST_INKS} cores. Repita uma das que já estão na peça.`, "info");
     onLook(next);
     onTextured(false);
   };
@@ -207,7 +208,7 @@ export function AiDock({ creation, piece, desk, account, look, onLook, textured,
             <li>{spools} cores, uma placa para cada: não troca de filamento no meio.</li>
           ) : (
             <li>
-              {spools} cores{facts && `, com ${facts.changes} ${facts.changes === 1 ? "troca" : "trocas"} de filamento`}. Precisa de AMS.{many > 1 && !look.loose && " Em partes soltas gasta menos."}
+              {spools} cores{facts && `, com ${facts.changes} ${facts.changes === 1 ? "troca" : "trocas"} de filamento`}. {amsFor(spools)}{many > 1 && !look.loose && " Em partes soltas gasta menos."}
             </li>
           )}
         </ul>

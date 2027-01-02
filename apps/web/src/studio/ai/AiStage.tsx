@@ -6,12 +6,15 @@ import { PreviewEngine } from "../../components/personalizer/engine";
 import { useHand } from "../../pages/studio/stage";
 import { ZoomBar } from "../ZoomBar";
 import { calm } from "../motion";
+import { beamOff, readWith, swapWith } from "./beam";
 import { isOpen } from "./data";
 import { pieceCloud, type Cloud } from "./clouds";
+import { FindingNote } from "./FindingNote";
 import { howMany, Particles, type Shape } from "./Particles";
 import type { Painting } from "./painting";
+import { PIECE_TILT, PIECE_YAW } from "./swarm";
 import type { Walls } from "../workshop/mesh-stand";
-import { dotsOf, dress, light, partAt, plateOf, posture as put, sceneOf, spread, tiltOf, unveil, type Piece, type Posture } from "./piece";
+import { bodyOf, dotsOf, dress, light, partAt, plateOf, posture as put, sceneOf, spread, tiltOf, unveil, type Piece, type Posture } from "./piece";
 
 const PRINT_MS = 3200;
 /** As partículas chegam ao lugar da peça antes de ela se imprimir ali. */
@@ -23,6 +26,8 @@ const DRAWN_MS = 1700;
 const SPREAD_MS = 800;
 const GLOW_MS = 900;
 const TURN_MS = 480;
+/** O feixe sobe trocando a textura pelos filamentos. */
+const SWAP_MS = 1400;
 /** A mesma criação espera sempre com a mesma forma. */
 const formOf = (id: string) => parseInt(id.slice(0, 6), 16);
 
@@ -94,10 +99,12 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
   const [shown, setShown] = useState<string | null>(null);
   const [landing, setLanding] = useState<{ id: string; cloud: Cloud } | null>(null);
   const [full, setFull] = useState(false);
-  const { easel, hand, tap, shot, waiting } = painting;
+  const { easel, hand, tap, shot, waiting, finding, found } = painting;
   const painted = painting.painted && !textured;
-  const latest = useRef({ paint, textured, onPortrait, easel, painted, posture });
-  latest.current = { paint, textured, onPortrait, easel, painted, posture };
+  // Enquanto as cores são achadas, o que está à vista é de onde elas vêm.
+  const skin = textured || !!finding;
+  const latest = useRef({ paint, skin, onPortrait, easel, painted, posture, found });
+  latest.current = { paint, skin, onPortrait, easel, painted, posture, found };
 
   useEffect(() => {
     let made: PreviewEngine;
@@ -139,11 +146,11 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
           await new Promise((done) => setTimeout(done, LANDING_MS));
           if (!alive) return;
         }
-        const { paint, textured, onPortrait, easel, painted, posture } = latest.current;
+        const { paint, skin, onPortrait, easel, painted, posture } = latest.current;
         if (posture) hold(group, posture);
-        dress(group, paint, textured);
+        dress(group, paint, skin);
         if (easel?.id === id) unveil(group, easel.group, painted);
-        engine.show(group, id, 0.2, 0.35);
+        engine.show(group, id, PIECE_TILT, PIECE_YAW);
         engine.sink(!!posture?.sunk);
         setShown(id);
         const image = engine.snapshot(520, 420);
@@ -156,7 +163,7 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
     };
   }, [engine, source, id]);
   const colors = paint.join();
-  useEffect(() => engine?.adjust((group) => dress(group, colors.split(","), textured)), [engine, colors, textured]);
+  useEffect(() => engine?.adjust((group) => dress(group, colors.split(","), skin)), [engine, colors, skin]);
 
   // A peça pintada entra por cima da outra, no mesmo lugar.
   const gap = useRef({ id: "", share: 0 });
@@ -170,6 +177,36 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
     // A pintada também é cortada no chão.
     engine.sink(!!latest.current.posture?.sunk);
   }, [engine, shown, easel, painted, piece?.divided]);
+
+  const beam = !finding ? null : finding.name === "show" ? "swap" : "read";
+  useEffect(() => {
+    if (!engine || !shown || !beam || calm()) return;
+    const own = easel?.id === shown ? easel.group : null;
+    const began = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const ms = Math.max(0, now - began);
+      engine.adjust((group) => {
+        const body = bodyOf(group);
+        if (beam === "read") return readWith(group, body, ms);
+        if (!own) return;
+        body.visible = true;
+        swapWith(group, body, own, Math.min(1, ms / SWAP_MS));
+      });
+      if (beam === "read" || ms < SWAP_MS) frame = requestAnimationFrame(step);
+    };
+    step(began);
+    // Pelo relógio, e não pelo quadro: em outra aba o navegador para de desenhar.
+    const timer = beam === "swap" ? window.setTimeout(() => latest.current.found(), SWAP_MS) : 0;
+    return () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      engine.adjust((group) => {
+        beamOff(bodyOf(group), ...(own ? [own] : []));
+        if (own) unveil(group, own, latest.current.painted);
+      });
+    };
+  }, [engine, shown, beam, easel]);
 
   // Virar, girar e cortar a base. A volta é animada; o que vem do controle deslizante acompanha a mão.
   useEffect(() => {
@@ -371,7 +408,7 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
   }, [ready, drawn]);
 
   return (
-    <div className={`ia-stage${full ? " full" : ""}${ready ? " ready" : ""}${laying ? " laying" : ""}`}>
+    <div className={`ia-stage${full ? " full" : ""}${ready ? " ready" : ""}${laying ? " laying" : ""}${beam === "read" ? " finding" : ""}`}>
       <div ref={box} className="ia-canvas" onPointerDown={({ clientX: x, clientY: y, timeStamp: at }) => (press.current = { x, y, at })} onPointerUp={choosePart}>
         <canvas ref={canvas} role="img" aria-label={ready ? `${creation.title}, em 3D` : "Prévia 3D"} />
       </div>
@@ -399,8 +436,10 @@ export function AiStage({ creation, piece, problem, paint, textured, apart, part
           Toque no lado que vai encostar na mesa. Arraste para girar.
         </p>
       )}
-      {ready && painting.busy && (
+      {ready && finding && <FindingNote finding={finding} />}
+      {ready && painting.busy && !finding && (
         <p className="ia-busy" role="status">
+          <i aria-hidden="true" />
           {painting.busy}
         </p>
       )}
