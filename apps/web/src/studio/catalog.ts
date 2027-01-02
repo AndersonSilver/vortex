@@ -287,6 +287,7 @@ export const TEMPLATE_GROUPS: Record<PreviewTemplate, [Group, ...Group[]]> = {
   open_bookmark: ["escola", "marcadores"],
   page_holder: ["escola", "marcadores"],
   book_stand: ["escola", "escritorio"],
+  reading_stand: ["escritorio", "casa", "escola"],
   times_wheel: ["escola"],
   fraction_set: ["escola"],
   learning_clock: ["escola"],

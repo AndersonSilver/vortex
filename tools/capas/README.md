@@ -13,7 +13,8 @@ magick out/endereco-do-modelo.png -resize 640x480^ -gravity center -extent 640x4
 ```
 
 `pintar.js` põe cor nas peças de colorir, só na capa, para mostrar como ficam pintadas.
-`ajustes.json` guarda o que foge da regra: posição, cor do papel, tema do cenário e ângulo. O render usa a
+`ajustes.json` guarda o que foge da regra: posição, cor do papel, tema do cenário, ângulo e as
+opções do modelo ligadas só na capa (`opcoes`). O render usa a
 placa de vídeo (OptiX). Uma foto real enviada no cadastro do modelo substitui a capa.
 
 Vaso sai com ramos de eucalipto, feitos no próprio `render.py`: o exportador mede onde fica a boca de cada um.
@@ -21,7 +22,8 @@ Vaso sai com ramos de eucalipto, feitos no próprio `render.py`: o exportador me
 ## Peças soltas da lista de modelos
 
 `apps/web/src/assets/soltas/<endereço-do-modelo>.webp` é o modelo sem cenário, de frente e com fundo transparente,
-usado nos cards de `/personalizados`. A luz é a mesma para todos. Usa os arquivos que `exportar.cjs` deixou:
+usado nos cards de `/personalizados`. A luz é a mesma para todos. Usa os arquivos que `exportar.cjs` deixou. Modelo com
+`opcoes` em `ajustes.json` precisa exportar de novo com `SOLTA=1`, para sair sem elas:
 
 ```bash
 blender -b -P render.py -- endereco-do-modelo 100 64 solta

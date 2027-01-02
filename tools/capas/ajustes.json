@@ -512,5 +512,11 @@
   "zoom": 0.72,
   "papel": "#f4ead9",
   "tema": "casa"
+ },
+ "suporte-de-livro": {
+  "tema": "trabalho",
+  "opcoes": {
+   "ghost": true
+  }
  }
 }

@@ -1768,6 +1768,9 @@ span.st-import-swatch {
   border-radius: 5px;
   overflow: hidden;
 }
+.st-moods i:empty {
+  display: none;
+}
 .st-moods b {
   flex: 1;
 }
