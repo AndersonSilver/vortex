@@ -266,11 +266,11 @@ export const shoeKeychain: StudioModel = {
 
 // ---- Chaveiro de fé ----
 
-const FAITH = { aparecida: "Aparecida", cross: "Cruz", heart: "Coração e cruz", dove: "Pomba", fish: "Peixe", rays: "Cruz com raios" } as const;
+export const FAITH = { aparecida: "Aparecida", cross: "Cruz", heart: "Coração e cruz", dove: "Pomba", fish: "Peixe", rays: "Cruz com raios" } as const;
 const latin = (h: number, w: number, y = 0): Poly[] => soft(unite([rect(-w / 2, y - h / 2, w / 2, y + h / 2)], [rect(-h * 0.33, y + h * 0.1, h * 0.33, y + h * 0.1 + w)]), 0.7, 0.5);
 interface Emblem { layers: { part: string; color: SlabColor; region: Poly[]; step: number }[]; /** Onde o nome começa, embaixo. */ foot: number }
 /** Cada emblema num quadro de uns 40 mm. */
-function emblem(kind: string): Emblem {
+export function emblem(kind: string): Emblem {
   const one = (region: Poly[], color: SlabColor = "a", step = 1, part = "Emblema") => ({ part, color, region, step });
   if (kind === "cross") return { layers: [one(latin(36, 7.4, 6)), one(offset(latin(36, 7.4, 6), -2), "e", 2, "Filete")], foot: -14 };
   if (kind === "heart") {

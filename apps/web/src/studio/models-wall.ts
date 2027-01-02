@@ -199,12 +199,12 @@ const scaled = (object: DesignObject, grow: number, x: number, y: number): Desig
 const HOLDER = { width: 172 };
 const HOOKS = { curve: "Gancho", ball: "Pino com bolinha", double: "Gancho duplo", peg: "Pino inclinado" } as const;
 /** Espessura do gancho, que imprime deitado: as camadas correm no sentido da força. */
-const HOOK_WIDE = 7;
+export const HOOK_WIDE = 7;
 /** Meia altura do que atravessa a placa e da aba que fica atrás dela. */
-const TANG = { half: 5.5, flange: 9, thick: 2 };
+export const TANG = { half: 5.5, flange: 9, thick: 2 };
 
 /** Gancho visto de lado: x sai da parede, y sobe. A placa ocupa de 0 a `depth`. */
-function hookSide(kind: string, depth: number): Poly[] {
+export function hookSide(kind: string, depth: number): Poly[] {
   const root = depth + 0.2;
   const arm = (dots: Point[], width: number) => strokeLines([dots], width);
   const curve = (reach: number, drop: number, rise: number, from: Point): Point[] =>

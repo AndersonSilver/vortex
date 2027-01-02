@@ -16,7 +16,7 @@ const label = (text: string, w: number, h: number, x: number, y: number) => fitt
 /** Põe a região num ponto a `r` do centro, no ângulo dado (0 é o alto, no sentido do relógio). */
 const around = (r: number, degrees: number): Point => [Math.sin((degrees * Math.PI) / 180) * r, Math.cos((degrees * Math.PI) / 180) * r];
 /** Troca só o primeiro texto, no tamanho que couber em `width` por `high`. */
-const renameFirst = (width: number, high: number, upper = false): StudioModel["rename"] => (design, name) => {
+export const renameFirst = (width: number, high: number, upper = false): StudioModel["rename"] => (design, name) => {
   const first = design.objects.find((object) => object.kind === "text");
   return { ...design, objects: design.objects.map((object) => (object === first && object.kind === "text" ? { ...object, text: upper ? name.toLocaleUpperCase("pt-BR") : name, size: object.size * (fitText(name, width, high) / fitText(object.text || name, width, high)) } : object)) };
 };
@@ -397,7 +397,7 @@ export const timesWheel: StudioModel = {
 
 const KINDS = { discs: "Discos", bars: "Barras" } as const;
 const SETS: Record<string, [string, number[]]> = { basic: ["1 a 1/4", [1, 2, 3, 4]], full: ["1 a 1/8", [1, 2, 3, 4, 5, 6, 8]], all: ["1 a 1/12", [1, 2, 3, 4, 5, 6, 8, 10, 12]] };
-const RAINBOW: Record<string, string[]> = {
+export const RAINBOW: Record<string, string[]> = {
   "Arco-íris": ["#E5483D", "#FF8A3D", "#FFC93C", "#2FA36B", "#2FB5C4", "#3E7BE0", "#7A4FD0", "#D94FA8", "#8A5A3C"],
   Pastel: ["#F29A94", "#F9BE8F", "#F8DD8B", "#A3D9A5", "#9BD6DC", "#A3BFF0", "#C3AEEB", "#F0AED6", "#CDB49E"],
   Oceano: ["#0E3A5B", "#14507D", "#1C6AA3", "#2B86C5", "#4AA3DA", "#74BDE6", "#9FD3EF", "#C2E4F5", "#DDF0FA"],
