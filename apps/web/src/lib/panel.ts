@@ -4,7 +4,7 @@ import { useAuthStore } from "../state/auth-store";
 
 /**
  * Painel próprio (/painel): as telas de gestão do admin, com os dados de quem está logado. A API
- * serve essas rotas no prefixo /painel; o resto do site (carrinho, vitrine) segue na loja.
+ * serve essas rotas no prefixo /painel; o resto do site (vitrine, conta) segue na loja.
  */
 export const PANEL_BASE = "/painel";
 

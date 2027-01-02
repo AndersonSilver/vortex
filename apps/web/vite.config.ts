@@ -7,15 +7,26 @@ import react from "@vitejs/plugin-react";
 /**
  * Só no desenvolvimento: cada imagem de um `import.meta.glob` vira um módulo, e são centenas por página aberta.
  * Aqui a lista já sai com os endereços, e o navegador só baixa a imagem que aparece na tela.
- * Imagem nova só entra na lista ao reiniciar o servidor.
+ * Imagem nova ou retirada entra na próxima vez que a página abrir.
  */
 function pictureLists(): Plugin {
+  /** Os arquivos que têm uma lista de imagens. */
+  const listers = new Set<string>();
   return {
     name: "picture-lists",
     apply: "serve",
     enforce: "pre",
+    configureServer({ watcher, moduleGraph }) {
+      const refresh = (file: string) => {
+        if (!file.endsWith(".webp")) return;
+        for (const id of listers) for (const module of moduleGraph.getModulesByFile(id) ?? []) moduleGraph.invalidateModule(module);
+      };
+      watcher.on("add", refresh);
+      watcher.on("unlink", refresh);
+    },
     transform(code, id) {
       if (!id.includes("/src/") || !code.includes("import.meta.glob<string>(")) return;
+      listers.add(id.split("?")[0]);
       return code.replace(/import\.meta\.glob<string>\("([^"*]+)\*\.webp",[^)]*\)/g, (_, folder: string) => {
         const path = resolve(dirname(id.split("?")[0]), folder);
         const served = `/${relative(__dirname, path).split("\\").join(posix.sep)}/`;

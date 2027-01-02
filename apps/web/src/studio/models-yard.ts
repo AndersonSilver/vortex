@@ -162,8 +162,8 @@ export const aquaClip = flat({
     const comb = soft(union([rect(-W / 2, 0.3, W / 2, tongue + 5), ...Array.from({ length: count }, (_, i) => rect(-W / 2 + i * pitch, 1, -W / 2 + i * pitch + 5, reach))]), 0.8, 1.6);
     const low = -70;
     const tank: BuiltObject = { name: "Aquário", slabs: clean([
-      { part: "Vidro", color: "#CFE6EE", region: [rect(-W * 1.1, low, W * 1.1, top - t - 0.1)], z0: back + 0.05, z1: -t - 0.05 },
-      { part: "Água", color: "#8CC6DC", region: [rect(-W * 1.1, low, W * 1.1, top - 20)], z0: back - 92, z1: back - 0.05 },
+      { part: "Vidro", color: "#CFE6EE", glass: true, region: [rect(-W * 1.1, low, W * 1.1, top - t - 0.1)], z0: back + 0.05, z1: -t - 0.05 },
+      { part: "Água", color: "#7CC4E6", glass: true, region: [rect(-W * 1.1, low, W * 1.1, top - 20)], z0: back - 92, z1: back - 0.05 },
     ] as Slab[]) };
     const plants = Array.from({ length: count - 1 }, (_, i) => i).filter((i) => i % 2 === 0).map((i) => sprout(`Muda ${i}`, -W / 2 + i * pitch + 5 + (pitch - 5) / 2, -(inner - reach * 0.6), top - 34, 92, 7));
     return { objects: [sideways("Clipe", rail, W, 0, "d", "clipe"), { name: "Pente", tray: "clipe", lay: { y: deck + 0.1, z: inner }, slabs: clean([{ part: "Pente", color: "d", region: offset(comb, -0.3), z0: 0, z1: 0.4 }, { part: "Pente", color: "d", region: comb, z0: 0.4, z1: 3 }] as Slab[]) }], ghosts: on(params, "ghost") ? [tank, ...plants] : [], ground: on(params, "ghost") ? low : -24, size: { width: num(params, "size"), height: 32, depth: glass + reach + 8 + T }, largest: { width: num(params, "size"), height: Math.max(36, reach) } };
@@ -315,7 +315,7 @@ export const cuttingBar = box({
     const floor = Math.max(3, high - num(params, "deep"));
     return {
       W, D, front: high, zones: [{ region: rr(W, D, 9), top: high }], wells: [{ region: holes(n, d, pitch, 0), floor }],
-      ghosts: (bottom) => Array.from({ length: n }, (_, i) => { const x = (i - (n - 1) / 2) * pitch; const r = d / 2 - 0.6; return [prop(`Tubo ${i}`, [turnedPart("Água", "#A9D5E3", standing(crisp([[0, 1], [3, r * 0.8], [8, r], [66, r], [66.1, 1]]), 32)), turnedPart("Vidro", "#DCECF2", standing(crisp([[66.2, r], [110, r], [112, r + 1.6], [114, r + 1.6], [114.1, r - 1]]), 32))], x, 0, bottom + floor + 0.1), sprout(`Galho ${i}`, x, 0, bottom + floor + 40, 104 + (i % 2) * 24, 6)]; }).flat(),
+      ghosts: (bottom) => Array.from({ length: n }, (_, i) => { const x = (i - (n - 1) / 2) * pitch; const r = d / 2 - 0.6; return [prop(`Tubo ${i}`, [turnedPart("Água", "#8FCBE6", standing(crisp([[0, 1], [3, r * 0.8], [8, r], [66, r], [66.1, 1]]), 32)), { ...turnedPart("Vidro", "#DCECF2", standing(crisp([[0, 1], [3, r * 0.84], [8, r + 0.4], [110, r + 0.4], [112, r + 1.6], [114, r + 1.6], [114.1, r - 1]]), 32)), glass: true }], x, 0, bottom + floor + 0.1), sprout(`Galho ${i}`, x, 0, bottom + floor + 40, 104 + (i % 2) * 24, 6)]; }).flat(),
     };
   },
   notes: ["Troque a água a cada três dias: água parada cria mosquito.", "Comprou o tubo? Meça antes de imprimir.", "Longe do sol direto: o PLA entorta. PETG aguenta mais.", NO_SUPPORT],

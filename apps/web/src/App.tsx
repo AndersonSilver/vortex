@@ -4,8 +4,6 @@ import { Navbar } from "./components/Navbar";
 import { PageGuard, Waiting } from "./components/PageGuard";
 import { useRouteTitle } from "./lib/page-title";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
-import { CartPage } from "./pages/CartPage";
-import { CheckoutPage } from "./pages/CheckoutPage";
 import { PaymentPage } from "./pages/PaymentPage";
 import { SuccessPage } from "./pages/SuccessPage";
 import { GoogleCallbackPage } from "./pages/GoogleCallbackPage";
@@ -140,15 +138,9 @@ export function App() {
               <Route path="/catalogo" element={later(<CatalogPage />)} />
               <Route path="/produtos" element={<Navigate to="/catalogo" replace />} />
               <Route path="/produtos/:slug" element={<ProductDetailPage />} />
-              <Route path="/carrinho" element={<CartPage />} />
-              <Route
-                path="/checkout"
-                element={
-                  <RequireAuth>
-                    <CheckoutPage />
-                  </RequireAuth>
-                }
-              />
+              {/* O site não tem mais carrinho: quem guardou o endereço cai nos modelos. */}
+              <Route path="/carrinho" element={<Navigate to="/personalizados" replace />} />
+              <Route path="/checkout" element={<Navigate to="/personalizados" replace />} />
               <Route
                 path="/pedido/:orderId/pagamento"
                 element={

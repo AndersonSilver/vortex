@@ -4,6 +4,7 @@ import { text } from "./daily-bits";
 import { choice, circle, field, listed, NO_SUPPORT, num, on, type Params, type Slab } from "./model-kit";
 import { ghostField, openField, prop, tin, type Ink, type Tin } from "./makers";
 import { normalize, type Point, type Poly } from "./geometry";
+import { bagRoll, pacifier, picks, pills, screws, tackle } from "./props";
 import { UPPER, write } from "./school-bits";
 
 const SLIDES = "A tampa corre no trilho e trava num ressalto no fim. Raspou? Passe uma vela ou aumente a folga em 0,05.";
@@ -20,7 +21,7 @@ function headed(params: Params, W: number, D: number): Pick<Tin, "inks" | "room"
   };
 }
 /** Vãos lado a lado, com a escrita de cada um na tampa, em cima dele. */
-function lanes(names: string[], w: number, d: number, rows = 1): Pick<Tin, "W" | "D" | "wells" | "inks" | "room" | "grip"> {
+function lanes(names: string[], w: number, d: number, rows = 1): Pick<Tin, "W" | "D" | "wells" | "inks" | "room" | "grip"> & { spots: Point[] } {
   const t = 1.6;
   const inner = names.length * (w + t) - t;
   const D = rows * (d + t) - t + 6.4;
@@ -32,7 +33,7 @@ function lanes(names: string[], w: number, d: number, rows = 1): Pick<Tin, "W" |
   const low = (-D / 2 + 3.4 + top - label / 2 - 2.5) / 2;
   const high = top - label / 2 - 2.5 - (-D / 2 + 3.4);
   return {
-    W, D,
+    W, D, spots: names.flatMap((_, i) => Array.from({ length: rows }, (_, j): Point => [x(i), y(j)])),
     wells: names.flatMap((_, i) => Array.from({ length: rows }, (_, j) => rr(w, d, Math.min(3, w / 2 - 0.2, d / 2 - 0.2), x(i), y(j))).flat()),
     inks: [{ part: "Etiquetas", color: "c", region: names.flatMap((name, i) => write(name, w - 1.6, label, x(i), top)) }],
     room: [W - 22, high, -5, low],
@@ -77,10 +78,15 @@ export const pillBox = tin({
   tint: "Menta",
   paints: ["Caixa e tampa", "Nome", "Dias e ranhuras"],
   tints: { Menta: ["#9ADBCB", "#17544A", "#1F6F62", "#BDE8DD"], Branco: ["#F7F7F5", "#1D1F27", "#7A4FD0", "#E4E5EA"], Céu: ["#2F8FE0", "#FFFFFF", "#FFE08A", "#6DB4EE"], Uva: ["#6B3FD1", "#FFFFFF", "#FFC94D", "#8A66E0"], Rosa: ["#F29AB6", "#FFFFFF", "#8C2F50", "#F7BACD"] },
-  defaults: { days: "week", times: 1, cell: 19, deep: 13 },
-  fields: [choice("days", "Dias", { week: "Começa na segunda", sunday: "Começa no domingo", letters: "Só a inicial" }), field("times", "Horários por dia", [1, 3, 1], "Com dois, manhã em cima e noite embaixo.", { unit: "" }), openField],
+  defaults: { days: "week", times: 1, cell: 19, deep: 13, ghost: true },
+  fields: [choice("days", "Dias", { week: "Começa na segunda", sunday: "Começa no domingo", letters: "Só a inicial" }), field("times", "Horários por dia", [1, 3, 1], "Com dois, manhã em cima e noite embaixo.", { unit: "" }), openField, ghostField],
   measures: [field("cell", "Tamanho do vão", [15, 22.5, 0.5]), field("deep", "Profundidade", [8, 24, 1])],
-  tin: (params) => ({ ...lanes(DAYS[String(params.days)] ?? DAYS.week, num(params, "cell"), num(params, "times") > 1 ? num(params, "cell") : num(params, "cell") + 9, num(params, "times")), deep: num(params, "deep") }),
+  tin: (params) => {
+    const [cell, times] = [num(params, "cell"), num(params, "times")];
+    const d = times > 1 ? cell : cell + 9;
+    const box = lanes(DAYS[String(params.days)] ?? DAYS.week, cell, d, times);
+    return { ...box, deep: num(params, "deep"), ghosts: (z) => box.spots.map(([x, y], i) => prop(`Remédio ${i}`, pills(i, d), x, y, z)) };
+  },
   notes: ["Não tem trava para criança: guarde fora do alcance delas.", "Não veda umidade. Remédio que precisa ficar na cartela ou na geladeira não vai aqui; na dúvida, pergunte ao farmacêutico.", SLIDES, NO_SUPPORT],
 });
 
@@ -93,13 +99,13 @@ export const pacifierCase = tin({
   icon: "bear", icons: [["Só o nome", ""], ["Ursinho", "bear"], ["Coelho", "bunny"], ["Coração", "heart"], ["Estrela", "star"], ["Lua", "moon"], ["Nuvem", "cloud"], ["Laço", "bow"]],
   tint: "Rosa",
   paints: ["Estojo e tampa", "Nome", "Ranhuras"],
-  defaults: { wide: 48, tall: 40, deep: 46, vents: true },
-  fields: [{ kind: "toggle", key: "vents", label: "Furos para arejar" }, openField],
+  defaults: { wide: 48, tall: 40, deep: 46, vents: true, ghost: true },
+  fields: [{ kind: "toggle", key: "vents", label: "Furos para arejar" }, openField, ghostField],
   measures: [field("wide", "Largura da chupeta", [36, 62, 1], "O escudo, no lado maior."), field("tall", "Altura da chupeta", [30, 52, 1], "O escudo, no lado menor."), field("deep", "Do bico à argola", [32, 62, 1])],
   tin: (params) => {
     const [w, d] = [num(params, "wide") + 4, num(params, "tall") + 4];
     const at = -1.5;
-    return { W: w + 11, D: d + 6.4, deep: num(params, "deep") + 2, wells: rr(w, d, 12, at, 0), loop: true, vents: on(params, "vents") ? [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => circle(4, at + i * 10, j * 9))) : [] };
+    return { W: w + 11, D: d + 6.4, deep: num(params, "deep") + 2, wells: rr(w, d, 12, at, 0), loop: true, vents: on(params, "vents") ? [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => circle(4, at + i * 10, j * 9))) : [], ghosts: (z) => [prop("Chupeta", pacifier(w - 7, d - 7, 27.5), at, 0, z)] };
   },
   notes: ["Lave o estojo com água e sabão antes do primeiro uso e sempre que lavar a chupeta. Não vai ao esterilizador nem à água fervente: deforma.", "É estojo, não brinquedo: a tampa sai inteira. Não deixe com o bebê.", "Use PETG de cor clara, para ver a sujeira.", SLIDES, NO_SUPPORT],
 });
@@ -113,13 +119,13 @@ export const wasteBags = tin({
   icon: "paw", icons: [["Só o nome", ""], ["Patinha", "paw"], ["Cachorro", "dog"], ["Gato", "cat"], ["Coração", "heart"], ["Estrela", "star"]],
   tint: "Folha",
   paints: ["Caixa e tampa", "Nome", "Linha e ranhuras"],
-  defaults: { roll: 32, long: 60, line: "" },
-  fields: [lineField("(11) 90000-0000"), openField],
+  defaults: { roll: 32, long: 60, line: "", ghost: true },
+  fields: [lineField("(11) 90000-0000"), openField, ghostField],
   measures: [field("roll", "Diâmetro do rolo", [24, 42, 1], "Os rolos comuns têm de 28 a 34 mm."), field("long", "Comprimento do rolo", [50, 80, 1])],
   tin: (params) => {
     const [d, L] = [num(params, "roll") + 3, num(params, "long") + 3];
     const [W, D] = [L + 10, d + 6.4];
-    return { W, D, deep: d, wells: rr(L, d, 3, -1, 0), loop: true, vents: [...rr(L - 14, 3.4, 1.6, -1, 0), ...circle(9, -1, 0)], ...headed(params, W, D) };
+    return { W, D, deep: d, wells: rr(L, d, 3, -1, 0), loop: true, vents: [...rr(L - 14, 3.4, 1.6, -1, 0), ...circle(9, -1, 0)], ...headed(params, W, D), ghosts: (z) => [prop("Rolo", bagRoll(d - 3, L - 4), -1, 0, z)] };
   },
   notes: ["Passe a ponta do primeiro saquinho pela fenda do fundo antes de fechar: o círculo no meio ajuda o dedo.", "Prenda na guia com um mosquetão ou uma argola de chaveiro.", SLIDES, NO_SUPPORT],
 });
@@ -133,14 +139,14 @@ export const pickCase = tin({
   icon: "", icons: [["Só o nome", ""], ["Violão", "guitar"], ["Nota", "note"], ["Raio", "bolt"], ["Estrela", "star"], ["Caveira", "skull"], ["Coração", "heart"]],
   tint: "Carbono",
   paints: ["Estojo e tampa", "Nome", "Linha e ranhuras"],
-  defaults: { bays: 2, deep: 9, line: "" },
-  fields: [field("bays", "Vãos", [1, 4, 1], "", { unit: "" }), lineField("banda"), openField],
+  defaults: { bays: 2, deep: 9, line: "", ghost: true },
+  fields: [field("bays", "Vãos", [1, 4, 1], "", { unit: "" }), lineField("banda"), openField, ghostField],
   measures: [field("deep", "Profundidade", [5, 18, 1], "Cada palheta comum tem perto de 1 mm.")],
   tin: (params) => {
     const n = num(params, "bays");
     const W = n * 30 - 1.6 + 9.6;
     const D = 39;
-    return { W, D, deep: num(params, "deep"), wells: Array.from({ length: n }, (_, i) => rr(28.4, 32, 6, -W / 2 + 3.4 + 14.2 + i * 30, 0)).flat(), vents: Array.from({ length: n }, (_, i) => circle(11, -W / 2 + 17.6 + i * 30, 0)).flat(), ...headed(params, W, D) };
+    return { W, D, deep: num(params, "deep"), wells: Array.from({ length: n }, (_, i) => rr(28.4, 32, 6, -W / 2 + 3.4 + 14.2 + i * 30, 0)).flat(), vents: Array.from({ length: n }, (_, i) => circle(11, -W / 2 + 17.6 + i * 30, 0)).flat(), ...headed(params, W, D), ghosts: (z) => Array.from({ length: n }, (_, i) => prop(`Palhetas ${i}`, picks(i), -W / 2 + 17.6 + i * 30, 0, z)) };
   },
   notes: ["Serve na palheta comum, de 30 × 26 mm, e na triangular pequena. Empurre pelo furo do fundo para tirar.", SLIDES, NO_SUPPORT],
 });
@@ -154,13 +160,14 @@ export const baitBox = tin({
   icon: "", icons: [["Só o nome", ""], ["Estrela", "star"], ["Baleia", "whale"], ["Sol", "sun"], ["Raio", "bolt"], ["Gota", "drop"]],
   tint: "Folha",
   paints: ["Caixa e tampa", "Nome", "Linha e ranhuras"],
-  defaults: { cols: 4, rows: 2, long: 130, wide: 86, deep: 20, line: "boa pescaria" },
-  fields: [field("cols", "Colunas", [1, 7, 1], "", { unit: "" }), field("rows", "Fileiras", [1, 4, 1], "", { unit: "" }), lineField("boa pescaria"), openField],
+  defaults: { cols: 4, rows: 2, long: 130, wide: 86, deep: 20, line: "boa pescaria", ghost: true },
+  fields: [field("cols", "Colunas", [1, 7, 1], "", { unit: "" }), field("rows", "Fileiras", [1, 4, 1], "", { unit: "" }), lineField("boa pescaria"), openField, ghostField],
   measures: [field("long", "Comprimento", [80, 175, 1]), field("wide", "Largura", [50, 130, 1]), field("deep", "Profundidade", [10, 40, 1])],
   tin: (params) => {
     const [W, D, n, m] = [num(params, "long"), num(params, "wide"), num(params, "cols"), num(params, "rows")];
     const [w, d] = [(W - 9.6 + 1.6) / n - 1.6, (D - 6.4 + 1.6) / m - 1.6];
-    return { W, D, deep: num(params, "deep"), wells: Array.from({ length: n * m }, (_, k) => rr(w, d, Math.min(4, w / 2 - 0.2, d / 2 - 0.2), -W / 2 + 3.4 + w / 2 + (k % n) * (w + 1.6), -D / 2 + 3.2 + d / 2 + Math.floor(k / n) * (d + 1.6))).flat(), ...headed(params, W, D) };
+    const spots = Array.from({ length: n * m }, (_, k): Point => [-W / 2 + 3.4 + w / 2 + (k % n) * (w + 1.6), -D / 2 + 3.2 + d / 2 + Math.floor(k / n) * (d + 1.6)]);
+    return { W, D, deep: num(params, "deep"), wells: spots.flatMap(([x, y]) => rr(w, d, Math.min(4, w / 2 - 0.2, d / 2 - 0.2), x, y)), ...headed(params, W, D), ghosts: (z) => spots.map(([x, y], k) => prop(`Isca ${k}`, tackle((k % n) + Math.floor(k / n) * 2, w, d), x, y, z)) };
   },
   notes: ["Anzol solto fura: feche a tampa até o ressalto e guarde longe de criança.", "No barco e no sol, use PETG ou ASA. Molhou? Deixe aberta para secar e o anzol não enferrujar.", "Não veda: se cair na água, entra água.", SLIDES, NO_SUPPORT],
 });
@@ -235,9 +242,9 @@ export const screwBox = tin({
   tint: "Oficina",
   tints: { Oficina: ["#2E313C", "#FFC93C", "#FFFFFF", "#3C404D"], Uva: ["#6B3FD1", "#FFFFFF", "#FFC94D", "#8A66E0"], Branco: ["#F7F7F5", "#1D1F27", "#7A4FD0", "#E4E5EA"], Coral: ["#FF7F66", "#FFFFFF", "#2B2350", "#FFA592"], Folha: ["#4F8A4C", "#FFFFFF", "#FFE08A", "#6BA368"] },
   paints: ["Caixa e tampa", "Nome", "Etiquetas e ranhuras"],
-  defaults: { list: "M2, M3, M4, M5, M6, M8", cell: 24, wide: 62, deep: 20 },
-  fields: [{ kind: "text", key: "list", label: "Etiquetas", hint: "Separe por vírgula, até dez. Uma para cada vão.", placeholder: "M2, M3, M4", most: 90 }, openField],
+  defaults: { list: "M2, M3, M4, M5, M6, M8", cell: 24, wide: 62, deep: 20, ghost: true },
+  fields: [{ kind: "text", key: "list", label: "Etiquetas", hint: "Separe por vírgula, até dez. Uma para cada vão.", placeholder: "M2, M3, M4", most: 90 }, openField, ghostField],
   measures: [field("cell", "Largura de cada vão", [14, 40, 1]), field("wide", "Comprimento do vão", [34, 110, 1]), field("deep", "Profundidade", [10, 40, 1])],
-  tin: (params) => { const names = listed(params, "list").slice(0, 10); return { ...lanes(names.length ? names : ["M3"], num(params, "cell"), num(params, "wide")), deep: num(params, "deep") }; },
+  tin: (params) => { const names = listed(params, "list").slice(0, 10); const [cell, wide, deep] = [num(params, "cell"), num(params, "wide"), num(params, "deep")]; const box = lanes(names.length ? names : ["M3"], cell, wide); return { ...box, deep, ghosts: (z) => box.spots.map(([x, y], i) => prop(`Parafusos ${i}`, screws(i, cell, wide, deep), x, y, z)) }; },
   notes: ["A tampa abre um vão de cada vez, da esquerda para a direita: ponha primeiro o que mais usa.", "Parafuso é pesado: três paredes e 15% de preenchimento bastam, mas não carregue pela tampa.", SLIDES, NO_SUPPORT],
 });

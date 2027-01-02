@@ -48,7 +48,7 @@ const halfAt = (kind: string, width: number, y: number) => {
 };
 
 /** Celular de mentira, só para a tela. */
-function phoneSlabs(thick: number): Slab[] {
+export function phoneSlabs(thick: number): Slab[] {
   const [w, h] = [74, 156];
   const body = offset([rect(-w / 2 + 11, 11, w / 2 - 11, h - 11)], 11);
   const glass = offset(body, -3);

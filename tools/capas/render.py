@@ -32,15 +32,18 @@ def math_(t,op,a,b=None):
         else:n.inputs[i].default_value=v
     return n.outputs[0]
 MATS={}
+MARM=[False]
 def plastic(color,axis,size,kind):
-    key=(color,axis,round(size,1),kind)
+    key=(color,axis,round(size,1),kind,MARM[0])
     if key in MATS:return MATS[key]
     m,t,b=mat("p");l=t.links;b.inputs["Base Color"].default_value=lin(color)
     if kind=="mirror":b.inputs["Metallic"].default_value=1;b.inputs["Base Color"].default_value=(.9,.92,.95,1);b.inputs["Roughness"].default_value=.04
     elif kind=="steel":b.inputs["Metallic"].default_value=1;b.inputs["Base Color"].default_value=(.78,.8,.83,1);b.inputs["Roughness"].default_value=.24
     elif kind=="photo":b.inputs["Roughness"].default_value=.18
     elif kind=="resin":b.inputs["Transmission Weight"].default_value=.55;b.inputs["Roughness"].default_value=.05;b.inputs["Coat Weight"].default_value=1
+    elif kind=="liso":b.inputs["Roughness"].default_value=.4;b.inputs["Specular IOR Level"].default_value=.45;b.inputs["Subsurface Weight"].default_value=.05;b.inputs["Subsurface Radius"].default_value=(.01,.01,.01)
     elif kind=="tulle":b.inputs["Alpha"].default_value=.45;b.inputs["Roughness"].default_value=.7
+    elif kind=="glass":b.inputs["Alpha"].default_value=.15;b.inputs["Roughness"].default_value=.06;b.inputs["Coat Weight"].default_value=1;b.inputs["Coat Roughness"].default_value=.03
     elif kind=="glow":b.inputs["Emission Color"].default_value=(1,.78,.5,1);b.inputs["Emission Strength"].default_value=1.25
     elif kind=="neon":b.inputs["Emission Color"].default_value=lin(color);b.inputs["Emission Strength"].default_value=3.2;b.inputs["Roughness"].default_value=.5
     elif kind=="lit":
@@ -50,6 +53,15 @@ def plastic(color,axis,size,kind):
         v=N(t,"ShaderNodeTexVoronoi");c=N(t,"ShaderNodeTexCoord");l.new(c.outputs["Object"],v.inputs["Vector"]);v.inputs["Scale"].default_value=130/size;b.inputs["Metallic"].default_value=.85;b.inputs["Roughness"].default_value=.25
         nm=N(t,"ShaderNodeNormalMap",space="OBJECT");nm.inputs["Strength"].default_value=.35;l.new(v.outputs["Color"],nm.inputs["Color"]);l.new(nm.outputs[0],b.inputs["Normal"])
     else:
+        if MARM[0] and sum(x*y for x,y in zip(lin(color),(.21,.72,.07)))>.55:
+            # Filamento marmorizado: pontinhos escuros de dois tamanhos no branco.
+            co=N(t,"ShaderNodeTexCoord");tone=None
+            for sc,cut,hue in((size/.95,.16,"#3c3d42"),(size/2.1,.13,"#6e6f76")):
+                v=N(t,"ShaderNodeTexVoronoi");l.new(co.outputs["Object"],v.inputs["Vector"]);v.inputs["Scale"].default_value=sc/size*1.0;mx=N(t,"ShaderNodeMix",data_type="RGBA");l.new(math_(t,"LESS_THAN",v.outputs["Distance"],cut),mx.inputs[0])
+                if tone:l.new(tone,mx.inputs[6])
+                else:mx.inputs[6].default_value=lin(color)
+                mx.inputs[7].default_value=lin(hue);tone=mx.outputs[2]
+            l.new(tone,b.inputs["Base Color"])
         b.inputs["Roughness"].default_value=.42;b.inputs["Specular IOR Level"].default_value=.45;b.inputs["Subsurface Weight"].default_value=.06;b.inputs["Subsurface Radius"].default_value=(.01,.01,.01)
         c=N(t,"ShaderNodeTexCoord");x=N(t,"ShaderNodeSeparateXYZ");l.new(c.outputs["Object"],x.inputs[0]);nx=N(t,"ShaderNodeSeparateXYZ");l.new(c.outputs["Normal"],nx.inputs[0])
         o=x.outputs;ax,p,q=(o[1],o[0],o[2]) if axis=="y" else (o[2],o[0],o[1]);na=nx.outputs[1 if axis=="y" else 2]
@@ -130,10 +142,12 @@ WM={}
 # Os ramos entram no quadro só até a metade: o assunto é o vaso.
 H0=lambda tips,h:h+(max(t.z for t in tips)-h)*.8
 def kind(m):
+    if m.get("glass"):return "glass"
     for w,k in(("espelho","mirror"),("foto","photo"),("resina","resin"),("tule","tulle"),("brilho","glitter"),("figurinha","photo")):
         if w in m["part"].lower():return k
     if m.get("ghost") and ("inox" in m["part"].lower() or m["object"]=="Celular"):return "steel" if "inox" in m["part"].lower() else "photo"
-    return "pla"
+    # O que não é impresso não tem linha de camada.
+    return "liso" if m.get("ghost") else "pla"
 def branches(slug,P,mo,lo,hi):
     """Ramos de eucalipto saindo da boca do vaso. Devolve os pontos mais altos, para o enquadramento."""
     # A boca vem medida no tamanho de desenho; `k` leva para o tamanho da peça.
@@ -171,20 +185,31 @@ def branches(slug,P,mo,lo,hi):
     me=bpy.data.meshes.new("ramo");me.from_pydata(vs,[],fs);me.update();ca=me.color_attributes.new("cor","FLOAT_COLOR","POINT");ca.data.foreach_set("color",[v for q in cs for v in q]);me.materials.append(m)
     me.polygons.foreach_set("use_smooth",np.ones(len(me.polygons),bool));o=bpy.data.objects.new("ramo",me);S.collection.objects.link(o);o.matrix_world=P
     return tips
-def studio(slug,ov,J,P,lo,hi,w,h,d):
+def sombria(J,V):
+    """Quanto da área impressa é de cor escura, de 0 a 1."""
+    at=0;dark=total=0
+    for m in J["meta"]:
+        n=m["n"]//3;t=V[at:at+n].reshape(-1,3,3);at+=n
+        if m.get("ghost") or m.get("glass"):continue
+        a=float(np.linalg.norm(np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]),axis=1).sum());total+=a
+        if sum(x*y for x,y in zip(lin(m["color"]),(.21,.72,.07)))<.035:dark+=a
+    return dark/max(total,1e-9)
+def studio(slug,ov,J,P,lo,hi,w,h,d,dark=0):
     """Peça solta, de frente. Mesma luz para todas, com o contorno roxo da casa, para o catálogo parecer um só."""
     bg=wt.nodes["Background"];[wt.links.remove(l) for l in list(bg.inputs[0].links)];bg.inputs[0].default_value=(.82,.79,1,1);bg.inputs[1].default_value=.42
+    # Peça escura some no fundo escuro do card: mais luz de frente e contorno mais forte.
+    k=max(0,min(1,(dark-.35)/.3));bg.inputs[1].default_value+=.2*k
     thin=d<.16*max(w,h);az=ov.get("az",J.get("az") or (-.44 if thin else .34));el=max(.16,J.get("elev") or .16)
     tg=P@Vector(((lo+hi)/2).tolist());cam.location=tg+4.2*Vector((math.sin(az)*math.cos(el),-math.cos(az)*math.cos(el),math.sin(el)));cam.rotation_euler=(tg-cam.location).to_track_quat("-Z","Y").to_euler()
     pts=[P@Vector((x,y,z)) for x in(lo[0],hi[0]) for y in(lo[1],hi[1]) for z in(lo[2],hi[2])]
     bpy.context.view_layer.update();I=cam.matrix_world.inverted();q=[I@p for p in pts];xs=[-p.x/p.z for p in q];ys=[-p.y/p.z for p in q]
     half=max(max(xs)-min(xs),max(ys)-min(ys))/2/.96;cam.data.sensor_width=36;cam.data.lens=18/half;cam.data.shift_x=(max(xs)+min(xs))/4/half;cam.data.shift_y=(max(ys)+min(ys))/4/half
     rad=max((p-tg).length for p in pts);turn=Matrix.Rotation(az,3,"Z")
-    for at,size,power,color in(((-1.7,-2.2,2.3),1.6,95,(1,.97,.93)),((2.4,-2,.4),2.4,24,(.88,.86,1)),((2,1.7,1.4),1.1,120,(.52,.28,1)),((-2.2,1.6,-.6),1.1,70,(.8,.4,1))):area(tg+turn@Vector(at)*rad,tg,size*rad,power*rad*rad,color)
-    S.view_settings.exposure=ov.get("luz",-.2 if ov.get("acende") else .1);S.render.filepath=f"{D}/soltas/{slug}.png";bpy.ops.render.render(write_still=True)
+    for at,size,power,color in(((-1.7,-2.2,2.3),1.6,95,(1,.97,.93)),((2.4,-2,.4),2.4,24,(.88,.86,1)),((2,1.7,1.4),1.1,120,(.52,.28,1)),((-2.2,1.6,-.6),1.1,70,(.8,.4,1))):area(tg+turn@Vector(at)*rad,tg,size*rad,power*(1+k*(.35 if at[1]<0 else 1.1))*rad*rad,color)
+    S.view_settings.exposure=ov.get("luz",-.2 if ov.get("acende") else .1+.1*k);S.render.filepath=f"{D}/soltas/{slug}.png";bpy.ops.render.render(write_still=True)
     MATS.clear();[bpy.data.meshes.remove(m) for m in list(bpy.data.meshes) if m.users==0];print("PRONTO",slug,flush=True)
 def run(slug,tpl):
-    ov=OV.get(slug,{})
+    ov=OV.get(slug,{});MARM[0]=bool(ov.get("marmore"))
     for o in list(S.collection.objects):
         if o is not cam:bpy.data.objects.remove(o,do_unlink=True)
     J=json.load(open(f"{D}/mesh/{slug}.json"));V=np.fromfile(f"{D}/mesh/{slug}.bin","<f4").reshape(-1,3)
@@ -205,9 +230,9 @@ def run(slug,tpl):
         if kd=="lit":
             tone=np.ones((len(u),4),"f4");tone[ix.reshape(-1),:3]=np.concatenate(tones[c]);me.color_attributes.new("cor","FLOAT_COLOR","POINT").data.foreach_set("color",tone.ravel())
         me.materials.append(plastic(c,ax,size,kd))
-        me.polygons.foreach_set("use_smooth",np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=math.radians(50 if sm else 32))
+        me.polygons.foreach_set("use_smooth",np.ones(len(me.polygons),bool));me.set_sharp_from_angle(angle=math.radians(ov.get("quina",50 if sm else 32)))
         o=bpy.data.objects.new("x",me);S.collection.objects.link(o);o.matrix_world=P
-    if SOLTA:return studio(slug,ov,J,P,lo,hi,w*k,h*k,d*k)
+    if SOLTA:return studio(slug,ov,J,P,lo,hi,w*k,h*k,d*k,sombria(J,V))
     tips=[]
     if J.get("mouth"):
         # Na mesa do estúdio a peça de pé tem o z para cima; aqui ela chega deitada para trás.

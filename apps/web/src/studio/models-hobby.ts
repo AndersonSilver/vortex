@@ -3,6 +3,7 @@ import { fitted, rr } from "./bits";
 import { filled, sideways, text } from "./daily-bits";
 import { designRegion, iconOutline, type Design } from "./design";
 import { boundsOf, intersect, offset, rect, strokeLines, subtract, transform, union, unite, type Point, type Poly } from "./geometry";
+import { placed } from "./hand";
 import { choice, circle, clean, EMPTY, field, fitText, iconAt, listed, mirror, moods, NO_SUPPORT, num, on, paint, patternGroup, PATTERN_DEFAULTS, textAt, type Built, type BuiltObject, type Params, type Slab, type SlabColor, type StudioModel } from "./model-kit";
 import { printOn } from "./models-class";
 import { art, color, cutWarning, LILITA, pair } from "./models-school";
@@ -209,7 +210,7 @@ export const medalRack: StudioModel = {
     const signW = signBox ? signBox.maxX - signBox.minX : 0;
     const from = -(signW + gap + nameW) / 2;
     const sign = transform(signRaw, 1, 0, from + signW / 2, 0);
-    const design = filled(design1, 400, 400, from + signW + gap + nameW / 2, mid, 1);
+    const design = placed(design1, 1, from + signW + gap + nameW / 2);
     const drawn = designRegion(design);
     const kept = intersect(drawn, subtract(offset(outline, -3), heads));
     const words = line ? write(line, room, 5.8, 0, floor + marksH + lineH / 2) : [];

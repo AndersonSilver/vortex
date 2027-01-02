@@ -2,14 +2,11 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore, useHasPanel, useIsAdmin, useIsConsignado } from "../state/auth-store";
 import { useMe } from "../hooks/useAuth";
 import { PANEL_BASE } from "../lib/panel";
-import { useCartCount } from "../hooks/useCart";
 import { forgetDownloads } from "../studio/recent";
 import { Logo } from "./Logo";
 
 /** Os painéis têm menu próprio, na lateral. No resto do site, `StudioShell` põe o menu no meio da barra. */
 const PANELS = /^\/(admin|painel|consignado)(\/|$)/;
-/** Onde se compra peça pronta, o carrinho aparece mesmo vazio. */
-const SHOP = /^\/(catalogo|produtos|carrinho)(\/|$)/;
 
 export function Navbar() {
   const navigate = useNavigate();
@@ -19,7 +16,6 @@ export function Navbar() {
   const isConsignado = useIsConsignado();
   const hasPanel = useHasPanel();
   useMe();
-  const cartCount = useCartCount();
   const { pathname } = useLocation();
 
   return (
@@ -51,11 +47,6 @@ export function Navbar() {
           <Link to="/entrar" className="btn-ghost">
             Entrar
           </Link>
-        )}
-        {(SHOP.test(pathname) || cartCount > 0) && (
-          <button className="cart-btn" onClick={() => navigate("/carrinho")}>
-            🛒 <span className="nav-text">Carrinho</span> <span className="cart-badge">{cartCount}</span>
-          </button>
         )}
         {isAdmin && (
           <button className="btn-admin" onClick={() => navigate("/admin")}>

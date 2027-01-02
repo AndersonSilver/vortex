@@ -5,7 +5,7 @@
 import type { PersonalizationFontDTO, PersonalizedProductDTO } from "@vortex/shared";
 import { crestObjects, placeCrest, type Crest } from "./crests";
 import type { Design } from "./design";
-import { renameFirstText } from "./design";
+import { renamed } from "./hand";
 import { initialProject, LOOKS, lookParams, restyle } from "./looks";
 import { MODELS, type Params, type StudioModel } from "./models";
 import { TEAMS } from "./models-mug";
@@ -81,7 +81,7 @@ export function kitProject(kit: Kit, piece: KitPiece, product: PersonalizedProdu
     params = { ...params, ...lookParams(model, look), ...tint };
     design = restyle(model, design, look);
   }
-  design = (model.rename ?? renameFirstText)(design, choice.name);
+  design = renamed(model, design, choice.name);
   if (piece.lines) {
     const texts = design.objects.filter((object) => object.kind === "text");
     const answers = new Map<string, string>();

@@ -7,6 +7,7 @@ import { circle, clean, EMPTY, field, fitText, mirror, moods, NO_SUPPORT, num, o
 import { flat, MARKS, type Face } from "./makers";
 import { couple, coupleText, slotIn } from "./models-feast";
 import { printOn } from "./models-class";
+import { fitEach } from "./hand";
 import { color, cutWarning } from "./models-school";
 import { plateOutline } from "./plates";
 import { BASE, noBorder, write } from "./school-bits";
@@ -237,18 +238,27 @@ export const brokenHeart: StudioModel = {
     const all: Slab[][] = [];
     const warnings: string[] = [];
     let empty = true;
-    halves.forEach((half, side) => {
-      const s = side ? 1 : -1;
-      const one = loop(half, s * W * 0.27, H * 0.5 + 1.4);
+    const spaces = halves.map((half, side) => {
+      const one = loop(half, (side ? 1 : -1) * W * 0.27, H * 0.5 + 1.4);
       const outline = subtract(one.plate, one.hole);
-      const mine: Design = { ...design0, objects: design0.objects.filter((object) => (object.x < 0 ? 0 : 1) === side) };
-      const free = offset(outline, on(params, "trim") ? -3 : -1.2);
-      // Cada nome procura a altura em que cabe maior: o corte entra mais fundo numas que noutras.
-      const size = boundsOf(designRegion(mine));
-      const wide = size ? (size.maxX - size.minX) / (size.maxY - size.minY) : 1;
-      const spots = [0.2, 0.14, 0.08, 0.02, -0.04].map((t) => ({ y: H * t, ...slotIn(moved(free, 0, -H * t), wide, W * 0.2) }));
-      const best = spots.reduce((one, other) => (other.h > one.h + 0.6 ? other : one));
-      const design = size ? filled(mine, 400, best.h * 0.94, best.x, best.y, 3) : mine;
+      return { outline, free: offset(outline, on(params, "trim") ? -3 : -1.2) };
+    });
+    const sideOf = (design: Design, side: number): Design => ({ ...design, objects: design.objects.filter((object) => (object.x < 0 ? 0 : 1) === side) });
+    const whole = fitEach(design0, W, () => ({
+      ...design0,
+      objects: spaces.flatMap(({ free }, side) => {
+        const mine = sideOf(design0, side);
+        // Cada nome procura a altura em que cabe maior: o corte entra mais fundo numas que noutras.
+        const size = boundsOf(designRegion(mine));
+        if (!size) return mine.objects;
+        const wide = (size.maxX - size.minX) / (size.maxY - size.minY);
+        const spots = [0.2, 0.14, 0.08, 0.02, -0.04].map((t) => ({ y: H * t, ...slotIn(moved(free, 0, -H * t), wide, W * 0.2) }));
+        const best = spots.reduce((one, other) => (other.h > one.h + 0.6 ? other : one));
+        return filled(mine, 400, best.h * 0.94, best.x, best.y, 3).objects;
+      }),
+    }));
+    spaces.forEach(({ outline, free }, side) => {
+      const design = sideOf(whole, side);
       const drawn = designRegion(design);
       if (drawn.length) empty = false;
       const kept = intersect(drawn, free);

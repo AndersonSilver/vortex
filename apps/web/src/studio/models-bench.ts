@@ -5,7 +5,9 @@ import { intersect, normalize, offset, rect, strokeLines, subtract, transform, u
 import { circle, clean, field, listed, NO_SUPPORT, num, on, type BuiltObject, type Params, type Slab } from "./model-kit";
 import { bar, box, can, curl, flat, ghostField, HEAVY, holes, hoop, LIGHT, prop, rooted, stairs, wall, WALL_NOTE, type Arm, type Face } from "./makers";
 import { scallop } from "./models-partyware";
+import { phoneSlabs } from "./models-phone";
 import { standing, turnedPart } from "./models-school";
+import { laptop } from "./props";
 import { plateOutline } from "./plates";
 import { write } from "./school-bits";
 
@@ -238,10 +240,7 @@ export const phoneCard = flat({
     const top = along(sole, 43);
     const body = union([rect(-54, 0, 8, 6.4), rect(-T - 4, 0, 8, 17), ...strokeLines([[sole, top]], 6), ...strokeLines([[along(sole, 30), [-51, 3.4]]], 5), normalize([[sole[0] - 3, 9.4], [sole[0] - 3, 2], [-T - 2, 2], [-T - 2, 9.4 - Math.tan(a) * 3]])]);
     const leg = subtract(intersect(soft(body, 0.8, 2), [rect(-90, 0, 90, 90)]), [rect(-T - loose, 8.5, loose, 40)]);
-    const phone: BuiltObject = { name: "Celular", swing: { y: 9.6, z: sole[0] + 3, degrees: num(params, "lean") }, slabs: clean([
-      { part: "Celular", color: "#1B1D24", region: rr(73, 150, 9, 0, 75.5 + 9.6), z0: sole[0] + 3.2, z1: sole[0] + 3 + room - 1 },
-      { part: "Tela", color: "#6DB4EE", region: rr(68, 145, 7, 0, 75.5 + 9.6), z0: sole[0] + 2 + room, z1: sole[0] + 2.3 + room },
-    ] as Slab[]) };
+    const phone: BuiltObject = { name: "Celular", swing: { y: 9.6, z: 0, degrees: num(params, "lean") }, shiftZ: sole[0] + 3, slabs: clean(phoneSlabs(room - 0.6).map((slab) => ({ ...slab, region: transform(slab.region, 1, 0, 0, 9.8) }))) };
     return {
       objects: [-1, 1].map((s) => sideways(s < 0 ? "Perna esquerda" : "Perna direita", transform(leg, 1, 0, T, 0), 3, s * 27, "d", "pernas")),
       ghosts: on(params, "ghost") ? [phone] : [], ground: 0, size: { width: 85.6, height: 52, depth: 64 }, largest: { width: 85.6, height: 54 },
@@ -316,7 +315,7 @@ export const laptopDock = box({
     return {
       W, D, front: high, zones: [{ region: rr(W, D, 8), top: high }],
       wells: [{ region: slots.map(({ w, at }) => rect(-W, at - w / 2, W, at + w / 2)), floor: 6 }, { region: slots.map(({ w, at }) => rect(-W, at - w / 2 - 0.8, W, at + w / 2 + 0.8)), floor: high - 1 }],
-      ghosts: (bottom) => slots.slice(0, 2).map(({ w, at }, i): BuiltObject => ({ name: `Aparelho ${i}`, shiftZ: -at, slabs: clean([{ part: "Aparelho", color: i ? "#23252D" : "#C9CED8", region: rr(i ? 240 : 310, i ? 168 : 214, 10, 0, bottom + 6.1 + (i ? 84 : 107)), z0: -(w - 2) / 2, z1: (w - 2) / 2 }] as Slab[]) })),
+      ghosts: (bottom) => slots.slice(0, 2).map(({ w, at }, i): BuiltObject => ({ name: `Aparelho ${i}`, shiftZ: -at, slabs: i ? clean([{ part: "Tablet", color: "#23252D", region: rr(236, 168, 10, 0, bottom + 6.1 + 84), z0: -(w - 2) / 2, z1: (w - 2) / 2 }] as Slab[]) : laptop(290, 196, w - 2, bottom + 6.1) })),
     };
   },
   notes: ["Cole feltro por dentro dos vãos: não risca e firma.", "Deixe a saída de ar livre e não ligue o notebook quente aqui fechado.", "Use 30% de preenchimento ou mais: o peso embaixo é o que segura.", NO_SUPPORT],

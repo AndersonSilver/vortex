@@ -6,6 +6,7 @@ import { area, boundsOf, intersect, normalize, offset, rect, shape, subtract, tr
 import { choice, circle, clean, EMPTY, field, fillHoles, moods, NO_SUPPORT, num, on, paint, patternGroup, PATTERN_DEFAULTS, railBase, textAt, fitText, iconAt, type Built, type BuiltObject, type Slab, type StudioModel } from "./model-kit";
 import { named, printOn } from "./models-class";
 import { emblem, FAITH } from "./models-market";
+import { fitEach, steady } from "./hand";
 import { art, color, cutWarning, FREDOKA, pair } from "./models-school";
 import { hangCuts, hangField, plateField, plateOutline, plateSlabs } from "./plates";
 import { BASE, deepest, noBorder, write } from "./school-bits";
@@ -72,14 +73,14 @@ export const saintTopper: StudioModel = {
     const drop = back.length ? Math.min(under, boundsOf(back)!.minY + 5) : under;
     const ribbon = line ? 27 : 20;
     const mid = drop - ribbon / 2;
-    const design1 = filled(design0, 78, 13.4, 0, line ? mid + 4.4 : mid, 1);
-    const wide = Math.max(44, (boundsOf(designRegion(design1))?.maxX ?? 20) * 2 + 13);
+    const lay = (k: number) => filled(design0, 78, 13.4, 0, (line ? mid + 4.4 : mid) * k, 1, k);
+    const wide = Math.max(44, ((boundsOf(designRegion(lay(1)))?.maxX ?? 20) / (steady(design0) ?? 1)) * 2 + 13);
     const banner = rr(wide, ribbon, 6, 0, mid);
     const whole0 = fillHoles(soft(unite(head, banner), 0.4, 0.8));
     const low = mid - ribbon / 2;
     const k = num(params, "height") / (boundsOf(whole0)!.maxY - low);
     const up = (polys: Poly[]) => transform(polys, k, 0, 0, 0);
-    const design: Design = { ...design1, objects: design1.objects.map((object) => ({ ...object, x: object.x * k, y: object.y * k, size: object.size * k })) };
+    const design = lay(k);
     const drawn = designRegion(design);
     const words = line ? up(write(line, wide - 14, 5.6, 0, mid - 8.4)) : [];
     const plate = up(banner);
@@ -292,14 +293,14 @@ export const infinityHeart: StudioModel = {
     const words = line ? write(line, barW - 14, 7, 0, barY) : [];
     // Cada nome enche a sua alça; encostando nos dois lados quando não há fundo.
     const k = W / 168;
-    const sides = inside.map((room, side) => {
+    const sides = () => inside.map((room, side) => {
       const mine = { ...design0, objects: design0.objects.filter((object) => (object.x < 0 ? 0 : 1) === side) };
       const box = boundsOf(designRegion(mine));
       if (!box) return mine;
       const spot = slotIn(offset(room, closed ? -1.6 : 0.6), (box.maxX - box.minX) / (box.maxY - box.minY), 22 * k);
       return filled(mine, 400, spot.h, spot.x, 0, 3);
     });
-    const design: Design = { ...design0, objects: sides.flatMap((side) => side.objects) };
+    const design = fitEach(design0, W, () => ({ ...design0, objects: sides().flatMap((side) => side.objects) }));
     const drawn = designRegion(design);
     const field0 = subtract(union([...inside[0], ...inside[1]]), offset(bar, 0.6));
     const kept = intersect(drawn, offset(field0, closed ? -0.8 : 0.4));

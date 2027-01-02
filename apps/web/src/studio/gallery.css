@@ -118,7 +118,7 @@
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 10px;
-  background: radial-gradient(circle at 50% 40%, #2d2839, #1d1927 55%, #16131e);
+  background: radial-gradient(circle at 50% 42%, #3a3350, #221d30 56%, #171420);
 }
 .ct-art::before {
   content: "";

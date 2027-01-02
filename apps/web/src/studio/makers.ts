@@ -7,6 +7,7 @@ import { facade, filled, phrase, sideways, slate, text } from "./daily-bits";
 import { designRegion, iconOutline, type Design, type DesignObject, type DesignPreset } from "./design";
 import { boundsOf, intersect, normalize, offset, rect, strokeLines, subtract, transform, union, unite, type Point, type Poly } from "./geometry";
 import { choice, circle, clean, EMPTY, field, fitText, iconAt, moods, num, on, paint, patternGroup, PATTERN_DEFAULTS, railBase, textAt, type Built, type BuiltObject, type Field, type Params, type Slab, type SlabColor, type StudioModel } from "./model-kit";
+import { steady } from "./hand";
 import { ICONS, printOn } from "./models-class";
 import { color, cutWarning, LILITA, pair } from "./models-school";
 import { hangCuts, plateField, plateOutline, plateSlabs, edgeAt, type PlateKind } from "./plates";
@@ -94,14 +95,10 @@ function frame(spec: Spec, title: string, tints: Record<string, string[]>, more:
 }
 /** O desenho no lugar dele. Encolhe mais um pouco quando a forma é redonda e o canto do nome encosta. */
 function settle(design: Design, [w, h, x, y]: Room, free: Poly[], most = 1.6, spin = 0): { design: Design; drawn: Poly[]; kept: Poly[] } {
-  const a = (spin * Math.PI) / 180;
-  const lay = (k: number): Design => {
-    if (!spin) return filled(design, w * k, h * k, x, y, most * k);
-    const flat = filled(design, h * k, w * k, 0, 0, most * k);
-    return { ...flat, objects: flat.objects.map((one) => ({ ...one, x: x + one.x * Math.cos(a) - one.y * Math.sin(a), y: y + one.x * Math.sin(a) + one.y * Math.cos(a), rotation: one.rotation + spin })) };
-  };
-  let last = lay(1);
-  for (const k of [0.92, 0.84, 0.76, 0.68, 0.6, 0.5]) {
+  const lay = (k: number): Design => filled(design, w, h, x, y, most, k, spin);
+  const fixed = steady(design);
+  let last = lay(fixed ?? 1);
+  for (const k of fixed ? [] : [0.92, 0.84, 0.76, 0.68, 0.6, 0.5]) {
     if (!subtract(offset(designRegion(last), 0.6), free).length) break;
     last = lay(k);
   }
