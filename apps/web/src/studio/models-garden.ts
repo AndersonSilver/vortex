@@ -3,6 +3,7 @@ import { fitted, rr, soft } from "./bits";
 import { filled, RAINY, slate, text } from "./daily-bits";
 import { designRegion, iconOutline } from "./design";
 import { boundsOf, intersect, normalize, offset, rect, shape, subtract, transform, union, unite, type Point, type Poly } from "./geometry";
+import { steady } from "./hand";
 import { choice, circle, clean, EMPTY, field, mirror, moods, NO_SUPPORT, num, on, paint, patternGroup, PATTERN_DEFAULTS, type Built, type BuiltObject, type Slab, type StudioModel } from "./model-kit";
 import { printOn } from "./models-class";
 import { art, color, cutWarning, pair, turnedPart } from "./models-school";
@@ -88,8 +89,8 @@ export const plantStake: StudioModel = {
     const used = (signs ? signSize + rh * 0.07 : 0) + (line ? lineSize + rh * 0.07 : 0);
     // Numa folha o canto de cima do nome é o primeiro a encostar na borda: encolhe até caber com folga.
     const inner = offset(plate, on(params, "trim") ? -3.6 : -2);
-    const placed = (scale: number) => filled(design0, rw * scale, (rh - used) * 0.74 * scale, rx, floor + used + ((rh - used) / 2) * (0.6 + 0.4 * scale), 1.5);
-    const design = placed([1, 0.94, 0.88, 0.82, 0.76, 0.7].find((scale) => !subtract(designRegion(placed(scale)), inner).length) ?? 0.66);
+    const placed = (scale: number) => filled(design0, rw, (rh - used) * 0.74, rx, floor + used + ((rh - used) / 2) * (0.6 + 0.4 * scale), 1.5, scale);
+    const design = placed(steady(design0) ?? [1, 0.94, 0.88, 0.82, 0.76, 0.7].find((scale) => !subtract(designRegion(placed(scale)), inner).length) ?? 0.66);
     const drawn = designRegion(design);
     const kept = intersect(drawn, offset(plate, -1.6));
     const rim = on(params, "trim") ? subtract(subtract(offset(plate, -1.6), offset(plate, -2.6)), offset([...kept, ...words, ...icons], 0.8)) : [];

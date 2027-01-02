@@ -4,6 +4,7 @@
  */
 import type { PreviewTemplate } from "@vortex/shared";
 import type { Design } from "./design";
+import { relaxed } from "./hand";
 import { follow, NUMBER_FONT, type Params, type StudioModel } from "./model-kit";
 import type { PatternKind } from "./patterns";
 
@@ -218,7 +219,7 @@ function isCaption(design: Design, size: number, arc?: number): boolean {
 export function restyle(model: StudioModel, design: Design, item: Look): Design {
   const own = model.keepsFonts ?? (model.keepsFirstFont ? [0] : []);
   const font = FONTS[own.length && UNJOINED.has(item.font) ? "leckerli" : item.font];
-  return {
+  return relaxed(design, {
     ...design,
     objects: design.objects.map((object, index) =>
       object.kind === "text" && !own.includes(index)
@@ -227,7 +228,7 @@ export function restyle(model: StudioModel, design: Design, item: Look): Design 
           : { ...object, fontUrl: font.url, fontName: font.name }
         : object,
     ),
-  };
+  });
 }
 
 /** Com o que o modelo abre pela primeira vez: o desenho dele já no estilo que combina. */

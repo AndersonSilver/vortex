@@ -119,6 +119,22 @@ export interface Design {
   format: { kind: ShapeKind; /** Largura externa da moldura, em mm. */ size: number };
   objects: DesignObject[];
   border: { enabled: boolean; /** Quanto a borda passa do desenho, em mm. */ width: number };
+  /** O desenho já está no lugar e no tamanho que tem na peça (hand.ts). */
+  hand?: Hand;
+}
+
+/** A área da peça em que o desenho foi ajustado. */
+export interface Hand {
+  w: number;
+  h: number;
+  x: number;
+  y: number;
+  /** Até quantas vezes o desenho pode crescer para encher a área. */
+  cap: number;
+  /** A folga que o modelo deu para o canto caber. */
+  tight: number;
+  /** Como voltar às medidas de origem: vezes, mais o deslocamento, e quanto girou. */
+  from: [k: number, x: number, y: number, spin: number];
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 10);

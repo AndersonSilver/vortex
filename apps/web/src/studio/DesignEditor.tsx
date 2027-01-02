@@ -34,8 +34,10 @@ import {
   type ShapeKind,
 } from "./geometry";
 import { FIGURES, FIGURE_THEMES, type FigureTheme } from "./figures";
+import { loose, retouched } from "./hand";
 import { ICONS } from "./icons";
 import { follow } from "./model-kit";
+import { aligned, unseen } from "./sight";
 import { buildPiece, flatSlabs, hexOf, type Params, type StudioModel } from "./models";
 import { LOOKS, lookParams, restyle } from "./looks";
 import { isDesignField, ParamField, STYLE_KEYS } from "./ParamField";
@@ -182,9 +184,21 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
     [commit, committed],
   );
 
+  /** O desenho de antes de começar a digitar: a letra que encolheu para caber volta quando se apaga. */
+  const typing = useRef(committed);
+  function patchText(id: string, changes: { text: string } | { fontUrl: string; fontName: string }, field: string) {
+    const key = `${id}:${field}`;
+    if (lastEdit.current !== key) typing.current = committed;
+    const base = typing.current;
+    commit(retouched(base, { ...base, objects: base.objects.map((object) => (object.id === id ? ({ ...object, ...changes } as DesignObject) : object)) }), key);
+  }
+
   function addObject(object: DesignObject) {
     // Com duas faces na mesa, o centro dela não é de nenhuma: o objeto novo nasce na principal.
-    commit({ ...committed, objects: [...committed.objects, object.x || object.y ? object : { ...object, x: model.presets?.x ?? 0 }] });
+    // Com o desenho já no lugar da peça, nasce no meio da área do nome e de um tamanho que cabe nela.
+    const { hand } = committed;
+    const start = hand ? { x: hand.x, y: hand.y, size: Math.min(object.size, hand.w * 0.5, Math.max(4, hand.h)) } : { x: model.presets?.x ?? 0 };
+    commit({ ...committed, objects: [...committed.objects, object.x || object.y ? object : { ...object, ...start }] });
     setSelectedId(object.id);
     setPopover(null);
     setTool("select");
@@ -262,7 +276,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
       showToast(`Não consegui carregar a fonte ${font.name}.`, "error");
       return;
     }
-    patchObject(id, { fontUrl: font.url, fontName: font.name }, "font");
+    patchText(id, { fontUrl: font.url, fontName: font.name }, "font");
   }
 
   /**
@@ -481,11 +495,40 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   // A peça vista de cima, feita das mesmas fatias que viram o arquivo: a mesa mostra o que sai.
   // Arrastar a régua da estampa não pode esperar a peça ser recalculada.
   const pieceParams = useDeferredValue(params);
-  const piece = useMemo(() => {
-    return flatSlabs(buildPiece(model, design, model.lighter?.desk ? { ...pieceParams, ...model.lighter.desk } : pieceParams)).map((slab) => ({ path: toSvgPath(slab.region), color: slab.color }));
+  const deskParams = useMemo(() => (model.lighter?.desk ? { ...pieceParams, ...model.lighter.desk } : pieceParams), [model, pieceParams]);
+  const slabs = useMemo(() => {
+    return flatSlabs(buildPiece(model, design, deskParams));
     // fontTick: os contornos de texto só existem depois que a fonte chega.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, design, pieceParams, fontTick]);
+  }, [model, design, deskParams, fontTick]);
+  /** A última tentativa de pôr a seleção em cima da peça que não deu: não se repete a cada clique. */
+  const stuck = useRef<readonly [Params, number, Design["hand"]] | null>(null);
+  const opened = useRef(false);
+
+  const piece = useMemo(() => slabs.map((slab) => ({ path: toSvgPath(slab.region), color: slab.color })), [slabs]);
+  // O contorno por cima da peça só existe para o que ela não mostra. A conta espera a mão parar.
+  const [hidden, setHidden] = useState<{ id: string; why: "cut" | "gone"; path: string }[]>([]);
+  useEffect(() => {
+    setHidden([]);
+    if (draft || !slabs.length) return;
+    const timer = window.setTimeout(() => {
+      // Com a mão num objeto, ele não pode mudar de lugar.
+      if (drag.current) return;
+      const attempt = [deskParams, design.objects.length, design.hand] as const;
+      if (!attempt.every((value, i) => value === stuck.current?.[i])) {
+        const next = aligned(model, design, deskParams, slabs);
+        stuck.current = next ? null : attempt;
+        if (next && next !== design) {
+          // O mesmo passo do desfazer: a peça é a mesma, só a seleção passa a cair em cima dela.
+          setHistory((prev) => ({ ...prev, stack: prev.stack.map((item) => (item.design === design ? { ...item, design: next } : item)) }));
+          return;
+        }
+      }
+      setHidden([...unseen(design, slabs)].map(([id, { why, outline }]) => ({ id, why, path: toSvgPath(outline) })));
+    }, opened.current ? 180 : 0);
+    opened.current = true;
+    return () => window.clearTimeout(timer);
+  }, [draft, design, slabs, model, deskParams]);
 
   // Linha fina é conta pesada: só roda com o arrasto parado, e não roda em desenho com contorno
   // demais (foto importada em muitas cores), onde levaria dezenas de segundos.
@@ -497,10 +540,12 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
     return points > THIN_CHECK_LIMIT;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [design.objects, fontTick]);
+  // O que a peça não mostra não tem linha fina para avisar.
+  const gone = hidden.filter(({ why }) => why === "gone").map(({ id }) => id).join();
   const thin = useMemo(
-    () => (showThin && !draft && !tooDetailed ? thinParts(designRegion(design), MIN_LINE) : []),
+    () => (showThin && !draft && !tooDetailed ? thinParts(designRegion(gone ? { ...design, objects: design.objects.filter(({ id }) => !gone.split(",").includes(id)) } : design), MIN_LINE) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [showThin, draft, design, fontTick, tooDetailed],
+    [showThin, draft, design, fontTick, tooDetailed, gone],
   );
 
   const localPaths = useRef(new Map<string, string>());
@@ -557,7 +602,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
       confirmLabel: "Salvar",
       onConfirm: (name) => {
         const style = Object.fromEntries(Object.entries(params).filter(([key]) => STYLE_KEYS.includes(key)));
-        const next = [{ id: newId(), name, design: committed, style }, ...saved];
+        const next = [{ id: newId(), name, design: loose(committed), style }, ...saved];
         try {
           storeSavedDesigns(next);
         } catch {
@@ -580,7 +625,8 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   /** Troca os objetos pelos de um modelo, com ids novos e sem mexer no formato nem na mesa. */
   function applyObjects(objects: DesignObject[], style?: Params) {
     const known = Object.entries(style ?? {}).filter(([key]) => key in model.defaults);
-    commit({ ...committed, objects: objects.map((object) => ({ ...object, id: newId() })) }, "", { ...params, ...Object.fromEntries(known) });
+    const { hand: _, ...bare } = committed;
+    commit({ ...bare, objects: objects.map((object) => ({ ...object, id: newId() })) }, "", { ...params, ...Object.fromEntries(known) });
     setSelectedId(null);
   }
 
@@ -607,7 +653,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   // Os modelos prontos usam o nome e a letra que já estão no desenho. Na letra grande a inicial
   // é a primeira camada e não faz parte do modelo: ela fica, e só o resto é trocado.
   const presetDesigns = useMemo(() => {
-    const { design: base } = settled;
+    const base = loose(settled.design);
     const stays = model.presets?.keep;
     const kept = stays ? base.objects.filter((object) => stays(object, params)) : model.keepsFirstFont ? base.objects.slice(0, 1) : [];
     const name = base.objects.find((object) => object.kind === "text" && !kept.includes(object));
@@ -630,7 +676,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
   const savedDesigns = useMemo(
     () => saved.map((item) => ({
         item,
-        design: { ...settled.design, objects: item.design.objects } as Design,
+        design: { ...settled.design, hand: undefined, objects: item.design.objects } as Design,
         params: { ...pieceParams, ...item.style } as Params,
       })),
     [saved, settled.design, pieceParams],
@@ -717,7 +763,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
                   <input
                     value={selected.text}
                     maxLength={40}
-                    onChange={(event) => patchObject(selected.id, { text: event.target.value }, "text")}
+                    onChange={(event) => patchText(selected.id, { text: event.target.value }, "text")}
                   />
                 </label>
                 <div className="st-prop">
@@ -755,7 +801,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
                 min={2}
                 max={400}
                 step={0.5}
-                value={selected.size}
+                value={round1(selected.size)}
                 onChange={(event) =>
                   patchObject(selected.id, { size: Math.min(400, Math.max(2, parseFloat(event.target.value) || 2)) }, "size")
                 }
@@ -775,7 +821,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
               <input
                 type="number"
                 step={1}
-                value={selected.x}
+                value={round1(selected.x)}
                 onChange={(event) => patchObject(selected.id, { x: parseFloat(event.target.value) || 0 }, "x")}
               />
             </label>
@@ -784,11 +830,11 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
               <input
                 type="number"
                 step={1}
-                value={selected.y}
+                value={round1(selected.y)}
                 onChange={(event) => patchObject(selected.id, { y: parseFloat(event.target.value) || 0 }, "y")}
               />
             </label>
-            <button type="button" className="st-mini" onClick={() => patchObject(selected.id, { x: 0 }, "center")}>
+            <button type="button" className="st-mini" onClick={() => patchObject(selected.id, { x: design.hand?.x ?? 0 }, "center")}>
               Centralizar
             </button>
             <button type="button" className="st-mini" onClick={() => duplicateObject(selected)}>
@@ -980,20 +1026,14 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
                             />
                           ),
                       )}
-                    {/* O objeto inteiro, por cima da peça: mostra também o que a peça cortou fora. */}
-                    <path
-                      transform={`scale(${object.size})`}
-                      d={pathOf(object)}
-                      fill={designColor}
-                      // Quase transparente: mais que isto lava as cores da peça embaixo.
-                      fillOpacity={0.08}
-                      stroke="rgba(0,0,0,.45)"
-                      strokeWidth={0.7}
-                      vectorEffect="non-scaling-stroke"
-                    />
                   </g>
                 );
               })}
+
+              {/* O pedaço que passou da beira aparece sempre; o que a peça não mostra, só quando escolhido. */}
+              {hidden.filter(({ id, why, path }) => path && (why === "cut" || id === selectedId)).map(({ id, path }) => (
+                <path key={id} d={path} fill="#6c3bff" fillOpacity={0.1} stroke="#6c3bff" strokeOpacity={0.55} strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+              ))}
 
               {cutLine !== null && (
                 <g
@@ -1137,7 +1177,7 @@ export function DesignEditor({ title, model, initial, fonts, palette, params: in
               <h3>Arrumações prontas</h3>
               <div className="st-layouts">
                 {model.layouts.map((layout) => (
-                  <button key={layout.label} type="button" className="st-mini" onClick={() => commit(layout.apply(committed, params))}>
+                  <button key={layout.label} type="button" className="st-mini" onClick={() => commit(layout.apply(loose(committed), params))}>
                     {layout.label}
                   </button>
                 ))}

@@ -2,17 +2,13 @@
 import { designRegion, qrToPolys, type Design } from "./design";
 import { boundsOf, intersect, offset, rect, subtract, transform, unite, type Poly } from "./geometry";
 import { circle, clean, hexOf, mirror, type BuiltObject, type Params, type Slab, type SlabColor } from "./model-kit";
-import { grooves, halves, placed, RAIL, write, type Mark } from "./school-bits";
+import { fit } from "./hand";
+import { grooves, halves, RAIL, write, type Mark } from "./school-bits";
 
 export const text = (params: Params, key: string) => String(params[key] ?? "").trim();
 
 /** Estica ou encolhe o desenho até encher a caixa, com o centro em (x, y). Nunca passa de `most` vezes o tamanho dele. */
-export function filled(design: Design, w: number, h: number, x = 0, y = 0, most = 1.7): Design {
-  const box = boundsOf(designRegion(design));
-  if (!box) return design;
-  const k = Math.min(most, w / (box.maxX - box.minX), h / (box.maxY - box.minY));
-  return placed(design, k, x - ((box.minX + box.maxX) / 2) * k, y - ((box.minY + box.maxY) / 2) * k);
-}
+export const filled = (design: Design, w: number, h: number, x = 0, y = 0, most = 1.7, tight = 1, spin = 0): Design => fit(design, w, h, x, y, most, tight, spin);
 
 /** Frase numa linha ou, se ficar maior, em duas. Centrada em (x, y). */
 export function phrase(words: string, w: number, h: number, x = 0, y = 0): Poly[] {

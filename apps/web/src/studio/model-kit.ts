@@ -27,6 +27,7 @@ import {
   type Poly,
   type ShapeKind,
 } from "./geometry";
+import { loose } from "./hand";
 import type { CrestRecipe, CrestSpot } from "./crests";
 import type { Shell } from "./mug";
 import { patternIn, type PatternKind } from "./patterns";
@@ -254,14 +255,15 @@ export interface StudioModel {
 
 /** O desenho levado do lugar que tinha numa opção para o que tem na outra. Desfaz por inteiro na volta. */
 export function follow(model: StudioModel, drawn: Design, before: Params | null, after: Params): Design {
-  const design = (before && model.redraw?.(drawn, before, after)) || drawn;
+  const design = (before && model.redraw?.(loose(drawn), before, after)) || drawn;
   if (!model.place) return design;
   const { key, at, only } = model.place;
   const [k0, x0, y0] = (before && at[String(before[key])]) || [1, 0, 0];
   const [k1, x1, y1] = at[String(after[key])] || [1, 0, 0];
   if (k0 === k1 && x0 === x1 && y0 === y1) return design;
   const k = k1 / k0;
-  return { ...design, objects: design.objects.map((object) => (only && !only(object) ? object : { ...object, x: (object.x - x0) * k + x1, y: (object.y - y0) * k + y1, size: object.size * k })) };
+  const own = loose(design);
+  return { ...own, objects: own.objects.map((object) => (only && !only(object) ? object : { ...object, x: (object.x - x0) * k + x1, y: (object.y - y0) * k + y1, size: object.size * k })) };
 }
 
 export const num = (params: Params, key: string) => Number(params[key]);

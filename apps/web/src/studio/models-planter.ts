@@ -383,9 +383,7 @@ export const framePlanter = planter({
     { name: "Pote", slabs: [solidPart("Pote", "c", cup)], lay: { y: -1, z: -gap }, tray: "c" },
     ...(words.main.length ? [{ name: "Nome", slabs: clean(sheet("Nome", "b", union([...words.main, ...words.over]), 0, wordT)), shiftZ: wordZ - wordT / 2, tray: "b" } as BuiltObject] : []),
   ];
-  const all = boundsOf([...words.main, ...words.over]);
-  const drawn = boundsOf(inkOf(design0));
-  const face = all && drawn ? moved(union([...words.face, ...words.over]), 0, (drawn.minY + drawn.maxY) / 2 - (all.minY + all.maxY) / 2) : [];
+  const face = union([...words.face.main, ...words.face.over]);
   return {
     objects,
     ghosts: on(params, "ghost") ? [soil(0, gap, tallPot - 6, mouth - 0.3), foliage("Planta", 0, gap, tallPot - 7, H * 0.5, 22)] : [],

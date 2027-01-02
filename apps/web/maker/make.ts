@@ -6,7 +6,8 @@ import type { PersonalizationFontDTO, PersonalizedProductDetailDTO, Personalized
 import { MATERIALS, type MaterialKey } from "../src/lib/bambu-project";
 import { fileNameFor } from "../src/lib/three-mf";
 import { placeCrest, teamCrest, type Crest } from "../src/studio/crests";
-import { DEFAULT_BED, ensureFont, renameFirstText, requireFonts } from "../src/studio/design";
+import { DEFAULT_BED, ensureFont, requireFonts } from "../src/studio/design";
+import { renamed } from "../src/studio/hand";
 import { KITS, type Kit } from "../src/studio/kit-list";
 import { choiceOf, classOf, kitParts, type KitChoice, type KitPart } from "../src/studio/kits";
 import type { PrintItem } from "../src/studio/mesh";
@@ -94,7 +95,7 @@ async function pack(title: string, sheets: Sheet[], bed: number, material: Mater
 
 /** A peça de uma linha da lista: o nome dela e, se vieram na planilha, a cor e o time. */
 function pieceOf({ name, color, team }: NameRow, { design: base, params: current }: Project, model: StudioModel, crests: Crests): PrintItem {
-  let named = (model.rename ?? renameFirstText)(base, name);
+  let named = renamed(model, base, name);
   let own = current;
   const option = teamsOf(model).find((item) => item.label === team);
   if (option) {

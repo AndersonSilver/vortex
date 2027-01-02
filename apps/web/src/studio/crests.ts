@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 import clubs from "./crests-clubs.json";
 import { localOutline, newId, objectOutline, type Design, type DesignObject, type ImageLayer } from "./design";
 import { boundsOf, intersect, mapPoints, normalize, offset, rect, shape, subtract, transform, union, type Point, type Poly } from "./geometry";
+import { loose } from "./hand";
 
 export interface Crest {
   name: string;
@@ -192,6 +193,7 @@ export const crestObjects = (crest: Crest, spot: CrestSpot) => spot.xs.map((x) =
  * tira o que houver. Foto ou figura que a pessoa pôs no lugar dele só sai com `force`.
  */
 export function placeCrest(design: Design, spot: CrestSpot, crest: Crest | null, force: boolean): Design {
+  design = loose(design);
   if (!crest) return dropCrest(design, spot);
   const crests = design.objects.filter((object) => object.kind === "image" && object.name.startsWith(PREFIX) && spot.inside(object));
   const current = crests.length || !force ? crests : design.objects.filter((object) => object.kind !== "text" && spot.inside(object));

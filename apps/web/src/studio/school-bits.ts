@@ -2,6 +2,7 @@
 import { moved, rr, soft } from "./bits";
 import { designRegion, type Design } from "./design";
 import { area, boundsOf, intersect, normalize, offset, rect, subtract, unite, type Point, type Poly } from "./geometry";
+import { fit } from "./hand";
 import { choice, circle, clean, paint, type BuiltObject, type Field, type Params, type Slab, type SlabColor } from "./model-kit";
 import { RAINBOW } from "./models-learn";
 import { figure } from "./models-school";
@@ -28,15 +29,8 @@ export function halves(text: string): [string, string] {
   return cuts.reduce((best, one) => (Math.max(one[0].length, one[1].length) < Math.max(best[0].length, best[1].length) ? one : best), cuts[0] ?? [text, ""]);
 }
 
-/** O desenho em outro lugar e outro tamanho: objetos e região andam juntos, e as cores das imagens também. */
-export const placed = (design: Design, k: number, x = 0, y = 0): Design => ({ ...design, objects: design.objects.map((object) => ({ ...object, x: object.x * k + x, y: object.y * k + y, size: object.size * k })) });
 /** Encolhe o desenho até caber na caixa e põe o centro dele em (x, y). */
-export function seated(design: Design, w: number, h: number, x = 0, y = 0): Design {
-  const box = boundsOf(designRegion(design));
-  if (!box) return design;
-  const k = Math.min(1, w / (box.maxX - box.minX), h / (box.maxY - box.minY));
-  return placed(design, k, x - ((box.minX + box.maxX) / 2) * k, y - ((box.minY + box.maxY) / 2) * k);
-}
+export const seated = (design: Design, w: number, h: number, x = 0, y = 0): Design => fit(design, w, h, x, y, 1);
 
 /** Onde a região é mais larga: é ali que o ímã, o furo ou a sigla cabem. `r` é quanto cabe em volta. */
 export function deepest(polys: Poly[]): { x: number; y: number; r: number } {

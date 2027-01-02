@@ -3,6 +3,7 @@
  * cortam ou vão para colorir ficam em models-tools.ts.
  */
 import { currentFontVersion, designRegion, formatOutline, newId, qrToPolys, type Design } from "./design";
+import { recording, type Fit } from "./hand";
 import { area, boundsOf, intersect, offset, rect, subtract, union, unite, type Poly } from "./geometry";
 import {
   baseCutField,
@@ -1227,14 +1228,17 @@ export function pieceSize(built: Built): { width: number; height: number; depth:
 export const flatSlabs = (built: Built | null): Slab[] =>
   [...(built?.flat ?? built?.objects[0]?.slabs ?? [])].sort((a, b) => a.z1 - b.z1);
 
-const builtCache = new WeakMap<Design, WeakMap<Params, { model: StudioModel; /** Fontes e malhas prontas quando a conta foi feita. */ fonts: number; meshes: number; carved: boolean; built: Built | null }>>();
+const builtCache = new WeakMap<Design, WeakMap<Params, { model: StudioModel; /** Fontes e malhas prontas quando a conta foi feita. */ fonts: number; meshes: number; carved: boolean; built: Built | null; fits: Fit[] }>>();
 
 /**
  * O mesmo que `model.build`, sem refazer a conta para o mesmo desenho e os mesmos ajustes. A
  * bancada, a miniatura e a mesa do editor pedem a mesma peça; com imagem de muitas cores, cada
  * conta dessas custa caro.
  */
-export function buildPiece(model: StudioModel, design: Design, params: Params): Built | null {
+export const buildPiece = (model: StudioModel, design: Design, params: Params): Built | null => pieceWithFits(model, design, params).built;
+
+/** A peça e cada ajuste de lugar que o desenho levou ao montá-la. */
+export function pieceWithFits(model: StudioModel, design: Design, params: Params): { built: Built | null; fits: Fit[] } {
   let byParams = builtCache.get(design);
   if (!byParams) {
     byParams = new WeakMap();
@@ -1243,9 +1247,11 @@ export function buildPiece(model: StudioModel, design: Design, params: Params): 
   const cached = byParams.get(params);
   const [fonts, meshes] = [currentFontVersion(), sculptVersion()];
   // Malha nova só interessa a quem tem parte esculpida: num kit, as outras peças não são refeitas por causa dela.
-  if (cached && cached.model === model && cached.fonts === fonts && (cached.meshes === meshes || !cached.carved)) return cached.built;
-  const built = model.build(design, params);
-  const carved = Boolean(built && [...built.objects, ...(built.ghosts ?? [])].some(({ slabs }) => slabs.some((slab) => slab.order)));
-  byParams.set(params, { model, fonts, meshes, carved, built });
-  return built;
+  if (cached && cached.model === model && cached.fonts === fonts && (cached.meshes === meshes || !cached.carved)) return cached;
+  let built: Built | null = null;
+  const fits = recording(() => { built = model.build(design, params); });
+  const done = built as Built | null;
+  const carved = Boolean(done && [...done.objects, ...(done.ghosts ?? [])].some(({ slabs }) => slabs.some((slab) => slab.order)));
+  byParams.set(params, { model, fonts, meshes, carved, built, fits });
+  return { built, fits };
 }

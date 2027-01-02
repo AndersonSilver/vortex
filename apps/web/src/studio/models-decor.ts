@@ -165,8 +165,8 @@ interface Words {
   over: Poly[];
   /** Um encaixe por letra: onde ela entra no piso, de -DEEP a 0. */
   feet: [from: number, to: number][];
-  /** O desenho inteiro, para a miniatura. */
-  face: Poly[];
+  /** As duas partes do jeito que estão no editor, sem ajuste de tamanho: é o que a mesa dele mostra. */
+  face: { main: Poly[]; over: Poly[] };
   design: Design;
 }
 /**
@@ -179,8 +179,10 @@ export function standingWords(design0: Design, wide: number, tall: number, show:
     const main = union(objects.filter((object) => same(object, objects[0])).flatMap(objectOutline));
     return { main, over: union(objects.filter((object) => !same(object, objects[0])).flatMap(objectOutline)) };
   };
-  if (!first) return { main: [], letters: [], over: [], feet: [], face: [], design: design0 };
+  if (!first) return { main: [], letters: [], over: [], feet: [], face: { main: [], over: [] }, design: design0 };
   const sized = filled(design0, wide, tall + DEEP, 0, 0, 2.2);
+  const plain = split(design0);
+  const k = sized.objects[0].size / first.size || 1;
   const raw = split(sized);
   // A linha de escrita é onde a maioria das letras grandes se apoia: cedilha e perna de g passam dela.
   const boxes = raw.main.map((poly) => boundsOf([poly])!);
@@ -202,7 +204,7 @@ export function standingWords(design0: Design, wide: number, tall: number, show:
   const letters = intersect(inked, [rect(-500, -DEEP, 500, 500)]);
   const main = grounded(letters, 2.2);
   const feet = intersect(main, [rect(-500, -DEEP, 500, 0)]).map((poly): [number, number] => { const box = boundsOf([poly])!; return [box.minX, box.maxX]; });
-  return { main, letters, over: joined(offset(at.over, bold), 1.8), feet, face: inked, design };
+  return { main, letters, over: joined(offset(at.over, bold), 1.8), feet, face: { main: offset(plain.main, (bold * 0.3) / k), over: offset(plain.over, bold / k) }, design };
 }
 
 // ---- Peça do lado ----
@@ -410,10 +412,8 @@ function decor(spec: SetSpec): StudioModel {
       if (!main.length) warnings.push(EMPTY);
       if (over.length && held < 0.22) warnings.push("A cursiva quase não encosta na palavra de trás. Aproxime as duas no editor, para ter onde colar.");
       if (boundsOf(skirt)!.maxX * 2 > 178) warnings.push("A bandeja passa da mesa de 180 mm. Use a de 256 mm ou diminua o comprimento.");
-      const all = boundsOf([...words.face, ...over]) ?? { minX: -40, maxX: 40, minY: 0, maxY: 30 };
-      const drawn = boundsOf(design0.objects.flatMap(objectOutline)) ?? all;
-      const dy = (drawn.minY + drawn.maxY) / 2 - (all.minY + all.maxY) / 2;
-      const face = clean([slab("Palavra", "b", words.face, 0, T), slab("Cursiva", "c", over, T, T + 2)]).map((one) => ({ ...one, region: moved(one.region, 0, dy) }));
+      const all = boundsOf([...main, ...over]) ?? { minX: -40, maxX: 40, minY: 0, maxY: 30 };
+      const face = clean([slab("Palavra", "b", words.face.main, 0, T), slab("Cursiva", "c", words.face.over, T, T + 2)]);
       const top = Math.max(all.maxY, side === "none" ? 0 : side === "vase" && kind !== "none" ? high * 0.9 + reach * 0.78 : H);
       return {
         objects,

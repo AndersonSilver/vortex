@@ -96,11 +96,16 @@ function designOf(value: unknown, fontUrls: Set<string>): Design | null {
   if (!isObject(value) || !isObject(value.format) || !Array.isArray(value.objects)) return null;
   const kind = String(value.format.kind);
   const border = isObject(value.border) ? value.border : {};
+  const hand = isObject(value.hand) ? value.hand : null;
+  const from = hand && Array.isArray(hand.from) ? hand.from : null;
   return {
     ...(value.bed === 256 ? { bed: 256 } : {}),
     format: { kind: (kind in SHAPE_LABELS ? kind : FORMAT_KINDS[0]) as Design["format"]["kind"], size: number(value.format.size, 5, 400, 80) },
     objects: value.objects.slice(0, 200).flatMap((item) => objectOf(item, fontUrls)),
     border: { enabled: border.enabled === true, width: number(border.width, 0, 20, 1.6) },
+    ...(hand && from
+      ? { hand: { w: number(hand.w, 0.5, 2000, 80), h: number(hand.h, 0.5, 2000, 20), x: number(hand.x, -1000, 1000, 0), y: number(hand.y, -1000, 1000, 0), cap: number(hand.cap, 0, 1000, 1), tight: number(hand.tight, 0.05, 20, 1), from: [number(from[0], 0.001, 1000, 1), number(from[1], -5000, 5000, 0), number(from[2], -5000, 5000, 0), number(from[3], -360, 360, 0)] } }
+      : {}),
   };
 }
 
