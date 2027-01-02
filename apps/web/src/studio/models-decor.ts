@@ -3,7 +3,7 @@
  * vasinho, cruz ou outra peça ao lado. E a gaveta discreta, da mesma família de acabamento.
  *
  * Cada cor é uma peça solta que imprime sozinha, sem suporte: a cursiva encaixa num rebaixo da
- * palavra e tudo o que fica em pé desce num rasgo da bandeja.
+ * palavra e cada letra, vaso ou cruz entra num encaixe próprio no piso da bandeja, sem barra embaixo.
  */
 import { fitted, moved, rr, sheet, soft } from "./bits";
 import { bulge, EDGES, edged, FORMS, pot, SKINS, smoothly, solidPart, sprig, SPRIGS } from "./ceramics";
@@ -72,44 +72,137 @@ function phraseOf({ objects }: Design): string | null {
 /** Une as ilhas de uma palavra: acento, pingo e letra solta ficam presos por pontes. */
 const joined = (polys: Poly[], width: number): Poly[] => { const whole = union(polys); return whole.length > 1 ? unite(whole, bridges(whole, width)) : whole; };
 
-interface Words { main: Poly[]; /** Só as letras, sem a barra e as pontes que as unem. */ letters: Poly[]; over: Poly[]; design: Design; line: number }
+/** Quanto cada letra, vaso e cruz entra no piso da bandeja, em mm. */
+export const DEEP = 2.2;
+const wideOf = (polys: Poly[]) => polys.reduce((sum, poly) => { const box = boundsOf([poly])!; return sum + box.maxX - box.minX; }, 0);
 /**
- * O desenho na escala certa, com a linha de escrita em y = `floor`. A barra embaixo das letras liga a
- * palavra e desce até y = -2, dentro do rasgo.
+ * Prende só o que ficaria no ar: acento, pingo e a linha de cima da frase. Letra que pisa no chão
+ * continua solta, com o encaixe dela.
  */
-export function standingWords(design0: Design, wide: number, tall: number, floor: number, bold: number): Words {
+function grounded(polys: Poly[], width: number): Poly[] {
+  let parts = union(polys);
+  const stands = (poly: Poly) => wideOf(intersect([poly], [rect(-500, -DEEP, 500, 0)])) >= 3;
+  for (let turn = 0; turn < 40 && parts.length > 1; turn++) {
+    const loose = parts.find((poly) => !stands(poly));
+    if (!loose) break;
+    const own = boundsOf([loose])!;
+    const away = (poly: Poly) => { const box = boundsOf([poly])!; return Math.hypot(Math.max(0, box.minX - own.maxX, own.minX - box.maxX), Math.max(0, box.minY - own.maxY, own.minY - box.maxY)); };
+    const near = parts.filter((poly) => poly !== loose).sort((a, b) => away(a) - away(b)).slice(0, 4);
+    const ties = near.map((poly) => bridges([poly, loose], width)).sort((a, b) => area(a) - area(b));
+    parts = unite(parts, ties[0]);
+  }
+  return parts;
+}
+
+/** Cedilha desenhada solta se junta à letra de cima. */
+function tied(polys: Poly[], base: number, high: number): Poly[] {
+  let parts = union(polys);
+  for (let turn = 0; turn < 12; turn++) {
+    const tail = parts.find((poly) => boundsOf([poly])!.maxY < base + high * 0.2);
+    if (!tail) break;
+    const own = boundsOf([tail])!;
+    const above = parts.filter((poly) => poly !== tail).sort((a, b) => { const [one, two] = [boundsOf([a])!, boundsOf([b])!]; const mid = (own.minX + own.maxX) / 2; return Math.abs((one.minX + one.maxX) / 2 - mid) - Math.abs((two.minX + two.maxX) / 2 - mid); })[0];
+    if (!above) break;
+    const next = unite(parts, bridges([above, tail], 2));
+    if (next.length >= parts.length) break;
+    parts = next;
+  }
+  return parts;
+}
+/**
+ * Encolhe na altura a letra que passa da linha de escrita, com o alto no lugar: o Ç e o g pisam junto
+ * das outras. Letra solta encolhe inteira; na cursiva emendada só o trecho dela, com passagem suave.
+ */
+function squared(polys: Poly[], base: number, high: number): Poly[] {
+  const under = Math.max(1, high * 0.1);
+  const apart = union(polys.map((poly) => {
+    const box = boundsOf([poly])!;
+    if (box.minY > base - under || box.maxX - box.minX > high * 1.5) return poly;
+    const k = (box.maxY - base) / (box.maxY - box.minY);
+    const ring = (points: Point[]): Point[] => points.map(([x, y]) => [x, box.maxY - (box.maxY - y) * k]);
+    return { outer: ring(poly.outer), holes: poly.holes.map(ring) };
+  }));
+  const [pad, fade] = [high * 0.1, high * 0.22];
+  const tails = intersect(apart, [rect(-500, -500, 500, base - under)]).map((poly) => {
+    const box = boundsOf([poly])!;
+    const [from, to] = [box.minX - pad, box.maxX + pad];
+    const top = boundsOf(intersect(apart, [rect(from, base, to, 500)]))?.maxY ?? base + high;
+    return { from, to, top, k: (top - base) / (top - box.minY) };
+  });
+  if (!tails.length) return apart;
+  const warp = ([x, y]: Point): Point => {
+    const pull = tails.map(({ from, to, top, k }) => {
+      const near = Math.min(1, Math.max(0, 1 - Math.max(from - x, x - to, 0) / fade));
+      return y < top ? (top - y) * (1 - k) * near * near * (3 - 2 * near) : 0;
+    });
+    return [x, y + Math.max(...pull)];
+  };
+  // Reta comprida ganha pontos no meio, para a passagem não sair quebrada.
+  const ring = (points: Point[]): Point[] => points.flatMap(([x, y], i) => {
+    const [nx, ny] = points[(i + 1) % points.length];
+    const parts = Math.max(1, Math.ceil(Math.hypot(nx - x, ny - y) / 0.8));
+    return Array.from({ length: parts }, (_, n) => warp([x + ((nx - x) * n) / parts, y + ((ny - y) * n) / parts]));
+  });
+  return union(apart.map((poly) => ({ outer: ring(poly.outer), holes: poly.holes.map(ring) })));
+}
+/** Linha de escrita: a altura mais baixa em que a palavra já tem metade da largura de traço. */
+function baseline(polys: Poly[], high: number): number {
+  const box = boundsOf(polys);
+  if (!box) return 0;
+  const step = high * 0.02;
+  const dense = Array.from({ length: 30 }, (_, i) => area(intersect(polys, [rect(-500, box.minY + i * step, 500, box.minY + (i + 1) * step)])));
+  const first = dense.findIndex((value) => value >= Math.max(...dense) * 0.5);
+  const rough = box.minY + Math.max(0, first - 1) * step;
+  // Letra solta diz melhor onde pisa: vale o pé da maioria.
+  const feet = polys.map((poly) => boundsOf([poly])!.minY).filter((y) => Math.abs(y - rough) < high * 0.08).sort((a, b) => a - b);
+  return feet[Math.floor(feet.length / 2)] ?? rough;
+}
+
+interface Words {
+  main: Poly[];
+  /** Só as letras, sem as pontes dos acentos. */
+  letters: Poly[];
+  over: Poly[];
+  /** Um encaixe por letra: onde ela entra no piso, de -DEEP a 0. */
+  feet: [from: number, to: number][];
+  /** O desenho inteiro, para a miniatura. */
+  face: Poly[];
+  design: Design;
+}
+/**
+ * O desenho na escala certa, com as letras em pé direto no piso: cada uma entra `DEEP` mm num
+ * encaixe só dela, sem barra embaixo. A cursiva aparece a partir de `show`.
+ */
+export function standingWords(design0: Design, wide: number, tall: number, show: number, bold: number): Words {
   const first = design0.objects[0];
   const split = ({ objects }: Design) => {
     const main = union(objects.filter((object) => same(object, objects[0])).flatMap(objectOutline));
     return { main, over: union(objects.filter((object) => !same(object, objects[0])).flatMap(objectOutline)) };
   };
-  if (!first) return { main: [], letters: [], over: [], design: design0, line: floor };
-  const sized = filled(design0, wide, tall, 0, 0, 2.2);
+  if (!first) return { main: [], letters: [], over: [], feet: [], face: [], design: design0 };
+  const sized = filled(design0, wide, tall + DEEP, 0, 0, 2.2);
   const raw = split(sized);
   // A linha de escrita é onde a maioria das letras grandes se apoia: cedilha e perna de g passam dela.
   const boxes = raw.main.map((poly) => boundsOf([poly])!);
   const high = Math.max(...boxes.map((box) => box.maxY - box.minY), 1);
-  const feet = boxes.filter((box) => box.maxY - box.minY > high * 0.45).map((box) => box.minY).sort((a, b) => a - b);
-  const lowest = feet[0] ?? 0;
-  const near = feet.filter((y) => y < lowest + high * 0.45);
-  const line = near[Math.floor(near.length / 2)] ?? 0;
+  const line = baseline(raw.main, high);
   const whole = boundsOf([...raw.main, ...raw.over]);
   const center = whole ? (whole.minX + whole.maxX) / 2 : 0;
-  // O que desce da linha some atrás da borda; só sobe mais quem não cabe ali.
-  const up = Math.max(floor - line, 0.4 - lowest);
+  // Voltinha de maiúscula só afunda no piso; cedilha e perna de g precisam aparecer.
+  const tailed = design0.objects.some((object) => object.kind === "text" && same(object, first) && /[gjpqyç]/i.test(object.text.replace(/[GJPQY]/g, "")));
+  const up = -DEEP - line;
   const design: Design = { ...sized, objects: sized.objects.map((object) => ({ ...object, x: object.x - center, y: object.y + up })) };
   const at = split(design);
-  // A cursiva que passaria da borda da bandeja sobe até aparecer inteira.
   const hang = boundsOf(at.over);
-  // Perna de f, g ou p pode sumir atrás dela: quem precisa aparecer é a linha de escrita.
+  // Perna de f, g ou p pode sumir atrás da borda: quem precisa aparecer é a linha de escrita.
   const legs = design.objects.some((object) => object.kind === "text" && !same(object, design.objects[0]) && /[fgjpqyç]/i.test(object.text));
-  const low = hang && legs ? floor - (hang.maxY - hang.minY) * 0.24 : floor;
+  const low = hang && legs ? show - (hang.maxY - hang.minY) * 0.24 : show;
   if (hang && hang.minY < low) at.over = moved(at.over, 0, Math.min(high * 0.5, low - hang.minY));
-  const box = boundsOf(at.main);
-  if (!box) return { ...at, letters: at.main, design, line: floor };
-  const bar = rr(box.maxX - box.minX + 1, line + up + 1.6 + 2, 1.2, (box.minX + box.maxX) / 2, (line + up + 1.6 - 2) / 2);
-  const letters = offset(at.main, bold * 0.3);
-  return { main: joined(unite(letters, bar), 2.2), letters, over: joined(offset(at.over, bold), 1.8), design, line: line + up };
+  const inked = union(offset(tailed ? squared(tied(at.main, -DEEP, high), -DEEP, high) : at.main, bold * 0.3));
+  const letters = intersect(inked, [rect(-500, -DEEP, 500, 500)]);
+  const main = grounded(letters, 2.2);
+  const feet = intersect(main, [rect(-500, -DEEP, 500, 0)]).map((poly): [number, number] => { const box = boundsOf([poly])!; return [box.minX, box.maxX]; });
+  return { main, letters, over: joined(offset(at.over, bold), 1.8), feet, face: inked, design };
 }
 
 // ---- Peça do lado ----
@@ -177,7 +270,7 @@ const PAIRS: [string, Pair][] = [
   ["Fofo", { big: FREDOKA, small: LOBSTER, lower: true }], ["Geométrico", { big: SPARTAN, small: SWASH }], ["Cursiva em bloco", { big: PACIFICO, small: PACIFICO, lower: true }],
 ];
 interface SetSpec { label: string; summary: string; pair: Pair; mood: string; defaults: Params; notes?: string[] }
-const REST: Params = { side: "vase", place: "left", form: "bottle", skin: "ribs", sprig: "wheat", stems: 3, cross: "plain", tray: "oval", edge: "flutes", plain: true, long: 176, wide: 54, rim: 12, tall: 42, thick: 12, high: 58, reach: 74, bold: 0.5, loose: 0.25, ghost: false };
+const REST: Params = { side: "vase", place: "left", form: "bottle", skin: "ribs", sprig: "wheat", stems: 3, cross: "plain", tray: "oval", edge: "flutes", plain: true, long: 176, wide: 54, rim: 5, tall: 42, thick: 12, high: 58, reach: 74, bold: 0.5, loose: 0.25, ghost: false };
 
 function decor(spec: SetSpec): StudioModel {
   const own: DesignPreset[] = PAIRS.map(([name, pair]) => ({ key: name, label: name, objects: ({ text: value }) => arrange(value, { ...pair, above: spec.pair.above }) }));
@@ -214,7 +307,7 @@ function decor(spec: SetSpec): StudioModel {
       {
         label: "Medidas",
         fields: [
-          field("long", "Comprimento da bandeja", [110, 250, 2], "Até 176 mm cabe na mesa de 180 mm."), field("wide", "Largura da bandeja", [40, 90, 1]), field("rim", "Altura da borda", [6, 30, 1]),
+          field("long", "Comprimento da bandeja", [110, 250, 2], "Até 176 mm cabe na mesa de 180 mm."), field("wide", "Largura da bandeja", [40, 90, 1]), field("rim", "Altura da borda", [3, 30, 1]),
           field("tall", "Altura da palavra", [20, 80, 1], "É o limite: palavra comprida encolhe para caber."), field("thick", "Espessura da palavra", [6, 20, 1]),
           field("high", "Altura da peça do lado", [35, 120, 1], undefined, { when: (params) => params.side !== "none" }), field("reach", "Altura do ramo", [40, 150, 2], undefined, { when: (params) => is("vase", "cross")(params) && params.sprig !== "none" }),
           field("bold", "Engrossar a cursiva", [0, 1.4, 0.1], "Letra muito fina quebra. Aumente se ela vier magra."), field("loose", "Folga dos encaixes", [0.1, 0.5, 0.05], "Não entrou? Aumente."),
@@ -251,19 +344,22 @@ function decor(spec: SetSpec): StudioModel {
       const [near, far] = side === "none" ? [-(L / 2 - 15), L / 2 - 15] : [dir * sideX - half - 4, L / 2 - 9];
       const room = side === "none" ? far - near : near + far;
       const midX = side === "none" ? 0 : -dir * (far - room / 2);
-      const words = standingWords(design0, room, num(params, "tall"), rim * 0.95, num(params, "bold"));
+      const words = standingWords(design0, room, num(params, "tall"), rim * 0.6, num(params, "bold"));
       const { main, over } = words;
-      // A barra e as pontes ficam recuadas: de frente só se leem as letras, e o F não vira E.
-      const front = unite(words.letters, intersect(main, [rect(-400, -9, 400, 0.6)]));
+      // As pontes dos acentos ficam recuadas: de frente só se leem as letras.
+      const front = words.letters;
       const back = T * 0.55;
       const held = over.length ? area(intersect(over, front)) / area(over) : 1;
       const sunk = over.length ? 1.2 : 0;
       const seat = offset(over, 0.22);
+      // Lasca mais fina que o bico, entre o rebaixo e a beira da letra, some: ela imprimiria no ar.
+      const sturdy = (region: Poly[]) => intersect(offset(offset(region, -0.45), 0.46), region);
+      const rest = sunk ? sturdy(subtract(front, seat)) : front;
       const word: Slab[] = clean([
         ...sheet("Palavra", "b", main, 0, back, { edge: 0 }),
         slab("Palavra", "b", front, back, T - Math.max(sunk, 0.4)),
-        ...(sunk ? [slab("Palavra", "b", subtract(front, seat), T - sunk, T - 0.4)] : []),
-        slab("Palavra", "b", subtract(offset(front, -0.4), seat), T - 0.4, T),
+        ...(sunk ? [slab("Palavra", "b", rest, T - sunk, T - 0.4)] : []),
+        slab("Palavra", "b", sunk ? sturdy(intersect(offset(front, -0.4), rest)) : offset(front, -0.4), T - 0.4, T),
       ]);
       const script = clean([slab("Cursiva", "c", offset(over, -0.25), 0, 0.4), slab("Cursiva", "c", over, 0.4, 2.6), slab("Cursiva", "c", offset(over, -0.3), 2.6, 3)]);
       // ---- Bandeja ----
@@ -271,14 +367,13 @@ function decor(spec: SetSpec): StudioModel {
       const plan = trayShape(String(params.tray), L - swell, D - swell);
       const skirt = edged(plan, String(params.edge));
       const inner = offset(plan, -wall);
-      const box = boundsOf(main);
       const slots: Poly[] = [
-        ...(box ? [rect(midX + box.minX - loose, -T / 2 - loose, midX + box.maxX + loose, T / 2 + loose)] : []),
+        ...words.feet.map(([from, to]) => rect(midX + from - loose, -T / 2 - loose, midX + to + loose, T / 2 + loose)),
         ...(round ? circle((R * shape(0) + loose + 0.2) * 2, sideX, 0) : flat ? [rect(sideX - flat.foot / 2 - loose, -5 - loose, sideX + flat.foot / 2 + loose, 5 + loose)] : []),
       ];
       const pits = (region: Poly[]) => subtract(region, slots);
       const tray = clean([
-        slab("Bandeja", "a", offset(skirt, -0.3), 0, 0.4), slab("Bandeja", "a", skirt, 0.4, F - 2), slab("Bandeja", "a", pits(skirt), F - 2, F),
+        slab("Bandeja", "a", offset(skirt, -0.3), 0, 0.4), slab("Bandeja", "a", skirt, 0.4, F - DEEP), slab("Bandeja", "a", pits(skirt), F - DEEP, F),
         slab("Bandeja", "a", subtract(skirt, inner), F, F + rim - 0.5), slab("Bandeja", "a", subtract(offset(skirt, -0.4), offset(inner, 0.3)), F + rim - 0.5, F + rim),
       ]);
       // ---- Objetos ----
@@ -290,7 +385,7 @@ function decor(spec: SetSpec): StudioModel {
       const kind = String(params.sprig);
       if (round) {
         const shell = pot({ high, radius: (z) => R * shape(z / high), wall: side === "candle" ? 2.4 : 1.8, floor: 2, skin: String(params.skin), bold: 0.9 });
-        objects.push({ name: SIDES[side as "vase"], slabs: [solidPart(SIDES[side as "vase"], "d", shell)], lay: { y: -2, z: 0 }, shiftX: sideX, tray: "d" });
+        objects.push({ name: SIDES[side as "vase"], slabs: [solidPart(SIDES[side as "vase"], "d", shell)], lay: { y: -DEEP, z: 0 }, shiftX: sideX, tray: "d" });
         if (side === "vase" && kind !== "none") {
           const count = num(params, "stems");
           const wide = kind === "palm" ? 1.35 : 1;
@@ -305,7 +400,7 @@ function decor(spec: SetSpec): StudioModel {
           });
         }
       } else if (flat) {
-        const foot = [rect(-flat.foot / 2, -2, flat.foot / 2, 1)];
+        const foot = [rect(-flat.foot / 2, -DEEP, flat.foot / 2, 1)];
         objects.push({ name: SIDES[side as "cross"], slabs: clean(cut(SIDES[side as "cross"], "d", unite(flat.region, foot), 10, flat.lines, 0.8)), shiftX: sideX, shiftZ: -5, tray: "d" });
         if (side === "cross" && kind !== "none") {
           const one = sprig(kind, Math.min(reach, H * 0.9), H * 0.09, 0.3);
@@ -315,10 +410,10 @@ function decor(spec: SetSpec): StudioModel {
       if (!main.length) warnings.push(EMPTY);
       if (over.length && held < 0.22) warnings.push("A cursiva quase não encosta na palavra de trás. Aproxime as duas no editor, para ter onde colar.");
       if (boundsOf(skirt)!.maxX * 2 > 178) warnings.push("A bandeja passa da mesa de 180 mm. Use a de 256 mm ou diminua o comprimento.");
-      const all = boundsOf([...main, ...over]) ?? { minX: -40, maxX: 40, minY: 0, maxY: 30 };
+      const all = boundsOf([...words.face, ...over]) ?? { minX: -40, maxX: 40, minY: 0, maxY: 30 };
       const drawn = boundsOf(design0.objects.flatMap(objectOutline)) ?? all;
       const dy = (drawn.minY + drawn.maxY) / 2 - (all.minY + all.maxY) / 2;
-      const face = clean([slab("Palavra", "b", words.letters, 0, T), slab("Cursiva", "c", over, T, T + 2)]).map((one) => ({ ...one, region: moved(one.region, 0, dy) }));
+      const face = clean([slab("Palavra", "b", words.face, 0, T), slab("Cursiva", "c", over, T, T + 2)]).map((one) => ({ ...one, region: moved(one.region, 0, dy) }));
       const top = Math.max(all.maxY, side === "none" ? 0 : side === "vase" && kind !== "none" ? high * 0.9 + reach * 0.78 : H);
       return {
         objects,
@@ -333,6 +428,7 @@ function decor(spec: SetSpec): StudioModel {
     printNotes: [
       "Cada cor sai numa placa só dela: não há troca de filamento no meio da peça.",
       "Palavra, cursiva, ramo e cruz imprimem deitados; bandeja e vasinho, em pé. " + NO_SUPPORT,
+      "Cada letra entra direto no piso da bandeja, no encaixe do tamanho dela. Uma gota de cola em cada uma deixa firme.",
       "Preenchimento de 8% a 10% basta na palavra grossa: o que aparece é a parede.",
       "Filamento marmorizado (branco com pontinhos pretos) é o que dá a cara de pedra.",
       ...(spec.notes ?? []),

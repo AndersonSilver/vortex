@@ -8,7 +8,7 @@ import { filled, RAINY } from "./daily-bits";
 import { objectOutline, type Design, type DesignPreset } from "./design";
 import { boundsOf, intersect, normalize, offset, rect, strokeLines, subtract, transform, union, unite, type Point, type Poly } from "./geometry";
 import { choice, circle, clean, EMPTY, field, moods, NO_SUPPORT, num, on, paint, textAt, type Built, type BuiltObject, type Field, type Params, type Slab, type StudioModel } from "./model-kit";
-import { MONT, PLAYFAIR, slab, SPARTAN, standingWords, trayShape } from "./models-decor";
+import { DEEP, MONT, PLAYFAIR, slab, SPARTAN, standingWords, trayShape } from "./models-decor";
 import { color, FREDOKA, LILITA, PACIFICO } from "./models-school";
 import { stitch, type Shell } from "./mug";
 import { noBorder } from "./school-bits";
@@ -336,7 +336,7 @@ export const framePlanter = planter({
   defaults: { frame: "arch", net: "rays", skin: "spiral", edge: "flutes", wide: 132, high: 158, bar: 7, thick: 9, cup: 62, tall: 24, loose: 0.3 },
   main: [{ label: "Moldura", open: true, fields: [choice("frame", "Formato", Object.fromEntries(Object.entries(FRAMES).map(([key, name]) => [key, [name, () => { const one = frameShape(key, 60, 70); return subtract(one, offset(one, -6)); }]])) as Record<string, [string, () => Poly[]]>), choice("net", "Treliça", NETS), choice("skin", "Textura do pote", SKINS), choice("edge", "Borda da base", EDGES), ghostField] }],
   sizes: [field("wide", "Largura", [90, 240, 1]), field("high", "Altura", [100, 250, 1], "Até 172 mm cabe na mesa de 180 mm."), field("bar", "Grossura do aro", [5, 14, 0.5]), field("thick", "Profundidade do aro", [6, 16, 1]), field("cup", "Largura do pote", [44, 110, 1]), field("tall", "Altura do nome", [12, 40, 1]), field("loose", "Folga dos encaixes", [0.1, 0.5, 0.05], "Não entrou? Aumente.")],
-  notes: ["Moldura e nome imprimem deitados; base e pote, em pé. " + NO_SUPPORT, "A moldura desce no rasgo da base. Uma gota de cola deixa firme.", "Hoya, hera e jiboia-mini sobem bem. Amarre com fita macia nas primeiras semanas.", "O pote sai inteiro para regar na pia."],
+  notes: ["Moldura e nome imprimem deitados; base e pote, em pé. " + NO_SUPPORT, "A moldura desce no rasgo da base. Uma gota de cola deixa firme.", "Hoya, hera e jiboia-mini sobem bem. Amarre com fita macia nas primeiras semanas.", "O pote sai inteiro para regar na pia.", "Cada letra do nome entra num encaixe só dela na base."],
 }, (design0, params): Built => {
   const [W, H, bar, T, loose] = [num(params, "wide"), num(params, "high"), num(params, "bar"), num(params, "thick"), num(params, "loose")];
   const r = num(params, "cup") / 2;
@@ -360,18 +360,18 @@ export const framePlanter = planter({
   const skirt = edged(plan, String(params.edge));
   const back = D / 2 - r - 11;
   const words = standingWords(design0, long - D * 0.5, num(params, "tall"), 0.4, 0);
-  const box = boundsOf(words.main);
   const wordT = 6;
   const wordZ = D / 2 - 11;
   const slots = [
     ...feet.map((poly) => { const one = boundsOf([poly])!; return rect(one.minX - loose, back - T / 2 - loose, one.maxX + loose, back + T / 2 + loose); }),
-    ...(box ? [rect(box.minX - loose, -wordZ - wordT / 2 - loose, box.maxX + loose, -wordZ + wordT / 2 + loose)] : []),
   ];
+  // Cada letra entra num encaixe só dela.
+  const pits = words.feet.map(([from, to]) => rect(from - loose, -wordZ - wordT / 2 - loose, to + loose, -wordZ + wordT / 2 + loose));
   const potY = back - 1.5;
   const seat = circle((r * 0.9 + 0.5) * 2, 0, potY - 2);
   const upper = subtract(skirt, slots);
   const base = clean([
-    slab("Base", "a", offset(skirt, -0.3), 0, 0.4), slab("Base", "a", skirt, 0.4, F - deep), slab("Base", "a", upper, F - deep, F - 1), slab("Base", "a", subtract(upper, seat), F - 1, F - 0.4), slab("Base", "a", subtract(offset(skirt, -0.4), [...slots, ...seat]), F - 0.4, F),
+    slab("Base", "a", offset(skirt, -0.3), 0, 0.4), slab("Base", "a", skirt, 0.4, F - deep), slab("Base", "a", upper, F - deep, F - DEEP), slab("Base", "a", subtract(upper, pits), F - DEEP, F - 1), slab("Base", "a", subtract(upper, [...pits, ...seat]), F - 1, F - 0.4), slab("Base", "a", subtract(offset(skirt, -0.4), [...slots, ...pits, ...seat]), F - 0.4, F),
   ]);
   const shape = smoothly([[0, 0.84], [0.3, 0.97], [0.62, 1], [1, 0.95]]);
   const cup = pot({ high: tallPot, radius: (z) => r * 0.94 * shape(z / tallPot), wall: 2, floor: 2.4, skin: String(params.skin) });
@@ -385,7 +385,7 @@ export const framePlanter = planter({
   ];
   const all = boundsOf([...words.main, ...words.over]);
   const drawn = boundsOf(inkOf(design0));
-  const face = all && drawn ? moved(union([...words.main, ...words.over]), 0, (drawn.minY + drawn.maxY) / 2 - (all.minY + all.maxY) / 2) : [];
+  const face = all && drawn ? moved(union([...words.face, ...words.over]), 0, (drawn.minY + drawn.maxY) / 2 - (all.minY + all.maxY) / 2) : [];
   return {
     objects,
     ghosts: on(params, "ghost") ? [soil(0, gap, tallPot - 6, mouth - 0.3), foliage("Planta", 0, gap, tallPot - 7, H * 0.5, 22)] : [],
