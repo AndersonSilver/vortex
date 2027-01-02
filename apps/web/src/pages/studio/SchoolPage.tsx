@@ -19,10 +19,13 @@ import "./school.css";
 const PLACES: { name: string; templates: PreviewTemplate[] }[] = [
   { name: "Kit completo", templates: ["school_set"] },
   { name: "No estojo", templates: ["pencil_topper", "pencil_case", "pencil_tube", "name_ruler", "geometry_set", "eraser_sleeve", "shape_stencil", "name_cup", "tube_case", "pen_holder"] },
-  { name: "Na mochila", templates: ["school_tag", "bottle_tag", "lunch_tag", "zipper_pull", "bag_hook"] },
-  { name: "No caderno", templates: ["notebook_label", "subject_clip", "open_bookmark", "bookmark", "page_holder", "book_stand", "paper_clip"] },
-  { name: "Para aprender", templates: ["times_wheel", "learning_clock", "fraction_set", "place_abacus", "trace_letters"] },
-  { name: "Na sala de aula", templates: ["class_sign", "teacher_stamp"] },
+  { name: "Na mesa de estudo", templates: ["pencil_sun", "desk_tidy", "mini_locker"] },
+  { name: "Na mochila", templates: ["school_tag", "bottle_tag", "lunch_tag", "pass_holder", "braille_tag", "zipper_pull", "bag_hook"] },
+  { name: "No caderno", templates: ["notebook_label", "pencil_keeper", "subject_clip", "reading_guide", "open_bookmark", "bookmark", "page_holder", "book_stand", "reading_stand", "paper_clip"] },
+  { name: "Para aprender", templates: ["name_puzzle", "letter_tray", "syllable_wheel", "trace_letters", "count_cards", "number_bars", "slide_table", "times_wheel", "fraction_set", "place_abacus", "learning_clock", "brazil_map"] },
+  { name: "Jogos", templates: ["memory_game", "domino_set"] },
+  { name: "Na sala de aula", templates: ["class_sign", "teacher_stamp", "hall_pass", "reward_coins", "class_spinner", "marker_rail"] },
+  { name: "Foto e lembrancinha", templates: ["first_day", "backpack_box"] },
 ];
 /** Primeiro o que é só de escola; o que serve a outras ocasiões vem depois. */
 const ORDER = PLACES.flatMap(({ templates }) => templates);

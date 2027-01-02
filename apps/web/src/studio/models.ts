@@ -66,6 +66,17 @@ import { bottleTag, nameRuler, pencilCase, pencilTopper, subjectClip, teacherSta
 import { bagHook, eraserSleeve, geometrySet, lunchTag, nameCup, notebookLabel, pencilTube, shapeStencil, zipperPull } from "./models-class";
 import { bookStand, classSign, fractionSet, learningClock, openBookmark, pageHolder, placeAbacus, timesWheel } from "./models-learn";
 import { readingStand } from "./models-reader";
+import { countCards, letterTray, namePuzzle, numberBars } from "./models-abc";
+import { cupAdapter, helmetHook, luggageTag, parkingSign, plateKeychain } from "./models-road";
+import { capsuleHolder, filterHolder, glassCharms } from "./models-cafe";
+import { infinityHeart, placeCard, saintTopper, toothBox } from "./models-feast";
+import { foodScoop, pawCleaner } from "./models-petcare";
+import { brushStand, makeupTidy } from "./models-bath";
+import { hummingbirdFeeder, plantStake } from "./models-garden";
+import { deckBox, medalRack } from "./models-hobby";
+import { backpackBox, classSpinner, deskTidy, firstDay, hallPass, markerRail, miniLocker, rewardCoins } from "./models-classroom";
+import { brailleTag, brazilMap, dominoSet, memoryGame, readingGuide, slideTable, syllableWheel } from "./models-lesson";
+import { passHolder, pencilKeeper, pencilSun } from "./models-satchel";
 import { traceLetters } from "./models-trace";
 import { overlapKeychain, roundStamp } from "./models-overlap";
 import { piggyBank } from "./models-bank";
@@ -909,6 +920,48 @@ export const MODELS: Record<PreviewTemplate, StudioModel> = {
   page_holder: pageHolder,
   book_stand: bookStand,
   reading_stand: readingStand,
+  name_puzzle: namePuzzle,
+  letter_tray: letterTray,
+  count_cards: countCards,
+  number_bars: numberBars,
+  slide_table: slideTable,
+  syllable_wheel: syllableWheel,
+  brazil_map: brazilMap,
+  braille_tag: brailleTag,
+  reading_guide: readingGuide,
+  memory_game: memoryGame,
+  domino_set: dominoSet,
+  pencil_keeper: pencilKeeper,
+  pass_holder: passHolder,
+  pencil_sun: pencilSun,
+  desk_tidy: deskTidy,
+  mini_locker: miniLocker,
+  marker_rail: markerRail,
+  hall_pass: hallPass,
+  reward_coins: rewardCoins,
+  class_spinner: classSpinner,
+  first_day: firstDay,
+  backpack_box: backpackBox,
+  plate_keychain: plateKeychain,
+  luggage_tag: luggageTag,
+  parking_sign: parkingSign,
+  cup_adapter: cupAdapter,
+  helmet_hook: helmetHook,
+  filter_holder: filterHolder,
+  capsule_holder: capsuleHolder,
+  glass_charms: glassCharms,
+  saint_topper: saintTopper,
+  place_card: placeCard,
+  infinity_heart: infinityHeart,
+  tooth_box: toothBox,
+  paw_cleaner: pawCleaner,
+  food_scoop: foodScoop,
+  brush_stand: brushStand,
+  makeup_tidy: makeupTidy,
+  plant_stake: plantStake,
+  hummingbird_feeder: hummingbirdFeeder,
+  deck_box: deckBox,
+  medal_rack: medalRack,
   times_wheel: timesWheel,
   fraction_set: fractionSet,
   learning_clock: learningClock,

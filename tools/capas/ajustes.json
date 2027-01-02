@@ -518,5 +518,141 @@
   "opcoes": {
    "ghost": true
   }
+ },
+ "quebra-cabeca-do-nome": {
+  "tema": "casa"
+ },
+ "alfabeto-de-encaixe": {
+  "tema": "casa"
+ },
+ "numeros-de-contar": {
+  "tema": "trabalho"
+ },
+ "barras-de-numeros": {
+  "tema": "casa"
+ },
+ "tabuada-deslizante": {
+  "tema": "trabalho"
+ },
+ "roda-das-silabas": {
+  "tema": "trabalho"
+ },
+ "mapa-do-brasil-de-encaixe": {
+  "tema": "trabalho"
+ },
+ "placa-em-braille": {
+  "tema": "trabalho"
+ },
+ "regua-de-leitura": {
+  "tema": "trabalho"
+ },
+ "jogo-da-memoria": {
+  "tema": "casa"
+ },
+ "domino-com-nome": {
+  "tema": "casa"
+ },
+ "prende-lapis-de-caderno": {
+  "tema": "trabalho"
+ },
+ "porta-cartao-de-onibus": {
+  "tema": "trabalho"
+ },
+ "sol-de-lapis-de-cor": {
+  "tema": "trabalho"
+ },
+ "organizador-de-mesa-com-nome": {
+  "tema": "trabalho"
+ },
+ "mini-armario-escolar": {
+  "tema": "trabalho",
+  "opcoes": {
+   "open": 38
+  },
+  "az": -0.5
+ },
+ "porta-marcadores-de-quadro": {
+  "tema": "trabalho"
+ },
+ "passe-da-sala": {
+  "tema": "trabalho"
+ },
+ "moedas-de-recompensa": {
+  "tema": "trabalho"
+ },
+ "roleta-da-sala": {
+  "tema": "trabalho"
+ },
+ "placa-do-primeiro-dia-de-aula": {
+  "tema": "trabalho"
+ },
+ "mochilinha-porta-doces": {
+  "tema": "casa"
+ },
+ "chaveiro-placa-de-carro": {
+  "tema": "trabalho"
+ },
+ "tag-de-mala-com-qr": {
+  "tema": "claro"
+ },
+ "plaquinha-de-para-brisa": {
+  "tema": "trabalho"
+ },
+ "porta-filtro-de-cafe": {
+  "tema": "casa"
+ },
+ "porta-capsulas-de-cafe": {
+  "tema": "casa"
+ },
+ "marcador-de-taca-com-nome": {
+  "tema": "festa"
+ },
+ "topo-de-bolo-de-fe": {
+  "tema": "festa"
+ },
+ "marcador-de-lugar": {
+  "tema": "festa"
+ },
+ "coracao-infinito-do-casal": {
+  "tema": "casa"
+ },
+ "caixinha-do-primeiro-dentinho": {
+  "tema": "claro"
+ },
+ "limpador-de-patas": {
+  "tema": "casa"
+ },
+ "colher-dosadora-de-racao": {
+  "tema": "casa"
+ },
+ "porta-escovas-da-familia": {
+  "tema": "claro"
+ },
+ "organizador-de-maquiagem": {
+  "tema": "claro"
+ },
+ "plaquinha-de-planta": {
+  "tema": "casa"
+ },
+ "bebedouro-de-beija-flor": {
+  "tema": "claro",
+  "opcoes": {
+   "ghost": false
+  }
+ },
+ "adaptador-de-porta-copos": {
+  "tema": "trabalho"
+ },
+ "suporte-de-capacete": {
+  "tema": "trabalho"
+ },
+ "caixa-de-deck-com-nome": {
+  "tema": "escuro",
+  "opcoes": {
+   "open": true
+  }
+ },
+ "porta-medalhas-com-nome": {
+  "tema": "trabalho"
  }
 }
